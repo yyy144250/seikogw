@@ -14,6 +14,7 @@ import (
 	"github.com/yyy144250/seikogw/internal/server"
 )
 
+// main 加载网关配置、启动 HTTP 服务，并在收到退出信号时关闭服务。
 func main() {
 	cfg := config.Load()
 
