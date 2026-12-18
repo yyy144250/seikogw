@@ -22,7 +22,7 @@ func TestMessagesRouteTranslatesText(t *testing.T) {
 			t.Error("上游没有收到预期的 Key")
 		}
 
-		// 检查 SDK 实际发出的请求，尤其是系统指令和输出上限的映射。
+		// 检查 网关实际发出的请求，尤其是系统指令和输出上限的映射。
 		var body struct {
 			Model               string                 `json:"model"`
 			Messages            []protocol.TextMessage `json:"messages"`
@@ -61,7 +61,7 @@ func TestMessagesRouteTranslatesText(t *testing.T) {
 		UpstreamURL: upstream.URL,
 		UpstreamKey: "mock-upstream-key",
 	})
-	// 从真实路由入口发起请求，让网关校验入站 Key，再由 SDK 调用本地 mock。
+	// 从真实路由入口发起请求，让网关校验入站 Key，再由 HTTP 客户端调用本地 mock。
 	req := httptest.NewRequest(http.MethodPost, "/v1/messages", strings.NewReader(`{
 		"model":"mock",
 		"system":"请用中文回答",

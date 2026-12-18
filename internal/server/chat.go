@@ -1,56 +1,175 @@
 package server
 
 import (
-	"github.com/yyy144250/seikogw/internal/config"
-
+	"bytes"
+	"encoding/json"
+	"errors"
+	"github.com/yyy144250/seikogw/internal/protocol"
+	"io"
 	"net/http"
-	"net/http/httputil"
-	"net/url"
+	"strings"
+	"time"
 )
 
-const chatCompletionsPath = "/v1/chat/completions"
-
-// newChatProxy 创建 Chat Completions 透传处理器，校验网关 Key 并设置上游凭证。
-// 响应由反向代理直接回传，SSE 刷新和请求取消也由反向代理处理。
-func newChatProxy(cfg config.Config) http.Handler {
-	upstream, err := url.Parse(cfg.UpstreamURL)
-	if err != nil || upstream.Host == "" ||
-		(upstream.Scheme != "http" && upstream.Scheme != "https") {
-		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			writeJSON(w, http.StatusNotImplemented, map[string]string{
-				"error": "configure SEIKOGW_UPSTREAM_URL",
-			})
-		})
+// handle 是三个模型接口的共同入口。先鉴权和校验，再扣额度、选上游，最后回传响应。
+func (g *gateway) handle(w http.ResponseWriter, r *http.Request) {
+	rec := record{start: time.Now(), path: r.URL.Path}
+	// defer 会在函数返回时执行。传指针让统计代码能看到最终状态，包括提前返回的错误。
+	defer g.stats.add(&rec)
+	messages := r.URL.Path == messagesPath
+	// 只向客户端返回网关定义的错误信息，避免原样暴露上游错误中的凭证。
+	fail := func(code int, msg string) {
+		rec.status = code
+		kind := map[int]string{400: "invalid_request_error", 401: "authentication_error", 403: "permission_error", 404: "not_found_error", 413: "request_too_large", 429: "rate_limit_error", 529: "overloaded_error"}[code]
+		if kind == "" {
+			kind = "api_error"
+		}
+		body := protocol.Object{"error": protocol.Object{"type": kind, "message": msg}}
+		if messages {
+			body["type"] = "error"
+		}
+		writeJSON(w, code, body)
 	}
-
-	proxy := &httputil.ReverseProxy{
-		Rewrite: func(req *httputil.ProxyRequest) {
-			// 把出站请求发到配置好的上游地址。
-			req.SetURL(upstream)
-
-			// Authorization 可能是客户端发给网关的凭证。
-			// 先从出站请求中删除它，避免把网关 Key 传给上游。
-			req.Out.Header.Del("Authorization")
-
-			// 上游只收到网关配置的上游 Key。
-			// 本地 mock 可以把这个 Key 留空。
-			if cfg.UpstreamKey != "" {
-				req.Out.Header.Set("Authorization", "Bearer "+cfg.UpstreamKey)
-			}
-		},
+	// 第一次只验身份，避免为未授权的请求读取大块数据。
+	if code := g.gate.check(r, false); code != 0 {
+		fail(code, "invalid gateway key")
+		return
 	}
-
-	return http.HandlerFunc((func(w http.ResponseWriter, r *http.Request) {
-		// 入站：配置了网关 Key 时，先验证客户端发来的凭证。
-		if !validGatewayKey(r, cfg.GatewayKey) {
-			w.Header().Set("WWW-Authenticate", "Bearer")
-			writeJSON(w, http.StatusUnauthorized, map[string]string{
-				"error": "invalid gateway API key",
-			})
+	// 请求体只能读一次。最多缓存 16 MiB，每次重试都从这份数据重新读取。
+	data, e := io.ReadAll(http.MaxBytesReader(w, r.Body, 16<<20))
+	var meta struct {
+		Model  string
+		Stream bool
+	}
+	if e != nil {
+		fail(413, "cannot read request body")
+		return
+	}
+	if json.Unmarshal(data, &meta) != nil || meta.Model == "" {
+		fail(400, "expected JSON with model")
+		return
+	}
+	// Messages 需要同时转换路径和 JSON。Chat 和 Responses 保留各自的原生协议。
+	path := r.URL.Path
+	if messages {
+		path = chatCompletionsPath
+		data, e = protocol.MessagesToChat(data)
+		if e != nil {
+			fail(400, e.Error())
 			return
 		}
+	}
+	// 在重试循环外扣一次请求额度。即使所有上游都失败，也算一次已受理请求。
+	if code := g.gate.check(r, true); code != 0 {
+		fail(code, "quota or rate limit exceeded")
+		return
+	}
+	// 只在本次请求内去重。下一次请求会重新选择，冷却状态由共享的 pool 保存。
+	tried := map[*target]bool{}
+	status := 503
+	for {
+		if r.Context().Err() != nil {
+			rec.status = 499
+			return
+		}
+		t := g.pool.pick(meta.Model, r.Header.Get("X-Seiko-Scene"), tried)
+		if t == nil {
+			fail(status, "no available upstream")
+			return
+		}
+		tried[t] = true
+		rec.attempts++
+		// 路由常量已含 /v1，先去掉配置中可选的同名后缀。
+		base := strings.TrimSuffix(strings.TrimRight(t.URL, "/"), "/v1")
+		// 沿用入站请求的上下文，客户端断开时，Go 会取消对应的上游请求。
+		req, err := http.NewRequestWithContext(r.Context(), "POST", base+path, bytes.NewReader(data))
+		if err != nil {
+			g.pool.finish(t, 502, "")
+			status = 502
+			continue
+		}
+		// 重新构造请求头，避免把客户端的 Bearer 或 X-Api-Key 泄露给上游。
+		req.Header.Set("Content-Type", "application/json")
+		if t.Key != "" {
+			req.Header.Set("Authorization", "Bearer "+t.Key)
+		}
+		if meta.Stream {
+			req.Header.Set("Accept", "text/event-stream")
+		}
+		res, err := g.client.Do(req)
+		if err != nil {
+			status = 502
+			if r.Context().Err() != nil {
+				g.pool.finish(t, 0, "")
+				rec.status = 499
+				return
+			}
+			g.pool.finish(t, status, "")
+			continue
+		}
+		status = res.StatusCode
+		// 这些状态尚未转发给客户端，可以关闭旧响应并尝试下一个候选。
+		if status == 429 || status >= 500 {
+			g.pool.finish(t, status, res.Header.Get("Retry-After"))
+			res.Body.Close()
+			continue
+		}
+		defer res.Body.Close()
+		if status < 200 || status >= 300 {
+			g.pool.finish(t, status, "")
+			if status < 400 {
+				status = 502
+			}
+			fail(status, "upstream rejected request")
+			return
+		}
+		rec.target = t
+		rec.status = status
+		// 从这里起响应属于当前上游，任何失败都不能再进入重试循环。
+		if strings.HasPrefix(res.Header.Get("Content-Type"), "text/event-stream") {
+			err = forwardStream(w, res.Body, messages, &rec)
+		} else {
+			err = forwardJSON(w, res.Body, messages, &rec)
+			if err != nil {
+				fail(502, "invalid upstream response")
+			}
+		}
+		if err != nil {
+			rec.status = 502
+			if r.Context().Err() != nil {
+				rec.status = 499
+				g.pool.finish(t, 0, "")
+				return
+			}
+		}
+		g.pool.finish(t, rec.status, "")
+		return
+	}
+}
 
-		proxy.ServeHTTP(w, r)
-	}))
-
+// forwardJSON 最多接收 32 MiB，多读一个字节以区分刚好达到上限和被截断。
+// 原生接口只提取统计字段，回传时保留上游 JSON 的其他字段。
+func forwardJSON(w http.ResponseWriter, body io.Reader, messages bool, rec *record) error {
+	b, e := io.ReadAll(io.LimitReader(body, (32<<20)+1))
+	var c protocol.Chunk
+	if e != nil || len(b) > 32<<20 || !json.Valid(b) {
+		return errors.New("invalid response")
+	}
+	e = json.Unmarshal(b, &c)
+	rec.read(c)
+	if messages {
+		if e != nil {
+			return e
+		}
+		reply, e := c.Reply()
+		if e != nil {
+			return e
+		}
+		writeJSON(w, 200, reply)
+	} else {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(rec.status)
+		_, _ = w.Write(b)
+	}
+	return nil
 }
