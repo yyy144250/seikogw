@@ -13,31 +13,67 @@ const (
 	responsesPath       = "/v1/responses"
 )
 
-// gateway 在进程内共享连接池、额度、路由状态和统计信息，避免每次请求重新初始化。
+// gateway 保存由这组路由共享的运行状态，由 New 创建一次，随后供各个请求复用。
 type gateway struct {
-	gate   *gate
-	pool   *pool
-	client http.Client
-	stats  metrics
-	admin  string
+	gate   *gate       // 校验客户端 Key，并记录各客户端的限流与额度状态。
+	pool   *pool       // 保存上游列表以及选路、失败和冷却状态。
+	client http.Client // 向上游发 HTTP 请求，复用底层 Transport 的连接池。
+	stats  metrics     // 累加本次运行期间的请求数、用量和延迟等指标。
+	admin  string      // /metrics 和 /dashboard 使用的网关管理 Key。
 }
 
-// New 创建 HTTP 路由。健康检查不要求凭证，管理接口单独校验网关 Key。
+// New 在启动时组装网关并注册路由。返回的 Handler 由 main 交给 http.Server，
+// 等 ListenAndServe 开始监听后，收到的每个请求才会交给这个 Handler。
 func New(cfg config.Config) http.Handler {
+	// 配置里的值是毫秒，乘以 time.Millisecond 后才是 Go 使用的时间长度。
+	// 例如配置为 1500，实际等待时间就是 1.5 秒。填 0 或省略时使用默认值。
 	timeout := time.Duration(cfg.Policy.HeaderTimeoutMS) * time.Millisecond
 	if timeout == 0 {
 		timeout = 60 * time.Second
 	}
+
+	// 克隆标准库的默认 Transport，让这个网关有自己的连接配置和连接池。
 	tr := http.DefaultTransport.(*http.Transport).Clone()
-	// 只限制等待响应头的时间，避免用统一的总时长截断长时间生成的流。
+	// 请求发完后，限制等待上游响应头的时间。开始读响应体后，
+	// 这个计时结束，生成时间较长的 SSE 流可以继续回传。
 	tr.ResponseHeaderTimeout = timeout
-	g := &gateway{gate: newGate(cfg), pool: newPool(cfg), admin: cfg.GatewayKey, client: http.Client{Transport: tr, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}}
+
+	// 在启动时准备鉴权、上游选择和 HTTP 客户端。stats 从零开始累计。
+	g := &gateway{
+		gate:  newGate(cfg),
+		pool:  newPool(cfg),
+		admin: cfg.GatewayKey,
+		client: http.Client{
+			Transport: tr,
+			CheckRedirect: func(*http.Request, []*http.Request) error {
+				// 将重定向响应交给网关处理，阻止出站 HTTP 客户端自动访问 Location 指向的新地址。
+				return http.ErrUseLastResponse
+			},
+		},
+	}
+
+	// ServeMux 按请求方法和路径选择 handler。这里注册三类入口。
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) { writeJSON(w, 200, map[string]string{"status": "ok"}) })
+
+	// GET /healthz 用于探测网关进程是否能接收请求，直接返回 200 和 {"status":"ok"}。
+	// 无需 Key，也不检查模型上游是否可用。
+	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
+		writeJSON(w, 200, map[string]string{"status": "ok"})
+	})
+
+	// 三个 POST 模型接口共用 g.handle，统一处理鉴权、限流和选路。
+	// /v1/chat/completions 接收 OpenAI 聊天请求，按 Chat Completions 格式转发 JSON 或 SSE。
+	// /v1/messages 接收 Anthropic Messages 请求，转为 Chat Completions 请求发给上游，
+	// 再把上游的 JSON 或 SSE 转回 Anthropic Messages 格式。
+	// /v1/responses 接收 OpenAI Responses 请求，转发到上游同名接口并回传原生 JSON 或 SSE。
 	for _, path := range []string{chatCompletionsPath, messagesPath, responsesPath} {
 		mux.HandleFunc("POST "+path, g.handle)
 	}
+
+	// 两个观测入口都由 g.observe 验证 Authorization 里的 Bearer 管理 Key。
+	// GET /metrics 返回 Prometheus 文本指标，供监控系统采集请求数、用量和耗时等数据。
 	mux.HandleFunc("GET /metrics", g.observe)
+	// GET /dashboard 返回 HTML 看板，供人查看本次网关启动以来的运行统计。
 	mux.HandleFunc("GET /dashboard", g.observe)
 	return mux
 }

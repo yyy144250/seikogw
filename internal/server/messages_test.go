@@ -9,8 +9,14 @@ import (
 	"testing"
 
 	"github.com/yyy144250/seikogw/internal/config"
-	"github.com/yyy144250/seikogw/internal/protocol"
 )
+
+// mockChatMessage 表示模拟上游收到的纯文本消息。
+// 用于检查网关实际发送的 JSON 是否符合 OpenAI 消息格式。
+type mockChatMessage struct {
+    Role    string `json:"role"`
+    Content string `json:"content"`
+}
 
 // TestMessagesRouteTranslatesText 验证网关入口能鉴权、调用 OpenAI 上游并返回 Anthropic 文本响应。
 func TestMessagesRouteTranslatesText(t *testing.T) {
@@ -25,7 +31,7 @@ func TestMessagesRouteTranslatesText(t *testing.T) {
 		// 检查 网关实际发出的请求，尤其是系统指令和输出上限的映射。
 		var body struct {
 			Model               string                 `json:"model"`
-			Messages            []protocol.TextMessage `json:"messages"`
+			Messages            []mockChatMessage `json:"messages"`
 			MaxCompletionTokens int                    `json:"max_completion_tokens"`
 		}
 		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
@@ -35,8 +41,8 @@ func TestMessagesRouteTranslatesText(t *testing.T) {
 		}
 		if body.Model != "mock" || body.MaxCompletionTokens != 100 ||
 			len(body.Messages) != 2 ||
-			body.Messages[0] != (protocol.TextMessage{Role: "system", Content: "请用中文回答"}) ||
-			body.Messages[1] != (protocol.TextMessage{Role: "user", Content: "你好"}) {
+			body.Messages[0] != (mockChatMessage{Role: "system", Content: "请用中文回答"}) ||
+			body.Messages[1] != (mockChatMessage{Role: "user", Content: "你好"}) {
 			t.Errorf("上游请求转换结果不符：%+v", body)
 		}
 

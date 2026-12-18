@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"github.com/openai/openai-go/v4"
 	"github.com/yyy144250/seikogw/internal/protocol"
 	"io"
 	"net/http"
@@ -151,21 +152,29 @@ func (g *gateway) handle(w http.ResponseWriter, r *http.Request) {
 // 原生接口只提取统计字段，回传时保留上游 JSON 的其他字段。
 func forwardJSON(w http.ResponseWriter, body io.Reader, messages bool, rec *record) error {
 	b, e := io.ReadAll(io.LimitReader(body, (32<<20)+1))
-	var c protocol.Chunk
+	var c openai.ChatCompletion
 	if e != nil || len(b) > 32<<20 || !json.Valid(b) {
 		return errors.New("invalid response")
 	}
 	e = json.Unmarshal(b, &c)
-	rec.read(c)
+	if rec.path == responsesPath {
+		rec.readResponsesJSON(b)
+	} else {
+		rec.readChat(c)
+	}
 	if messages {
 		if e != nil {
 			return e
 		}
-		reply, e := c.Reply()
+		reply, e := protocol.MessageFromChat(c)
 		if e != nil {
 			return e
 		}
-		writeJSON(w, 200, reply)
+		encoded, err := protocol.MarshalMessage(reply)
+		if err != nil {
+			return err
+		}
+		writeJSON(w, 200, encoded)
 	} else {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(rec.status)

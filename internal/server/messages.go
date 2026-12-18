@@ -4,10 +4,10 @@ import (
 	"bufio"
 	"bytes"
 	"encoding/json"
+	"github.com/openai/openai-go/v4"
 	"github.com/yyy144250/seikogw/internal/protocol"
 	"io"
 	"net/http"
-	"time"
 )
 
 // forwardStream 处理服务端推送事件（SSE）。原生接口按字节转发，Messages 则逐条转换。
@@ -56,9 +56,10 @@ func forwardStream(w http.ResponseWriter, body io.Reader, messages bool, rec *re
 					return s.End()
 				}
 			} else {
-				var c protocol.Chunk
+				var c openai.ChatCompletionChunk
 				if err := json.Unmarshal(data, &c); err == nil {
-					rec.read(c)
+					rec.readChunk(c)
+					rec.readResponsesEvent(data)
 					if messages {
 						if err := s.Push(c); err != nil {
 							return err
@@ -112,21 +113,4 @@ func (e *sseEvent) feed(line []byte) ([]byte, bool, error) {
 	e.data = append(e.data, value...)
 	e.hasData = true
 	return nil, false, nil
-}
-
-// read 提取上游报告的累计用量。每次覆盖旧值，避免把多段累计值重复相加。
-func (r *record) read(c protocol.Chunk) {
-	if c.Response != nil && c.Response.Usage != nil {
-		c.Usage = c.Response.Usage
-	}
-	if c.Usage != nil {
-		r.input, r.output = c.Usage.Tokens()
-	}
-	// 首段耗时从请求进入网关算起，跳过只含角色的空增量。
-	if r.first == 0 && len(c.Choices) > 0 {
-		ch := c.Choices[0]
-		if ch.Delta.Content != "" || len(ch.Delta.Calls) > 0 || ch.Message.Content != "" || len(ch.Message.Calls) > 0 {
-			r.first = time.Since(r.start)
-		}
-	}
 }

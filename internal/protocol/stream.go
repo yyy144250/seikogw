@@ -4,115 +4,133 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+
+	anthropic "github.com/anthropics/anthropic-sdk-go"
+	"github.com/openai/openai-go/v4"
 )
 
-// Messages 的内容块必须依次关闭。并行工具交错输出时暂存后续工具的参数。
+// Stream 是网关自己的转换状态，消息、工具调用和用量使用官方 SDK 类型。
+// 同一条回复复用一个 Stream，后续工具的参数等待前面的内容块关闭后再发送。
 type Stream struct {
 	Writer        io.Writer
 	Flush         func()
 	started, text bool
-	index         int
-	calls         []Call
-	stop          string
-	usage         Usage
+	index         int64
+	calls         []openai.ChatCompletionChunkChoiceDeltaToolCall
+	stop          anthropic.StopReason
+	usage         openai.CompletionUsage
 	err           error
 }
 
-// emit 写出一个完整 SSE 事件。空行是事件边界，Flush 让客户端立即收到这一段。
-func (s *Stream) emit(kind string, data Object) {
+// emit 将官方 Anthropic 事件编码为 SSE，并在写出成功后立即刷新。
+func (s *Stream) emit(kind string, event any) {
 	if s.err != nil {
 		return
 	}
-	data["type"] = kind
-	b, _ := json.Marshal(data)
-	_, s.err = fmt.Fprintf(s.Writer, "event: %s\ndata: %s\n\n", kind, b)
+	data, err := marshalEvent(event)
+	if err != nil {
+		s.err = err
+		return
+	}
+	_, s.err = fmt.Fprintf(s.Writer, "event: %s\ndata: %s\n\n", kind, data)
 	if s.err == nil {
 		s.Flush()
 	}
 }
 
-// closeBlock 关闭当前内容块并递增下标。文本块也占一个下标，因此它和工具编号可能不同。
+// closeBlock 关闭当前 Anthropic 内容块，并为下一块递增编号。
 func (s *Stream) closeBlock() {
-	s.emit("content_block_stop", Object{"index": s.index})
+	s.emit("content_block_stop", anthropic.ContentBlockStopEvent{Type: "content_block_stop", Index: s.index})
 	s.index++
 }
 
-// arguments 发送参数片段。单段可能只有半个字符串，客户端拼接完整后才能解析 JSON。
-func (s *Stream) arguments(a string) {
-	if a != "" {
-		s.emit("content_block_delta", Object{"index": s.index, "delta": Object{"type": "input_json_delta", "partial_json": a}})
+// arguments 原样发送参数字符串片段，完整 JSON 由客户端在工具调用结束后拼接。
+func (s *Stream) arguments(value string) {
+	if value != "" {
+		s.emit("content_block_delta", anthropic.ContentBlockDeltaEvent{
+			Type: "content_block_delta", Index: s.index,
+			Delta: anthropic.RawContentBlockDeltaUnion{Type: "input_json_delta", PartialJSON: value},
+		})
 	}
 }
 
-// tool 先发送工具名称和调用 ID，实际参数由后续 input_json_delta 事件补齐。
-func (s *Stream) tool(c Call) {
-	s.emit("content_block_start", Object{"index": s.index, "content_block": Object{"type": "tool_use", "id": c.ID, "name": c.Function.Name, "input": Object{}}})
+// tool 用官方事件类型打开工具块，ID 和名称来自 OpenAI 工具增量。
+func (s *Stream) tool(call openai.ChatCompletionChunkChoiceDeltaToolCall) {
+	s.emit("content_block_start", anthropic.ContentBlockStartEvent{
+		Type: "content_block_start", Index: s.index,
+		ContentBlock: anthropic.ContentBlockStartEventContentBlockUnion{Type: "tool_use", ID: call.ID, Name: call.Function.Name, Input: json.RawMessage(`{}`)},
+	})
 }
 
-// Push 每次消费一个 Chat 增量。首段发 message_start，后续复用当前内容块。
-func (s *Stream) Push(c Chunk) error {
-	if len(c.Error) > 0 {
+// Push 消费官方 OpenAI 流式增量，输出对应的 Anthropic 开始、文本和工具事件。
+func (s *Stream) Push(chunk openai.ChatCompletionChunk) error {
+	if _, exists := chunk.JSON.ExtraFields["error"]; exists {
 		return invalid
 	}
 	if !s.started {
-		s.emit("message_start", Object{"message": c.message()})
+		message := anthropic.Message{ID: chunk.ID, Model: anthropic.Model(chunk.Model), Role: "assistant", Type: "message", Content: []anthropic.ContentBlockUnion{}}
+		s.emit("message_start", anthropic.MessageStartEvent{Type: "message_start", Message: message})
 		s.started = true
 	}
-	if c.Usage != nil {
-		s.usage = *c.Usage
+	if chunk.JSON.Usage.Valid() {
+		s.usage = chunk.Usage
 	}
-	// 用量可能单独到达，所以先保存 usage，再判断有没有内容。
-	if len(c.Choices) == 0 {
+	if len(chunk.Choices) == 0 {
 		return s.err
 	}
-	ch := c.Choices[0]
-	if ch.Finish != "" {
-		s.stop = reason(ch.Finish)
+	choice := chunk.Choices[0]
+	if choice.FinishReason != "" {
+		s.stop = reason(choice.FinishReason)
 	}
-	if t := ch.Delta.Content; t != "" {
+	if value := choice.Delta.Content; value != "" {
 		if len(s.calls) > 0 {
 			return invalid
 		}
 		if !s.text {
-			s.emit("content_block_start", Object{"index": s.index, "content_block": Object{"type": "text", "text": ""}})
+			s.emit("content_block_start", anthropic.ContentBlockStartEvent{
+				Type: "content_block_start", Index: s.index,
+				ContentBlock: anthropic.ContentBlockStartEventContentBlockUnion{Type: "text", Text: ""},
+			})
 			s.text = true
 		}
-		s.emit("content_block_delta", Object{"index": s.index, "delta": Object{"type": "text_delta", "text": t}})
+		s.emit("content_block_delta", anthropic.ContentBlockDeltaEvent{
+			Type: "content_block_delta", Index: s.index,
+			Delta: anthropic.RawContentBlockDeltaUnion{Type: "text_delta", Text: value},
+		})
 	}
-	for _, v := range ch.Delta.Calls {
-		if v.Index < 0 || v.Index > len(s.calls) {
+	for _, call := range choice.Delta.ToolCalls {
+		if call.Index < 0 || call.Index > int64(len(s.calls)) {
 			return invalid
 		}
-		if v.Index == len(s.calls) {
-			if v.ID == "" || v.Function.Name == "" {
+		if call.Index == int64(len(s.calls)) {
+			if call.ID == "" || call.Function.Name == "" {
 				return invalid
 			}
 			if s.text {
 				s.closeBlock()
 				s.text = false
 			}
-			// 第一个工具可以边收边发，其余工具等前一个块关闭后再输出。
-			if v.Index == 0 {
-				s.tool(v)
+			if call.Index == 0 {
+				s.tool(call)
 			}
-			meta := v
+			meta := call
 			meta.Function.Arguments = ""
 			s.calls = append(s.calls, meta)
 		}
-		if v.Index == 0 {
-			s.arguments(v.Function.Arguments)
+		if call.Index == 0 {
+			s.arguments(call.Function.Arguments)
 		} else {
-			f := &s.calls[v.Index].Function
-			if len(f.Arguments)+len(v.Function.Arguments) > 1<<20 {
+			function := &s.calls[call.Index].Function
+			if len(function.Arguments)+len(call.Function.Arguments) > 1<<20 {
 				return invalid
 			}
-			f.Arguments += v.Function.Arguments
+			function.Arguments += call.Function.Arguments
 		}
 	}
 	return s.err
 }
 
-// End 在收到 [DONE] 后按顺序关闭内容块，最后发送停止原因、用量和 message_stop。
+// End 收到 DONE 后关闭内容块，输出累计用量、停止原因和 message_stop。
 func (s *Stream) End() error {
 	if !s.started || s.stop == "" {
 		return invalid
@@ -120,19 +138,61 @@ func (s *Stream) End() error {
 	if s.text {
 		s.closeBlock()
 	}
-	for i, v := range s.calls {
+	for i, call := range s.calls {
 		if i > 0 {
-			s.tool(v)
-			s.arguments(v.Function.Arguments)
+			s.tool(call)
+			s.arguments(call.Function.Arguments)
 		}
 		s.closeBlock()
 	}
-	s.emit("message_delta", Object{"delta": Object{"stop_reason": s.stop, "stop_sequence": nil}, "usage": s.usage.counts()})
-	s.emit("message_stop", Object{})
+	s.emit("message_delta", anthropic.MessageDeltaEvent{
+		Type: "message_delta", Delta: anthropic.MessageDeltaEventDelta{StopReason: s.stop},
+		Usage: anthropic.MessageDeltaUsage{InputTokens: s.usage.PromptTokens, OutputTokens: s.usage.CompletionTokens},
+	})
+	s.emit("message_stop", anthropic.MessageStopEvent{Type: "message_stop"})
 	return s.err
 }
 
-// Fail 用 SSE 事件报告中途失败，此时 HTTP 响应头可能已经发出。
+// Fail 用官方错误响应类型通知客户端这条 SSE 流异常结束。
 func (s *Stream) Fail() {
-	s.emit("error", Object{"error": Object{"type": "api_error", "message": "upstream stream failed"}})
+	s.emit("error", anthropic.ErrorResponse{Type: "error", Error: anthropic.ErrorObjectUnion{Type: "api_error", Message: "upstream stream failed"}})
+}
+
+// marshalEvent 补齐 SDK 响应类型中可空的停止字段，避免把 null 编码成空字符串。
+func marshalEvent(event any) ([]byte, error) {
+	data, err := json.Marshal(event)
+	if err != nil {
+		return nil, err
+	}
+	switch value := event.(type) {
+	case anthropic.MessageStartEvent:
+		message, err := MarshalMessage(value.Message)
+		if err != nil {
+			return nil, err
+		}
+		var fields map[string]json.RawMessage
+		if err := json.Unmarshal(data, &fields); err != nil {
+			return nil, err
+		}
+		fields["message"] = message
+		return json.Marshal(fields)
+	case anthropic.MessageDeltaEvent:
+		var fields map[string]json.RawMessage
+		if err := json.Unmarshal(data, &fields); err != nil {
+			return nil, err
+		}
+		var delta map[string]json.RawMessage
+		if err := json.Unmarshal(fields["delta"], &delta); err != nil {
+			return nil, err
+		}
+		if value.Delta.StopSequence == "" {
+			delta["stop_sequence"] = json.RawMessage("null")
+		}
+		fields["delta"], err = json.Marshal(delta)
+		if err != nil {
+			return nil, err
+		}
+		return json.Marshal(fields)
+	}
+	return data, nil
 }
