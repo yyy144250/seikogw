@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
-	"net/url"
 	"os"
 	"strings"
 )
@@ -42,14 +41,18 @@ func envOr(key, fallback string) string {
 
 // Policy 是可选策略，统一配置上游、客户端和等待响应头的超时时间（毫秒）。
 type Policy struct {
+	Providers       []Provider
 	Targets         []Target
 	Clients         []Client
 	HeaderTimeoutMS int
 }
 
-// Target 代表一个上游凭证。Model 和 Scene 为空时匹配任意值。
+// Target 定义一条路由。Provider 引用具名服务商，旧配置仍可直接填写 URL 和 Key。
+// Model 和 Scene 为空时匹配任意值。
 // Priority 越小越优先，同一优先级按 Weight 分配流量。价格按每百万输入或输出 token 填写。
 type Target struct {
+	Provider                          string
+	providerKey                       string
 	URL, Key, Model, Scene            string
 	Weight, Priority                  int
 	InputPerMillion, OutputPerMillion float64
@@ -82,11 +85,8 @@ func ParsePolicy(raw string) (Policy, error) {
 		}
 		seen[c.Key] = true
 	}
-	for _, t := range p.Targets {
-		u, e := url.Parse(t.URL)
-		if e != nil || u.Host == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" || (u.Scheme != "https" && u.Scheme != "http") || t.Weight < 0 || t.Weight > 1000000 || t.Priority < 0 || t.InputPerMillion < 0 || t.OutputPerMillion < 0 {
-			return Policy{}, errors.New("invalid target")
-		}
+	if err := p.resolveProviders(os.Getenv); err != nil {
+		return Policy{}, err
 	}
 	return p, nil
 }

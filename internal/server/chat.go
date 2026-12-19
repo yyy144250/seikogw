@@ -91,8 +91,8 @@ func (g *gateway) handle(w http.ResponseWriter, r *http.Request) {
 		}
 		// 重新构造请求头，避免把客户端的 Bearer 或 X-Api-Key 泄露给上游。
 		req.Header.Set("Content-Type", "application/json")
-		if t.Key != "" {
-			req.Header.Set("Authorization", "Bearer "+t.Key)
+		if key := t.UpstreamKey(); key != "" {
+			req.Header.Set("Authorization", "Bearer "+key)
 		}
 		if meta.Stream {
 			req.Header.Set("Accept", "text/event-stream")

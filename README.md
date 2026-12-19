@@ -1,10 +1,31 @@
 # seikogw
 
-Seiko Gateway — 一个面向 LLM API 的网关：统一协议、Key 池、路由与可观测。
+SeikoGW 是本地优先的个人 AI 网关。你可以集中配置自己的服务商凭证，让兼容的客户端通过同一地址调用模型。当前通过环境变量启动，桌面端和管理命令仍在规划中。
 
-> 不是 demo：按生产级网关的边界来设计，分阶段落地，每个阶段都有可验证的测试。
+## 按名称引用服务商
 
-## 能力规划
+以下示例假设本机已有 OPENAI_API_KEY 和 SEIKOGW_KEY。前者用于上游，后者只提供给本地客户端。请把模型名换成账号实际支持的模型。
+
+```sh
+export SEIKOGW_PROVIDER_PERSONAL="${OPENAI_API_KEY:?请先设置 OPENAI_API_KEY}"
+export SEIKOGW_KEY="${SEIKOGW_KEY:?请先设置本地访问密码}"
+export SEIKOGW_POLICY='{
+  "Providers": [
+    {"Name":"personal","URL":"https://api.openai.com/v1","KeyEnv":"SEIKOGW_PROVIDER_PERSONAL"}
+  ],
+  "Targets": [
+    {"Provider":"personal","Model":"gpt-4o"},
+    {"Provider":"personal","Model":"gpt-4o-mini"}
+  ]
+}'
+go run ./cmd/seikogw
+```
+
+Provider 保存连接信息，Target 决定哪些模型可以走这条连接。只支持 OpenAI 兼容上游，模型名按原样传递。KeyEnv 必须以 SEIKOGW_PROVIDER_ 开头，后缀只用大写字母、数字或下划线。免密本地服务可省略 KeyEnv。引用 Provider 的路由不能再填写 URL 或 Key。重启后配置生效，换用下方单上游示例前先执行 `unset SEIKOGW_POLICY`。
+
+当前同一服务商下的不同路由分别维护冷却和失败次数。旧版直接在 Target 中填写 URL 和 Key 的配置仍然可用。
+
+## 已有能力（原阶段编号）
 
 | 阶段 | 内容 | 状态 |
 | --- | --- | --- |
