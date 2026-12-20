@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log"
 	"net/http"
+	"os"
 	"os/signal"
 	"syscall"
 	"time"
@@ -47,23 +48,38 @@ func runGateway(ctx context.Context) error {
 	if err != nil {
 		return fmt.Errorf("load gateway configuration: %w", err)
 	}
-	srv := &http.Server{Addr: cfg.Listen, Handler: server.New(cfg), ReadHeaderTimeout: 10 * time.Second}
+	// HUP 只刷新 SQLite 中的供应商配置。另一个终端的环境变量无法传给本进程。
+	hup := make(chan os.Signal, 1)
+	signal.Notify(hup, syscall.SIGHUP)
+	defer signal.Stop(hup)
+	handler, replace := server.NewReloadable(cfg)
+	srv := &http.Server{Addr: cfg.Listen, Handler: handler, ReadHeaderTimeout: 10 * time.Second}
 	// 缓冲一个结果，收到退出信号后监听协程也能独立结束。
 	done := make(chan error, 1)
 	go func() {
-		log.Printf("seikogw listening on %s", cfg.Listen)
+		log.Printf("seikogw listening on %s pid=%d", cfg.Listen, os.Getpid())
 		done <- srv.ListenAndServe()
 	}()
-	select {
-	case err := <-done:
-		if errors.Is(err, http.ErrServerClosed) {
-			return nil
+	for {
+		select {
+		case <-hup:
+			next, err := loadConfig(ctx)
+			if err != nil {
+				log.Printf("reload failed, keeping previous routes: %v", err)
+				continue
+			}
+			replace(next)
+			log.Print("provider routes reloaded")
+		case err := <-done:
+			if errors.Is(err, http.ErrServerClosed) {
+				return nil
+			}
+			return err
+		case <-ctx.Done():
+			// 原上下文已取消，给正在处理的请求独立的退出时间。
+			shutdown, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+			defer cancel()
+			return srv.Shutdown(shutdown)
 		}
-		return err
-	case <-ctx.Done():
-		// 原上下文已取消，给正在处理的请求独立的退出时间。
-		shutdown, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-		defer cancel()
-		return srv.Shutdown(shutdown)
 	}
 }

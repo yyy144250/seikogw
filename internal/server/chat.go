@@ -66,6 +66,8 @@ func (g *gateway) handle(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// 只在本次请求内去重。下一次请求会重新选择，冷却状态由共享的 pool 保存。
+	// 每次请求只取一次快照。所有重试和结果回写必须使用同一把池锁。
+	routes := g.pool.Load()
 	tried := map[*target]bool{}
 	status := 503
 	for {
@@ -73,7 +75,7 @@ func (g *gateway) handle(w http.ResponseWriter, r *http.Request) {
 			rec.status = 499
 			return
 		}
-		t := g.pool.pick(meta.Model, r.Header.Get("X-Seiko-Scene"), tried)
+		t := routes.pick(meta.Model, r.Header.Get("X-Seiko-Scene"), tried)
 		if t == nil {
 			fail(status, "no available upstream")
 			return
@@ -85,7 +87,7 @@ func (g *gateway) handle(w http.ResponseWriter, r *http.Request) {
 		// 沿用入站请求的上下文，客户端断开时，Go 会取消对应的上游请求。
 		req, err := http.NewRequestWithContext(r.Context(), "POST", base+path, bytes.NewReader(data))
 		if err != nil {
-			g.pool.finish(t, 502, "")
+			routes.finish(t, 502, "")
 			status = 502
 			continue
 		}
@@ -101,23 +103,23 @@ func (g *gateway) handle(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			status = 502
 			if r.Context().Err() != nil {
-				g.pool.finish(t, 0, "")
+				routes.finish(t, 0, "")
 				rec.status = 499
 				return
 			}
-			g.pool.finish(t, status, "")
+			routes.finish(t, status, "")
 			continue
 		}
 		status = res.StatusCode
 		// 这些状态尚未转发给客户端，可以关闭旧响应并尝试下一个候选。
 		if status == 429 || status >= 500 {
-			g.pool.finish(t, status, res.Header.Get("Retry-After"))
+			routes.finish(t, status, res.Header.Get("Retry-After"))
 			res.Body.Close()
 			continue
 		}
 		defer res.Body.Close()
 		if status < 200 || status >= 300 {
-			g.pool.finish(t, status, "")
+			routes.finish(t, status, "")
 			if status < 400 {
 				status = 502
 			}
@@ -139,11 +141,11 @@ func (g *gateway) handle(w http.ResponseWriter, r *http.Request) {
 			rec.status = 502
 			if r.Context().Err() != nil {
 				rec.status = 499
-				g.pool.finish(t, 0, "")
+				routes.finish(t, 0, "")
 				return
 			}
 		}
-		g.pool.finish(t, rec.status, "")
+		routes.finish(t, rec.status, "")
 		return
 	}
 }

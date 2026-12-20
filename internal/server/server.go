@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"github.com/yyy144250/seikogw/internal/config"
 	"net/http"
+	"sync/atomic"
 	"time"
 )
 
@@ -15,16 +16,22 @@ const (
 
 // gateway 保存由这组路由共享的运行状态，由 New 创建一次，随后供各个请求复用。
 type gateway struct {
-	gate   *gate       // 校验客户端 Key，并记录各客户端的限流与额度状态。
-	pool   *pool       // 保存上游列表以及选路、失败和冷却状态。
-	client http.Client // 向上游发 HTTP 请求，复用底层 Transport 的连接池。
-	stats  metrics     // 累加本次运行期间的请求数、用量和延迟等指标。
-	admin  string      // /metrics 和 /dashboard 使用的网关管理 Key。
+	gate   *gate                // 校验客户端 Key，并记录各客户端的限流与额度状态。
+	pool   atomic.Pointer[pool] // 保存上游列表以及选路、失败和冷却状态。
+	client http.Client          // 向上游发 HTTP 请求，复用底层 Transport 的连接池。
+	stats  metrics              // 累加本次运行期间的请求数、用量和延迟等指标。
+	admin  string               // /metrics 和 /dashboard 使用的网关管理 Key。
 }
 
 // New 在启动时组装网关并注册路由。返回的 Handler 由 main 交给 http.Server，
 // 等 ListenAndServe 开始监听后，收到的每个请求才会交给这个 Handler。
 func New(cfg config.Config) http.Handler {
+	h, _ := NewReloadable(cfg)
+	return h
+}
+
+// NewReloadable 返回只更新上游池的函数，保留网关鉴权、额度、HTTP 连接与累计指标。
+func NewReloadable(cfg config.Config) (http.Handler, func(config.Config)) {
 	// 配置里的值是毫秒，乘以 time.Millisecond 后才是 Go 使用的时间长度。
 	// 例如配置为 1500，实际等待时间就是 1.5 秒。填 0 或省略时使用默认值。
 	timeout := time.Duration(cfg.Policy.HeaderTimeoutMS) * time.Millisecond
@@ -40,8 +47,8 @@ func New(cfg config.Config) http.Handler {
 
 	// 在启动时准备鉴权、上游选择和 HTTP 客户端。stats 从零开始累计。
 	g := &gateway{
-		gate:  newGate(cfg),
-		pool:  newPool(cfg),
+		gate: newGate(cfg),
+
 		admin: cfg.GatewayKey,
 		client: http.Client{
 			Transport: tr,
@@ -52,6 +59,8 @@ func New(cfg config.Config) http.Handler {
 		},
 	}
 
+	replace := func(next config.Config) { g.pool.Store(newPool(next)) }
+	replace(cfg)
 	// ServeMux 按请求方法和路径选择 handler。这里注册三类入口。
 	mux := http.NewServeMux()
 
@@ -75,7 +84,7 @@ func New(cfg config.Config) http.Handler {
 	mux.HandleFunc("GET /metrics", g.observe)
 	// GET /dashboard 返回 HTML 看板，供人查看本次网关启动以来的运行统计。
 	mux.HandleFunc("GET /dashboard", g.observe)
-	return mux
+	return mux, replace
 }
 
 // writeJSON 必须先设置响应头，再写状态码。写出状态码后无法修改头部。
