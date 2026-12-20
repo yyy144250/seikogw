@@ -55,11 +55,12 @@ func forwardStream(w http.ResponseWriter, body io.Reader, messages bool, rec *re
 				if messages {
 					return s.End()
 				}
+			} else if rec.path == responsesPath {
+				rec.readResponsesEvent(data)
 			} else {
 				var c openai.ChatCompletionChunk
 				if err := json.Unmarshal(data, &c); err == nil {
 					rec.readChunk(c)
-					rec.readResponsesEvent(data)
 					if messages {
 						if err := s.Push(c); err != nil {
 							return err

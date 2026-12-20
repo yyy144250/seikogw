@@ -48,7 +48,14 @@ func (r *record) readResponsesEvent(data []byte) {
 		return
 	}
 	var event responses.ResponseStreamEventUnion
-	if json.Unmarshal(data, &event) == nil && event.Response.JSON.Usage.Valid() {
+	if json.Unmarshal(data, &event) != nil {
+		return
+	}
+	// created 只表示请求已受理，首个非空文本或工具参数增量才算产生输出。
+	if r.first == 0 && event.Delta != "" && (event.Type == "response.output_text.delta" || event.Type == "response.function_call_arguments.delta") {
+		r.first = time.Since(r.start)
+	}
+	if event.Response.JSON.Usage.Valid() {
 		r.input, r.output = event.Response.Usage.InputTokens, event.Response.Usage.OutputTokens
 	}
 }

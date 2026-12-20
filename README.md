@@ -186,3 +186,7 @@ python3 -m venv /tmp/seikogw-sdk
 ### 发现模型
 
 `seikogw models 1` 使用第一把启用的凭证请求该供应商的 GET /v1/models，输出排序去重的模型 ID，不修改策略。无凭证记录时免密查询，全部停用则拒绝查询。列表不能证明 Responses 或工具调用兼容。
+
+### 用 Codex 验证本地链路
+
+安装 Codex CLI 后运行 `SEIKOGW_TEST_CODEX=1 go test -v -count=1 ./cmd/seikogw -run '^TestCodexCLI$'`。测试创建临时 HOME、CODEX_HOME 和 SQLite，使用两套假凭证。真实 Codex CLI 向本地网关发起 Responses 请求，由模拟上游返回 SSE 文本 SEIKO_OK 与示例用量。无需配置个人账号，测试结束清理临时配置。该检查只覆盖文本流，尚未验证真实厂商与工具调用。
