@@ -124,3 +124,24 @@ func (p SavedProvider) activeKeys(secrets SecretReader) ([]string, error) {
 	}
 	return keys, nil
 }
+
+// DiscoveryKey 只读取清单中第一把启用的凭证，不因其他凭证缺失而阻止查询。
+func (p SavedProvider) DiscoveryKey(secrets SecretReader) (string, error) {
+	if !p.Enabled {
+		return "", errors.New("provider disabled")
+	}
+	if len(p.Keys) == 0 {
+		return "", nil
+	}
+	for _, k := range p.Keys {
+		if k.Enabled {
+			p.Keys = []KeyRef{k}
+			keys, err := p.activeKeys(secrets)
+			if err != nil {
+				return "", err
+			}
+			return keys[0], nil
+		}
+	}
+	return "", errors.New("all keys disabled")
+}

@@ -182,3 +182,7 @@ python3 -m venv /tmp/seikogw-sdk
 ### 管理凭证
 
 `key add-env 1 work SEIKOGW_PROVIDER_WORK` 只保存变量名。macOS 可将密码管理器的单行输出通过管道传给 `seikogw key add-stdin 1 backup`，避免在命令参数中输入真实 Key。用 `key list 1` 查编号，`key disable 1 2` 和 `key enable 1 2` 操作供应商 1 的凭证 2。不要把密钥写进备注。
+
+### 发现模型
+
+`seikogw models 1` 使用第一把启用的凭证请求该供应商的 GET /v1/models，输出排序去重的模型 ID，不修改策略。无凭证记录时免密查询，全部停用则拒绝查询。列表不能证明 Responses 或工具调用兼容。
