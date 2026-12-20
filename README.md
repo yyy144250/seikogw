@@ -1,6 +1,62 @@
-# seikogw
+# SeikoGW
 
-SeikoGW 是本地优先的个人 AI 网关。你可以集中配置自己的服务商凭证，让兼容的客户端通过同一地址调用模型。当前通过环境变量启动，桌面端和管理命令仍在规划中。
+**面向 AI 编程开发者的本地模型网关与用量分析工具。** 用自己的 API Key 连接模型，逐步看清一次编程任务发了几轮请求、上下文怎样增长、费用花在哪里。
+
+[产品设计与交互](docs/PRODUCT.md) · [启动、选路与 SSE 流程图](docs/ARCHITECTURE.md) · [开发路线与验收标准](docs/ROADMAP.md)
+
+## 现在能用什么
+
+当前可运行的是 Go 本地 HTTP 服务，默认监听 `127.0.0.1:8080`。使用环境变量配置路由，SQLite 保存服务商、开关和密钥引用。支持从环境变量或 macOS 钥匙串读取密钥。重启后加载配置。桌面端、托盘、CLI 供应商管理命令和自动接入仍在规划中。
+
+| 客户端入口 | 当前上游要求 |
+| --- | --- |
+| `POST /v1/chat/completions` | OpenAI 兼容 Chat，支持 JSON 和 SSE |
+| `POST /v1/messages` | 转换为 Chat，覆盖常用文本、工具和流式事件，暂不覆盖所有扩展 |
+| `POST /v1/responses` | 上游原生支持 Responses，尚不能自动转换为 Chat |
+
+```mermaid
+flowchart LR
+    A["兼容客户端"] --> B["本机鉴权与协议适配"]
+    B --> C["按模型和场景选择上游"]
+    C --> D["使用个人凭证请求模型"]
+    D -->|成功| E["JSON 或 SSE 回传"]
+    D -->|输出前可重试的错误| C
+    E --> A
+    E -.-> F["进程内统计、日志和费用估算"]
+```
+
+## 产品要解决的三个问题
+
+1. **能用吗？** 计划通过桌面端与 CLI 管理供应商、模型和单把 Key。接入应用时预览、备份、可还原。体检会区分普通聊天成功和工具调用、多轮交互通过。
+2. **为什么这么贵？** 重点建设任务级追踪，把请求、重试、工具返回和缓存用量放在同一条时间线上。区分上游报告、本地估算和缺失数据。默认不保存正文。
+3. **为什么选它？** 现有网关支持权重、冷却和故障切换。后续会按模型能力和预算筛选并解释每个选择。目标设计默认禁止跨供应商切换。当前只应把可接收同一请求的可信上游放在同一候选组。
+
+## 快速开始
+
+需要 Go 1.26。先用本地模拟上游跑通请求和 SQLite 升级，无需配置真实 Key。
+
+```bash
+go test -count=1 ./...
+```
+
+如要调用真实上游，在新终端中准备好 OPENAI_API_KEY，以下请求可能产生费用。
+
+```bash
+make build
+SEIKOGW_UPSTREAM_URL=https://api.openai.com \
+  SEIKOGW_UPSTREAM_KEY="$OPENAI_API_KEY" \
+  SEIKOGW_KEY=local-gateway-key ./bin/seikogw
+```
+
+网关启动后，在另一个终端执行以下命令。把 `<模型ID>` 换成上游支持的模型。`curl -N` 会关闭 curl 的输出缓冲，便于看到事件陆续到达。
+
+```bash
+curl http://127.0.0.1:8080/healthz
+curl -N http://127.0.0.1:8080/v1/chat/completions \
+  -H 'Authorization: Bearer local-gateway-key' \
+  -H 'Content-Type: application/json' \
+  -d '{"model":"<模型ID>","messages":[{"role":"user","content":"你好"}],"stream":true}'
+```
 
 ## 按名称引用服务商
 
@@ -25,39 +81,33 @@ Provider 保存连接信息，Target 决定哪些模型可以走这条连接。�
 
 当前同一服务商下的不同路由分别维护冷却和失败次数。旧版直接在 Target 中填写 URL 和 Key 的配置仍然可用。
 
-## 已有能力（原阶段编号）
+## 命令行
 
-| 阶段 | 内容 | 状态 |
-| --- | --- | --- |
-| M0 | OpenAI 兼容入口，单上游透传，SSE 原样回传 | 已实现 |
-| M1 | Messages 文本、工具、流式转换到 Chat，Responses 原生转发 | 部分实现 |
-| M2 | 加权轮询、429 冷却、响应前重试、被动健康探测 | 单进程版 |
-| M3 | 虚拟 Key、请求次数额度、令牌桶限流 | 单进程版 |
-| M4 | JSON 日志、用量与费用估算、Prometheus 指标、看板 | 单进程版 |
-| M5 | 按模型和场景筛选、优先级切换、熔断 | 单进程版 |
+`go run ./cmd/seikogw --help` 查看帮助，`go run ./cmd/seikogw version` 查看版本。两者都不会打开数据库。加上 `start` 或省略子命令均会启动网关。
 
-详细设计见 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)，排期见 [docs/ROADMAP.md](docs/ROADMAP.md)。
+## 从 SQLite 加载服务商
 
-## 快速开始
+启动时自动创建用户配置目录下的 SeikoGW/seikogw.db。macOS 默认路径为 `~/Library/Application Support/SeikoGW/seikogw.db`，也可用 `SEIKOGW_DB_PATH` 指定文件。启动需要能打开该数据库，即使只使用旧版环境变量配置。
 
-```bash
-make build
-SEIKOGW_UPSTREAM_URL=https://api.openai.com \
-  SEIKOGW_UPSTREAM_KEY="$OPENAI_API_KEY" \
-  SEIKOGW_KEY=local-gateway-key ./bin/seikogw
-curl http://127.0.0.1:8080/healthz
+首次升级旧库前建议备份。v4 支持用稳定 ID 引用服务商，例如 `{"Targets":[{"ProviderID":1,"Model":"demo"}]}`。请用实际 ID 替换 1。按名称引用时，改名后仍须同步修改策略。
+
+每把开启的 Key 产生一个独立候选，继承路由权重。无凭证记录允许免密访问。全部停用时该服务商没有候选，显式策略不会回退到默认上游。更改后重启生效。
+
+macOS 钥匙串需要启用 cgo。凭证绑定原始 URL，更改地址后需要重新绑定。删除供应商仅清除 SQLite 中的凭证引用，钥匙串条目需另行清理。
+
+假设数据库中已保存名为 personal 的服务商，且已设置该记录 KeyEnv 指向的环境变量，就可以省略上面示例中的 Providers 数组，只保留模型路由。
+
+```sh
+export SEIKOGW_POLICY='{"Targets":[{"Provider":"personal","Model":"gpt-4o"}]}'
+go run ./cmd/seikogw
 ```
 
-网关启动后，把 `<模型ID>` 换成上游支持的模型。`curl -N` 会关闭 curl 的输出缓冲，便于看到事件陆续到达。
+- 只有 Targets 引用的数据库记录才会参与选路。未配置策略时沿用 SEIKOGW_UPSTREAM_URL 和 SEIKOGW_UPSTREAM_KEY。
+- 被引用的名称在环境配置和数据库中重复定义、找不到服务商或缺少所需密钥时，启动会报错。环境配置不会自动写入数据库。
+- 配置在启动时读取一次，修改后需要重启。供应商和密钥管理目前通过 Go 接口完成。
+- 执行 `go test -v -count=1 ./cmd/seikogw -run TestStartupWithSQLite` 可用临时数据库和模拟上游验证整个加载过程。
 
-```bash
-curl -N http://127.0.0.1:8080/v1/chat/completions \
-  -H 'Authorization: Bearer local-gateway-key' \
-  -H 'Content-Type: application/json' \
-  -d '{"model":"<模型ID>","messages":[{"role":"user","content":"你好"}],"stream":true}'
-```
-
-## 本地验证 M0
+## 验证流式交付与断连取消
 
 ```bash
 go test -v ./internal/server -run 'TestChatProxy'
@@ -69,6 +119,8 @@ go test -v ./internal/server -run 'TestChatProxy'
 
 | 变量 | 说明 | 默认值 |
 | --- | --- | --- |
+| `SEIKOGW_DB_PATH` | SQLite 文件路径 | 用户配置目录下的 SeikoGW/seikogw.db |
+| `SEIKOGW_POLICY` | 供应商、目标、限流与超时策略 JSON | 空 |
 | `SEIKOGW_LISTEN` | 监听地址 | `127.0.0.1:8080` |
 | `SEIKOGW_KEY` | 客户端访问网关的 Key | 空 |
 | `SEIKOGW_UPSTREAM_URL` | 上游 Base URL，支持有无 `/v1` 后缀 | 空 |

@@ -24,6 +24,17 @@ func validBaseURL(raw string) bool {
 		(u.Scheme == "http" || u.Scheme == "https")
 }
 
+// Validate 在保存和加载时共用同一套规则。这里只检查密钥变量名，不读取密钥。
+func (p Provider) Validate() error {
+	if p.Name == "" || strings.TrimSpace(p.Name) != p.Name || !validBaseURL(p.URL) {
+		return errors.New("invalid provider name or URL")
+	}
+	if p.KeyEnv != "" && !ValidKeyEnv(p.KeyEnv) {
+		return errors.New("expected SEIKOGW_PROVIDER_* as KeyEnv")
+	}
+	return nil
+}
+
 // resolveProviders 在启动时把服务商名称解析为实际连接信息。
 // lookup 是读取密钥的函数。测试可以传入假密钥，后续也能接入系统密钥链。
 func (p *Policy) resolveProviders(lookup func(string) string) error {
@@ -32,17 +43,14 @@ func (p *Policy) resolveProviders(lookup func(string) string) error {
 	connections := make(map[string]connection)
 	for _, provider := range p.Providers {
 		name := provider.Name
-		if name == "" || strings.TrimSpace(name) != name || !validBaseURL(provider.URL) {
-			return errors.New("invalid provider name or URL")
+		if err := provider.Validate(); err != nil {
+			return err
 		}
 		if _, exists := connections[name]; exists {
 			return errors.New("duplicate provider name")
 		}
 		var key string
 		if provider.KeyEnv != "" {
-			if !providerKeyName.MatchString(provider.KeyEnv) {
-				return errors.New("expected SEIKOGW_PROVIDER_* as KeyEnv")
-			}
 			key = lookup(provider.KeyEnv)
 			if strings.TrimSpace(key) == "" {
 				return errors.New("missing provider API key in " + provider.KeyEnv)
@@ -74,8 +82,10 @@ func (p *Policy) resolveProviders(lookup func(string) string) error {
 
 // UpstreamKey 供网关构造出站请求。具名服务商的密钥保存在私有字段，避免被 JSON 序列化。
 func (t Target) UpstreamKey() string {
-	if t.Provider != "" {
+	if t.Provider != "" || t.ProviderID > 0 {
 		return t.providerKey
 	}
 	return t.Key
 }
+
+func ValidKeyEnv(name string) bool { return providerKeyName.MatchString(name) }

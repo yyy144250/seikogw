@@ -4,3 +4,7 @@
 *.out
 *.test
 .DS_Store
+
+# Local SQLite databases and sidecar files
+*.db
+*.db-*

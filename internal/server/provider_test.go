@@ -27,7 +27,11 @@ func TestNamedProvider(t *testing.T) {
  "Providers":[{"Name":"personal","URL":"%s/v1","KeyEnv":"SEIKOGW_PROVIDER_DEMO"}],
  "Targets":[{"Provider":"personal","Model":"demo"},{"Provider":"personal","Model":"other"}]
  }`, upstream.URL))
-	h := New(config.Load())
+	cfg, err := config.Load(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := New(cfg)
 	if w := request(h); w.Code != 200 {
 		t.Fatalf("调用失败 %d %s", w.Code, w.Body.String())
 	}

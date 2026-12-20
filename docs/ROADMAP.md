@@ -1,77 +1,47 @@
-# 路线图
+# 从本地代理到一次编程任务的成本报告
 
-## 项目全景
+[产品设计](PRODUCT.md) · [技术流程](ARCHITECTURE.md) · [运行网关](../README.md)
 
-当前已实现单上游透传，并通过了 `/v1/messages` 非流式纯文本适配的端到端测试。下一步实现 OpenAI Chat Completions 到 Anthropic Messages 的 SSE 事件转换。
+## 已经可以验证的能力
 
-```mermaid
-flowchart TB
-    M0["M0 · 单上游透传<br/>已实现：鉴权、SSE、断连取消"]
-    M1A["M1 · 非流式文本适配<br/>已验证：Anthropic 请求 → OpenAI 上游 → Anthropic 回复"]
-    M1B["M1 · 流式协议适配<br/>下一步：文本增量转换、首段交付、断连取消"]
-    M1C["M1 · 扩展协议覆盖<br/>工具调用、用量、错误映射、反向适配和客户端 SDK 验收"]
-    M2["M2 · Key 池<br/>加权轮询、429 冷却和有限重试"]
-    M3["M3 · 配额与限流<br/>虚拟 Key、额度和令牌桶"]
-    M4["M4 · 可观测性<br/>请求日志、首段延迟、Token 和成本"]
-    M5["M5 · 路由与容错<br/>按模型选渠道、故障切换和熔断"]
+- HTTP 网关支持 Chat 与 Responses 原生转发，Messages 文本、部分工具调用和 SSE 可转换到 Chat。Responses 仍要求上游支持该协议。
+- 当前按模型和场景筛选、按优先级和权重选择目标。支持 429 冷却、失败重试和被动恢复。已有的虚拟 Key 与请求额度是可选保护机制。
+- 服务商可通过 Go 存储接口增删改查。启动时读取 SQLite，按环境策略绑定目标。SQLite 已升级到 v4，支持稳定 ID、多把凭证、独立开关及 macOS 钥匙串引用。配置变更需重启。
+- 进程内指标和日志能看到请求数、重试、基础 Token 和费用估算。当前尚无跨重启请求历史、任务归属和缓存单独计价。
 
-    M0 --> M1A --> M1B --> M1C --> M2 --> M3 --> M4 --> M5
-    style M1B fill:#fff2c6,stroke:#a36c00,stroke-width:2px,color:#332400
-```
-
-## 请求链路
-
-实线表示已实现的请求和回包，虚线表示待接入的 Messages 流式分支。
+## 接下来按什么顺序交付
 
 ```mermaid
 flowchart LR
-    C["客户端请求"] --> A["网关鉴权"]
-    A --> B["/v1/chat/completions"]
-    A --> D["/v1/messages"]
-    B --> P["ReverseProxy<br/>转发请求，回传 JSON 或 SSE"]
-    P <--> U0["OpenAI 兼容上游或 mock"]
-    P --> R["客户端接收响应"]
-
-    D --> T["protocol<br/>Anthropic 文本请求转 OpenAI 参数"]
-    T --> S["provider<br/>通过 OpenAI SDK 调用上游"]
-    S --> U1["OpenAI 兼容上游或 mock"]
-    U1 --> J["protocol<br/>普通 JSON 转 Anthropic 回复"]
-    U1 -.-> E["待实现：OpenAI chunk 转 Anthropic SSE 事件"]
-    J --> R
-    E -.-> R
+    A["当前：网关、SQLite v4 与 CLI 入口"] --> B["供应商与密钥管理命令"]
+    B --> C["Codex 实测与桌面接入"]
+    C --> D["请求追踪与成本报告"]
+    D --> E["兼容性体检与协议扩展"]
+    E --> F["可解释路由和预算"]
+    F --> G["项目隔离和发布"]
 ```
 
-## M0 透传
+| 阶段 | 用户要完成的事 | 可验证的交付条件 |
+| --- | --- | --- |
+| 1 · 个人网关 | 用自己的 Key 调用一个原生 Responses 模型 | 旧库升级后模型引用仍有效。可管理多把 Key，独立停用后新请求跳过它。凭证进入系统密钥链。CLI 可列出模型、切换配置，并验证 Codex 调用与恢复 |
+| 2 · 桌面与托盘 | 不打开终端也能接入应用 | macOS 优先。桌面与 CLI 共享网关，接入前预览并备份，断开时保护接入后用户自行修改的字段 |
+| 3 · Token 分析 | 找出一项任务里成本最高的请求 | 用含工具调用、重试和缓存的固定样例对账，区分厂商报告、本地估算和未知项。默认无正文落盘 |
+| 4 · 模型体检 | 选出适合编程工具的模型 | 分开验证 Chat、Responses、Messages 与流式工具回传。原生、转换、真实客户端验证分别标识。优先验证 Claude Code，单独记录 Cursor 各端限制 |
+| 5 · 路由和预算 | 了解为什么换模型，避免超支 | 每次选择有可复核的排除理由。跨供应商默认关闭。并发预算预留与结算可测试，队列阻塞不影响强制预算判断 |
+| 6 · 产品完善 | 在不同项目安全使用并升级 | 项目级策略可收紧权限，提供诊断、清理和备份恢复。公布测量环境、延迟与资源占用，验证安装和升级 |
 
-- `POST /v1/chat/completions` 转发到上游
-- SSE 逐块回传，不做缓冲
-- 客户端断开时取消上游请求
-- 验收：用 curl 与官方 SDK 各跑一遍流式请求
+## 近期课程
 
-## M1 协议适配
+第 11 课已完成 [SQLite 版本管理与安全迁移](https://docs.qq.com/space/DZXZrZFNNVXF1VXF2?resourceId=eoCkBybDpcWy&mode=wiki_mode)。第 12–16 课已实现以下功能。
 
-- 统一内部请求/响应模型
-- Anthropic Messages ↔ OpenAI Chat 双向转换
-- 覆盖 system、tools、tool_use 增量、usage、错误码
-- 验收：用 Anthropic SDK 作为客户端访问网关
+| 课程 | 验证重点 |
+| --- | --- |
+| [12 · 供应商 ID](https://docs.qq.com/space/DZXZrZFNNVXF1VXF2?resourceId=egiaFUKhaqwr&mode=wiki_mode) | `TestProviderIdentity` |
+| [13 · 一对多密钥](https://docs.qq.com/space/DZXZrZFNNVXF1VXF2?resourceId=eQmPlvTUyFeI&mode=wiki_mode) | `TestMultipleKeys` |
+| [14 · 独立开关](https://docs.qq.com/space/DZXZrZFNNVXF1VXF2?resourceId=ercrrtYRcNqO&mode=wiki_mode) | `TestProviderSwitches` |
+| [15 · 系统凭证库](https://docs.qq.com/space/DZXZrZFNNVXF1VXF2?resourceId=ebzNOdnfdOtb&mode=wiki_mode) | `TestKeychainKey` |
+| [16 · Cobra 命令行](https://docs.qq.com/space/DZXZrZFNNVXF1VXF2?resourceId=eddxhDGaAFqc&mode=wiki_mode) | `TestCLI` |
 
-## M2 Key 池
+接下来从第 17 课的供应商管理命令开始，再接入密钥管理、模型发现、运行时刷新和 Codex 验证。
 
-- 加权轮询、429 冷却窗口、健康检查
-- 仅在未开始输出时重试
-- 验收：mock 上游注入 429/500/慢响应
-
-## M3 配额
-
-- 虚拟 Key、额度、令牌桶限流
-- 验收：并发压测下额度不超卖
-
-## M4 可观测
-
-- 结构化日志、TTFT/TPS、token 与成本统计
-- 验收：Prometheus 指标可查
-
-## M5 路由
-
-- 按模型/场景路由、fallback、熔断
-- 验收：故障注入下自动切换
+初期不做团队账户、转售充值、扩展市场或独立聊天产品。后续迭代以真实任务中可复现的问题为依据。

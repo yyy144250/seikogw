@@ -8,7 +8,7 @@ import (
 	"strings"
 )
 
-// Config 是网关的运行时配置，全部来自环境变量，便于容器化部署。
+// Config 是网关的运行时配置，由环境变量和本地服务商记录组装。
 type Config struct {
 	Policy      Policy
 	Listen      string // 网关 HTTP 服务的监听地址，如 127.0.0.1:8080
@@ -17,18 +17,29 @@ type Config struct {
 	UpstreamKey string // 访问上游服务时使用的密钥
 }
 
-// Load 从环境变量读取网关配置，并为监听地址提供默认值。
-func Load() Config {
-	policy, err := ParsePolicy(os.Getenv("SEIKOGW_POLICY"))
+// Load 合并持久化的服务商和环境配置。传 nil 时只使用环境变量。
+func Load(saved []SavedProvider) (Config, error) {
+	return LoadCatalog(saved, nil)
+}
+
+// LoadCatalog 将已选的持久化凭证展开成运行时路由。显式策略优先，禁止停用时绕回旧配置。
+func LoadCatalog(saved []SavedProvider, secrets SecretReader) (Config, error) {
+	raw := os.Getenv("SEIKOGW_POLICY")
+	policy, err := parsePolicy(raw, saved, secrets)
 	if err != nil {
-		panic(err)
+		return Config{}, err
 	}
-	return Config{Policy: policy,
+	upstream := ""
+	if raw == "" {
+		upstream = os.Getenv("SEIKOGW_UPSTREAM_URL")
+	}
+	return Config{
+		Policy:      policy,
 		Listen:      envOr("SEIKOGW_LISTEN", "127.0.0.1:8080"),
 		GatewayKey:  os.Getenv("SEIKOGW_KEY"),
-		UpstreamURL: os.Getenv("SEIKOGW_UPSTREAM_URL"),
+		UpstreamURL: upstream,
 		UpstreamKey: os.Getenv("SEIKOGW_UPSTREAM_KEY"),
-	}
+	}, nil
 }
 
 // envOr 返回环境变量的非空值，变量未设置或为空时使用默认值。
@@ -51,6 +62,7 @@ type Policy struct {
 // Model 和 Scene 为空时匹配任意值。
 // Priority 越小越优先，同一优先级按 Weight 分配流量。价格按每百万输入或输出 token 填写。
 type Target struct {
+	ProviderID                        int64
 	Provider                          string
 	providerKey                       string
 	URL, Key, Model, Scene            string
@@ -69,6 +81,10 @@ type Client struct {
 
 // ParsePolicy 解析可选的 SEIKOGW_POLICY。拒绝未知字段和重复 Key，避免拼写错误让限制失效。
 func ParsePolicy(raw string) (Policy, error) {
+	return parsePolicy(raw, nil, nil)
+}
+
+func parsePolicy(raw string, saved []SavedProvider, secrets SecretReader) (Policy, error) {
 	var p Policy
 	if raw == "" {
 		return p, nil
@@ -84,6 +100,9 @@ func ParsePolicy(raw string) (Policy, error) {
 			return Policy{}, errors.New("invalid or duplicate client")
 		}
 		seen[c.Key] = true
+	}
+	if err := p.bindCatalog(saved, secrets); err != nil {
+		return Policy{}, err
 	}
 	if err := p.resolveProviders(os.Getenv); err != nil {
 		return Policy{}, err

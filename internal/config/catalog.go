@@ -1,0 +1,126 @@
+package config
+
+import (
+	"errors"
+	"fmt"
+	"os"
+	"strings"
+)
+
+// SavedProvider 是数据库中的服务商及其凭证清单。与旧版环境配置分开，避免缺省布尔值改变旧配置行为。
+type SavedProvider struct {
+	ID        int64
+	Name, URL string
+	Enabled   bool
+	Keys      []KeyRef
+}
+
+// KeyRef 只保存凭证来源和引用，不保存实际 API Key。
+type KeyRef struct {
+	ID                int64
+	Name, Source, Ref string
+	Enabled           bool
+}
+
+// SecretReader 将密钥读取与配置解码分开。测试可传入内存实现。
+type SecretReader interface {
+	Get(ref, url string) (string, error)
+}
+
+// bindCatalog 按名称或稳定 ID 查找本地服务商。未引用的记录不读取密钥。
+func (p *Policy) bindCatalog(saved []SavedProvider, secrets SecretReader) error {
+	byName := make(map[string]SavedProvider)
+	byID := make(map[int64]SavedProvider)
+	for _, row := range saved {
+		byName[row.Name] = row
+		byID[row.ID] = row
+	}
+	inline := make(map[string]bool)
+	for _, v := range p.Providers {
+		inline[v.Name] = true
+	}
+	cache := make(map[int64][]string)
+	var routes []Target
+	for _, t := range p.Targets {
+		if t.ProviderID < 0 || t.ProviderID != 0 && t.Provider != "" {
+			return errors.New("choose Provider or ProviderID")
+		}
+		row, found := byName[t.Provider]
+		if t.ProviderID != 0 {
+			row, found = byID[t.ProviderID]
+			if !found {
+				return errors.New("unknown ProviderID")
+			}
+		}
+		if !found {
+			// 仍交给旧的解析器处理直接 URL 和策略中内联的 Providers。
+			routes = append(routes, t)
+			continue
+		}
+		if inline[row.Name] {
+			return errors.New("duplicate provider name")
+		}
+		if t.URL != "" || t.Key != "" {
+			return errors.New("cannot override saved provider URL or Key")
+		}
+		if !row.Enabled {
+			continue
+		}
+		keys, ok := cache[row.ID]
+		if !ok {
+			var err error
+			keys, err = row.activeKeys(secrets)
+			if err != nil {
+				return err
+			}
+			cache[row.ID] = keys
+		}
+		// 每把可用凭证产生一个独立的轮询候选，继承原路由的模型、权重与价格。
+		for _, key := range keys {
+			t.ProviderID = row.ID
+			t.Provider = ""
+			t.URL = row.URL
+			t.providerKey = key
+			routes = append(routes, t)
+		}
+	}
+	p.Targets = routes
+	return nil
+}
+
+func (p SavedProvider) activeKeys(secrets SecretReader) ([]string, error) {
+	// 只有从未配置凭证的服务商允许匿名访问。全部停用意味着零个候选。
+	if len(p.Keys) == 0 {
+		return []string{""}, nil
+	}
+	var keys []string
+	for _, k := range p.Keys {
+		if !k.Enabled {
+			continue
+		}
+		var value string
+		switch k.Source {
+		case "env":
+			if !ValidKeyEnv(k.Ref) {
+				return nil, errors.New("invalid provider environment reference")
+			}
+			value = os.Getenv(k.Ref)
+		case "keychain":
+			if secrets == nil {
+				return nil, errors.New("keychain unavailable")
+			}
+			var err error
+			value, err = secrets.Get(k.Ref, p.URL)
+			if err != nil {
+				return nil, fmt.Errorf("read provider %d key %d: %w", p.ID, k.ID, err)
+			}
+		default:
+			return nil, errors.New("unknown key source")
+		}
+		if strings.TrimSpace(value) == "" {
+			return nil, fmt.Errorf("missing provider API key for provider %d key %d", p.ID, k.ID)
+		}
+		keys = append(keys, value)
+	}
+	return keys, nil
+}

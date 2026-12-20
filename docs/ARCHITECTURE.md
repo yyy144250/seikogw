@@ -18,8 +18,13 @@ flowchart LR
 ```mermaid
 flowchart TD
     A["make run"] --> B["main()"]
-    B --> C["config.Load() 读取环境变量"]
-    C --> D["server.New(cfg) 创建 gateway 并注册路由"]
+    B --> CLI{"Cobra 解析命令"}
+    CLI -->|帮助或版本| OUT["打印并退出"]
+    CLI -->|无参数或 start| P["loadConfig() 定位数据库并创建目录"]
+    P --> Q["store.Open() 迁移数据库，Catalog() 读取服务商和凭证引用"]
+    Q --> C["config.LoadCatalog 按名称或 ID 绑定启用的凭证"]
+    C --> R["关闭 SQLite 连接"]
+    R --> D["server.New(cfg) 创建 gateway 并注册路由"]
     D --> E["构造 http.Server"]
     E --> F["启动 HTTP goroutine"]
     E --> G["主 goroutine 等待 SIGINT 或 SIGTERM"]
@@ -53,7 +58,9 @@ flowchart TD
     E --> F
     F --> G["pool.pick：按模型和场景选择上游"]
     G --> H["http.Client.Do：使用上游凭证发送请求"]
-    H -->|网络错误、429 或 5xx| G
+    H -->|网络错误、429 或 5xx| X["更新渠道状态，排除已尝试目标"]
+    X --> G
+    G -->|无可用候选| Y["返回错误"]
     H -->|成功响应| I{"上游返回 SSE？"}
     I -->|否| J["forwardJSON：回传或转换 JSON"]
     I -->|是| K["forwardStream：透传或转换 SSE"]
@@ -70,8 +77,8 @@ flowchart TD
 ```mermaid
 flowchart TD
     A["forwardStream 读取上游字节"] --> B["feed 按空行拼出完整事件"]
-    B -->|JSON| C["解码为 protocol.Chunk"]
-    C --> D["record.read 记录用量和首段耗时"]
+    B -->|JSON| C["解码为 OpenAI ChatCompletionChunk"]
+    C --> D["readChunk 记录首段和用量，readResponsesEvent 提取 Responses 用量"]
     D -->|Messages| E["Stream.Push 转成 Anthropic 事件"]
     E --> F["emit 写出 event 和 data，再 Flush"]
     B -->|Messages 收到 DONE| G["Stream.End 关闭内容块并发送 message_stop"]
@@ -102,57 +109,77 @@ sequenceDiagram
     G->>G: 记录本次请求
 ```
 
-## 规划中的请求管线
+## SQLite 升级流程（当前 v4）
 
-```
-client ──► auth ──► ratelimit ──► route ──► keypool ──► transform ──► upstream
-   ▲                                                                     │
-   └──────────────────── stream back (SSE) ◄── accounting ◄───────────────┘
-```
+[store.Open](../internal/store/providers.go) 在对外提供 Store 前调用 [migrate](../internal/store/migrations.go)。版本号保存在同一个 SQLite 文件的 user_version 中，独立于软件发布版本。
 
-1. **auth**：校验客户端持有的虚拟 Key，解析出租户与额度。
-2. **ratelimit**：按租户/模型做令牌桶限流。
-3. **route**：根据模型名与路由规则选出渠道。
-4. **keypool**：从渠道的 Key 池中取出一个可用 Key（加权、冷却、会话亲和）。
-5. **transform**：把客户端协议转成上游协议，流式增量也要转。
-6. **upstream**：发起请求；一旦开始向客户端输出，失败不再重试。
-7. **accounting**：统计 token、耗时、成本，写入日志与指标。
-
-## 规划中的分层
-
-```
-cmd/seikogw          进程入口
-internal/config      配置
-internal/server      HTTP 路由与中间件
-internal/provider    上游适配器（openai / anthropic / gemini ...）
-internal/protocol    统一请求/响应模型与流式事件
-internal/router      路由与 fallback
-internal/keypool     Key 池与冷却
-internal/ratelimit   限流
-internal/store       持久化（SQLite/Postgres/Redis）
-internal/observability  日志、指标、成本
+```mermaid
+flowchart TD
+    A["开始事务，读取 user_version"] --> B{"版本范围有效？"}
+    B -->|否| R["回滚、关闭连接并报告错误"]
+    B -->|是| C{"还有未执行的步骤？"}
+    C -->|否| D["提交事务，读取配置"]
+    C -->|是| E["执行下一步，v1 创建或核对 providers"]
+    E -->|失败| R
+    E -->|成功| F["在同一事务写入新版本号"]
+    F -->|失败| R
+    F -->|成功| C
 ```
 
-依赖方向单向：`server → router/keypool/ratelimit → provider → protocol`。
+版本 0 兼容空库和第 10 课未标记的旧库。v1 检查三列、主键和非空约束，保留原记录。v2 增加稳定 ID，v3 拆分 api_keys 并迁移旧环境变量引用，v4 为服务商与凭证分别增加开关。后续步骤追加到 migrations 末尾，已发布的顺序不可更改。一次启动的待执行步骤共用同一事务，内部 SQL 都通过 tx 执行。用 `go test -v ./internal/store -run TestMigrat` 验证旧库重开、失败回滚和拒绝未知版本。
 
-## 规划中的核心接口
+## 目标架构（规划）
 
-```go
-type Provider interface {
-    Chat(ctx context.Context, req protocol.Request) (protocol.Stream, error)
-}
+桌面端、托盘、CLI 是同一套配置的入口。桌面应用优先支持 macOS，CLI 面向脚本和项目启动。直连流量不经过本地代理，无法生成完整的请求报告。
 
-type Router interface {
-    Pick(ctx context.Context, req protocol.Request) (Channel, error)
-}
-
-type KeyPool interface {
-    Acquire(ctx context.Context, ch Channel) (Key, func(), error)
-}
+```mermaid
+flowchart TB
+    UI["桌面与托盘"] --> M["本机管理接口"]
+    CLI["命令行"] --> M
+    M --> CFG["校验配置并发布新快照"]
+    CFG --> DB[("SQLite 配置与统计")]
+    M --> KC["系统密钥链"]
+    APP["编程工具"] -->|网关模式| GW["本地代理"]
+    APP -->|直连| UP["授权的模型供应商"]
+    CFG --> GW
+    GW --> CH{"手动开关、能力和健康满足要求？"}
+    CH -->|否| REJ["拒绝并说明原因"]
+    CH -->|是| PRE["检查授权与预留预算"]
+    PRE -->|超限| REJ
+    PRE -->|允许| SEND["选定渠道并读取凭证"]
+    KC --> SEND
+    SEND --> UP
+    UP --> RESP["转发增量、汇总用量并结算"]
+    RESP --> APP
+    RESP -.-> Q["有界观测队列"]
+    Q --> WORK["后台聚合、分类和批量写入"]
+    WORK --> DB
 ```
 
-## 不变量
+## 一次任务如何拆成多次请求（规划）
 
-- 流式响应一旦向客户端写出第一个字节，就不再重试或切换上游。
-- 上游 Key 只在内存与加密存储中出现，日志与响应里必须脱敏。
-- 所有超时都由 `context` 传递，客户端断开即取消上游请求。
+```mermaid
+sequenceDiagram
+    participant C as 编程客户端
+    participant G as 本地网关
+    participant U as 已授权的上游
+    participant O as 本地分析器
+    C->>G: 请求 R1，分析任务
+    G->>U: 尝试 A1
+    U-->>G: 429，尚未输出给客户端
+    G->>U: 尝试 A2，使用允许的备用凭证
+    U-->>G: 请求调用读文件工具
+    G-->>C: 转发工具调用
+    G-->>O: R1 有两次尝试，关联调用 ID
+    C->>G: 请求 R2，携带工具结果
+    G->>U: 尝试 A3
+    U-->>G: 流式回答和累计 usage
+    G-->>C: 转发增量
+    G-->>O: R2 的用量、延迟和关联信息
+    O->>O: 汇总两次请求与三次尝试
+```
+
+- **标识与归属**。记录 request ID 和 attempt ID。应用、项目、会话只在有可靠来源时归属；不确定的推测与已确认关联分开展示。模型提出工具调用与客户端返回结果是两个事件。
+- **同步边界**。身份验证、授权、硬预算预留和结算不能依赖异步日志。用户主动禁用的凭证不会因冷却结束而重新启用。开始转发后不能换上游重发。
+- **异步边界**。观测队列有容量限制。队列满时优先舍弃可选诊断明细并累计丢弃数量，退出时限时刷新。默认事件只带元数据，正文调试需要单独开启。
+- **费用口径**。按供应商归一化普通输入、缓存读写和输出。保留价格版本与币种，缺失用量或价格标为未知。详见[产品示例](PRODUCT.md)。
