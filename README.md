@@ -174,3 +174,7 @@ python3 -m venv /tmp/seikogw-sdk
 /tmp/seikogw-sdk/bin/pip install anthropic==0.125.0
 /tmp/seikogw-sdk/bin/python scripts/check_messages.py /tmp/seikogw-check
 ```
+
+### 管理供应商
+
+通过 `seikogw provider add home https://example.org SEIKOGW_PROVIDER_HOME` 保存环境变量名，免密服务可省略最后一个参数。用 `provider list` 获取编号，再使用 `provider rename 1 local`、`provider disable 1` 或 `provider enable 1`。下文示例中的 seikogw 可替换为 `go run ./cmd/seikogw`。

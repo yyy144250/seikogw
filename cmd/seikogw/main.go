@@ -31,6 +31,7 @@ func newRootCommand(start func(context.Context) error) *cobra.Command {
 	root := &cobra.Command{Use: "seikogw", Short: "SeikoGW 个人 AI 网关", Version: version,
 		Args: cobra.NoArgs, RunE: run, SilenceErrors: true, SilenceUsage: true}
 	root.CompletionOptions.DisableDefaultCmd = true
+	root.AddCommand(providerCommand())
 	root.AddCommand(&cobra.Command{Use: "start", Short: "启动本地网关", Args: cobra.NoArgs, RunE: run},
 		&cobra.Command{Use: "version", Short: "显示版本", Args: cobra.NoArgs, RunE: func(cmd *cobra.Command, _ []string) error {
 			_, err := fmt.Fprintln(cmd.OutOrStdout(), version)

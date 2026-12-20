@@ -23,17 +23,25 @@ func databasePath() (string, error) {
 	return filepath.Join(dir, "SeikoGW", "seikogw.db"), nil
 }
 
-// loadConfig 在启动时读取一次配置。由入口同时调用 store 和 config，避免两个包循环导入。
-func loadConfig(ctx context.Context) (config.Config, error) {
+// openStore 让管理命令和网关共用同一数据库，查询清单无需解密。
+func openStore() (*store.Store, error) {
 	path, err := databasePath()
 	if err != nil {
-		return config.Config{}, err
+		return nil, err
 	}
 	// SQLite 能创建文件，但父目录需要提前准备。新建的目录只允许当前用户访问。
 	if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
-		return config.Config{}, fmt.Errorf("create database directory: %w", err)
+		return nil, fmt.Errorf("create database directory: %w", err)
 	}
 	db, err := store.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	return db, nil
+}
+
+func loadConfig(ctx context.Context) (config.Config, error) {
+	db, err := openStore()
 	if err != nil {
 		return config.Config{}, err
 	}
