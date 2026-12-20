@@ -1,0 +1,222 @@
+package main
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"net"
+	"net/http"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/yyy144250/seikogw/internal/config"
+	"github.com/yyy144250/seikogw/internal/credential"
+	"github.com/yyy144250/seikogw/internal/server"
+	"github.com/yyy144250/seikogw/internal/store"
+)
+
+// Desktop 的公开方法可由 WebView 调用。只返回展示字段，不把密钥和引用序列化到页面。
+type Desktop struct {
+	mu                    sync.Mutex
+	srv                   *http.Server
+	replace               func(config.Config)
+	stats                 func() server.Summary
+	route                 int64
+	active                int
+	model, token, address string
+}
+type KeyView struct {
+	ID           int64
+	Name, Source string
+	Enabled      bool
+}
+type ProviderView struct {
+	ID        int64
+	Name, URL string
+	Enabled   bool
+	Keys      []KeyView
+}
+type View struct {
+	Providers      []ProviderView
+	Route          int64
+	Model, Address string
+	Active         int
+	Running        bool
+	Usage          server.Summary
+}
+
+func catalog() ([]config.SavedProvider, error) {
+	db, err := openStore()
+	if err != nil {
+		return nil, err
+	}
+	defer db.Close()
+	return db.Catalog(context.Background())
+}
+
+// 清单读取不访问钥匙串。只有显式启动或刷新时才解析启用的凭证。
+func (d *Desktop) State() (View, error) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	rows, err := catalog()
+	if err != nil {
+		return View{}, err
+	}
+	v := View{Providers: []ProviderView{}, Route: d.route, Model: d.model, Address: d.address, Running: d.srv != nil}
+	if d.stats != nil {
+		v.Usage = d.stats()
+	}
+	for _, r := range rows {
+		p := ProviderView{r.ID, r.Name, r.URL, r.Enabled, []KeyView{}}
+		for _, k := range r.Keys {
+			p.Keys = append(p.Keys, KeyView{k.ID, k.Name, k.Source, k.Enabled})
+		}
+		v.Providers = append(v.Providers, p)
+	}
+	v.Active = d.active
+	return v, nil
+}
+
+func (d *Desktop) Add(name, url string) error {
+	db, err := openStore()
+	if err != nil {
+		return err
+	}
+	defer db.Close()
+	return db.AddProvider(context.Background(), config.Provider{Name: strings.TrimSpace(name), URL: strings.TrimSpace(url)})
+}
+
+func (d *Desktop) Rename(id int64, name string) error {
+	db, err := openStore()
+	if err != nil {
+		return err
+	}
+	defer db.Close()
+	return db.RenameProvider(context.Background(), id, strings.TrimSpace(name))
+}
+
+func (d *Desktop) AddKey(id int64, name, value string, env bool) error {
+	if strings.ContainsAny(value, "\r\n\x00") || strings.TrimSpace(value) != value {
+		return errors.New("请检查密钥中的空格或换行")
+	}
+	db, err := openStore()
+	if err != nil {
+		return err
+	}
+	defer db.Close()
+	ctx := context.Background()
+	if env {
+		err = db.AddEnvKey(ctx, id, name, value)
+	} else {
+		err = db.AddKeychainKey(ctx, credential.Keychain{}, id, name, value)
+	}
+	if err != nil {
+		return err
+	}
+	return d.refresh(id)
+}
+func (d *Desktop) Toggle(id, key int64, on bool) error {
+	db, err := openStore()
+	if err != nil {
+		return err
+	}
+	defer db.Close()
+	if key == 0 {
+		err = db.SetProviderEnabled(context.Background(), id, on)
+	} else {
+		err = db.SetKeyEnabled(context.Background(), id, key, on)
+	}
+	if err != nil {
+		return err
+	}
+	return d.refresh(id)
+}
+
+func (d *Desktop) Models(id int64) ([]string, error) {
+	rows, err := catalog()
+	if err != nil {
+		return nil, err
+	}
+	for _, p := range rows {
+		if p.ID == id {
+			return discover(context.Background(), p, credential.Keychain{})
+		}
+	}
+	return nil, store.ErrProviderNotFound
+}
+
+// 修改正在使用的供应商时自动换池。若凭证解析失败，则暂停转发，避免继续使用已禁用的 Key。
+func (d *Desktop) refresh(id int64) error {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	if d.srv == nil || (id != 0 && d.route != id) {
+		return nil
+	}
+	cfg, err := routeConfig(d.route, d.model)
+	if err != nil {
+		d.replace(config.Config{})
+		d.active = 0
+		return fmt.Errorf("重新加载失败，转发已暂停：%w", err)
+	}
+	d.replace(cfg)
+	d.active = len(cfg.Policy.Targets)
+	return nil
+}
+func (d *Desktop) Reload() error { return d.refresh(0) }
+func routeConfig(id int64, model string) (config.Config, error) {
+	rows, err := catalog()
+	if err != nil {
+		return config.Config{}, err
+	}
+	return config.DesktopRoute(rows, id, model, credential.Keychain{})
+}
+
+// 桌面版固定监听本机，显式启动并使用本次运行独立的访问密钥。
+func (d *Desktop) Start(id int64, model string, port int) error {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	if d.srv != nil {
+		return errors.New("请先停止桌面网关")
+	}
+	if port < 1024 || port > 65535 {
+		return errors.New("端口范围 1024–65535")
+	}
+	cfg, err := routeConfig(id, model)
+	if err != nil {
+		return err
+	}
+	if len(cfg.Policy.Targets) == 0 {
+		return errors.New("供应商或全部 Key 已停用")
+	}
+	l, err := net.Listen("tcp", fmt.Sprintf("127.0.0.1:%d", port))
+	if err != nil {
+		return err
+	}
+	cfg.GatewayKey = uuid.NewString()
+	h, replace, stats := server.NewMonitored(cfg)
+	srv := &http.Server{Handler: h, ReadHeaderTimeout: 10 * time.Second}
+	d.srv, d.replace, d.stats = srv, replace, stats
+	d.route, d.model, d.address, d.token, d.active = id, model, l.Addr().String(), cfg.GatewayKey, len(cfg.Policy.Targets)
+	go func() {
+		_ = srv.Serve(l)
+		d.mu.Lock()
+		defer d.mu.Unlock()
+		if d.srv == srv {
+			d.clear()
+		}
+	}()
+	return nil
+}
+func (d *Desktop) AccessKey() string { d.mu.Lock(); defer d.mu.Unlock(); return d.token }
+func (d *Desktop) clear()            { d.srv = nil; d.token = ""; d.active = 0; d.replace = nil }
+func (d *Desktop) Stop() {
+	d.mu.Lock()
+	srv := d.srv
+	d.clear()
+	d.mu.Unlock()
+	if srv != nil {
+		srv.Close()
+	}
+}

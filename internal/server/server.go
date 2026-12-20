@@ -32,6 +32,12 @@ func New(cfg config.Config) http.Handler {
 
 // NewReloadable 返回只更新上游池的函数，保留网关鉴权、额度、HTTP 连接与累计指标。
 func NewReloadable(cfg config.Config) (http.Handler, func(config.Config)) {
+	h, replace, _ := NewMonitored(cfg)
+	return h, replace
+}
+
+// NewMonitored 让本地界面直接读取聚合指标，无须向网页暴露管理密钥。
+func NewMonitored(cfg config.Config) (http.Handler, func(config.Config), func() Summary) {
 	// 配置里的值是毫秒，乘以 time.Millisecond 后才是 Go 使用的时间长度。
 	// 例如配置为 1500，实际等待时间就是 1.5 秒。填 0 或省略时使用默认值。
 	timeout := time.Duration(cfg.Policy.HeaderTimeoutMS) * time.Millisecond
@@ -84,7 +90,7 @@ func NewReloadable(cfg config.Config) (http.Handler, func(config.Config)) {
 	mux.HandleFunc("GET /metrics", g.observe)
 	// GET /dashboard 返回 HTML 看板，供人查看本次网关启动以来的运行统计。
 	mux.HandleFunc("GET /dashboard", g.observe)
-	return mux, replace
+	return mux, replace, g.stats.snapshot
 }
 
 // writeJSON 必须先设置响应头，再写状态码。写出状态码后无法修改头部。

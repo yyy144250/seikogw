@@ -8,3 +8,5 @@
 # Local SQLite databases and sidecar files
 *.db
 *.db-*
+/frontend/node_modules/
+/frontend/dist/

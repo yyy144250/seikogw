@@ -88,3 +88,15 @@ seikogw_ttft_seconds_count %d
 seikogw_request_seconds_sum %f
 `, v.requests, v.failures, v.retries, v.input, v.output, v.cost, v.ttft, v.samples, v.duration)
 }
+
+// Summary 是一次加锁复制的数字快照，不含请求内容和凭证。
+type Summary struct {
+	Requests, Failures, Retries, Input, Output int64
+	FirstMS                                    float64
+}
+
+func (m *metrics) snapshot() Summary {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return Summary{m.requests, m.failures, m.retries, m.input, m.output, 1000 * m.ttft / float64(max(1, m.samples))}
+}

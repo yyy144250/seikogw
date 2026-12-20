@@ -1,0 +1,21 @@
+{
+  "private": true,
+  "name": "seikogw-desktop",
+  "type": "module",
+  "scripts": {
+    "build": "tsc --noEmit && vite build"
+  },
+  "dependencies": {
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0",
+    "lucide-react": "^0.511.0",
+    "@lobehub/icons-static-svg": "1.107.0"
+  },
+  "devDependencies": {
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "typescript": "~5.8.3",
+    "vite": "^6.4.1",
+    "prettier": "^3.5.3"
+  }
+}

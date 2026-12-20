@@ -11,3 +11,12 @@ test:
 
 vet:
 	go vet ./...
+
+.PHONY: desktop desktop-open
+desktop:
+	npm --prefix frontend ci
+	npm --prefix frontend run build
+	sh scripts/desktop.sh
+
+desktop-open: desktop
+	open bin/SeikoGW.app

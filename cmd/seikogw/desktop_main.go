@@ -1,0 +1,33 @@
+//go:build desktop && darwin
+
+package main
+
+import (
+	"context"
+	"io/fs"
+	"log"
+
+	"github.com/wailsapp/wails/v2"
+	"github.com/wailsapp/wails/v2/pkg/options"
+	"github.com/wailsapp/wails/v2/pkg/options/assetserver"
+	"github.com/wailsapp/wails/v2/pkg/options/mac"
+	"github.com/yyy144250/seikogw/frontend"
+)
+
+func main() {
+	assets, err := fs.Sub(frontend.Assets, "dist")
+	if err != nil {
+		log.Fatal(err)
+	}
+	app := &Desktop{}
+	err = wails.Run(&options.App{
+		Title: "SeikoGW", Width: 1140, Height: 780, MinWidth: 900, MinHeight: 640,
+		Mac:         &mac.Options{TitleBar: mac.TitleBarHiddenInset(), Appearance: mac.NSAppearanceNameAqua},
+		AssetServer: &assetserver.Options{Assets: assets},
+		Bind:        []interface{}{app},
+		OnShutdown:  func(context.Context) { app.Stop() },
+	})
+	if err != nil {
+		log.Fatal(err)
+	}
+}

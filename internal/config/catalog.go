@@ -145,3 +145,15 @@ func (p SavedProvider) DiscoveryKey(secrets SecretReader) (string, error) {
 	}
 	return "", errors.New("all keys disabled")
 }
+
+// DesktopRoute 只绑定界面选中的供应商。不能因空池回退到 CLI 的默认环境配置。
+func DesktopRoute(rows []SavedProvider, id int64, model string, reader SecretReader) (Config, error) {
+	if id <= 0 {
+		return Config{}, errors.New("请选择供应商")
+	}
+	p := Policy{Targets: []Target{{ProviderID: id, Model: strings.TrimSpace(model)}}}
+	if err := p.bindCatalog(rows, reader); err != nil {
+		return Config{}, err
+	}
+	return Config{Policy: p}, nil
+}

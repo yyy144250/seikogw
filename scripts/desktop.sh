@@ -1,0 +1,18 @@
+#!/bin/sh
+set -eu
+cd "$(dirname "$0")/.."
+bundle="bin/SeikoGW.app/Contents"
+mkdir -p "$bundle/MacOS" "$bundle/Resources"
+CGO_LDFLAGS="-framework UniformTypeIdentifiers" go build -tags desktop,production -o "$bundle/MacOS/SeikoGW" ./cmd/seikogw
+cat >"$bundle/Info.plist" <<'PLIST'
+<?xml version="1.0" encoding="UTF-8"?>
+<plist version="1.0"><dict>
+<key>CFBundleExecutable</key><string>SeikoGW</string>
+<key>CFBundleIdentifier</key><string>com.seikogw.desktop</string>
+<key>CFBundleName</key><string>SeikoGW</string>
+<key>CFBundlePackageType</key><string>APPL</string>
+<key>CFBundleVersion</key><string>1</string>
+<key>NSHighResolutionCapable</key><true/>
+</dict></plist>
+PLIST
+codesign --force --sign - bin/SeikoGW.app

@@ -19,7 +19,7 @@ import (
 // 发布构建可通过 -ldflags "-X main.version=..." 指定版本。
 var version = "dev"
 
-func main() {
+func cliMain() {
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
 	if err := newRootCommand(runGateway).ExecuteContext(ctx); err != nil {

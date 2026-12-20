@@ -13,7 +13,7 @@
 
 ```mermaid
 flowchart LR
-    A["当前：本地网关与 CLI"] --> B["真实厂商兼容验证"]
+    A["当前：网关、CLI 和 macOS 桌面版"] --> B["真实厂商兼容验证"]
     B --> C["Codex 实测与桌面接入"]
     C --> D["请求追踪与成本报告"]
     D --> E["兼容性体检与协议扩展"]
@@ -32,7 +32,7 @@ flowchart LR
 
 ## 近期课程
 
-第 11 课已完成 [SQLite 版本管理与安全迁移](https://docs.qq.com/space/DZXZrZFNNVXF1VXF2?resourceId=eoCkBybDpcWy&mode=wiki_mode)。第 12–21 课已实现以下功能。
+第 11 课已完成 [SQLite 版本管理与安全迁移](https://docs.qq.com/space/DZXZrZFNNVXF1VXF2?resourceId=eoCkBybDpcWy&mode=wiki_mode)。第 12–22 课已实现以下功能。
 
 | 课程 | 验证重点 |
 | --- | --- |
@@ -46,6 +46,7 @@ flowchart LR
 | [19 · 模型发现](https://docs.qq.com/space/DZXZrZFNNVXF1VXF2?resourceId=eURITAfeCtbH&mode=wiki_mode) | `TestModelsCLI` |
 | [20 · 刷新上游](https://docs.qq.com/space/DZXZrZFNNVXF1VXF2?resourceId=efneHmuDVWHx&mode=wiki_mode) | `TestReloadRoutes` |
 | [21 · Codex 接入](https://docs.qq.com/space/DZXZrZFNNVXF1VXF2?resourceId=eqOTTlDbzslN&mode=wiki_mode) | `TestCodexCLI / TestResponsesTiming` |
+| [22 · Wails 桌面端与本地网关](https://docs.qq.com/space/DZXZrZFNNVXF1VXF2?resourceId=eHMGZRKVHcTZ&mode=wiki_mode) | `TestDesktopFlow` |
 
 第 21 课使用真实 Codex CLI 与模拟 Responses 上游验证文本流。真实厂商和工具调用仍需验证。后续优先考虑请求级 Token 记录、费用核算与任务归属。
 
