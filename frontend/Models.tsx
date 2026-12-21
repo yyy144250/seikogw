@@ -56,7 +56,7 @@ export function Models(ui: DesktopUI & { empty: React.ReactNode }) {
                     return;
                   }
                   if (!models) void refreshModels(p.ID);
-                  else fold({ ...closed, [p.ID]: !open });
+                  else fold((prev) => ({ ...prev, [p.ID]: !prev[p.ID] }));
                 }}
               >
                 {logo(p.URL)}
