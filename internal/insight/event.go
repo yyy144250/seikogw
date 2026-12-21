@@ -2,6 +2,7 @@
 package insight
 
 type Event struct {
+	Alert                                     string
 	Growth                                    int64
 	Repeats, NewTools, RepeatedBytes, Carried int
 	Tools                                     []Tool

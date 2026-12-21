@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { RefreshCw, Search } from "lucide-react";
 export type Call = {
+  Alert: string;
   Growth: number;
   Repeats: number;
   Carried: number;
@@ -235,6 +236,27 @@ export function History({
       </article>
       <article>
         <h2>工具诊断</h2>
+        {rows.some((r) => r.Alert) && (
+          <div className="error">
+            <b>建议检查 · {rows.filter((r) => r.Alert).length} 条异常信号</b>
+            {rows
+              .filter((r) => r.Alert)
+              .slice(0, 4)
+              .map((r) => (
+                <div className="row key" key={r.ID}>
+                  <span className="grow">{r.Alert}</span>
+                  <button
+                    onClick={() => search(r.Session || r.Task.ID || r.ID)}
+                  >
+                    定位上下文
+                  </button>
+                </div>
+              ))}
+            <small>
+              可能是正常轮询，不自动中断。请核对工具输入与环境是否有变化。
+            </small>
+          </div>
+        )}
         <div className="numbers">
           <div>
             首次可见结果<b>{sum((r) => r.NewTools)}</b>

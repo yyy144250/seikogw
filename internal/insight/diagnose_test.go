@@ -19,3 +19,13 @@ func TestGrowth(t *testing.T) {
 		t.Fatal(rows)
 	}
 }
+func TestLoops(t *testing.T) {
+	var r []Event
+	for i, id := range []string{"a", "b", "c", "d"} {
+		r = append(r, Event{Session: "x", At: []int64{500000, 3000, 2000, 1000}[i], Tools: []Tool{{ID: id, Action: "same", Result: "same"}}})
+	}
+	Diagnose(r)
+	if r[1].Alert == "" || r[0].Alert != "" || r[2].Alert != "" {
+		t.Fatal(r)
+	}
+}
