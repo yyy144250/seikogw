@@ -1,0 +1,165 @@
+package main
+
+import (
+	"bufio"
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"github.com/yyy144250/seikogw/internal/codebuddy"
+	"github.com/yyy144250/seikogw/internal/credential"
+	"github.com/yyy144250/seikogw/internal/protocol"
+	"io"
+	"net/http"
+	"strings"
+	"time"
+)
+
+// 主动探测只使用合成提示词，不读取用户会话，不执行模型生成的工具。
+func (d *Desktop) Probe(id int64, model, kind string) (string, error) {
+	rows, e := catalog()
+	if e != nil {
+		return "", e
+	}
+	for _, p := range rows {
+		if p.ID == id && p.Enabled {
+			key, e := p.DiscoveryKey(credential.Keychain{})
+			if e != nil {
+				return "", e
+			}
+			start := time.Now()
+			e = probe(context.Background(), p.URL, key, model, kind)
+			if e != nil {
+				return "", e
+			}
+			return fmt.Sprintf("%s 通过 · %d ms", kind, time.Since(start).Milliseconds()), nil
+		}
+	}
+	return "", errors.New("请启用供应商")
+}
+func probe(ctx context.Context, url, key, model, kind string) error {
+	type M = protocol.Object
+	base := strings.TrimSuffix(strings.TrimRight(url, "/"), "/v1")
+	path := "/v1/chat/completions"
+	body := M{"model": model, "messages": []M{{"role": "user", "content": "Reply OK"}}, "max_tokens": 64}
+	switch kind {
+	case "Chat":
+	case "Responses":
+		path = "/v1/responses"
+		body = M{"model": model, "input": "Reply OK", "max_output_tokens": 64, "store": false}
+	case "Messages":
+		path = "/v1/messages"
+	case "Chat SSE":
+		body["stream"] = true
+	case "Chat Tools":
+		body["tools"] = []M{{"type": "function", "function": M{"name": "ping", "parameters": M{"type": "object", "properties": M{}}}}}
+		body["tool_choice"] = M{"type": "function", "function": M{"name": "ping"}}
+	default:
+		return errors.New("未知探测类型")
+	}
+	if codebuddy.Match(url) {
+		if path != "/v1/chat/completions" || !codebuddy.ChatKey(key) {
+			return errors.New("copilotTencent 仅探测 Chat，请确认 ck_ 密钥")
+		}
+		path = "/chat/completions"
+	}
+	b, _ := json.Marshal(body)
+	r, e := http.NewRequestWithContext(ctx, "POST", base+path, bytes.NewReader(b))
+	if e != nil {
+		return errors.New("服务地址无效")
+	}
+	r.Header.Set("Content-Type", "application/json")
+	if kind == "Messages" {
+		r.Header.Set("Anthropic-Version", "2023-06-01")
+	}
+	if base == "https://api.anthropic.com" {
+		r.Header.Set("X-Api-Key", key)
+	} else if key != "" {
+		r.Header.Set("Authorization", "Bearer "+key)
+	}
+	if codebuddy.Match(url) {
+		codebuddy.Identify(r)
+	}
+	client := http.Client{Timeout: 25 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	res, e := client.Do(r)
+	if e != nil {
+		return errors.New("探测失败，请检查网络或超时")
+	}
+	defer res.Body.Close()
+	if res.StatusCode != 200 {
+		hint := map[int]string{401: "检查密钥", 403: "检查授权", 404: "检查模型或路径", 429: "检查限流和余额"}[res.StatusCode]
+		return fmt.Errorf("%s HTTP %d %s", kind, res.StatusCode, hint)
+	}
+	invalid := errors.New("未观察到预期的回复格式，能力尚未确认")
+	data := io.LimitReader(res.Body, 2<<20)
+	if kind == "Chat SSE" {
+		sc := bufio.NewScanner(data)
+		text := false
+		for sc.Scan() {
+			line := sc.Text()
+			if !strings.HasPrefix(line, "data:") {
+				continue
+			}
+			v := strings.TrimSpace(line[5:])
+			if v == "[DONE]" && text {
+				return nil
+			}
+			var part struct {
+				Choices []struct{ Delta struct{ Content string } }
+			}
+			if json.Unmarshal([]byte(v), &part) != nil {
+				return invalid
+			}
+			if len(part.Choices) > 0 && part.Choices[0].Delta.Content != "" {
+				text = true
+			}
+		}
+		return invalid
+	}
+	var obj struct {
+		Choices []struct {
+			Message struct {
+				Content string
+				Calls   []struct {
+					Function struct{ Name, Arguments string }
+				} `json:"tool_calls"`
+			}
+		}
+		Content []struct{ Text string }
+		Output  []struct{ Content []struct{ Text string } }
+	}
+	if json.NewDecoder(data).Decode(&obj) != nil {
+		return invalid
+	}
+	switch kind {
+	case "Messages":
+		for _, c := range obj.Content {
+			if c.Text != "" {
+				return nil
+			}
+		}
+	case "Responses":
+		for _, o := range obj.Output {
+			for _, c := range o.Content {
+				if c.Text != "" {
+					return nil
+				}
+			}
+		}
+	default:
+		for _, c := range obj.Choices {
+			if kind == "Chat" && c.Message.Content != "" {
+				return nil
+			}
+			if kind == "Chat Tools" {
+				for _, f := range c.Message.Calls {
+					if f.Function.Name == "ping" && json.Valid([]byte(f.Function.Arguments)) {
+						return nil
+					}
+				}
+			}
+		}
+	}
+	return invalid
+}

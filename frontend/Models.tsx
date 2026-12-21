@@ -1,3 +1,4 @@
+import { Probe } from "./Probe";
 import { ModelEvidence, useEvidence } from "./ModelEvidence";
 import { RefreshCw, Search, Cpu } from "lucide-react";
 import { api } from "./desktop";
@@ -75,6 +76,7 @@ export function Models({
                   calls={groups.get(m) ?? []}
                   failed={failed}
                 />
+                <Probe id={id} model={m} />
                 <button
                   disabled={running}
                   onClick={() => {

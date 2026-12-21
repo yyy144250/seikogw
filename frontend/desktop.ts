@@ -41,6 +41,7 @@ declare global {
           CodeBuddyQuota(
             key: string,
           ): Promise<import("./CodeBuddyQuota").Quota>;
+          Probe(id: number, model: string, kind: string): Promise<string>;
           History(): Promise<Call[]>;
           Project(id: string, unlink: boolean): Action;
           Login(setting: number): Promise<number>;
