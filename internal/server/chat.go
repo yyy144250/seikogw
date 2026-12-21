@@ -82,10 +82,22 @@ func (g *gateway) handle(w http.ResponseWriter, r *http.Request) {
 		}
 		tried[t] = true
 		rec.attempts++
+		// 每次重试都从原文重新映射，避免备用厂商收到首选厂商的型号。
+		payload := data
+		if t.UpstreamModel != "" {
+			var raw map[string]json.RawMessage
+			if json.Unmarshal(data, &raw) != nil || raw == nil {
+				routes.finish(t, 400, "")
+				fail(400, "invalid model request")
+				return
+			}
+			raw["model"], _ = json.Marshal(t.UpstreamModel)
+			payload, _ = json.Marshal(raw)
+		}
 		// 路由常量已含 /v1，先去掉配置中可选的同名后缀。
 		base := strings.TrimSuffix(strings.TrimRight(t.URL, "/"), "/v1")
 		// 沿用入站请求的上下文，客户端断开时，Go 会取消对应的上游请求。
-		req, err := http.NewRequestWithContext(r.Context(), "POST", base+path, bytes.NewReader(data))
+		req, err := http.NewRequestWithContext(r.Context(), "POST", base+path, bytes.NewReader(payload))
 		if err != nil {
 			routes.finish(t, 502, "")
 			status = 502
