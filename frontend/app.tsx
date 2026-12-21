@@ -1,3 +1,4 @@
+import { Accounts } from "./Accounts";
 import { logo } from "./common";
 import {
   LayoutDashboard,
@@ -10,6 +11,7 @@ import {
   ChevronRight,
   Check,
   CircleHelp,
+  Users,
 } from "lucide-react";
 import { api } from "./desktop";
 
@@ -31,8 +33,17 @@ const pages = [
   "本地网关",
   "任务与用量",
   "客户端接入",
+  "账号",
 ];
-const icons = [LayoutDashboard, Boxes, Layers, Server, Activity, CircleHelp];
+const icons = [
+  LayoutDashboard,
+  Boxes,
+  Layers,
+  Server,
+  Activity,
+  CircleHelp,
+  Users,
+];
 function App() {
   const ui = useDesktop();
   const {
@@ -92,7 +103,8 @@ function App() {
           </span>
           SeikoGW
         </div>
-        {pages.map((n, i) => {
+        {[0, 1, 6, 2, 3, 4, 5].map((i) => {
+          const n = pages[i];
           const Icon = icons[i];
           return (
             <div className={i === 5 ? "bottom" : ""} key={n}>
@@ -161,6 +173,7 @@ function App() {
             {page === 2 && <Models {...ui} empty={empty} />}
             {page === 3 && <Gateway {...ui} picker={picker} empty={empty} />}
             {page === 4 && <Usage {...ui} />}
+            {page === 6 && <Accounts {...ui} />}
             {page === 5 && <Clients {...ui} picker={picker} />}
           </div>
         </section>

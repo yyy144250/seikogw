@@ -25,6 +25,7 @@ export type State = {
   Running: boolean;
   Active: number;
   Address: string;
+  Account: number;
   Route: number;
   Model: string;
   Usage: Record<string, number>;
@@ -66,6 +67,8 @@ declare global {
           AddKey(id: number, name: string, value: string, env: boolean): Action;
           Models(id: number): Promise<string[] | null>;
           Reload(): Action;
+          AccountModels(id: number, key: number): Promise<string[]>;
+          StartAccount(id: number, key: number, port: number): Action;
           StartChat(id: number, model: string, port: number): Action;
           Start(id: number, model: string, port: number): Action;
           Stop(): Action;

@@ -32,7 +32,7 @@ type Desktop struct {
 	srv                   *http.Server
 	replace               func(config.Config)
 	stats                 func() server.Summary
-	route                 int64
+	route, account        int64
 	active                int
 	model, token, address string
 }
@@ -53,7 +53,7 @@ type View struct {
 	Clients        map[string]launcher
 	Routes         []store.Route
 	Providers      []ProviderView
-	Route          int64
+	Route, Account int64
 	Model, Address string
 	Active         int
 	Running        bool
@@ -77,7 +77,7 @@ func (d *Desktop) State() (View, error) {
 	if err != nil {
 		return View{}, err
 	}
-	v := View{ChatOnly: d.chatOnly, Providers: []ProviderView{}, Route: d.route, Model: d.model, Address: d.address, Running: d.srv != nil}
+	v := View{Account: d.account, ChatOnly: d.chatOnly, Providers: []ProviderView{}, Route: d.route, Model: d.model, Address: d.address, Running: d.srv != nil}
 	if d.stats != nil {
 		v.Usage = d.stats()
 	}
@@ -196,7 +196,7 @@ func (d *Desktop) refresh(id int64) error {
 	if d.srv == nil || (d.route != -1 && id != 0 && d.route != id) {
 		return nil
 	}
-	cfg, err := routeConfig(d.route, d.model)
+	cfg, err := accountConfig(d.route, d.model, d.account)
 	if err != nil {
 		d.replace(config.Config{})
 		d.active = 0
@@ -211,7 +211,15 @@ func (d *Desktop) refresh(id int64) error {
 }
 func (d *Desktop) Reload() error { return d.refresh(0) }
 func routeConfig(id int64, model string) (config.Config, error) {
+	return accountConfig(id, model, 0)
+}
+func accountConfig(id int64, model string, key int64) (config.Config, error) {
 	rows, err := catalog()
+	if err == nil && key > 0 {
+		var p config.SavedProvider
+		p, err = accountProvider(rows, id, key)
+		rows = []config.SavedProvider{p}
+	}
 	if err != nil {
 		return config.Config{}, err
 	}
@@ -232,20 +240,20 @@ func routeConfig(id int64, model string) (config.Config, error) {
 
 // 桌面版固定监听本机，显式启动并使用本次运行独立的访问密钥。
 func (d *Desktop) Start(id int64, model string, port int) error {
-	return d.start(id, model, port, false)
+	return d.start(id, model, port, false, 0)
 }
 func (d *Desktop) StartChat(id int64, model string, port int) error {
 	if id <= 0 {
 		return errors.New("请选择单个供应商")
 	}
-	return d.start(id, model, port, true)
+	return d.start(id, model, port, true, 0)
 }
 func forceChat(cfg config.Config) {
 	for i := range cfg.Policy.Targets {
 		cfg.Policy.Targets[i].ChatOnly = true
 	}
 }
-func (d *Desktop) start(id int64, model string, port int, chatOnly bool) error {
+func (d *Desktop) start(id int64, model string, port int, chatOnly bool, key int64) error {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	if d.srv != nil {
@@ -254,7 +262,7 @@ func (d *Desktop) start(id int64, model string, port int, chatOnly bool) error {
 	if port < 1024 || port > 65535 {
 		return errors.New("端口范围 1024–65535")
 	}
-	cfg, err := routeConfig(id, model)
+	cfg, err := accountConfig(id, model, key)
 	if err != nil {
 		return err
 	}
@@ -271,6 +279,7 @@ func (d *Desktop) start(id int64, model string, port int, chatOnly bool) error {
 		l.Close()
 		return e
 	}
+	d.account = key
 	d.chatOnly = chatOnly
 	if chatOnly {
 		forceChat(cfg)
@@ -299,6 +308,7 @@ func (d *Desktop) clear() {
 	}
 	d.tracker = nil
 	d.clearClients()
+	d.account = 0
 	d.srv = nil
 	d.token = ""
 	d.active = 0
