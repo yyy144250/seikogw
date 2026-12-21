@@ -1,0 +1,143 @@
+import { useState, useEffect } from "react";
+import { api, type State } from "./desktop";
+// 页面切换时保留网关配置和模型选择，表单中的密钥仅由弹窗持有。
+export function useDesktop() {
+  const [login, setLogin] = useState(-1);
+  const [agentModel, pickModel] = useState("");
+  const [page, go] = useState(0),
+    [state, set] = useState<State>(),
+    [error, fail] = useState(""),
+    [busy, wait] = useState(false);
+  const [modal, show] = useState<{
+    kind: string;
+    name: string;
+    value: string;
+  }>();
+  const [id, select] = useState(0),
+    [models, load] = useState<string[]>(),
+    [query, search] = useState(""),
+    [port, listen] = useState("8080"),
+    [model, route] = useState("");
+  const [toast, say] = useState("");
+  const rows = state?.Providers ?? [],
+    current = rows.find((p) => p.ID === id),
+    running = state?.Running,
+    usage = state?.Usage ?? {};
+  const selected = rows.find((p) => p.ID === state?.Route);
+  const base = "http://" + (state?.Address || "127.0.0.1:" + port) + "/v1";
+  // 从 Go 获取清单和汇总，不在前端保存厂商密钥。
+  async function sync() {
+    set(await api().State());
+  }
+  useEffect(() => {
+    api()
+      .Login(-1)
+      .then(setLogin)
+      .catch(() => setLogin(-1));
+    sync().catch((e) => fail(String(e)));
+  }, []);
+  useEffect(() => {
+    if (!running) return;
+    const t = setInterval(() => sync().catch((e) => fail(String(e))), 4000);
+    return () => clearInterval(t);
+  }, [running]);
+  useEffect(() => {
+    if (toast) {
+      const t = setTimeout(() => say(""), 2400);
+      return () => clearTimeout(t);
+    }
+  }, [toast]);
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !busy) close();
+    };
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  }, [busy]);
+  // 写入成功后重新读取；即使换池失败，数据库中的开关也可能已经更新。
+  async function run(fn: () => Promise<unknown>, message = "") {
+    if (busy) return;
+    wait(true);
+    fail("");
+    try {
+      await fn();
+      await sync();
+      if (message) say(message);
+    } catch (e) {
+      fail(
+        String(e).replace(
+          /.*UNIQUE constraint failed.*/,
+          "名称或凭证已存在，请检查后重试",
+        ),
+      );
+      await sync().catch(() => {});
+    } finally {
+      wait(false);
+    }
+  }
+  function close() {
+    show(undefined);
+    fail("");
+  }
+  function choose(i: number) {
+    if (i !== id) route("");
+    select(i);
+    load(undefined);
+    search("");
+  }
+  function nav(i: number) {
+    go(i);
+    fail("");
+    if (!current && rows.length) choose(rows[0].ID);
+  }
+  function popup(kind: string, n = "", v = "") {
+    show({ kind, name: n, value: v });
+    fail("");
+  }
+  function add(n = "", url = "") {
+    popup("添加供应商", n, url);
+  }
+  function copy(text: string) {
+    return window.runtime.ClipboardSetText(text);
+  }
+  const status = running ? (state.Active ? "运行中" : "转发暂停") : "未启动";
+  return {
+    login,
+    setLogin,
+    agentModel,
+    pickModel,
+    page,
+    go,
+    state,
+    error,
+    busy,
+    modal,
+    id,
+    models,
+    load,
+    query,
+    search,
+    port,
+    listen,
+    model,
+    route,
+    say,
+    toast,
+    rows,
+    current,
+    running,
+    usage,
+    selected,
+    base,
+    sync,
+    run,
+    close,
+    choose,
+    nav,
+    popup,
+    add,
+    copy,
+    status,
+  };
+}
+export type DesktopUI = ReturnType<typeof useDesktop>;

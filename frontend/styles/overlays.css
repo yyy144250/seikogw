@@ -1,0 +1,81 @@
+.shade {
+  position: fixed;
+  inset: 0;
+  background: #101b384a;
+  display: grid;
+  place-items: center;
+  backdrop-filter: blur(3px);
+}
+form {
+  width: 430px;
+  padding: 24px 26px;
+  box-shadow: 0 22px 70px #13274730;
+}
+form .section {
+  margin-top: 0;
+}
+form label {
+  display: block;
+  margin-top: 16px;
+}
+form input,
+form select {
+  display: block;
+  margin-top: 7px;
+  width: 100%;
+}
+form small {
+  overflow-wrap: anywhere;
+}
+.end {
+  justify-content: flex-end;
+  margin-top: 25px;
+}
+.error {
+  color: #a5392d;
+  background: #fff1ed;
+  padding: 12px;
+  border-radius: 10px;
+  margin-bottom: 14px;
+  overflow-wrap: anywhere;
+}
+.toast {
+  position: fixed;
+  bottom: 28px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #193051;
+  color: white;
+  padding: 12px 19px;
+  border-radius: 12px;
+  pointer-events: none;
+}
+.spin {
+  animation: spin 1s linear infinite;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (max-width: 1000px) {
+  aside {
+    width: 180px;
+  }
+  .body {
+    padding: 22px;
+  }
+  .cards button {
+    padding: 13px;
+    gap: 9px;
+  }
+  .cards img {
+    width: 26px;
+  }
+  .metrics article {
+    padding: 12px;
+  }
+  .hero {
+    padding-left: 26px;
+  }
+}

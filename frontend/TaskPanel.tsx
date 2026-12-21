@@ -1,0 +1,144 @@
+import { useState } from "react";
+import type { Call } from "./history";
+const money = (v: number) => "$" + v.toFixed(6);
+const fmt = (n: number) => n.toLocaleString();
+export function TaskPanel({
+  rows,
+  search,
+  refresh,
+  active,
+  task,
+  running,
+  run,
+}: {
+  rows: Call[];
+  search: (q: string) => void;
+  refresh: () => Promise<void>;
+  active: string;
+  task?: {
+    Used: number;
+    Spent: number;
+    Limit: number;
+    USD: number;
+    Uncertain: boolean;
+  };
+  running: boolean;
+  run: (fn: () => Promise<unknown>, message?: string) => unknown;
+}) {
+  const [limit, cap] = useState(""),
+    [usd, budget] = useState("");
+  const [name, setName] = useState("");
+  return (
+    <article>
+      <h2>编程任务</h2>
+      <p>
+        开始后，所有通过此桌面网关的新请求都归入当前任务，直到手动结束。并行工作请按会话筛选。
+      </p>
+      <div className="row">
+        {active ? (
+          <b className="grow">{active}</b>
+        ) : (
+          <input
+            placeholder="例如：重构登录模块"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+          />
+        )}
+        <button
+          className="primary"
+          disabled={!running || (!active && !name.trim())}
+          onClick={() =>
+            run(async () => {
+              await window.go.main.Desktop.Task(
+                active ? "" : name,
+                +limit,
+                +usd,
+              );
+              setName("");
+              await refresh();
+            })
+          }
+        >
+          {!running ? "请先启动网关" : active ? "结束任务" : "开始任务"}
+        </button>
+      </div>
+      {!active ? (
+        <>
+          <div className="row filters">
+            <span>最多请求</span>
+            <input
+              type="number"
+              min="0"
+              value={limit}
+              onChange={(e) => cap(e.target.value)}
+              placeholder="不限"
+            />
+            <span>费用阈值 $</span>
+            <input
+              type="number"
+              value={usd}
+              min="0"
+              step="any"
+              onChange={(e) => budget(e.target.value)}
+              placeholder="不限"
+            />
+          </div>
+          <small>
+            0
+            表示不限。费用阈值仅适用于已配置输入和输出单价的别名线路，按次结算，单次可能超出。启用后拒绝并发，缺失用量或发生重试时暂停后续请求。
+          </small>
+        </>
+      ) : (
+        task && (
+          <p>
+            已受理 {task.Used} / {task.Limit || "不限"} 次 · 已计价{" "}
+            {money(task.Spent)} {task.USD > 0 ? " / $" + task.USD : ""}{" "}
+            {task.Uncertain
+              ? "· 费用不确定，已暂停"
+              : (task.USD > 0 && task.Spent >= task.USD) ||
+                  (task.Limit > 0 && task.Used >= task.Limit)
+                ? "· 已达阈值"
+                : ""}
+          </p>
+        )
+      )}
+      {[...new Set(rows.map((r) => r.Task.ID).filter(Boolean))]
+        .slice(0, 12)
+        .map((id) => {
+          const calls = rows.filter((r) => r.Task.ID === id);
+          return (
+            <div className="row key" key={id}>
+              <div className="grow">
+                <b>{calls[0].Task.Name}</b>
+                {calls[0].Project && (
+                  <small title={calls[0].Revision}>
+                    {calls[0].Project} · {calls[0].Revision.slice(0, 9)}
+                  </small>
+                )}
+              </div>
+              {calls.length} 次 ·{" "}
+              {fmt(calls.reduce((n, c) => n + c.Input + c.Output, 0))} tok ·{" "}
+              {calls.some((c) => c.Priced)
+                ? money(calls.reduce((n, c) => n + c.Cost, 0))
+                : "未计价"}
+              <button
+                title="选择 Git 仓库根目录，将当前 HEAD 关联到此任务"
+                onClick={() =>
+                  run(async () => {
+                    await window.go.main.Desktop.Project(
+                      id,
+                      !!calls[0].Revision,
+                    );
+                    await refresh();
+                  })
+                }
+              >
+                {calls[0].Revision ? "解除关联" : "关联 Git"}
+              </button>
+              <button onClick={() => search(id)}>查看明细</button>
+            </div>
+          );
+        })}
+    </article>
+  );
+}

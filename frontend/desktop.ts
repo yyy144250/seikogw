@@ -1,0 +1,62 @@
+import type { Call } from "./history";
+import type { Rule } from "./routes";
+type Provider = {
+  ID: number;
+  Name: string;
+  URL: string;
+  Enabled: boolean;
+  Keys: { ID: number; Name: string; Source: string; Enabled: boolean }[];
+};
+export type State = {
+  Task: {
+    ID: string;
+    Name: string;
+    Used: number;
+    Spent: number;
+    Limit: number;
+    USD: number;
+    Uncertain: boolean;
+  };
+  Clients: Record<string, { Command: string; Model: string }>;
+  Routes: Rule[];
+  Providers: Provider[];
+  Running: boolean;
+  Active: number;
+  Address: string;
+  Route: number;
+  Model: string;
+  Usage: Record<string, number>;
+};
+type Action = Promise<void>;
+declare global {
+  interface Window {
+    runtime: { ClipboardSetText(text: string): Promise<void> };
+    go: {
+      main: {
+        Desktop: {
+          State(): Promise<State>;
+          Task(name: string, limit: number, usd: number): Action;
+          History(): Promise<Call[]>;
+          Project(id: string, unlink: boolean): Action;
+          Login(setting: number): Promise<number>;
+          Connect(client: string, model: string): Promise<string>;
+          Disconnect(client: string): Action;
+          SaveRoute(rule: Rule): Action;
+          DeleteRoute(id: number): Action;
+          Edit(id: number, name: string, url: string): Action;
+          Remove(id: number, key: number): Action;
+          Add(name: string, url: string): Action;
+          Rename(id: number, name: string): Action;
+          Toggle(id: number, key: number, on: boolean): Action;
+          AddKey(id: number, name: string, value: string, env: boolean): Action;
+          Models(id: number): Promise<string[] | null>;
+          Reload(): Action;
+          Start(id: number, model: string, port: number): Action;
+          Stop(): Action;
+          AccessKey(): Promise<string>;
+        };
+      };
+    };
+  }
+}
+export const api = () => window.go.main.Desktop;

@@ -1,0 +1,113 @@
+import { SquareTerminal, Cable } from "lucide-react";
+import { api } from "./desktop";
+import type { DesktopUI } from "./useDesktop";
+export function Clients({
+  agentModel,
+  pickModel,
+  state,
+  running,
+  run,
+  nav,
+  copy,
+}: Pick<
+  DesktopUI,
+  "agentModel" | "pickModel" | "state" | "running" | "run" | "nav" | "copy"
+>) {
+  return (
+    <>
+      {" "}
+      <article>
+        <h2>独立启动器</h2>
+        <p>
+          Codex 需要原生 Responses。Claude Code 通过 Messages 转
+          Chat，支持文本和部分工具，暂不支持图片和扩展思考。
+        </p>
+        <p>
+          先启动本地网关。选择模型后生成仅本次网关有效的启动命令，在项目终端粘贴运行。原客户端配置保持不变。断开只影响新启动，已运行的会话请自行退出。
+        </p>
+        <input
+          style={{ width: "100%" }}
+          placeholder="模型 ID 或已保存的路由别名"
+          value={state?.Model && running ? state.Model : agentModel}
+          disabled={!!(state?.Model && running)}
+          onChange={(e) => pickModel(e.target.value)}
+        />
+        {["codex", "claude"].map((client) => {
+          const l = state?.Clients?.[client];
+          return (
+            <div className="row key" key={client}>
+              <b>{client === "codex" ? "Codex" : "Claude Code"}</b>
+              <small className="grow">{l?.Model || "未接入"}</small>
+              {l ? (
+                <>
+                  <button
+                    onClick={() =>
+                      run(() => copy(l.Command), "已复制，粘贴到项目终端运行")
+                    }
+                  >
+                    复制启动命令
+                  </button>
+                  <button
+                    onClick={() =>
+                      run(() => api().Disconnect(client), "已解除接入")
+                    }
+                  >
+                    断开并还原
+                  </button>
+                </>
+              ) : (
+                <button
+                  disabled={!running}
+                  onClick={() =>
+                    run(
+                      () => api().Connect(client, state?.Model || agentModel),
+                      "已生成独立启动器",
+                    )
+                  }
+                >
+                  接入
+                </button>
+              )}
+            </div>
+          );
+        })}
+      </article>
+      <article>
+        <h2>将客户端接入 SeikoGW</h2>
+        <p>
+          1　添加供应商，在展开的卡片中保存密钥。Ollama 等免密服务可跳过密钥。
+        </p>
+        <p>
+          2　在模型库中获取模型，再选择用于网关。也可以直接到本地网关填写模型
+          ID。
+        </p>
+        <p>
+          3　启动网关，复制地址和本次访问密钥，填入支持自定义地址的客户端。Codex
+          需要上游支持 Responses。
+        </p>
+        <button onClick={() => nav(3)}>
+          <Cable />
+          前往本地网关
+        </button>
+      </article>
+      <article>
+        <h2>
+          <SquareTerminal /> 对照命令行
+        </h2>
+        <p>
+          在项目根目录执行以下命令，查看第 17～19 课使用的同一份数据。把 1
+          换成实际供应商编号。
+        </p>
+        <pre>
+          {
+            "go run ./cmd/seikogw provider list\ngo run ./cmd/seikogw key list 1\ngo run ./cmd/seikogw models 1"
+          }
+        </pre>
+        <p>
+          从 CLI 修改配置后，点击右上角刷新。若独立 CLI
+          网关也在运行，仍需单独向它发送 SIGHUP。
+        </p>
+      </article>
+    </>
+  );
+}

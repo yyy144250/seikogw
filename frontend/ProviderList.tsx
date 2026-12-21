@@ -1,0 +1,109 @@
+import { KeyRound, ArrowRight, Plus, ChevronRight, Pencil } from "lucide-react";
+import { api } from "./desktop";
+import { Switch, logo } from "./common";
+import type { DesktopUI } from "./useDesktop";
+export function ProviderList({
+  say,
+  busy,
+  rows,
+  current,
+  run,
+  choose,
+  nav,
+  popup,
+}: Pick<
+  DesktopUI,
+  "say" | "busy" | "rows" | "current" | "run" | "choose" | "nav" | "popup"
+>) {
+  return (
+    <div className="stack">
+      {rows.map((p) => (
+        <article key={p.ID}>
+          <div className="row">
+            <button
+              className="bare grow"
+              onClick={() => choose(current === p ? 0 : p.ID)}
+            >
+              {logo(p.URL)}
+              <div className="grow">
+                <b>{p.Name}</b>
+                <small>
+                  #{p.ID} · {p.URL}
+                </small>
+              </div>
+              {p.Keys.length} 把密钥
+              <ChevronRight className={current === p ? "down" : ""} />
+            </button>
+            <Switch
+              label={"启停 " + p.Name}
+              on={p.Enabled}
+              toggle={() =>
+                run(() => api().Toggle(p.ID, 0, !p.Enabled), "已更新供应商状态")
+              }
+            />
+          </div>
+          {current === p && (
+            <div className="detail">
+              {p.Keys.map((k) => (
+                <div className="row key" key={k.ID}>
+                  <KeyRound />
+                  <button
+                    onClick={() => popup("移除密钥", k.Name, String(k.ID))}
+                  >
+                    移除
+                  </button>
+                  <span className="grow">
+                    #{k.ID}　{k.Name}
+                  </span>
+                  <small>
+                    {k.Source === "env" ? "环境变量" : "系统钥匙串"}
+                  </small>
+                  <Switch
+                    label={"启停 " + k.Name}
+                    on={k.Enabled}
+                    toggle={() =>
+                      run(
+                        () => api().Toggle(p.ID, k.ID, !k.Enabled),
+                        "已更新密钥状态",
+                      )
+                    }
+                  />
+                </div>
+              ))}
+              {!p.Keys.length && <p>还没有密钥。仅本地免密服务可直接使用。</p>}
+              <div className="row">
+                <button onClick={() => popup("添加密钥")}>
+                  <Plus />
+                  添加密钥
+                </button>
+                <button onClick={() => popup("编辑供应商", p.Name, p.URL)}>
+                  <Pencil />
+                  编辑
+                </button>
+                <div className="grow" />
+                <button
+                  disabled={busy || !p.Enabled}
+                  onClick={() =>
+                    run(async () => {
+                      const result = await api().Models(p.ID);
+                      say("连接正常 · " + (result?.length || 0) + " 个模型");
+                    })
+                  }
+                >
+                  测试连接
+                </button>
+                <button onClick={() => popup("删除供应商", p.Name, "0")}>
+                  删除
+                </button>
+                <button onClick={() => nav(2)}>
+                  查看模型
+                  <ArrowRight />
+                </button>
+              </div>
+            </div>
+          )}
+        </article>
+      ))}
+    </div>
+  );
+}
