@@ -98,7 +98,10 @@ func (s *Store) write(batch []insight.Event) error {
 	return tx.Commit()
 }
 func (s *Store) History(limit int) ([]insight.Event, error) {
-	rows, e := s.db.Query("SELECT event FROM calls ORDER BY at DESC,rowid DESC LIMIT ?", limit)
+	rows, e := s.db.Query(`SELECT c.event,coalesce(p.project,''),coalesce(p.revision,'') FROM
+ (SELECT event FROM calls ORDER BY at DESC,rowid DESC LIMIT ?) c
+ LEFT JOIN project_links p ON p.task=json_extract(c.event,'$.Task.ID')
+ ORDER BY json_extract(c.event,'$.At') DESC`, limit)
 	if e != nil {
 		return nil, e
 	}
@@ -107,12 +110,14 @@ func (s *Store) History(limit int) ([]insight.Event, error) {
 	for rows.Next() {
 		var v insight.Event
 		var data string
-		if e = rows.Scan(&data); e != nil {
+		if e = rows.Scan(&data, &v.Project, &v.Revision); e != nil {
 			return nil, e
 		}
+		project, revision := v.Project, v.Revision
 		if e = json.Unmarshal([]byte(data), &v); e != nil {
 			return nil, e
 		}
+		v.Project, v.Revision = project, revision
 		events = append(events, v)
 	}
 	insight.Link(events)

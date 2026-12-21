@@ -2,6 +2,7 @@
 package insight
 
 type Event struct {
+	Project, Revision                         string
 	Alert                                     string
 	Growth                                    int64
 	Repeats, NewTools, RepeatedBytes, Carried int

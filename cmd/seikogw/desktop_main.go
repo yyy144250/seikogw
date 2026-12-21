@@ -11,6 +11,7 @@ import (
 	"github.com/wailsapp/wails/v2/pkg/options"
 	"github.com/wailsapp/wails/v2/pkg/options/assetserver"
 	"github.com/wailsapp/wails/v2/pkg/options/mac"
+	"github.com/wailsapp/wails/v2/pkg/runtime"
 	"github.com/yyy144250/seikogw/frontend"
 )
 
@@ -25,7 +26,12 @@ func main() {
 		Mac:         &mac.Options{TitleBar: mac.TitleBarHiddenInset(), Appearance: mac.NSAppearanceNameAqua},
 		AssetServer: &assetserver.Options{Assets: assets},
 		Bind:        []interface{}{app},
-		OnDomReady:  tray, HideWindowOnClose: true,
+		OnStartup: func(ctx context.Context) {
+			app.chooseRepo = func() (string, error) {
+				return runtime.OpenDirectoryDialog(ctx, runtime.OpenDialogOptions{Title: "选择要关联当前 HEAD 的 Git 仓库根目录"})
+			}
+		},
+		OnDomReady: tray, HideWindowOnClose: true,
 		OnShutdown: func(context.Context) { app.Stop() },
 	})
 	if err != nil {

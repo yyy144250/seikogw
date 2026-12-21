@@ -2,6 +2,8 @@ import { Simulator } from "./simulation";
 import { useState, useEffect } from "react";
 import { RefreshCw, Search } from "lucide-react";
 export type Call = {
+  Project: string;
+  Revision: string;
   Alert: string;
   Growth: number;
   Repeats: number;
@@ -83,6 +85,8 @@ export function History({
       [
         r.Task.ID,
         r.Task.Name,
+        r.Project,
+        r.Revision,
         r.Session,
         r.ID,
         r.Model,
@@ -191,12 +195,33 @@ export function History({
             const calls = rows.filter((r) => r.Task.ID === id);
             return (
               <div className="row key" key={id}>
-                <b className="grow">{calls[0].Task.Name}</b>
+                <div className="grow">
+                  <b>{calls[0].Task.Name}</b>
+                  {calls[0].Project && (
+                    <small title={calls[0].Revision}>
+                      {calls[0].Project} · {calls[0].Revision.slice(0, 9)}
+                    </small>
+                  )}
+                </div>
                 {calls.length} 次 ·{" "}
                 {fmt(calls.reduce((n, c) => n + c.Input + c.Output, 0))} tok ·{" "}
                 {calls.some((c) => c.Priced)
                   ? money(calls.reduce((n, c) => n + c.Cost, 0))
                   : "未计价"}
+                <button
+                  title="选择 Git 仓库根目录，将当前 HEAD 关联到此任务"
+                  onClick={() =>
+                    run(async () => {
+                      await window.go.main.Desktop.Project(
+                        id,
+                        !!calls[0].Revision,
+                      );
+                      await refresh();
+                    })
+                  }
+                >
+                  {calls[0].Revision ? "解除关联" : "关联 Git"}
+                </button>
                 <button onClick={() => search(id)}>查看明细</button>
               </div>
             );
@@ -216,7 +241,7 @@ export function History({
           <Search />
           <input
             value={q}
-            placeholder="按模型、状态码、请求 ID 筛选"
+            placeholder="模型、会话、任务、项目或提交 ID"
             onChange={(e) => search(e.target.value)}
           />
           <select value={range} onChange={(e) => days(+e.target.value)}>
