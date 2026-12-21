@@ -4,7 +4,9 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"github.com/google/uuid"
 	"github.com/openai/openai-go/v4"
+	"github.com/yyy144250/seikogw/internal/insight"
 	"github.com/yyy144250/seikogw/internal/protocol"
 	"io"
 	"net/http"
@@ -50,6 +52,17 @@ func (g *gateway) handle(w http.ResponseWriter, r *http.Request) {
 		fail(400, "expected JSON with model")
 		return
 	}
+	// 鉴权和基础校验通过后才生成追踪记录，同一次请求的重试共用 ID。
+	event := insight.Event{ID: uuid.NewString(), At: rec.start.UnixMilli(), Model: meta.Model, Path: rec.path}
+	w.Header().Set("X-Seiko-Request-ID", event.ID)
+	if g.sink != nil {
+		defer func() {
+			event.Status, event.Attempts = rec.status, rec.attempts
+			event.Input, event.Output = rec.input, rec.output
+			event.DurationMS, event.FirstMS = time.Since(rec.start).Seconds()*1000, rec.first.Seconds()*1000
+			g.sink.Record(event)
+		}()
+	}
 	// Messages 需要同时转换路径和 JSON。Chat 和 Responses 保留各自的原生协议。
 	path := r.URL.Path
 	if messages {
@@ -82,6 +95,10 @@ func (g *gateway) handle(w http.ResponseWriter, r *http.Request) {
 		}
 		tried[t] = true
 		rec.attempts++
+		event.Provider, event.Upstream = t.ProviderID, t.UpstreamModel
+		if event.Upstream == "" {
+			event.Upstream = meta.Model
+		}
 		// 每次重试都从原文重新映射，避免备用厂商收到首选厂商的型号。
 		payload := data
 		if t.UpstreamModel != "" {

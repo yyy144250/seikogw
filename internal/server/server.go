@@ -3,6 +3,7 @@ package server
 import (
 	"encoding/json"
 	"github.com/yyy144250/seikogw/internal/config"
+	"github.com/yyy144250/seikogw/internal/insight"
 	"net/http"
 	"sync/atomic"
 	"time"
@@ -16,6 +17,7 @@ const (
 
 // gateway 保存由这组路由共享的运行状态，由 New 创建一次，随后供各个请求复用。
 type gateway struct {
+	sink   insight.Sink
 	gate   *gate                // 校验客户端 Key，并记录各客户端的限流与额度状态。
 	pool   atomic.Pointer[pool] // 保存上游列表以及选路、失败和冷却状态。
 	client http.Client          // 向上游发 HTTP 请求，复用底层 Transport 的连接池。
@@ -38,6 +40,9 @@ func NewReloadable(cfg config.Config) (http.Handler, func(config.Config)) {
 
 // NewMonitored 让本地界面直接读取聚合指标，无须向网页暴露管理密钥。
 func NewMonitored(cfg config.Config) (http.Handler, func(config.Config), func() Summary) {
+	return NewTracked(cfg, nil)
+}
+func NewTracked(cfg config.Config, sink insight.Sink) (http.Handler, func(config.Config), func() Summary) {
 	// 配置里的值是毫秒，乘以 time.Millisecond 后才是 Go 使用的时间长度。
 	// 例如配置为 1500，实际等待时间就是 1.5 秒。填 0 或省略时使用默认值。
 	timeout := time.Duration(cfg.Policy.HeaderTimeoutMS) * time.Millisecond
@@ -52,7 +57,7 @@ func NewMonitored(cfg config.Config) (http.Handler, func(config.Config), func() 
 	tr.ResponseHeaderTimeout = timeout
 
 	// 在启动时准备鉴权、上游选择和 HTTP 客户端。stats 从零开始累计。
-	g := &gateway{
+	g := &gateway{sink: sink,
 		gate: newGate(cfg),
 
 		admin: cfg.GatewayKey,
