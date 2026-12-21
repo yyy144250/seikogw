@@ -19,6 +19,8 @@ import (
 
 // Desktop 的公开方法可由 WebView 调用。只返回展示字段，不把密钥和引用序列化到页面。
 type Desktop struct {
+	dir                   string
+	launch                map[string]launcher
 	mu                    sync.Mutex
 	srv                   *http.Server
 	replace               func(config.Config)
@@ -39,6 +41,7 @@ type ProviderView struct {
 	Keys      []KeyView
 }
 type View struct {
+	Clients        map[string]launcher
 	Routes         []store.Route
 	Providers      []ProviderView
 	Route          int64
@@ -84,6 +87,10 @@ func (d *Desktop) State() (View, error) {
 	v.Routes, e = db.Routes()
 	if e != nil {
 		return View{}, e
+	}
+	v.Clients = map[string]launcher{}
+	for k, l := range d.launch {
+		v.Clients[k] = l
 	}
 	v.Active = d.active
 	return v, nil
@@ -232,7 +239,7 @@ func (d *Desktop) Start(id int64, model string, port int) error {
 	return nil
 }
 func (d *Desktop) AccessKey() string { d.mu.Lock(); defer d.mu.Unlock(); return d.token }
-func (d *Desktop) clear()            { d.srv = nil; d.token = ""; d.active = 0; d.replace = nil }
+func (d *Desktop) clear()            { d.clearClients(); d.srv = nil; d.token = ""; d.active = 0; d.replace = nil }
 func (d *Desktop) Stop() {
 	d.mu.Lock()
 	srv := d.srv

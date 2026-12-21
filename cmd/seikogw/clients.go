@@ -1,0 +1,133 @@
+package main
+
+import (
+	"bytes"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"regexp"
+	"strings"
+)
+
+// 在网关会话的私有目录中管理启动器，不覆盖用户的登录态、项目规则或全局配置。
+type launcher struct {
+	Command, Name, Model string
+	path                 string
+	content, backup      []byte
+}
+
+var safeModel = regexp.MustCompile(`^[a-zA-Z0-9_./:@+-]{1,160}$`)
+
+func launchBody(client, model, addr string) (string, error) {
+	if !safeModel.MatchString(model) || strings.HasPrefix(model, "-") {
+		return "", errors.New("请填写有效的模型 ID 或别名")
+	}
+	if client == "codex" {
+		return fmt.Sprintf(`export SEIKO_CLIENT_KEY="$key"
+exec codex -c 'model_provider="seiko"' -c 'model_providers.seiko={name="SeikoGW",base_url="http://%s/v1",env_key="SEIKO_CLIENT_KEY",wire_api="responses"}' -m '%s' "$@"
+`, addr, model), nil
+	}
+	return "", errors.New("未知客户端")
+}
+func quote(s string) string { return "'" + strings.ReplaceAll(s, "'", "'\\''") + "'" }
+func (d *Desktop) Connect(client, model string) (string, error) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	if d.srv == nil || d.active == 0 {
+		return "", errors.New("请先启动网关")
+	}
+	if d.model != "" && model != d.model {
+		return "", errors.New("该网关只允许 " + d.model)
+	}
+	body, err := launchBody(client, model, d.address)
+	if err != nil {
+		return "", err
+	}
+	if d.launch == nil {
+		d.launch = map[string]launcher{}
+	}
+	if d.dir == "" {
+		dir, e := os.MkdirTemp("", "SeikoGW-")
+		if e != nil {
+			return "", e
+		}
+		if e = os.WriteFile(filepath.Join(dir, "access"), []byte(d.token), 0600); e != nil {
+			os.RemoveAll(dir)
+			return "", e
+		}
+		d.dir = dir
+	}
+	path := filepath.Join(d.dir, client)
+	old, e := os.ReadFile(path)
+	if e != nil && !os.IsNotExist(e) {
+		return "", e
+	}
+	prev, exists := d.launch[client]
+	if exists && !bytes.Equal(prev.content, old) {
+		return "", errors.New("启动器已被手动修改，未覆盖")
+	}
+	if exists {
+		old = prev.backup
+	}
+	content := []byte("#!/bin/sh\nset -eu\nkey=$(cat " + quote(filepath.Join(d.dir, "access")) + ")\n" + body)
+	if e = atomicWrite(path, content); e != nil {
+		return "", e
+	}
+	l := launcher{quote(path), client, model, path, content, old}
+	d.launch[client] = l
+	return l.Command, nil
+}
+func atomicWrite(path string, data []byte) error {
+	f, e := os.CreateTemp(filepath.Dir(path), ".stage-")
+	if e != nil {
+		return e
+	}
+	defer os.Remove(f.Name())
+	_, e = f.Write(data)
+	if closeErr := f.Close(); e == nil {
+		e = closeErr
+	}
+	if e != nil {
+		return e
+	}
+	if e = os.Chmod(f.Name(), 0700); e != nil {
+		return e
+	}
+	return os.Rename(f.Name(), path)
+}
+func (d *Desktop) Disconnect(client string) error {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	l, ok := d.launch[client]
+	if !ok {
+		return nil
+	}
+	data, e := os.ReadFile(l.path)
+	if e != nil {
+		return e
+	}
+	if !bytes.Equal(data, l.content) {
+		return errors.New("启动器已变化，未覆盖")
+	}
+	if len(l.backup) > 0 {
+		e = atomicWrite(l.path, l.backup)
+	} else {
+		e = os.Remove(l.path)
+	}
+	if e == nil {
+		delete(d.launch, client)
+	}
+	return e
+}
+func (d *Desktop) clearClients() {
+	if d.dir != "" {
+		os.Remove(filepath.Join(d.dir, "access"))
+		for _, l := range d.launch {
+			os.Remove(l.path)
+		}
+		os.Remove(d.dir)
+	}
+	d.launch = nil
+	d.dir = ""
+}

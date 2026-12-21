@@ -47,6 +47,7 @@ type Provider = {
   Keys: { ID: number; Name: string; Source: string; Enabled: boolean }[];
 };
 type State = {
+  Clients: Record<string, { Command: string; Model: string }>;
   Routes: Rule[];
   Providers: Provider[];
   Running: boolean;
@@ -64,6 +65,8 @@ declare global {
       main: {
         Desktop: {
           State(): Promise<State>;
+          Connect(client: string, model: string): Promise<string>;
+          Disconnect(client: string): Action;
           SaveRoute(rule: Rule): Action;
           DeleteRoute(id: number): Action;
           Edit(id: number, name: string, url: string): Action;
@@ -91,7 +94,14 @@ const presets = [
   ["Moonshot", "https://api.moonshot.cn/v1", moon],
   ["Ollama", "http://127.0.0.1:11434/v1", ollama],
 ];
-const pages = ["概览", "供应商", "模型库", "本地网关", "用量统计", "接入指南"];
+const pages = [
+  "概览",
+  "供应商",
+  "模型库",
+  "本地网关",
+  "用量统计",
+  "客户端接入",
+];
 const icons = [LayoutDashboard, Boxes, Layers, Server, Activity, CircleHelp];
 function logo(url: string) {
   const found = presets.find(
@@ -116,6 +126,7 @@ function Switch({
 }
 
 function App() {
+  const [agentModel, pickModel] = useState("");
   const [page, go] = useState(0),
     [state, set] = useState<State>(),
     [error, fail] = useState(""),
@@ -490,6 +501,70 @@ function App() {
                   <h1>{pages[page]}</h1>
                   {page === 1 && primary}
                 </div>
+                {page === 5 && (
+                  <article>
+                    <h2>独立启动器</h2>
+                    <p>
+                      先启动本地网关。选择模型后生成仅本次网关有效的启动命令，在项目终端粘贴运行。原客户端配置保持不变。断开只影响新启动，已运行的会话请自行退出。
+                    </p>
+                    <input
+                      style={{ width: "100%" }}
+                      placeholder="模型 ID 或已保存的路由别名"
+                      value={state?.Model && running ? state.Model : agentModel}
+                      disabled={!!(state?.Model && running)}
+                      onChange={(e) => pickModel(e.target.value)}
+                    />
+                    {["codex"].map((client) => {
+                      const l = state?.Clients?.[client];
+                      return (
+                        <div className="row key" key={client}>
+                          <b>{client === "codex" ? "Codex" : "Claude Code"}</b>
+                          <small className="grow">{l?.Model || "未接入"}</small>
+                          {l ? (
+                            <>
+                              <button
+                                onClick={() =>
+                                  run(
+                                    () => copy(l.Command),
+                                    "已复制，粘贴到项目终端运行",
+                                  )
+                                }
+                              >
+                                复制启动命令
+                              </button>
+                              <button
+                                onClick={() =>
+                                  run(
+                                    () => api().Disconnect(client),
+                                    "已解除接入",
+                                  )
+                                }
+                              >
+                                断开并还原
+                              </button>
+                            </>
+                          ) : (
+                            <button
+                              disabled={!running}
+                              onClick={() =>
+                                run(
+                                  () =>
+                                    api().Connect(
+                                      client,
+                                      state?.Model || agentModel,
+                                    ),
+                                  "已生成独立启动器",
+                                )
+                              }
+                            >
+                              接入
+                            </button>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </article>
+                )}
                 {page === 1 ? (
                   <>
                     <p>和命令行共用同一份配置。展开供应商即可管理密钥。</p>
@@ -657,7 +732,7 @@ function App() {
                         CLI 网关属于独立进程，请选择不同端口。
                       </p>
                       <button onClick={() => nav(5)}>
-                        查看接入指南
+                        查看客户端接入
                         <ArrowRight />
                       </button>
                     </article>
