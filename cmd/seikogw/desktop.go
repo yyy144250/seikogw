@@ -21,6 +21,7 @@ import (
 
 // Desktop 的公开方法可由 WebView 调用。只返回展示字段，不把密钥和引用序列化到页面。
 type Desktop struct {
+	chooseWork            func() (string, error)
 	chatOnly              bool
 	chooseRollout         func() ([]string, error)
 	chooseRepo            func() (string, error)

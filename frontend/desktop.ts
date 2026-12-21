@@ -48,6 +48,7 @@ declare global {
           Login(setting: number): Promise<number>;
           ConnectProfile(model: string, window: number): Promise<string>;
           Connect(client: string, model: string): Promise<string>;
+          OpenClient(client: string): Action;
           Disconnect(client: string): Action;
           SaveRoute(rule: Rule): Action;
           DeleteRoute(id: number): Action;

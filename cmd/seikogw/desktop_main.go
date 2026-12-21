@@ -33,6 +33,9 @@ func main() {
 				home, _ := os.UserHomeDir()
 				return runtime.OpenMultipleFilesDialog(ctx, runtime.OpenDialogOptions{Title: "选择 Codex 会话（可多选），仅分析本次快照", DefaultDirectory: filepath.Join(home, ".codex", "sessions"), Filters: []runtime.FileFilter{{DisplayName: "Codex JSONL", Pattern: "*.jsonl"}}})
 			}
+			app.chooseWork = func() (string, error) {
+				return runtime.OpenDirectoryDialog(ctx, runtime.OpenDialogOptions{Title: "选择工作目录并打开终端"})
+			}
 			app.chooseRepo = func() (string, error) {
 				return runtime.OpenDirectoryDialog(ctx, runtime.OpenDialogOptions{Title: "选择要关联当前 HEAD 的 Git 仓库根目录"})
 			}

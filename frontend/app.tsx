@@ -162,7 +162,7 @@ function App() {
             {page === 2 && <Models {...ui} picker={picker} empty={empty} />}
             {page === 3 && <Gateway {...ui} picker={picker} empty={empty} />}
             {page === 4 && <Usage {...ui} />}
-            {page === 5 && <Clients {...ui} />}
+            {page === 5 && <Clients {...ui} picker={picker} />}
           </div>
         </section>
       </main>

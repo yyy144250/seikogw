@@ -276,3 +276,17 @@ pre {
 .meter i {
   background: #13b49c;
 }
+
+.agentBox {
+  padding: 18px 0;
+  border-bottom: 1px solid var(--line);
+}
+.agentBox small {
+  display: block;
+  margin-top: 6px;
+}
+.agentBox summary {
+  cursor: pointer;
+  color: var(--muted);
+  margin: 10px 0 0 36px;
+}
