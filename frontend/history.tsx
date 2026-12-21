@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { RefreshCw, Search } from "lucide-react";
 export type Call = {
+  Growth: number;
   Repeats: number;
   Carried: number;
   NewTools: number;
@@ -79,6 +80,12 @@ export function History({
       ].some((x) => x.toLowerCase().includes(q.trim().toLowerCase())),
   );
   const sum = (f: (c: Call) => number) => rows.reduce((n, r) => n + f(r), 0);
+  const series = rows
+    .filter((r) => r.Known)
+    .slice(0, 36)
+    .reverse();
+  const peak = Math.max(1, ...series.map((r) => r.Input));
+  const inputs = sum((r) => (r.Known ? r.Input : 0));
   const priced = rows.filter((r) => r.Priced).length;
   const cost = sum((r) => r.Cost);
   const modelNames = [...new Set(rows.map((r) => r.Upstream || r.Model))];
@@ -192,6 +199,41 @@ export function History({
         ))}
       </article>
       <article>
+        <h2>输入与缓存</h2>
+        <p>
+          最近 {series.length}{" "}
+          次已报告请求，从左到右按时间排列。蓝色为输入中未标记缓存的部分，绿色为已报告缓存命中。
+        </p>
+        <div className="trend">
+          {series.map((r) => (
+            <button
+              title={
+                new Date(r.At).toLocaleString() +
+                " · " +
+                r.Input +
+                " 输入 / " +
+                r.Cached +
+                " 缓存"
+              }
+              key={r.ID}
+              onClick={() => search(r.ID)}
+              style={{ height: Math.max(2, (100 * r.Input) / peak) + "%" }}
+            >
+              <i style={{ height: (100 * r.Cached) / (r.Input || 1) + "%" }} />
+            </button>
+          ))}
+        </div>
+        <small>
+          已报告缓存占比{" "}
+          {inputs
+            ? ((100 * sum((r) => r.Cached)) / inputs).toFixed(1) + "%"
+            : "—"}{" "}
+          · 同会话相邻输入最大增长{" "}
+          {fmt(Math.max(0, ...rows.map((r) => r.Growth)))}{" "}
+          Token。未上报缓存时占比可能偏低。
+        </small>
+      </article>
+      <article>
         <h2>工具诊断</h2>
         <div className="numbers">
           <div>
@@ -257,6 +299,12 @@ export function History({
               <p>
                 上下文中的工具结果 {r.Tools.length} 条 ·{" "}
                 {r.Tools.map((t) => t.Name + " (" + t.Bytes + " B)").join("，")}
+              </p>
+            )}
+            {r.Growth !== 0 && (
+              <p>
+                相对上次输入 {r.Growth > 0 ? "+" : ""}
+                {fmt(r.Growth)} Token
               </p>
             )}
             {r.Repeats > 0 && (

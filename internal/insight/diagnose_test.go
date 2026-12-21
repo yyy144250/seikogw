@@ -12,3 +12,10 @@ func TestRepeats(t *testing.T) {
 		t.Fatal(r)
 	}
 }
+func TestGrowth(t *testing.T) {
+	rows := []Event{{Session: "s", Known: true, Input: 125}, {Session: "s"}, {Session: "s", Known: true, Input: 25}}
+	Diagnose(rows)
+	if rows[0].Growth != 100 || rows[1].Growth != 0 {
+		t.Fatal(rows)
+	}
+}

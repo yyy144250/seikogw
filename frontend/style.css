@@ -648,3 +648,30 @@ form small {
   color: #b04a33;
   background: #fff2e9;
 }
+.trend {
+  height: 115px;
+  border-bottom: 1px solid var(--line);
+  display: flex;
+  align-items: flex-end;
+  gap: 5px;
+  margin: 18px 0;
+  background: repeating-linear-gradient(#edf1f8 0 1px, transparent 1px 37px);
+}
+.trend button {
+  padding: 0;
+  flex: 1;
+  max-width: 40px;
+  align-items: flex-end;
+  border: none;
+  background: #4576df;
+  border-radius: 4px 4px 0 0;
+  overflow: hidden;
+}
+.trend button:hover {
+  opacity: 0.75;
+}
+.trend i {
+  display: block;
+  width: 100%;
+  background: #21b490;
+}

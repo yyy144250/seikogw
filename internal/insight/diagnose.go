@@ -2,6 +2,8 @@ package insight
 
 // 同一调用在历史中重复出现只算一次；新调用的参数和结果均相同才提示可能浪费。
 type scope struct {
+	previous     int64
+	sampled      bool
 	ids, actions map[string]bool
 }
 
@@ -17,6 +19,13 @@ func Diagnose(rows []Event) {
 		if s == nil {
 			s = &scope{ids: map[string]bool{}, actions: map[string]bool{}}
 			scopes[key] = s
+		}
+		if r.Known {
+			if s.sampled {
+				r.Growth = r.Input - s.previous
+			}
+			s.sampled = true
+			s.previous = r.Input
 		}
 		for _, t := range r.Tools {
 			if s.ids[t.ID] {
