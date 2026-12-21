@@ -26,6 +26,10 @@ func decodeMessagesRequest(data []byte) (anthropic.MessageNewParams, bool, error
 	for key := range raw {
 		name := strings.ToLower(key)
 		switch name {
+		case "metadata", "cache_control":
+			// 客户端归因和缓存提示不应透传给其他厂商。
+			delete(raw, key)
+			continue
 		case "model", "max_tokens", "system", "stream", "temperature", "top_p", "stop_sequences", "messages", "tools", "tool_choice":
 		default:
 			return req, false, invalid

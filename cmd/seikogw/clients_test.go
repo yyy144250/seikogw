@@ -25,3 +25,9 @@ func TestLauncher(t *testing.T) {
 		t.Fatal("still present")
 	}
 }
+func TestClaudeProfile(t *testing.T) {
+	b, e := launchBody("claude", "demo", "127.0.0.1:8080")
+	if e != nil || !strings.Contains(b, "ANTHROPIC_AUTH_TOKEN") || !strings.Contains(b, "http://127.0.0.1:8080'") {
+		t.Fatal(b, e)
+	}
+}

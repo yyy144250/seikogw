@@ -85,6 +85,15 @@ enabled = false
 	defer cancel()
 	output := filepath.Join(dir, "answer.txt")
 	cmd := exec.CommandContext(ctx, "codex", "exec", "--ephemeral", "--skip-git-repo-check", "--sandbox", "read-only", "-o", output, "Reply with SEIKO_OK only. Do not use tools.")
+	if os.Getenv("SEIKO_LAUNCH_TEST") == "1" {
+		d := &Desktop{srv: &http.Server{}, active: 1, token: "mock-client", address: strings.TrimPrefix(gateway.URL, "http://")}
+		defer d.clearClients()
+		if _, e := d.Connect("codex", "gpt-5"); e != nil {
+			t.Fatal(e)
+		}
+		cmd.Path = d.launch["codex"].path
+		os.Remove(filepath.Join(home, "config.toml"))
+	}
 	cmd.Dir = dir
 	cmd.Env = []string{"HOME=" + dir, "CODEX_HOME=" + home, "PATH=" + os.Getenv("PATH"), "SEIKO_CLIENT_KEY=mock-client"}
 	log, err := cmd.CombinedOutput()

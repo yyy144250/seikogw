@@ -505,6 +505,10 @@ function App() {
                   <article>
                     <h2>独立启动器</h2>
                     <p>
+                      Codex 需要原生 Responses。Claude Code 通过 Messages 转
+                      Chat，支持文本和部分工具，暂不支持图片和扩展思考。
+                    </p>
+                    <p>
                       先启动本地网关。选择模型后生成仅本次网关有效的启动命令，在项目终端粘贴运行。原客户端配置保持不变。断开只影响新启动，已运行的会话请自行退出。
                     </p>
                     <input
@@ -514,7 +518,7 @@ function App() {
                       disabled={!!(state?.Model && running)}
                       onChange={(e) => pickModel(e.target.value)}
                     />
-                    {["codex"].map((client) => {
+                    {["codex", "claude"].map((client) => {
                       const l = state?.Clients?.[client];
                       return (
                         <div className="row key" key={client}>

@@ -23,6 +23,13 @@ func launchBody(client, model, addr string) (string, error) {
 	if !safeModel.MatchString(model) || strings.HasPrefix(model, "-") {
 		return "", errors.New("请填写有效的模型 ID 或别名")
 	}
+	if client == "claude" {
+		return fmt.Sprintf(`unset ANTHROPIC_API_KEY
+export ANTHROPIC_AUTH_TOKEN="$key" ANTHROPIC_BASE_URL='http://%s' ANTHROPIC_MODEL='%s'
+export CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1
+exec claude --model "$ANTHROPIC_MODEL" "$@"
+`, addr, model), nil
+	}
 	if client == "codex" {
 		return fmt.Sprintf(`export SEIKO_CLIENT_KEY="$key"
 exec codex -c 'model_provider="seiko"' -c 'model_providers.seiko={name="SeikoGW",base_url="http://%s/v1",env_key="SEIKO_CLIENT_KEY",wire_api="responses"}' -m '%s' "$@"
