@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { Accounts } from "./Accounts";
 import { logo } from "./common";
 import {
@@ -60,7 +61,7 @@ function App() {
     run,
     choose,
     nav,
-    add,
+
     status,
   } = ui;
   const picker = (
@@ -79,14 +80,28 @@ function App() {
       ))}
     </div>
   );
+  const [catalog, browse] = useState(false);
+  useEffect(() => {
+    if (page !== 1) browse(false);
+  }, [page]);
+  useEffect(() => {
+    browse(false);
+  }, [rows.length]);
+  const picking = page === 1 && (catalog || !rows.length);
   const primary = (
-    <button className="primary" onClick={() => add()}>
+    <button
+      className="primary"
+      onClick={() => {
+        nav(1);
+        browse(true);
+      }}
+    >
       <Plus />
       添加供应商
     </button>
   );
   const list = <ProviderList {...ui} />;
-  const quick = <QuickAdd {...ui} />;
+  const quick = <QuickAdd {...ui} back={() => browse(false)} />;
   const empty = (
     <article>
       <p>先添加一家供应商，再选择模型和启动网关。</p>
@@ -148,28 +163,21 @@ function App() {
             {page !== 0 && (
               <div className="section title">
                 <h1>{pages[page]}</h1>
-                {page === 1 && primary}
+                {page === 1 && !picking && primary}
               </div>
             )}
             {page === 0 && (
               <Overview {...ui} primary={primary} list={list} quick={quick} />
             )}
-            {page === 1 && (
-              <>
-                <p>和命令行共用同一份配置。展开供应商即可管理密钥。</p>
-                {rows.length ? (
-                  <>
-                    {list}
-                    <details>
-                      <summary>从预设添加供应商</summary>
-                      {quick}
-                    </details>
-                  </>
-                ) : (
-                  quick
-                )}
-              </>
-            )}
+            {page === 1 &&
+              (picking ? (
+                quick
+              ) : (
+                <>
+                  <p>展开供应商即可管理密钥。配置与命令行共用。</p>
+                  {list}
+                </>
+              ))}
             {page === 2 && <Models {...ui} empty={empty} />}
             {page === 3 && <Gateway {...ui} picker={picker} empty={empty} />}
             {page === 4 && <Usage {...ui} />}

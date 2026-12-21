@@ -1,3 +1,4 @@
+import hy from "@lobehub/icons-static-svg/icons/hunyuan-color.svg";
 import { Boxes, Globe } from "lucide-react";
 
 import openai from "@lobehub/icons-static-svg/icons/openai.svg";
@@ -9,13 +10,32 @@ import ollama from "@lobehub/icons-static-svg/icons/ollama.svg";
 import buddy from "@lobehub/icons-static-svg/icons/codebuddy-color.svg";
 export const buddyURL = "https://copilot.tencent.com/v2";
 export const presets = [
-  ["copilotTencent", buddyURL, buddy],
-  ["OpenAI", "https://api.openai.com/v1", openai],
-  ["DeepSeek", "https://api.deepseek.com/v1", ds],
-  ["硅基流动", "https://api.siliconflow.cn/v1", silicon],
-  ["通义千问", "https://dashscope.aliyuncs.com/compatible-mode/v1", qwen],
-  ["Moonshot", "https://api.moonshot.cn/v1", moon],
-  ["Ollama", "http://127.0.0.1:11434/v1", ollama],
+  ["copilotTencent", buddyURL, buddy, "开发服务", "CodeBuddy 腾讯"],
+  [
+    "TokenLink",
+    "https://tokenlink.woa.com/openapi/v1",
+    hy,
+    "开发服务",
+    "混元 hy4",
+  ],
+  ["OpenAI", "https://api.openai.com/v1", openai, "模型厂商", "GPT"],
+  ["DeepSeek", "https://api.deepseek.com/v1", ds, "模型厂商", "深度求索"],
+  [
+    "硅基流动",
+    "https://api.siliconflow.cn/v1",
+    silicon,
+    "开发服务",
+    "SiliconFlow",
+  ],
+  [
+    "通义千问",
+    "https://dashscope.aliyuncs.com/compatible-mode/v1",
+    qwen,
+    "模型厂商",
+    "Qwen 阿里云",
+  ],
+  ["Moonshot", "https://api.moonshot.cn/v1", moon, "模型厂商", "Kimi 月之暗面"],
+  ["Ollama", "http://127.0.0.1:11434/v1", ollama, "本地服务", "本地"],
 ];
 export function logo(url: string) {
   const found = presets.find(

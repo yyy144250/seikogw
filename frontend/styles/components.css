@@ -290,3 +290,28 @@ pre {
   color: var(--muted);
   margin: 10px 0 0 36px;
 }
+
+.directory > .providerGroup {
+  margin-top: 26px;
+}
+.directory .cards {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr));
+  gap: 6px;
+}
+.directory .cards button {
+  height: 68px;
+  padding: 10px 12px;
+  background: transparent;
+  box-shadow: none;
+  border-color: transparent;
+}
+.directory .cards button:hover {
+  background: #e7effd;
+}
+.directory .cards svg[aria-label="已添加"] {
+  color: #16845a;
+}
+.directory input {
+  min-width: 0;
+  width: auto;
+}
