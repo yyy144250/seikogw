@@ -20,6 +20,7 @@ import (
 
 // Desktop 的公开方法可由 WebView 调用。只返回展示字段，不把密钥和引用序列化到页面。
 type Desktop struct {
+	codexBinding          server.CodexBinding
 	chooseWork            func() (string, error)
 	chatOnly              bool
 	chooseRollout         func() ([]string, error)
@@ -287,7 +288,7 @@ func (d *Desktop) start(id int64, model string, port int, chatOnly bool, key int
 	d.journal = db.Journal()
 	d.tracker = &insight.Tracker{Sink: d.journal}
 	h, replace, stats := server.NewTracked(cfg, d.tracker)
-	srv := &http.Server{Handler: h, ReadHeaderTimeout: 10 * time.Second}
+	srv := &http.Server{Handler: d.codexBinding.Handler(h, cfg.GatewayKey), ReadHeaderTimeout: 10 * time.Second}
 	d.srv, d.replace, d.stats = srv, replace, stats
 	d.route, d.model, d.address, d.token, d.active = id, model, l.Addr().String(), cfg.GatewayKey, len(cfg.Policy.Targets)
 	go func() {
@@ -311,6 +312,7 @@ func (d *Desktop) clear() {
 	d.account = 0
 	d.srv = nil
 	d.token = ""
+	d.codexBinding.Bind("", "")
 	d.active = 0
 	d.replace = nil
 }

@@ -73,7 +73,7 @@ func TestCodexAppMerge(t *testing.T) {
 		before, _ := d.CodexPreview()
 		data, _ := os.ReadFile(v.Path)
 		edited := strings.Replace(string(data), "audio='gone'", "", 1) + "\n# new\n[projects.test]\nmodel='nested'\n"
-		for _, bad := range []string{strings.Replace(edited, "mock", "other", 1), strings.Replace(edited, "responses", "chat", 1), edited + "invalid ="} {
+		for _, bad := range []string{strings.Replace(edited, d.codexBinding.Token(), "other", 1), strings.Replace(edited, "responses", "chat", 1), edited + "invalid ="} {
 			write(bad)
 			view, _ := d.CodexPreview()
 			if !view.Conflict || d.SetCodexApp("", view.Revision) == nil {
@@ -84,7 +84,7 @@ func TestCodexAppMerge(t *testing.T) {
 		if d.SetCodexApp("", before.Revision) == nil {
 			t.Fatal("stale preview")
 		}
-		d.token = "rotated"
+		d.codexBinding.Bind("", "")
 		view, _ := d.CodexPreview()
 		if view.Conflict || view.Current {
 			t.Fatal("unexpected preview")

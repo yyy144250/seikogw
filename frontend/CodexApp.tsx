@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Monitor, RefreshCw } from "lucide-react";
 import { api } from "./desktop";
 import type { DesktopUI } from "./useDesktop";
@@ -29,38 +29,77 @@ export function CodexApp({
           ? ui.model
           : "");
   const connected = !!preview?.Connected;
+  // 异步预览可能晚于接入完成才返回，旧结果不能覆盖新状态。
+  const sequence = useRef(0);
+  async function refresh() {
+    const ticket = ++sequence.current;
+    try {
+      const next = await api().CodexPreview();
+      if (ticket !== sequence.current) return;
+      set(next);
+      fail("");
+      return next;
+    } catch (e) {
+      if (ticket === sequence.current) {
+        set(undefined);
+        fail(String(e));
+      }
+    }
+  }
   useEffect(() => {
-    let active = true;
-    api()
-      .CodexPreview()
-      .then((v) => {
-        if (active) {
-          set(v);
-          fail("");
-        }
-      })
-      .catch((e) => {
-        if (active) fail(String(e));
-      });
-    return () => {
-      active = false;
+    if (busy || confirm) return;
+    const check = () => {
+      void refresh();
     };
-  }, [running, state?.Address]);
+    check();
+    window.addEventListener("focus", check);
+    const timer = setInterval(check, 5000);
+    return () => {
+      sequence.current++;
+      window.removeEventListener("focus", check);
+      clearInterval(timer);
+    };
+  }, [running, state?.Address, busy, confirm]);
+  function prepare() {
+    run(async () => {
+      const next = await api().CodexPreview();
+      sequence.current++;
+      set(next);
+      fail("");
+      if (next.Connected !== connected) {
+        ui.say("接入状态已更新，请核对后操作");
+        return;
+      }
+      ask(true);
+    });
+  }
   function apply() {
     if (!preview) return;
     const revision = preview.Revision;
     ask(false);
     run(async () => {
+      const latest = await api().CodexPreview();
+      if (latest.Revision !== revision) {
+        set(latest);
+        ui.say("配置刚刚变更，预览已更新，请重新确认");
+        if (latest.Connected === connected) ask(true);
+        return;
+      }
       if (!connected && !running) await api().Start(provider, "", Number(port));
       try {
         await api().SetCodexApp(connected ? "" : model, revision);
+        ui.say(
+          connected
+            ? "已还原配置，请重开 Codex"
+            : "配置已写入，请重开 Codex 并新建会话",
+        );
       } catch (e) {
         if (!connected && !running) await api().Stop();
         throw e;
       } finally {
-        set(await api().CodexPreview());
+        await refresh();
       }
-    }, "配置已更新，请完全退出并重开 Codex");
+    });
   }
   return (
     <div className="agentBox">
@@ -77,7 +116,7 @@ export function CodexApp({
                   : preview.Conflict
                     ? "检测到外部更改 · 已保护配置"
                     : preview.Current
-                      ? "已写入 · 重启 Codex 生效"
+                      ? "配置匹配 · 实际上游见请求记录"
                       : "网关已变更 · 请断开后重新接入")}
           </small>
         </div>
@@ -110,7 +149,7 @@ export function CodexApp({
         />
         <button
           disabled={busy || !preview || (!connected && !model)}
-          onClick={() => ask(true)}
+          onClick={prepare}
         >
           {connected ? "断开并还原" : "接入"}
         </button>
@@ -130,7 +169,7 @@ export function CodexApp({
             <p>
               {connected
                 ? "只还原默认模型和供应商，移除 SeikoGW 配置。保留其他改动，遇到接入字段冲突时停止并保留备份。"
-                : "先保存同目录备份 seikogw-backup.json，再设置默认模型和供应商。配置中仅写入本次网关访问令牌。"}{" "}
+                : "先保存同目录备份 seikogw-backup.json，再设置默认模型和供应商。使用独立令牌，该配置发出的 Responses 请求统一按所选模型路由。"}{" "}
             </p>
             <b>
               {model} ·{" "}
@@ -141,7 +180,8 @@ export function CodexApp({
                   : "127.0.0.1:" + port}
             </b>
             <p>
-              影响共享此配置的桌面端和 CLI。已有会话可能沿用旧模型，请新建会话核对模型。请完全退出并重开
+              影响共享此配置的桌面端和
+              CLI。已有会话可能显示原模型，请新建会话并核对网关请求记录。请完全退出并重开
               Codex。网关重启后需断开再接入。
             </p>
             <div className="row end">

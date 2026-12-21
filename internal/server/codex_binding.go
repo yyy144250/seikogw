@@ -1,0 +1,35 @@
+package server
+
+import (
+	"context"
+	"net/http"
+	"sync/atomic"
+)
+
+// 每次桌面接入独立发放令牌。普通网关请求仍按客户端提交的模型选路。
+type CodexBinding struct{ active atomic.Pointer[codexSession] }
+type codexSession struct{ token, model string }
+type codexModelKey struct{}
+
+func (b *CodexBinding) Bind(token, model string) {
+	if token == "" {
+		b.active.Store(nil)
+		return
+	}
+	b.active.Store(&codexSession{token, model})
+}
+func (b *CodexBinding) Token() string {
+	if a := b.active.Load(); a != nil {
+		return a.token
+	}
+	return ""
+}
+func (b *CodexBinding) Handler(next http.Handler, gatewayKey string) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if a := b.active.Load(); a != nil && r.Method == "POST" && r.URL.Path == responsesPath && r.Header.Get("Authorization") == "Bearer "+a.token {
+			r = r.Clone(context.WithValue(r.Context(), codexModelKey{}, a.model))
+			r.Header.Set("Authorization", "Bearer "+gatewayKey)
+		}
+		next.ServeHTTP(w, r)
+	})
+}

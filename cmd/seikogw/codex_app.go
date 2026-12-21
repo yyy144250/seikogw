@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/google/uuid"
 	"github.com/pelletier/go-toml/v2"
 	"github.com/pelletier/go-toml/v2/unstable"
 	"os"
@@ -172,7 +173,7 @@ func (d *Desktop) CodexPreview() (AppPreview, error) {
 	if e != nil {
 		return AppPreview{}, e
 	}
-	return f.preview(d.address, d.token), nil
+	return f.preview(d.address, d.codexBinding.Token()), nil
 }
 func (d *Desktop) SetCodexApp(model, revision string) error {
 	d.mu.Lock()
@@ -181,7 +182,7 @@ func (d *Desktop) SetCodexApp(model, revision string) error {
 	if e != nil {
 		return e
 	}
-	v := f.preview(d.address, d.token)
+	v := f.preview(d.address, d.codexBinding.Token())
 	if v.Revision != revision {
 		return errors.New("配置已变化，请刷新预览")
 	}
@@ -195,6 +196,13 @@ func (d *Desktop) SetCodexApp(model, revision string) error {
 			if !ok {
 				return errors.New("接入字段已变更或无法安全合并，请先对照 seikogw-backup.json 合并，未覆盖")
 			}
+			latest, err := appLoad()
+			if err != nil {
+				return err
+			}
+			if latest.preview(d.address, d.codexBinding.Token()).Revision != revision {
+				return errors.New("还原期间配置发生变化，已保留修改")
+			}
 			if a.Existed || len(restored) > 0 {
 				e = appWrite(f.path, restored, false)
 			} else {
@@ -204,6 +212,7 @@ func (d *Desktop) SetCodexApp(model, revision string) error {
 				return e
 			}
 		}
+		d.codexBinding.Bind("", "")
 		return os.Remove(f.backup)
 	}
 	if v.Connected {
@@ -212,7 +221,8 @@ func (d *Desktop) SetCodexApp(model, revision string) error {
 	if d.srv == nil || d.active == 0 || d.token == "" || d.model != "" && model != d.model {
 		return errors.New("请检查网关状态和限定模型")
 	}
-	data, e := appConfig(f.data, model, d.address, d.token)
+	token := uuid.NewString()
+	data, e := appConfig(f.data, model, d.address, token)
 	if e != nil {
 		return e
 	}
@@ -227,5 +237,9 @@ func (d *Desktop) SetCodexApp(model, revision string) error {
 	if e != nil || exists != f.exists || !bytes.Equal(now, f.data) {
 		return errors.New("配置已变化，保留备份，未覆盖")
 	}
-	return appWrite(f.path, data, !f.exists)
+	if e = appWrite(f.path, data, !f.exists); e != nil {
+		return e
+	}
+	d.codexBinding.Bind(token, model)
+	return nil
 }
