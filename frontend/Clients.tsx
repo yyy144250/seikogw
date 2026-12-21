@@ -1,3 +1,4 @@
+import { CodexApp } from "./CodexApp";
 import { ModelPicker } from "./ModelPicker";
 import { useState } from "react";
 import { api } from "./desktop";
@@ -50,6 +51,7 @@ export function Clients(ui: DesktopUI & { picker: React.ReactNode }) {
         </label>
       </article>
       <article>
+        <CodexApp ui={ui} provider={provider} options={choices} />
         {["codex", "claude"].map((client) => {
           const l = state?.Clients?.[client],
             codex = client === "codex",

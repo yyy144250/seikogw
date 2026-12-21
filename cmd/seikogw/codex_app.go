@@ -1,0 +1,229 @@
+package main
+
+import (
+	"bytes"
+	"crypto/sha256"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"github.com/pelletier/go-toml/v2"
+	"github.com/pelletier/go-toml/v2/unstable"
+	"os"
+	"path/filepath"
+	"strings"
+)
+
+type AppPreview struct {
+	Path, Model, Address, Revision string
+	Connected, Conflict, Current   bool
+}
+type appBackup struct {
+	Original       []byte
+	Existed        bool
+	Applied        [32]byte
+	Model, Address string
+}
+type appFiles struct {
+	path, backup string
+	data         []byte
+	exists       bool
+	saved        *appBackup
+}
+
+func appRead(path string) ([]byte, bool, error) {
+	info, e := os.Lstat(path)
+	if os.IsNotExist(e) {
+		return nil, false, nil
+	}
+	if e != nil {
+		return nil, false, e
+	}
+	if !info.Mode().IsRegular() {
+		return nil, false, errors.New("配置或备份不是普通文件，已停止")
+	}
+	b, e := os.ReadFile(path)
+	return b, true, e
+}
+func appLoad() (appFiles, error) {
+	home := os.Getenv("CODEX_HOME")
+	if home == "" {
+		h, e := os.UserHomeDir()
+		if e != nil {
+			return appFiles{}, e
+		}
+		home = filepath.Join(h, ".codex")
+	}
+	if !filepath.IsAbs(home) {
+		return appFiles{}, errors.New("CODEX_HOME 必须是绝对路径")
+	}
+	f := appFiles{path: filepath.Join(home, "config.toml"), backup: filepath.Join(home, "seikogw-backup.json")}
+	b, ok, e := appRead(f.backup)
+	if e != nil {
+		return f, e
+	}
+	if ok {
+		var a appBackup
+		if json.Unmarshal(b, &a) != nil || a.Model == "" {
+			return f, errors.New("备份异常，未修改配置")
+		}
+		f.saved = &a
+	}
+	f.data, f.exists, e = appRead(f.path)
+	return f, e
+}
+
+// 只替换顶层的两个字符串值。保留注释、项目、MCP 和其他表的原始字节。
+func appConfig(src []byte, model, addr, token string) ([]byte, error) {
+	if !safeModel.MatchString(model) || strings.HasPrefix(model, "-") {
+		return nil, errors.New("请选择有效模型")
+	}
+	var config map[string]any
+	if toml.Unmarshal(src, &config) != nil {
+		return nil, errors.New("原配置 TOML 无效")
+	}
+	if providers, ok := config["model_providers"].(map[string]any); ok && providers["seikogw"] != nil {
+		return nil, errors.New("已有同名 seikogw 供应商，未覆盖")
+	}
+	pending := map[string]string{"model": model, "model_provider": "seikogw"}
+	var p unstable.Parser
+	p.Reset(src)
+	var out bytes.Buffer
+	pos := 0
+	for p.NextExpression() {
+		n := p.Expression()
+		if n.Kind != unstable.KeyValue {
+			break
+		}
+		k := n.Key()
+		if !k.Next() {
+			continue
+		}
+		name := string(k.Node().Data)
+		v, ok := pending[name]
+		if !ok || k.Next() {
+			continue
+		}
+		raw := n.Value().Raw
+		i, j := int(raw.Offset), int(raw.Offset+raw.Length)
+		if i < pos || j <= i || j > len(src) {
+			return nil, errors.New("模型字段格式不支持")
+		}
+		out.Write(src[pos:i])
+		fmt.Fprintf(&out, "%q", v)
+		pos = j
+		delete(pending, name)
+	}
+	out.Write(src[pos:])
+	var result bytes.Buffer
+	for _, k := range []string{"model", "model_provider"} {
+		if v, ok := pending[k]; ok {
+			fmt.Fprintf(&result, "%s = %q\n", k, v)
+		}
+	}
+	result.Write(out.Bytes())
+	fmt.Fprintf(&result, "\n[model_providers.seikogw]\nname = \"SeikoGW\"\nbase_url = \"http://%s/v1\"\nwire_api = \"responses\"\nexperimental_bearer_token = %q\n", addr, token)
+	var check map[string]any
+	if toml.Unmarshal(result.Bytes(), &check) != nil || check["model"] != model || check["model_provider"] != "seikogw" {
+		return nil, errors.New("无法合并配置，未写入")
+	}
+	return result.Bytes(), nil
+}
+
+func appWrite(path string, data []byte, exclusive bool) error {
+	dir := filepath.Dir(path)
+	if e := os.MkdirAll(dir, 0700); e != nil {
+		return e
+	}
+	file, e := os.CreateTemp(dir, ".seiko-*")
+	if e != nil {
+		return e
+	}
+	defer os.Remove(file.Name())
+	_, e = file.Write(data)
+	if e == nil {
+		e = file.Sync()
+	}
+	if ce := file.Close(); e == nil {
+		e = ce
+	}
+	if e != nil {
+		return e
+	}
+	if exclusive {
+		return os.Link(file.Name(), path)
+	}
+	return os.Rename(file.Name(), path)
+}
+func (f appFiles) preview(addr, token string) AppPreview {
+	b, _ := json.Marshal(f.saved)
+	v := AppPreview{Path: f.path, Connected: f.saved != nil, Revision: fmt.Sprintf("%x:%t:%x", sha256.Sum256(f.data), f.exists, sha256.Sum256(b))}
+	if a := f.saved; a != nil {
+		v.Model, v.Address = a.Model, a.Address
+		v.Conflict = !f.exists || sha256.Sum256(f.data) != a.Applied
+		v.Current = !v.Conflict && addr == a.Address && token != "" && bytes.Contains(f.data, []byte(token))
+	}
+	return v
+}
+func (d *Desktop) CodexPreview() (AppPreview, error) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	f, e := appLoad()
+	if e != nil {
+		return AppPreview{}, e
+	}
+	return f.preview(d.address, d.token), nil
+}
+func (d *Desktop) SetCodexApp(model, revision string) error {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	f, e := appLoad()
+	if e != nil {
+		return e
+	}
+	v := f.preview(d.address, d.token)
+	if v.Revision != revision {
+		return errors.New("配置已变化，请刷新预览")
+	}
+	if model == "" {
+		a := f.saved
+		if a == nil {
+			return errors.New("没有接入备份")
+		}
+		if !bytes.Equal(f.data, a.Original) || f.exists != a.Existed {
+			if v.Conflict {
+				return errors.New("配置已被其他程序修改，请先对照 seikogw-backup.json 合并，未覆盖")
+			}
+			if a.Existed {
+				e = appWrite(f.path, a.Original, false)
+			} else {
+				e = os.Remove(f.path)
+			}
+			if e != nil {
+				return e
+			}
+		}
+		return os.Remove(f.backup)
+	}
+	if v.Connected {
+		return errors.New("请先断开原接入")
+	}
+	if d.srv == nil || d.active == 0 || d.token == "" || d.model != "" && model != d.model {
+		return errors.New("请检查网关状态和限定模型")
+	}
+	data, e := appConfig(f.data, model, d.address, d.token)
+	if e != nil {
+		return e
+	}
+	b, e := json.Marshal(appBackup{f.data, f.exists, sha256.Sum256(data), model, d.address})
+	if e != nil {
+		return e
+	}
+	if e = appWrite(f.backup, b, true); e != nil {
+		return e
+	}
+	now, exists, e := appRead(f.path)
+	if e != nil || exists != f.exists || !bytes.Equal(now, f.data) {
+		return errors.New("配置已变化，保留备份，未覆盖")
+	}
+	return appWrite(f.path, data, !f.exists)
+}

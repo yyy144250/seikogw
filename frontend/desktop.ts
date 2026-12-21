@@ -67,6 +67,16 @@ declare global {
           AddKey(id: number, name: string, value: string, env: boolean): Action;
           Models(id: number): Promise<string[] | null>;
           Reload(): Action;
+          CodexPreview(): Promise<{
+            Path: string;
+            Model: string;
+            Address: string;
+            Connected: boolean;
+            Conflict: boolean;
+            Current: boolean;
+            Revision: string;
+          }>;
+          SetCodexApp(model: string, revision: string): Action;
           AccountModels(id: number, key: number): Promise<string[]>;
           StartAccount(id: number, key: number, port: number): Action;
           StartChat(id: number, model: string, port: number): Action;
