@@ -1,3 +1,4 @@
+import { BuddyClient } from "./BuddyClient";
 import { CodexApp } from "./CodexApp";
 import { ModelPicker } from "./ModelPicker";
 import { useState } from "react";
@@ -173,6 +174,15 @@ export function Clients(ui: DesktopUI & { picker: React.ReactNode }) {
             </div>
           );
         })}
+        {[false, true].map((ide) => (
+          <BuddyClient
+            key={provider + "/" + ide}
+            ui={ui}
+            provider={provider}
+            options={choices}
+            ide={ide}
+          />
+        ))}
         <div className="row agentBox">
           <Monitor />
           <div className="grow">
