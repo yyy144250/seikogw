@@ -44,6 +44,7 @@ declare global {
           History(): Promise<Call[]>;
           Project(id: string, unlink: boolean): Action;
           Login(setting: number): Promise<number>;
+          ConnectProfile(model: string, window: number): Promise<string>;
           Connect(client: string, model: string): Promise<string>;
           Disconnect(client: string): Action;
           SaveRoute(rule: Rule): Action;

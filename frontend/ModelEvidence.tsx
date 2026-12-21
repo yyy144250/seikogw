@@ -1,0 +1,76 @@
+import { useEffect, useState } from "react";
+import { api } from "./desktop";
+import type { Call } from "./history";
+
+// 按实际命中的供应商和上游模型分组，避免把同名模型或路由别名的记录混在一起。
+export function useEvidence(provider: number) {
+  const [events, set] = useState<Call[]>([]);
+  const [failed, fail] = useState(false);
+  useEffect(() => {
+    let active = true;
+    api()
+      .History()
+      .then((rows) => {
+        if (active) {
+          set(rows);
+          fail(false);
+        }
+      })
+      .catch(() => {
+        if (active) {
+          set([]);
+          fail(true);
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, [provider]);
+  const groups = new Map<string, Call[]>();
+  for (const r of events) {
+    if (r.Provider !== provider || r.Status < 200 || r.Status >= 300) continue;
+    const id = r.Upstream || r.Model;
+    if (!groups.has(id)) groups.set(id, []);
+    groups.get(id)!.push(r);
+  }
+  return { groups, failed };
+}
+export function ModelEvidence({
+  calls,
+  failed,
+  model,
+  url,
+}: {
+  calls: Call[];
+  failed: boolean;
+  model: string;
+  url: string;
+}) {
+  const hy =
+    url.replace(/\/+$/, "") === "https://tokenlink.woa.com/openapi/v1" &&
+    ["hy4", "hy4-flash"].includes(model);
+  const tags = [
+    hy && "文档窗口 1024K",
+    calls.some((r) => r.Path === "/v1/responses") && "Responses",
+    calls.some((r) => r.Path === "/v1/chat/completions") && "Chat",
+    calls.some((r) => r.Path === "/v1/messages") && "Messages 入口",
+    calls.some((r) => r.Tools?.length) && "含工具结果",
+    calls.some((r) => r.Reasoning > 0) && "推理用量",
+    calls.some((r) => r.Cached > 0) && "缓存命中",
+  ].filter(Boolean);
+  return (
+    <div className="grow">
+      <b>{model}</b>
+      <small style={{ display: "block", marginTop: 5 }}>
+        {[
+          ...tags,
+          failed
+            ? "历史不可用"
+            : calls.length
+              ? calls.length + " 次成功"
+              : "暂无成功记录",
+        ].join(" · ")}
+      </small>
+    </div>
+  );
+}

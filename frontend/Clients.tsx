@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { SquareTerminal, Cable } from "lucide-react";
 import { api } from "./desktop";
 import type { DesktopUI } from "./useDesktop";
@@ -13,6 +14,16 @@ export function Clients({
   DesktopUI,
   "agentModel" | "pickModel" | "state" | "running" | "run" | "nav" | "copy"
 >) {
+  const model = state?.Model && running ? state.Model : agentModel;
+  const [profile, enable] = useState(false);
+  const [size, resize] = useState("1024000");
+  const hy =
+    ["hy4", "hy4-flash"].includes(model) &&
+    state?.Providers.some(
+      (p) =>
+        p.ID === state.Route &&
+        p.URL.replace(/\/+$/, "") === "https://tokenlink.woa.com/openapi/v1",
+    );
   return (
     <>
       {" "}
@@ -32,6 +43,35 @@ export function Clients({
           disabled={!!(state?.Model && running)}
           onChange={(e) => pickModel(e.target.value)}
         />
+        {hy && !state?.Clients?.codex && (
+          <div className="profile">
+            <label>
+              <input
+                type="checkbox"
+                checked={profile}
+                onChange={(e) => enable(e.target.checked)}
+              />{" "}
+              使用混元独立模型目录（可选）
+            </label>
+            <p>
+              用于解决 Codex
+              缺少模型元数据的警告。仅影响这次独立启动，会替换模型基础指令，限定文本输入和
+              low 档推理。
+            </p>
+            {profile && (
+              <label>
+                上下文窗口（Token）{" "}
+                <input
+                  type="number"
+                  min={4096}
+                  max={4000000}
+                  value={size}
+                  onChange={(e) => resize(e.target.value)}
+                />
+              </label>
+            )}
+          </div>
+        )}
         {["codex", "claude"].map((client) => {
           const l = state?.Clients?.[client];
           return (
@@ -60,7 +100,10 @@ export function Clients({
                   disabled={!running}
                   onClick={() =>
                     run(
-                      () => api().Connect(client, state?.Model || agentModel),
+                      () =>
+                        client === "codex" && profile && hy
+                          ? api().ConnectProfile(model, Number(size))
+                          : api().Connect(client, model),
                       "已生成独立启动器",
                     )
                   }

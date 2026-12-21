@@ -1,3 +1,4 @@
+import { ModelEvidence, useEvidence } from "./ModelEvidence";
 import { RefreshCw, Search, Cpu } from "lucide-react";
 import { api } from "./desktop";
 import type { DesktopUI } from "./useDesktop";
@@ -31,6 +32,7 @@ export function Models({
   | "running"
   | "run"
 > & { picker: React.ReactNode; empty: React.ReactNode }) {
+  const { groups, failed } = useEvidence(id);
   return rows.length ? (
     <>
       <article>
@@ -47,7 +49,10 @@ export function Models({
             获取模型
           </button>
         </div>
-        <p>通过第一把启用的密钥查询 /v1/models，模型列表仅在本次查看时使用。</p>
+        <p>
+          使用第一把启用的密钥查询模型目录。能力标签来自最近 1,000
+          条网关记录，未出现的能力仍待验证。
+        </p>
       </article>
       {models && (
         <article>
@@ -64,7 +69,12 @@ export function Models({
             .map((m) => (
               <div className="row key" key={m}>
                 <Cpu />
-                <span className="grow">{m}</span>
+                <ModelEvidence
+                  model={m}
+                  url={current?.URL ?? ""}
+                  calls={groups.get(m) ?? []}
+                  failed={failed}
+                />
                 <button
                   disabled={running}
                   onClick={() => {

@@ -13,7 +13,7 @@ import (
 // 在网关会话的私有目录中管理启动器，不覆盖用户的登录态、项目规则或全局配置。
 type launcher struct {
 	Command, Name, Model string
-	path                 string
+	path, catalog        string
 	content, backup      []byte
 }
 
@@ -52,6 +52,9 @@ exec codex -c 'model_provider="seiko"' -c 'model_providers.seiko={name="SeikoGW"
 }
 func quote(s string) string { return "'" + strings.ReplaceAll(s, "'", "'\\''") + "'" }
 func (d *Desktop) Connect(client, model string) (string, error) {
+	return d.connect(client, model, 0)
+}
+func (d *Desktop) connect(client, model string, window int) (string, error) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	if d.srv == nil || d.active == 0 {
@@ -90,11 +93,25 @@ func (d *Desktop) Connect(client, model string) (string, error) {
 	if exists {
 		old = prev.backup
 	}
+	var catalog string
+	if window > 0 {
+		catalog, e = writeCatalog(d.dir, model, window)
+		if e != nil {
+			return "", e
+		}
+		body = withCatalog(body, catalog)
+	}
 	content := []byte("#!/bin/sh\nset -eu\nkey=$(cat " + quote(filepath.Join(d.dir, "access")) + ")\n" + body)
 	if e = atomicWrite(path, content); e != nil {
+		if catalog != "" {
+			os.Remove(catalog)
+		}
 		return "", e
 	}
-	l := launcher{quote(path), client, model, path, content, old}
+	if prev.catalog != "" {
+		os.Remove(prev.catalog)
+	}
+	l := launcher{Command: quote(path), Name: client, Model: model, path: path, catalog: catalog, content: content, backup: old}
 	d.launch[client] = l
 	return l.Command, nil
 }
@@ -136,6 +153,9 @@ func (d *Desktop) Disconnect(client string) error {
 		e = os.Remove(l.path)
 	}
 	if e == nil {
+		if l.catalog != "" {
+			os.Remove(l.catalog)
+		}
 		delete(d.launch, client)
 	}
 	return e
@@ -145,6 +165,9 @@ func (d *Desktop) clearClients() {
 		os.Remove(filepath.Join(d.dir, "access"))
 		for _, l := range d.launch {
 			os.Remove(l.path)
+			if l.catalog != "" {
+				os.Remove(l.catalog)
+			}
 		}
 		os.Remove(d.dir)
 	}

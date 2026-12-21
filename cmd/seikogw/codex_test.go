@@ -23,13 +23,18 @@ func TestCodexCLI(t *testing.T) {
 		t.Skip("设置 SEIKOGW_TEST_CODEX=1 启用本地 Codex 实测")
 	}
 	tempDB(t)
+	model := "gpt-5"
+	profile := os.Getenv("SEIKO_PROFILE_TEST") == "1"
+	if profile {
+		model = "hy4-flash"
+	}
 	var seen atomic.Bool
 	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var body struct {
 			Model  string
 			Stream bool
 		}
-		if r.Method != "POST" || r.URL.Path != "/v1/responses" || r.Header.Get("Authorization") != "Bearer mock-upstream" || json.NewDecoder(r.Body).Decode(&body) != nil || !body.Stream || body.Model != "gpt-5" {
+		if r.Method != "POST" || r.URL.Path != "/v1/responses" || r.Header.Get("Authorization") != "Bearer mock-upstream" || json.NewDecoder(r.Body).Decode(&body) != nil || !body.Stream || body.Model != model {
 			t.Error("请求路径、模型、流式标记或上游凭证不匹配")
 			w.WriteHeader(400)
 			return
@@ -52,7 +57,7 @@ func TestCodexCLI(t *testing.T) {
 	cli(t, "", false, "provider", "add", "mock", upstream.URL, "SEIKOGW_PROVIDER_MOCK")
 	t.Setenv("SEIKOGW_PROVIDER_MOCK", "mock-upstream")
 	t.Setenv("SEIKOGW_KEY", "mock-client")
-	t.Setenv("SEIKOGW_POLICY", `{"Targets":[{"ProviderID":1,"Model":"gpt-5"}]}`)
+	t.Setenv("SEIKOGW_POLICY", fmt.Sprintf(`{"Targets":[{"ProviderID":1,"Model":"%s"}]}`, model))
 	cfg, err := loadConfig(t.Context())
 	if err != nil {
 		t.Fatal(err)
@@ -85,10 +90,16 @@ enabled = false
 	defer cancel()
 	output := filepath.Join(dir, "answer.txt")
 	cmd := exec.CommandContext(ctx, "codex", "exec", "--ephemeral", "--skip-git-repo-check", "--sandbox", "read-only", "-o", output, "Reply with SEIKO_OK only. Do not use tools.")
-	if os.Getenv("SEIKO_LAUNCH_TEST") == "1" {
+	if profile || os.Getenv("SEIKO_LAUNCH_TEST") == "1" {
 		d := &Desktop{srv: &http.Server{}, active: 1, token: "mock-client", address: strings.TrimPrefix(gateway.URL, "http://")}
 		defer d.clearClients()
-		if _, e := d.Connect("codex", "gpt-5"); e != nil {
+		var e error
+		if profile {
+			_, e = d.ConnectProfile(model, 1024000)
+		} else {
+			_, e = d.Connect("codex", model)
+		}
+		if e != nil {
 			t.Fatal(e)
 		}
 		cmd.Path = d.launch["codex"].path
@@ -96,9 +107,27 @@ enabled = false
 	}
 	cmd.Dir = dir
 	cmd.Env = []string{"HOME=" + dir, "CODEX_HOME=" + home, "PATH=" + os.Getenv("PATH"), "SEIKO_CLIENT_KEY=mock-client"}
+	if profile {
+		probe := exec.CommandContext(ctx, cmd.Path, "debug", "models")
+		probe.Dir = dir
+		probe.Env = cmd.Env
+		b, e := probe.Output()
+		var catalog struct {
+			Models []struct {
+				Slug   string
+				Window int `json:"context_window"`
+			}
+		}
+		if e != nil || json.Unmarshal(b, &catalog) != nil || len(catalog.Models) != 1 || catalog.Models[0].Slug != model || catalog.Models[0].Window != 1024000 {
+			t.Fatal("CLI 没有加载预期的模型和窗口", e)
+		}
+	}
 	log, err := cmd.CombinedOutput()
 	if err != nil {
 		t.Fatalf("codex exec: %v %.1000s", err, log)
+	}
+	if profile && strings.Contains(string(log), "fallback metadata") {
+		t.Fatal("未加载模型目录")
 	}
 	answer, err := os.ReadFile(output)
 	if err != nil || !seen.Load() || strings.TrimSpace(string(answer)) != "SEIKO_OK" {

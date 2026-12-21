@@ -166,3 +166,71 @@
 .sessionCard .numbers b {
   display: block;
 }
+.analysis .requestHead {
+  display: grid;
+  grid-template-columns: 12px minmax(140px, 1.35fr) minmax(
+      70px,
+      1fr
+    ) 54px minmax(90px, auto) minmax(78px, auto);
+  gap: 14px;
+  align-items: center;
+  font-variant-numeric: tabular-nums;
+}
+.requestHead::-webkit-details-marker {
+  display: none;
+}
+.requestHead::before {
+  content: "▸";
+  color: #627997;
+}
+details[open] > .requestHead::before {
+  content: "▾";
+}
+.analysis .requestHead b {
+  margin: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.requestHead span {
+  text-align: right;
+  white-space: nowrap;
+}
+.requestHead span:first-of-type {
+  text-align: center;
+  justify-self: center;
+}
+.breakdown {
+  background: #f5f8ff;
+  padding: 14px;
+  border-radius: 10px;
+}
+.breakdown b {
+  display: block;
+}
+.profile {
+  background: #f5f8ff;
+  margin-top: 14px;
+  padding: 14px;
+  border-radius: 10px;
+}
+.profile input[type="checkbox"] {
+  width: auto;
+  height: auto;
+}
+@media (max-width: 950px) {
+  .analysis .requestHead {
+    grid-template-columns: 10px 1fr auto;
+    gap: 10px;
+  }
+  .requestHead time {
+    grid-column: 2/4;
+  }
+  .analysis .requestHead b {
+    grid-column: 2;
+  }
+  .requestHead span:nth-of-type(2) {
+    grid-column: 2;
+    text-align: left;
+  }
+}

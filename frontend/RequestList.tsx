@@ -22,17 +22,48 @@ export function RequestList({
       )}
       {rows.slice(0, 100).map((r) => (
         <details key={r.ID}>
-          <summary>
+          <summary className="requestHead">
             <time>{new Date(r.At).toLocaleString()}</time>
-            <b>{r.Model}</b>
+            <b title={r.Model}>{r.Model}</b>
             {r.Path === "local" ? (
               <span className="ok">本地</span>
             ) : (
               <span className={r.Status >= 400 ? "bad" : "ok"}>{r.Status}</span>
             )}
-            　{r.Known ? fmt(r.Input + r.Output) + " tok" : "未知"}　
-            {r.Path !== "local" && r.DurationMS.toFixed(0) + " ms"}
+            <span>{r.Known ? fmt(r.Input + r.Output) + " tok" : "未知"}</span>
+            <span>
+              {r.Path !== "local"
+                ? fmt(Math.round(r.DurationMS)) + " ms"
+                : "本地快照"}
+            </span>
           </summary>
+          {r.Known && (
+            <div className="numbers breakdown">
+              <div>
+                输入<b>{fmt(r.Input)}</b>
+              </div>
+              <div>
+                缓存命中<b>{fmt(r.Cached)}</b>
+              </div>
+              <div>
+                缓存占比
+                <b>
+                  {r.Input
+                    ? ((100 * r.Cached) / r.Input).toFixed(2) + "%"
+                    : "—"}
+                </b>
+              </div>
+              <div>
+                未标记缓存<b>{fmt(Math.max(0, r.Input - r.Cached))}</b>
+              </div>
+              <div>
+                输出<b>{fmt(r.Output)}</b>
+              </div>
+              <div>
+                其中推理<b>{fmt(r.Reasoning)}</b>
+              </div>
+            </div>
+          )}
           {r.Path !== "local" && (
             <p>
               {r.Path} · 上游 #{r.Provider} {r.Upstream} · 尝试 {r.Attempts} 次
@@ -41,17 +72,8 @@ export function RequestList({
           )}
           <p>
             {r.Known
-              ? "输入 " +
-                r.Input +
-                "（缓存 " +
-                r.Cached +
-                "） · 输出 " +
-                r.Output +
-                "（推理 " +
-                r.Reasoning +
-                "）"
-              : "用量未知"}{" "}
-            ·{" "}
+              ? "缓存计入输入，推理计入输出。未上报的子项按 0 展示。"
+              : "用量未知。"}{" "}
             {r.Priced
               ? money(r.Cost) +
                 "　单价 " +

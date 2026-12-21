@@ -50,3 +50,27 @@ func TestBundledCodexLauncher(t *testing.T) {
 		t.Fatal(err, string(out))
 	}
 }
+
+func TestProfileLifecycle(t *testing.T) {
+	d := &Desktop{srv: &http.Server{}, active: 1, token: "test", address: "127.0.0.1:8080"}
+	defer d.clearClients()
+	if _, err := d.ConnectProfile("hy4-flash", 0); err == nil {
+		t.Fatal("invalid context")
+	}
+	if _, err := d.ConnectProfile("hy4-flash", 1024000); err != nil {
+		t.Fatal(err)
+	}
+	l := d.launch["codex"]
+	if !strings.Contains(string(l.content), "model_catalog_json") {
+		t.Fatal("missing override")
+	}
+	if info, err := os.Stat(l.catalog); err != nil || info.Mode().Perm() != 0600 {
+		t.Fatal("catalog permissions")
+	}
+	if err := d.Disconnect("codex"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(l.catalog); !os.IsNotExist(err) {
+		t.Fatal("catalog left behind")
+	}
+}
