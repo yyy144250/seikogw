@@ -159,7 +159,8 @@ func (f appFiles) preview(addr, token string) AppPreview {
 	v := AppPreview{Path: f.path, Connected: f.saved != nil, Revision: fmt.Sprintf("%x:%t:%x", sha256.Sum256(f.data), f.exists, sha256.Sum256(b))}
 	if a := f.saved; a != nil {
 		v.Model, v.Address = a.Model, a.Address
-		v.Conflict = !f.exists || sha256.Sum256(f.data) != a.Applied
+		_, ok := f.restoreConfig()
+		v.Conflict = !ok
 		v.Current = !v.Conflict && addr == a.Address && token != "" && bytes.Contains(f.data, []byte(token))
 	}
 	return v
@@ -190,11 +191,12 @@ func (d *Desktop) SetCodexApp(model, revision string) error {
 			return errors.New("没有接入备份")
 		}
 		if !bytes.Equal(f.data, a.Original) || f.exists != a.Existed {
-			if v.Conflict {
-				return errors.New("配置已被其他程序修改，请先对照 seikogw-backup.json 合并，未覆盖")
+			restored, ok := f.restoreConfig()
+			if !ok {
+				return errors.New("接入字段已变更或无法安全合并，请先对照 seikogw-backup.json 合并，未覆盖")
 			}
-			if a.Existed {
-				e = appWrite(f.path, a.Original, false)
+			if a.Existed || len(restored) > 0 {
+				e = appWrite(f.path, restored, false)
 			} else {
 				e = os.Remove(f.path)
 			}

@@ -129,7 +129,7 @@ export function CodexApp({
             <p style={{ overflowWrap: "anywhere" }}>{preview.Path}</p>
             <p>
               {connected
-                ? "恢复接入前的配置。检测到外部修改时停止还原，保留同目录备份。"
+                ? "只还原默认模型和供应商，移除 SeikoGW 配置。保留其他改动，遇到接入字段冲突时停止并保留备份。"
                 : "先保存同目录备份 seikogw-backup.json，再设置默认模型和供应商。配置中仅写入本次网关访问令牌。"}{" "}
             </p>
             <b>
@@ -141,7 +141,7 @@ export function CodexApp({
                   : "127.0.0.1:" + port}
             </b>
             <p>
-              影响共享此配置的桌面端和 CLI。请完全退出并重开
+              影响共享此配置的桌面端和 CLI。已有会话可能沿用旧模型，请新建会话核对模型。请完全退出并重开
               Codex。网关重启后需断开再接入。
             </p>
             <div className="row end">

@@ -36,7 +36,7 @@ func TestCodexAppLifecycle(t *testing.T) {
 		if src != "" && !strings.Contains(string(after), "model='nested'") {
 			t.Fatal("nested config changed")
 		}
-		os.WriteFile(v.Path, append(bytes.Clone(after), '\n'), 0600)
+		os.WriteFile(v.Path, bytes.Replace(after, []byte("demo"), []byte("changed"), 1), 0600)
 		changed, _ := d.CodexPreview()
 		if !changed.Conflict || d.SetCodexApp("", changed.Revision) == nil {
 			t.Fatal("overwrote external edit")
@@ -48,6 +48,53 @@ func TestCodexAppLifecycle(t *testing.T) {
 		original, e := os.ReadFile(v.Path)
 		if string(original) != src || src == "" && !os.IsNotExist(e) {
 			t.Fatal("restore failed")
+		}
+	}
+}
+
+func TestCodexAppMerge(t *testing.T) {
+	for _, src := range []string{"", "model = 'old' # keep\nmodel_provider = 'other'\n[env]\naudio='gone'\n"} {
+		t.Setenv("CODEX_HOME", t.TempDir())
+		d := &Desktop{srv: &http.Server{}, active: 1, address: "127.0.0.1:8080", token: "mock"}
+		v, _ := d.CodexPreview()
+		write := func(data string) {
+			t.Helper()
+			if err := os.WriteFile(v.Path, []byte(data), 0600); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if src != "" {
+			write(src)
+		}
+		v, _ = d.CodexPreview()
+		if err := d.SetCodexApp("demo", v.Revision); err != nil {
+			t.Fatal(err)
+		}
+		before, _ := d.CodexPreview()
+		data, _ := os.ReadFile(v.Path)
+		edited := strings.Replace(string(data), "audio='gone'", "", 1) + "\n# new\n[projects.test]\nmodel='nested'\n"
+		for _, bad := range []string{strings.Replace(edited, "mock", "other", 1), strings.Replace(edited, "responses", "chat", 1), edited + "invalid ="} {
+			write(bad)
+			view, _ := d.CodexPreview()
+			if !view.Conflict || d.SetCodexApp("", view.Revision) == nil {
+				t.Fatal("missing conflict")
+			}
+		}
+		write(edited)
+		if d.SetCodexApp("", before.Revision) == nil {
+			t.Fatal("stale preview")
+		}
+		d.token = "rotated"
+		view, _ := d.CodexPreview()
+		if view.Conflict || view.Current {
+			t.Fatal("unexpected preview")
+		}
+		if err := d.SetCodexApp("", view.Revision); err != nil {
+			t.Fatal(err)
+		}
+		f, err := appLoad()
+		if err != nil || f.saved != nil || !bytes.Contains(f.data, []byte("# new\n[projects.test]\nmodel='nested'")) || bytes.Contains(f.data, []byte("audio")) || bytes.Contains(f.data, []byte("seikogw")) || src != "" && !bytes.Contains(f.data, []byte("model = 'old' # keep\nmodel_provider = 'other'")) {
+			t.Fatalf("merge failed %q", f.data)
 		}
 	}
 }
