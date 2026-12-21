@@ -15,11 +15,17 @@ type SavedProvider struct {
 	Keys      []KeyRef
 }
 
-// KeyRef 只保存凭证来源和引用，不保存实际 API Key。
+// KeyRef 的本地明文不参与 JSON 序列化。
 type KeyRef struct {
-	ID                int64
-	Name, Source, Ref string
-	Enabled           bool
+	ID                   int64
+	Name, Source, Ref    string
+	localValue, localURL string
+	Enabled              bool
+}
+
+func (k KeyRef) WithLocalValue(value, url string) KeyRef {
+	k.localValue, k.localURL = value, url
+	return k
 }
 
 // SecretReader 将密钥读取与配置解码分开。测试可传入内存实现。
@@ -105,6 +111,11 @@ func (p SavedProvider) activeKeys(secrets SecretReader) ([]string, error) {
 				return nil, errors.New("invalid provider environment reference")
 			}
 			value = os.Getenv(k.Ref)
+		case "local":
+			if k.localURL != p.URL {
+				return nil, errors.New("local credential URL mismatch")
+			}
+			value = k.localValue
 		case "keychain":
 			if secrets == nil {
 				return nil, errors.New("keychain unavailable")

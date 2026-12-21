@@ -18,9 +18,11 @@ export function ProviderDialog({
   "go" | "error" | "busy" | "id" | "current" | "run" | "close" | "choose"
 >) {
   const { kind: modal } = initial;
+  const replacing = modal === "改存本地" || modal === "更新本地密钥";
   const [name, setName] = useState(initial.name),
-    [value, change] = useState(initial.value),
-    [env, setEnv] = useState(false);
+    [value, change] = useState(replacing ? "" : initial.value),
+    [mode, setMode] = useState("local");
+  const env = mode === "env";
   const buddy = current?.URL.replace(/\/+$/, "") === buddyURL;
   function save(e: FormEvent) {
     e.preventDefault();
@@ -37,7 +39,14 @@ export function ProviderDialog({
       else {
         if (buddy && !env && !/^ck_\S+$/.test(value.trim()))
           throw new Error("请填写 ck_ 开头的 CodeBuddy API 密钥");
-        await api().AddKey(id, name, buddy ? value.trim() : value, env);
+        if (mode === "local")
+          await api().SaveLocalKey(
+            id,
+            replacing ? Number(initial.value) : 0,
+            name,
+            buddy ? value.trim() : value,
+          );
+        else await api().AddKey(id, name, buddy ? value.trim() : value, env);
       }
       close();
     }, "已保存");
@@ -65,18 +74,21 @@ export function ProviderDialog({
         ) : (
           <>
             <label>
-              {modal === "添加密钥" ? "密钥备注" : "供应商名称"}
+              {replacing || modal === "添加密钥" ? "密钥备注" : "供应商名称"}
               <input
                 required
-                autoFocus
+                readOnly={replacing}
+                autoFocus={!replacing}
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder={
-                  modal === "添加密钥" ? "例如 work" : "例如 DeepSeek"
+                  replacing || modal === "添加密钥"
+                    ? "例如 work"
+                    : "例如 DeepSeek"
                 }
               />
             </label>
-            {modal !== "添加密钥" && (
+            {!replacing && modal !== "添加密钥" && (
               <label>
                 API 地址
                 <input
@@ -89,25 +101,34 @@ export function ProviderDialog({
                 <small>保存后可继续添加密钥。请确认地址属于可信供应商。</small>
               </label>
             )}
-            {modal === "添加密钥" && (
+            {(replacing || modal === "添加密钥") && (
               <>
-                <label>
-                  保存方式
-                  <select
-                    value={env ? "env" : "vault"}
-                    onChange={(e) => {
-                      setEnv(e.target.value === "env");
-                      change("");
-                    }}
-                  >
-                    <option value="vault">macOS 钥匙串</option>
-                    <option value="env">环境变量引用</option>
-                  </select>
-                </label>
+                {!replacing && (
+                  <label>
+                    保存方式
+                    <select
+                      value={mode}
+                      onChange={(e) => {
+                        setMode(e.target.value);
+                        change("");
+                      }}
+                    >
+                      <option value="local">本地明文 · 无需钥匙串授权</option>
+                      <option value="vault">macOS 钥匙串</option>
+                      <option value="env">环境变量引用</option>
+                    </select>
+                  </label>
+                )}{" "}
+                {modal === "改存本地" && (
+                  <p>
+                    重新粘贴 API Key，原钥匙串条目会保留。此操作不读取旧密钥。
+                  </p>
+                )}
                 <label>
                   {env ? "变量名" : "API Key"}
                   <input
                     autoComplete="off"
+                    autoFocus={replacing}
                     type={env ? "text" : "password"}
                     placeholder={
                       env
@@ -123,7 +144,9 @@ export function ProviderDialog({
                   <small>
                     {env
                       ? "从 Finder 启动时通常无法读取终端 export 的变量。"
-                      : "凭证绑定到 " + current?.URL}
+                      : mode === "local"
+                        ? "密钥以明文保存在本机 SQLite，能读取数据库或备份的人可以使用它。"
+                        : "凭证绑定到 " + current?.URL}
                   </small>
                 </label>
                 {!env &&

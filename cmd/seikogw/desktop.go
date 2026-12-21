@@ -147,6 +147,19 @@ func (d *Desktop) AddKey(id int64, name, value string, env bool) error {
 	}
 	return d.refresh(id)
 }
+
+// key 为零时新增，否则重新填写旧凭证，不触发系统钥匙串读取。
+func (d *Desktop) SaveLocalKey(id, key int64, name, value string) error {
+	db, err := openStore()
+	if err != nil {
+		return err
+	}
+	defer db.Close()
+	if err = db.SaveLocalKey(id, key, name, value); err != nil {
+		return err
+	}
+	return d.refresh(id)
+}
 func (d *Desktop) Toggle(id, key int64, on bool) error {
 	db, err := openStore()
 	if err != nil {

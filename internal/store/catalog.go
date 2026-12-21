@@ -23,7 +23,7 @@ func (s *Store) RenameProvider(ctx context.Context, id int64, name string) error
 
 // Catalog 用一次左连接取回服务商与所有 Key，保留免密服务以及手动停用的记录。
 func (s *Store) Catalog(ctx context.Context) ([]config.SavedProvider, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT p.id,p.name,p.url,p.enabled,k.id,k.name,k.source,k.ref,k.enabled
+	rows, err := s.db.QueryContext(ctx, `SELECT p.id,p.name,p.url,p.enabled,k.id,k.name,k.source,k.ref,k.enabled,k.local_value,k.local_url
  FROM providers p LEFT JOIN api_keys k ON k.provider_id=p.id ORDER BY p.name,k.id`)
 	if err != nil {
 		return nil, err
@@ -34,9 +34,9 @@ func (s *Store) Catalog(ctx context.Context) ([]config.SavedProvider, error) {
 		var p config.SavedProvider
 		// 左连接中没有匹配 Key 时，右侧列均为 NULL。
 		var id sql.NullInt64
-		var name, source, ref sql.NullString
+		var name, source, ref, value, url sql.NullString
 		var enabled sql.NullBool
-		if err := rows.Scan(&p.ID, &p.Name, &p.URL, &p.Enabled, &id, &name, &source, &ref, &enabled); err != nil {
+		if err := rows.Scan(&p.ID, &p.Name, &p.URL, &p.Enabled, &id, &name, &source, &ref, &enabled, &value, &url); err != nil {
 			return nil, err
 		}
 		if len(all) == 0 || all[len(all)-1].ID != p.ID {
@@ -47,7 +47,7 @@ func (s *Store) Catalog(ctx context.Context) ([]config.SavedProvider, error) {
 		}
 		if id.Valid {
 			current := &all[len(all)-1]
-			current.Keys = append(current.Keys, config.KeyRef{ID: id.Int64, Name: name.String, Source: source.String, Ref: ref.String, Enabled: enabled.Bool})
+			current.Keys = append(current.Keys, config.KeyRef{ID: id.Int64, Name: name.String, Source: source.String, Ref: ref.String, Enabled: enabled.Bool}.WithLocalValue(value.String, url.String))
 		}
 	}
 	return all, rows.Err()

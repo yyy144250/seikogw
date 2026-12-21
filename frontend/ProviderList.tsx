@@ -58,8 +58,26 @@ export function ProviderList({
                     #{k.ID}　{k.Name}
                   </span>
                   <small>
-                    {k.Source === "env" ? "环境变量" : "系统钥匙串"}
+                    {k.Source === "env"
+                      ? "环境变量"
+                      : k.Source === "local"
+                        ? "本地明文"
+                        : "系统钥匙串"}
                   </small>
+                  {k.Source !== "env" && (
+                    <button
+                      disabled={busy}
+                      onClick={() =>
+                        popup(
+                          k.Source === "local" ? "更新本地密钥" : "改存本地",
+                          k.Name,
+                          String(k.ID),
+                        )
+                      }
+                    >
+                      {k.Source === "local" ? "更新" : "改存本地"}
+                    </button>
+                  )}
                   <Switch
                     label={"启停 " + k.Name}
                     on={k.Enabled}

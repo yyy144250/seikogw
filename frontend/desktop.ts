@@ -57,6 +57,12 @@ declare global {
           Add(name: string, url: string): Action;
           Rename(id: number, name: string): Action;
           Toggle(id: number, key: number, on: boolean): Action;
+          SaveLocalKey(
+            id: number,
+            key: number,
+            name: string,
+            value: string,
+          ): Action;
           AddKey(id: number, name: string, value: string, env: boolean): Action;
           Models(id: number): Promise<string[] | null>;
           Reload(): Action;
