@@ -2,18 +2,19 @@
 package insight
 
 type Event struct {
-	Tools                       []Tool
-	Task                        Task
-	Session, Response, Parent   string
-	Cached, Reasoning           int64
-	Price                       Price
-	Priced                      bool
-	Cost                        float64
-	Known                       bool
-	ID, Path, Model, Upstream   string
-	At, Provider, Input, Output int64
-	Status, Attempts            int
-	DurationMS, FirstMS         float64
+	Repeats, NewTools, RepeatedBytes, Carried int
+	Tools                                     []Tool
+	Task                                      Task
+	Session, Response, Parent                 string
+	Cached, Reasoning                         int64
+	Price                                     Price
+	Priced                                    bool
+	Cost                                      float64
+	Known                                     bool
+	ID, Path, Model, Upstream                 string
+	At, Provider, Input, Output               int64
+	Status, Attempts                          int
+	DurationMS, FirstMS                       float64
 }
 type Sink interface{ Record(Event) }
 

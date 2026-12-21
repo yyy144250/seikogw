@@ -10,7 +10,9 @@ func (d *Desktop) History() ([]insight.Event, error) {
 		return nil, e
 	}
 	defer db.Close()
-	return db.History(1000)
+	rows, e := db.History(1000)
+	insight.Diagnose(rows)
+	return rows, e
 }
 func (d *Desktop) Task(name string) error {
 	d.mu.Lock()

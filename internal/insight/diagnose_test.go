@@ -1,0 +1,14 @@
+package insight
+
+import "testing"
+
+func TestRepeats(t *testing.T) {
+	a := Tool{ID: "a", Action: "read", Result: "1", Bytes: 12}
+	b := a
+	b.ID = "b"
+	r := []Event{{Session: "two", Tools: []Tool{b}}, {Session: "one", Tools: []Tool{a, b}}, {Session: "one", Tools: []Tool{a}}}
+	Diagnose(r)
+	if r[0].Repeats != 0 || r[1].Carried != 1 || r[1].RepeatedBytes != 12 || r[1].NewTools != 1 {
+		t.Fatal(r)
+	}
+}

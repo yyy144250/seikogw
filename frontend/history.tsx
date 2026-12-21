@@ -1,6 +1,10 @@
 import { useState, useEffect } from "react";
 import { RefreshCw, Search } from "lucide-react";
 export type Call = {
+  Repeats: number;
+  Carried: number;
+  NewTools: number;
+  RepeatedBytes: number;
   Tools:
     | {
         ID: string;
@@ -188,6 +192,27 @@ export function History({
         ))}
       </article>
       <article>
+        <h2>工具诊断</h2>
+        <div className="numbers">
+          <div>
+            首次可见结果<b>{sum((r) => r.NewTools)}</b>
+          </div>
+          <div>
+            历史重复携带<b>{sum((r) => r.Carried)}</b>
+          </div>
+          <div>
+            疑似重复执行<b>{sum((r) => r.Repeats)}</b>
+          </div>
+          <div>
+            重复结果体积<b>{fmt(sum((r) => r.RepeatedBytes))} B</b>
+          </div>
+        </div>
+        <small>
+          同一任务与会话内，仅当调用编号变化、工具参数和结果相同才提示重复。体积按
+          JSON 字节数统计，仅分析每次请求最后 128 条可见结果。
+        </small>
+      </article>
+      <article>
         <h2>请求记录</h2>
         {!rows.length && (
           <p>
@@ -233,6 +258,9 @@ export function History({
                 上下文中的工具结果 {r.Tools.length} 条 ·{" "}
                 {r.Tools.map((t) => t.Name + " (" + t.Bytes + " B)").join("，")}
               </p>
+            )}
+            {r.Repeats > 0 && (
+              <p>疑似重复执行 {r.Repeats} 次，检查是否反复读取未变化的内容。</p>
             )}
             <small>{r.ID}</small>
             {r.Session && (
