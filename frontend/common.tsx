@@ -6,7 +6,10 @@ import qwen from "@lobehub/icons-static-svg/icons/qwen-color.svg";
 import silicon from "@lobehub/icons-static-svg/icons/siliconcloud-color.svg";
 import moon from "@lobehub/icons-static-svg/icons/moonshot.svg";
 import ollama from "@lobehub/icons-static-svg/icons/ollama.svg";
+import buddy from "@lobehub/icons-static-svg/icons/codebuddy-color.svg";
+export const buddyURL = "https://copilot.tencent.com/v2";
 export const presets = [
+  ["copilotTencent", buddyURL, buddy],
   ["OpenAI", "https://api.openai.com/v1", openai],
   ["DeepSeek", "https://api.deepseek.com/v1", ds],
   ["硅基流动", "https://api.siliconflow.cn/v1", silicon],

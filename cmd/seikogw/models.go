@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/yyy144250/seikogw/internal/codebuddy"
 	"io"
 	"net/http"
 	"sort"
@@ -49,6 +50,9 @@ func discover(ctx context.Context, p config.SavedProvider, secrets config.Secret
 	key, err := p.DiscoveryKey(secrets)
 	if err != nil {
 		return nil, err
+	}
+	if codebuddy.Match(p.URL) {
+		return codebuddy.Models(ctx, key)
 	}
 	base := strings.TrimSuffix(strings.TrimRight(p.URL, "/"), "/v1")
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, base+"/v1/models", nil)

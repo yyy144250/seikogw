@@ -6,6 +6,7 @@ import (
 	"errors"
 	"github.com/google/uuid"
 	"github.com/openai/openai-go/v4"
+	"github.com/yyy144250/seikogw/internal/codebuddy"
 	"github.com/yyy144250/seikogw/internal/insight"
 	"github.com/yyy144250/seikogw/internal/protocol"
 	"io"
@@ -137,13 +138,25 @@ func (g *gateway) handle(w http.ResponseWriter, r *http.Request) {
 		// 路由常量已含 /v1，先去掉配置中可选的同名后缀。
 		base := strings.TrimSuffix(strings.TrimRight(t.URL, "/"), "/v1")
 		// 沿用入站请求的上下文，客户端断开时，Go 会取消对应的上游请求。
-		req, err := http.NewRequestWithContext(r.Context(), "POST", base+path, bytes.NewReader(payload))
+		endpoint := base + path
+		if codebuddy.Match(t.URL) {
+			if path != chatCompletionsPath || !codebuddy.ChatKey(t.UpstreamKey()) {
+				routes.finish(t, 400, "")
+				fail(400, "copilotTencent requires Chat Completions and a ck_ API key")
+				return
+			}
+			endpoint = codebuddy.Base + "/chat/completions"
+		}
+		req, err := http.NewRequestWithContext(r.Context(), "POST", endpoint, bytes.NewReader(payload))
 		if err != nil {
 			routes.finish(t, 502, "")
 			status = 502
 			continue
 		}
 		// 重新构造请求头，避免把客户端的 Bearer 或 X-Api-Key 泄露给上游。
+		if codebuddy.Match(t.URL) {
+			codebuddy.Identify(req)
+		}
 		req.Header.Set("Content-Type", "application/json")
 		if key := t.UpstreamKey(); key != "" {
 			req.Header.Set("Authorization", "Bearer "+key)

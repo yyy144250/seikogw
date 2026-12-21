@@ -1,3 +1,4 @@
+import { buddyURL } from "./common";
 import { X } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { api } from "./desktop";
@@ -20,6 +21,7 @@ export function ProviderDialog({
   const [name, setName] = useState(initial.name),
     [value, change] = useState(initial.value),
     [env, setEnv] = useState(false);
+  const buddy = current?.URL.replace(/\/+$/, "") === buddyURL;
   function save(e: FormEvent) {
     e.preventDefault();
     run(async () => {
@@ -32,7 +34,11 @@ export function ProviderDialog({
         choose(res.Providers.find((p) => p.Name === name.trim())!.ID);
         go(1);
       } else if (modal === "编辑供应商") await api().Edit(id, name, value);
-      else await api().AddKey(id, name, value, env);
+      else {
+        if (buddy && !env && !/^ck_\S+$/.test(value.trim()))
+          throw new Error("请填写 ck_ 开头的 CodeBuddy API 密钥");
+        await api().AddKey(id, name, buddy ? value.trim() : value, env);
+      }
       close();
     }, "已保存");
   }
@@ -103,7 +109,13 @@ export function ProviderDialog({
                   <input
                     autoComplete="off"
                     type={env ? "text" : "password"}
-                    placeholder={env ? "SEIKOGW_PROVIDER_WORK" : "输入厂商密钥"}
+                    placeholder={
+                      env
+                        ? "SEIKOGW_PROVIDER_WORK"
+                        : buddy
+                          ? "ck_… CodeBuddy API 密钥"
+                          : "输入厂商密钥"
+                    }
                     required
                     value={value}
                     onChange={(e) => change(e.target.value)}

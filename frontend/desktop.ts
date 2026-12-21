@@ -38,6 +38,9 @@ declare global {
           State(): Promise<State>;
           Task(name: string, limit: number, usd: number): Action;
           CodexSnapshot(): Promise<Snapshot | null>;
+          CodeBuddyQuota(
+            key: string,
+          ): Promise<import("./CodeBuddyQuota").Quota>;
           History(): Promise<Call[]>;
           Project(id: string, unlink: boolean): Action;
           Login(setting: number): Promise<number>;

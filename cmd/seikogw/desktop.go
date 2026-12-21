@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/yyy144250/seikogw/internal/codebuddy"
 	"net"
 	"net/http"
 	"strings"
@@ -322,4 +323,8 @@ func (d *Desktop) DeleteRoute(id int64) error {
 		return e
 	}
 	return d.refresh(-1)
+}
+
+func (d *Desktop) CodeBuddyQuota(token string) (codebuddy.Quota, error) {
+	return codebuddy.Balance(context.Background(), strings.TrimSpace(token))
 }

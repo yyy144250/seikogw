@@ -146,7 +146,17 @@ function App() {
             {page === 1 && (
               <>
                 <p>和命令行共用同一份配置。展开供应商即可管理密钥。</p>
-                {rows.length ? list : quick}
+                {rows.length ? (
+                  <>
+                    {list}
+                    <details>
+                      <summary>从预设添加供应商</summary>
+                      {quick}
+                    </details>
+                  </>
+                ) : (
+                  quick
+                )}
               </>
             )}
             {page === 2 && <Models {...ui} picker={picker} empty={empty} />}

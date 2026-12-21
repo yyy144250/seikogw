@@ -1,6 +1,7 @@
 import { KeyRound, ArrowRight, Plus, ChevronRight, Pencil } from "lucide-react";
 import { api } from "./desktop";
-import { Switch, logo } from "./common";
+import { CodeBuddyQuota } from "./CodeBuddyQuota";
+import { Switch, logo, buddyURL } from "./common";
 import type { DesktopUI } from "./useDesktop";
 export function ProviderList({
   say,
@@ -44,6 +45,7 @@ export function ProviderList({
           </div>
           {current === p && (
             <div className="detail">
+              {p.URL.replace(/\/+$/, "") === buddyURL && <CodeBuddyQuota />}
               {p.Keys.map((k) => (
                 <div className="row key" key={k.ID}>
                   <KeyRound />
