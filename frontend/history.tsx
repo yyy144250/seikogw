@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { RefreshCw, Search } from "lucide-react";
 export type Call = {
+  Task: { ID: string; Name: string };
   Session: string;
   ID: string;
   Path: string;
@@ -23,7 +24,16 @@ export type Call = {
 };
 const money = (v: number) => "$" + v.toFixed(6);
 const fmt = (n: number) => n.toLocaleString();
-export function History() {
+export function History({
+  active,
+  running,
+  run,
+}: {
+  active: string;
+  running: boolean;
+  run: (fn: () => Promise<unknown>, message?: string) => unknown;
+}) {
+  const [name, setName] = useState("");
   const [events, set] = useState<Call[]>([]),
     [q, search] = useState(""),
     [range, days] = useState(0),
@@ -44,9 +54,16 @@ export function History() {
   const rows = events.filter(
     (r) =>
       (!range || r.At >= Date.now() - range * 86400000) &&
-      [r.Session, r.ID, r.Model, r.Path, r.Upstream, String(r.Status)].some(
-        (x) => x.toLowerCase().includes(q.trim().toLowerCase()),
-      ),
+      [
+        r.Task.ID,
+        r.Task.Name,
+        r.Session,
+        r.ID,
+        r.Model,
+        r.Path,
+        r.Upstream,
+        String(r.Status),
+      ].some((x) => x.toLowerCase().includes(q.trim().toLowerCase())),
   );
   const sum = (f: (c: Call) => number) => rows.reduce((n, r) => n + f(r), 0);
   const priced = rows.filter((r) => r.Priced).length;
@@ -63,6 +80,52 @@ export function History() {
     .slice(0, 6);
   return (
     <div className="analysis">
+      <article>
+        <h2>编程任务</h2>
+        <p>
+          开始后，所有通过此桌面网关的新请求都归入当前任务，直到手动结束。并行工作请按会话筛选。
+        </p>
+        <div className="row">
+          {active ? (
+            <b className="grow">{active}</b>
+          ) : (
+            <input
+              placeholder="例如：重构登录模块"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+            />
+          )}
+          <button
+            className="primary"
+            disabled={!running || (!active && !name.trim())}
+            onClick={() =>
+              run(async () => {
+                await window.go.main.Desktop.Task(active ? "" : name);
+                setName("");
+                await refresh();
+              })
+            }
+          >
+            {!running ? "请先启动网关" : active ? "结束任务" : "开始任务"}
+          </button>
+        </div>
+        {[...new Set(rows.map((r) => r.Task.ID).filter(Boolean))]
+          .slice(0, 12)
+          .map((id) => {
+            const calls = rows.filter((r) => r.Task.ID === id);
+            return (
+              <div className="row key" key={id}>
+                <b className="grow">{calls[0].Task.Name}</b>
+                {calls.length} 次 ·{" "}
+                {fmt(calls.reduce((n, c) => n + c.Input + c.Output, 0))} tok ·{" "}
+                {calls.some((c) => c.Priced)
+                  ? money(calls.reduce((n, c) => n + c.Cost, 0))
+                  : "未计价"}
+                <button onClick={() => search(id)}>查看明细</button>
+              </div>
+            );
+          })}
+      </article>
       <article>
         <div className="row">
           <h2>历史分析</h2>

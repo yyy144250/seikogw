@@ -48,6 +48,7 @@ type Provider = {
   Keys: { ID: number; Name: string; Source: string; Enabled: boolean }[];
 };
 type State = {
+  Task: { ID: string; Name: string };
   Clients: Record<string, { Command: string; Model: string }>;
   Routes: Rule[];
   Providers: Provider[];
@@ -66,6 +67,7 @@ declare global {
       main: {
         Desktop: {
           State(): Promise<State>;
+          Task(name: string): Action;
           History(): Promise<Call[]>;
           Login(setting: number): Promise<number>;
           Connect(client: string, model: string): Promise<string>;
@@ -102,7 +104,7 @@ const pages = [
   "供应商",
   "模型库",
   "本地网关",
-  "用量统计",
+  "任务与用量",
   "客户端接入",
 ];
 const icons = [LayoutDashboard, Boxes, Layers, Server, Activity, CircleHelp];
@@ -781,7 +783,11 @@ function App() {
                   </>
                 ) : page === 4 ? (
                   <>
-                    <History />
+                    <History
+                      active={state?.Task.Name || ""}
+                      running={!!running}
+                      run={run}
+                    />
                     <p>
                       桌面网关本次启动以来的汇总。重启后清零，不保存对话正文。
                     </p>

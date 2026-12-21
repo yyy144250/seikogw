@@ -74,6 +74,12 @@ func (g *gateway) handle(w http.ResponseWriter, r *http.Request) {
 			g.sink.Record(event)
 		}()
 	}
+	if tr, ok := g.sink.(*insight.Tracker); ok {
+		if err := tr.Begin(&event); err != nil {
+			fail(429, err.Error())
+			return
+		}
+	}
 	// Messages 需要同时转换路径和 JSON。Chat 和 Responses 保留各自的原生协议。
 	path := r.URL.Path
 	if messages {

@@ -2,6 +2,7 @@
 package insight
 
 type Event struct {
+	Task                        Task
 	Session, Response, Parent   string
 	Cached, Reasoning           int64
 	Price                       Price

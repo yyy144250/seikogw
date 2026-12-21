@@ -13,12 +13,14 @@ import (
 	"github.com/google/uuid"
 	"github.com/yyy144250/seikogw/internal/config"
 	"github.com/yyy144250/seikogw/internal/credential"
+	"github.com/yyy144250/seikogw/internal/insight"
 	"github.com/yyy144250/seikogw/internal/server"
 	"github.com/yyy144250/seikogw/internal/store"
 )
 
 // Desktop 的公开方法可由 WebView 调用。只返回展示字段，不把密钥和引用序列化到页面。
 type Desktop struct {
+	tracker               *insight.Tracker
 	journal               *store.Journal
 	dir                   string
 	launch                map[string]launcher
@@ -42,6 +44,7 @@ type ProviderView struct {
 	Keys      []KeyView
 }
 type View struct {
+	Task           insight.Task
 	Clients        map[string]launcher
 	Routes         []store.Route
 	Providers      []ProviderView
@@ -92,6 +95,9 @@ func (d *Desktop) State() (View, error) {
 	v.Clients = map[string]launcher{}
 	for k, l := range d.launch {
 		v.Clients[k] = l
+	}
+	if d.tracker != nil {
+		v.Task = d.tracker.Current()
 	}
 	v.Active = d.active
 	return v, nil
@@ -231,7 +237,8 @@ func (d *Desktop) Start(id int64, model string, port int) error {
 		return e
 	}
 	d.journal = db.Journal()
-	h, replace, stats := server.NewTracked(cfg, d.journal)
+	d.tracker = &insight.Tracker{Sink: d.journal}
+	h, replace, stats := server.NewTracked(cfg, d.tracker)
 	srv := &http.Server{Handler: h, ReadHeaderTimeout: 10 * time.Second}
 	d.srv, d.replace, d.stats = srv, replace, stats
 	d.route, d.model, d.address, d.token, d.active = id, model, l.Addr().String(), cfg.GatewayKey, len(cfg.Policy.Targets)
@@ -251,6 +258,7 @@ func (d *Desktop) clear() {
 		d.journal.Close()
 		d.journal = nil
 	}
+	d.tracker = nil
 	d.clearClients()
 	d.srv = nil
 	d.token = ""

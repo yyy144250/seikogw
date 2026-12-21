@@ -1,5 +1,6 @@
 package main
 
+import "errors"
 import "github.com/yyy144250/seikogw/internal/insight"
 
 // 桌面报告只读最近一千次，限制一次跨 WebView 序列化的体积。
@@ -10,4 +11,12 @@ func (d *Desktop) History() ([]insight.Event, error) {
 	}
 	defer db.Close()
 	return db.History(1000)
+}
+func (d *Desktop) Task(name string) error {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	if d.tracker == nil {
+		return errors.New("请先启动桌面网关")
+	}
+	return d.tracker.Set(name)
 }
