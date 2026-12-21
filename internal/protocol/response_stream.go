@@ -10,6 +10,7 @@ import (
 
 // 每条流持有独立状态。只在收到结束标记后提交完成事件。
 type ResponseStream struct {
+	tools           calls
 	Model           string
 	Send            func(Object) error
 	id, msg, reason string
@@ -68,7 +69,7 @@ func (s *ResponseStream) Push(b []byte) error {
 	if ch.Reason != "" {
 		s.reason = ch.Reason
 	}
-	if ch.Delta["tool_calls"] != nil {
+	if s.tools.add(ch.Delta["tool_calls"]) != nil {
 		return invalid
 	}
 	if text, _ := ch.Delta["content"].(string); text != "" {
@@ -88,15 +89,31 @@ func (s *ResponseStream) Push(b []byte) error {
 	return s.err
 }
 func (s *ResponseStream) End() error {
-	if s.ended || s.reason == "" || s.msg == "" {
+	if s.ended || s.reason == "" || (s.msg == "" && len(s.tools.items) == 0) {
 		return errors.New("incomplete Chat stream")
 	}
 	s.ended = true
-	text := s.text.String()
-	item := message(s.msg, text, "completed")
-	s.emit("response.output_text.done", Object{"item_id": s.msg, "output_index": 0, "content_index": 0, "text": text})
-	s.emit("response.content_part.done", Object{"item_id": s.msg, "output_index": 0, "content_index": 0, "part": item["content"].([]Object)[0]})
-	s.emit("response.output_item.done", Object{"output_index": 0, "item": item})
-	s.emit("response.completed", Object{"response": s.envelope("completed", []Object{item})})
+	tools, err := s.tools.output()
+	if err != nil {
+		return err
+	}
+	var output []Object
+	if s.msg != "" {
+		text := s.text.String()
+		item := message(s.msg, text, "completed")
+		s.emit("response.output_text.done", Object{"item_id": s.msg, "output_index": 0, "content_index": 0, "text": text})
+		s.emit("response.content_part.done", Object{"item_id": s.msg, "output_index": 0, "content_index": 0, "part": item["content"].([]Object)[0]})
+		s.emit("response.output_item.done", Object{"output_index": 0, "item": item})
+		output = append(output, item)
+	}
+	for _, v := range tools {
+		i := len(output)
+		s.emit("response.output_item.added", Object{"output_index": i, "item": Object{"id": v["id"], "call_id": v["call_id"], "type": "function_call", "name": v["name"], "arguments": "", "status": "in_progress"}})
+		s.emit("response.function_call_arguments.delta", Object{"output_index": i, "item_id": v["id"], "delta": v["arguments"]})
+		s.emit("response.function_call_arguments.done", Object{"output_index": i, "item_id": v["id"], "arguments": v["arguments"], "name": v["name"]})
+		s.emit("response.output_item.done", Object{"output_index": i, "item": v})
+		output = append(output, v)
+	}
+	s.emit("response.completed", Object{"response": s.envelope("completed", output)})
 	return s.err
 }

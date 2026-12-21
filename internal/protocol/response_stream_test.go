@@ -17,3 +17,20 @@ func TestResponseStream(t *testing.T) {
 		t.Fatal(events)
 	}
 }
+func TestParallelCalls(t *testing.T) {
+	var args []string
+	s := ResponseStream{Send: func(o Object) error {
+		if o["type"] == "response.function_call_arguments.done" {
+			args = append(args, o["arguments"].(string))
+		}
+		return nil
+	}}
+	for _, v := range []string{`{"choices":[{"delta":{"tool_calls":[{"index":0,"id":"A","function":{"name":"a","arguments":"{"}},{"index":1,"id":"B","function":{"name":"b","arguments":"{}"}}]}}]}`, `{"choices":[{"delta":{"tool_calls":[{"index":0,"function":{"arguments":"}"}}]},"finish_reason":"tool_calls"}]}`} {
+		if e := s.Push([]byte(v)); e != nil {
+			t.Fatal(e)
+		}
+	}
+	if s.End() != nil || len(args) != 2 || args[0] != "{}" {
+		t.Fatal(args)
+	}
+}

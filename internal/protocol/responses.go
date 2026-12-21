@@ -76,7 +76,7 @@ func ResponsesToChat(data []byte) ([]byte, error) {
 		msgs = append(msgs, Object{"role": role, "content": s})
 	}
 	c["messages"] = msgs
-	if t, _ := r["tools"].([]any); len(t) > 0 {
+	if definitions(r, c) != nil {
 		return nil, unsupported
 	}
 	return json.Marshal(c)
@@ -106,8 +106,16 @@ func ChatResponse(data []byte, model string) (Object, error) {
 	}
 	m := r.Choices[0].Message
 	s, ok := m["content"].(string)
-	if !ok || m["tool_calls"] != nil {
-		return nil, invalid
+	var parts calls
+	if parts.add(m["tool_calls"]) != nil {
+		return nil, unsupported
 	}
-	return Object{"object": "response", "id": responseID(), "model": model, "status": "completed", "output": []Object{message("msg_"+uuid.NewString(), s, "completed")}, "usage": usageOf(r.Usage)}, nil
+	output, err := parts.output()
+	if err != nil || !ok && len(output) == 0 {
+		return nil, unsupported
+	}
+	if s != "" || len(output) == 0 {
+		output = append([]Object{message("msg_"+uuid.NewString(), s, "completed")}, output...)
+	}
+	return Object{"object": "response", "id": responseID(), "model": model, "status": "completed", "output": output, "usage": usageOf(r.Usage)}, nil
 }
