@@ -6,6 +6,8 @@ import (
 	"context"
 	"io/fs"
 	"log"
+	"os"
+	"path/filepath"
 
 	"github.com/wailsapp/wails/v2"
 	"github.com/wailsapp/wails/v2/pkg/options"
@@ -27,6 +29,10 @@ func main() {
 		AssetServer: &assetserver.Options{Assets: assets},
 		Bind:        []interface{}{app},
 		OnStartup: func(ctx context.Context) {
+			app.chooseRollout = func() (string, error) {
+				home, _ := os.UserHomeDir()
+				return runtime.OpenFileDialog(ctx, runtime.OpenDialogOptions{Title: "选择一个 Codex 会话，仅分析本次快照", DefaultDirectory: filepath.Join(home, ".codex", "sessions"), Filters: []runtime.FileFilter{{DisplayName: "Codex JSONL", Pattern: "*.jsonl"}}})
+			}
 			app.chooseRepo = func() (string, error) {
 				return runtime.OpenDirectoryDialog(ctx, runtime.OpenDialogOptions{Title: "选择要关联当前 HEAD 的 Git 仓库根目录"})
 			}
