@@ -60,8 +60,40 @@ func ResponsesToChat(data []byte) ([]byte, error) {
 	if len(items) == 0 {
 		return nil, unsupported
 	}
+	pending := map[string]bool{}
+	var group []Object
 	for _, v := range items {
 		m, _ := v.(Object)
+		id := str(m, "call_id")
+		switch m["type"] {
+		case "reasoning":
+			continue
+		case "function_call":
+			if id == "" || pending[id] || str(m, "name") == "" || !json.Valid([]byte(str(m, "arguments"))) {
+				return nil, unsupported
+			}
+			pending[id] = true
+			group = append(group, Object{"id": id, "type": "function", "function": Object{"name": m["name"], "arguments": m["arguments"]}})
+			continue
+		case "function_call_output":
+			if !pending[id] {
+				return nil, unsupported
+			}
+			if len(group) > 0 {
+				msgs = append(msgs, Object{"role": "assistant", "tool_calls": group})
+				group = nil
+			}
+			result, e := textOf(m["output"])
+			if e != nil {
+				return nil, e
+			}
+			msgs = append(msgs, Object{"role": "tool", "tool_call_id": id, "content": result})
+			delete(pending, id)
+			continue
+		}
+		if len(pending) != 0 {
+			return nil, unsupported
+		}
 		role, _ := m["role"].(string)
 		if role == "developer" {
 			role = "system"
@@ -74,6 +106,9 @@ func ResponsesToChat(data []byte) ([]byte, error) {
 			return nil, e
 		}
 		msgs = append(msgs, Object{"role": role, "content": s})
+	}
+	if len(pending) > 0 || len(msgs) == 0 {
+		return nil, unsupported
 	}
 	c["messages"] = msgs
 	if definitions(r, c) != nil {
@@ -103,6 +138,9 @@ func ChatResponse(data []byte, model string) (Object, error) {
 	}
 	if json.Unmarshal(data, &r) != nil || len(r.Choices) != 1 {
 		return nil, invalid
+	}
+	if reason := r.Choices[0].Reason; reason != "" && reason != "stop" && reason != "tool_calls" {
+		return nil, unsupported
 	}
 	m := r.Choices[0].Message
 	s, ok := m["content"].(string)

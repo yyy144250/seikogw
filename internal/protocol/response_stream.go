@@ -89,7 +89,7 @@ func (s *ResponseStream) Push(b []byte) error {
 	return s.err
 }
 func (s *ResponseStream) End() error {
-	if s.ended || s.reason == "" || (s.msg == "" && len(s.tools.items) == 0) {
+	if s.ended || (s.reason != "stop" && s.reason != "tool_calls") || (s.msg == "" && len(s.tools.items) == 0) {
 		return errors.New("incomplete Chat stream")
 	}
 	s.ended = true

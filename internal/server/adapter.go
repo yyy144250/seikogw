@@ -3,6 +3,7 @@ package server
 import (
 	"encoding/json"
 	"errors"
+	"github.com/yyy144250/seikogw/internal/codebuddy"
 	"github.com/yyy144250/seikogw/internal/protocol"
 )
 
@@ -30,6 +31,12 @@ func adapt(t *target, path string, data []byte, stream bool) (plan, error) {
 		}
 		raw["model"], _ = json.Marshal(t.UpstreamModel)
 		p.body, _ = json.Marshal(raw)
+	}
+	if path == responsesPath && codebuddy.Match(t.URL) {
+		p.kind, p.path = responsesBridge, chatCompletionsPath
+		var err error
+		p.body, err = protocol.ResponsesToChat(p.body)
+		return p, err
 	}
 	if path == messagesPath {
 		p.path, p.kind = chatCompletionsPath, messagesBridge
