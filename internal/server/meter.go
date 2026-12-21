@@ -20,11 +20,22 @@ func (r *record) meter(data []byte) {
 		Completion        *int64    `json:"completion_tokens"`
 	}
 	var obj struct {
+		ID       string
 		Usage    *detail
-		Response struct{ Usage *detail }
+		Response struct {
+			ID    string
+			Usage *detail
+		}
 	}
 	if json.Unmarshal(data, &obj) != nil {
 		return
+	}
+	if r.path == responsesPath {
+		if obj.Response.ID != "" {
+			r.responseID = obj.Response.ID
+		} else if obj.ID != "" {
+			r.responseID = obj.ID
+		}
 	}
 	u := obj.Usage
 	if obj.Response.Usage != nil {

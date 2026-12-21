@@ -41,8 +41,9 @@ func (g *gateway) handle(w http.ResponseWriter, r *http.Request) {
 	// 请求体只能读一次。最多缓存 16 MiB，每次重试都从这份数据重新读取。
 	data, e := io.ReadAll(http.MaxBytesReader(w, r.Body, 16<<20))
 	var meta struct {
-		Model  string
-		Stream bool
+		Previous string `json:"previous_response_id"`
+		Model    string
+		Stream   bool
 	}
 	if e != nil {
 		fail(413, "cannot read request body")
@@ -53,12 +54,13 @@ func (g *gateway) handle(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// 鉴权和基础校验通过后才生成追踪记录，同一次请求的重试共用 ID。
-	event := insight.Event{ID: uuid.NewString(), At: rec.start.UnixMilli(), Model: meta.Model, Path: rec.path}
+	event := insight.Event{Session: insight.Session(r.Header), Parent: insight.Fingerprint(meta.Previous), ID: uuid.NewString(), At: rec.start.UnixMilli(), Model: meta.Model, Path: rec.path}
 	w.Header().Set("X-Seiko-Request-ID", event.ID)
 	if g.sink != nil {
 		defer func() {
 			event.Status, event.Attempts = rec.status, rec.attempts
 			event.Input, event.Output = rec.input, rec.output
+			event.Response = insight.Fingerprint(rec.responseID)
 			event.Known = rec.known
 			event.Cached, event.Reasoning = rec.cached, rec.reasoning
 			if t := rec.target; t != nil {

@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { RefreshCw, Search } from "lucide-react";
 export type Call = {
+  Session: string;
   ID: string;
   Path: string;
   Model: string;
@@ -43,8 +44,8 @@ export function History() {
   const rows = events.filter(
     (r) =>
       (!range || r.At >= Date.now() - range * 86400000) &&
-      [r.ID, r.Model, r.Path, r.Upstream, String(r.Status)].some((x) =>
-        x.toLowerCase().includes(q.trim().toLowerCase()),
+      [r.Session, r.ID, r.Model, r.Path, r.Upstream, String(r.Status)].some(
+        (x) => x.toLowerCase().includes(q.trim().toLowerCase()),
       ),
   );
   const sum = (f: (c: Call) => number) => rows.reduce((n, r) => n + f(r), 0);
@@ -156,6 +157,11 @@ export function History() {
                 : "未计价"}
             </p>
             <small>{r.ID}</small>
+            {r.Session && (
+              <button onClick={() => search(r.Session)}>
+                查看同一会话 · {r.Session.slice(0, 8)}
+              </button>
+            )}
           </details>
         ))}
         {rows.length > 100 && <p>明细展示前 100 条，使用筛选查看其余记录。</p>}

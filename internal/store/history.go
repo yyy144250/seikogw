@@ -115,5 +115,6 @@ func (s *Store) History(limit int) ([]insight.Event, error) {
 		}
 		events = append(events, v)
 	}
+	insight.Link(events)
 	return events, rows.Err()
 }

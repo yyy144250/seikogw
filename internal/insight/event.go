@@ -2,6 +2,7 @@
 package insight
 
 type Event struct {
+	Session, Response, Parent   string
 	Cached, Reasoning           int64
 	Price                       Price
 	Priced                      bool
