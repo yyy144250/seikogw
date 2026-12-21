@@ -14,11 +14,11 @@ func (d *Desktop) History() ([]insight.Event, error) {
 	insight.Diagnose(rows)
 	return rows, e
 }
-func (d *Desktop) Task(name string) error {
+func (d *Desktop) Task(name string, limit int, usd float64) error {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	if d.tracker == nil {
 		return errors.New("请先启动桌面网关")
 	}
-	return d.tracker.Set(name)
+	return d.tracker.Budget(name, limit, usd)
 }

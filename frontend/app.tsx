@@ -48,7 +48,15 @@ type Provider = {
   Keys: { ID: number; Name: string; Source: string; Enabled: boolean }[];
 };
 type State = {
-  Task: { ID: string; Name: string };
+  Task: {
+    ID: string;
+    Name: string;
+    Used: number;
+    Spent: number;
+    Limit: number;
+    USD: number;
+    Uncertain: boolean;
+  };
   Clients: Record<string, { Command: string; Model: string }>;
   Routes: Rule[];
   Providers: Provider[];
@@ -67,7 +75,7 @@ declare global {
       main: {
         Desktop: {
           State(): Promise<State>;
-          Task(name: string): Action;
+          Task(name: string, limit: number, usd: number): Action;
           History(): Promise<Call[]>;
           Login(setting: number): Promise<number>;
           Connect(client: string, model: string): Promise<string>;
@@ -785,6 +793,7 @@ function App() {
                   <>
                     <History
                       active={state?.Task.Name || ""}
+                      task={state?.Task}
                       running={!!running}
                       run={run}
                     />

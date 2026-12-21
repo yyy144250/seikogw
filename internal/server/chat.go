@@ -111,6 +111,11 @@ func (g *gateway) handle(w http.ResponseWriter, r *http.Request) {
 			fail(status, "no available upstream")
 			return
 		}
+		if event.Task.USD > 0 && (t.InputPerMillion <= 0 || t.OutputPerMillion <= 0) {
+			routes.finish(t, 0, "")
+			fail(429, "task budget requires configured prices")
+			return
+		}
 		tried[t] = true
 		rec.attempts++
 		event.Provider, event.Upstream = t.ProviderID, t.UpstreamModel

@@ -41,13 +41,23 @@ const money = (v: number) => "$" + v.toFixed(6);
 const fmt = (n: number) => n.toLocaleString();
 export function History({
   active,
+  task,
   running,
   run,
 }: {
   active: string;
+  task?: {
+    Used: number;
+    Spent: number;
+    Limit: number;
+    USD: number;
+    Uncertain: boolean;
+  };
   running: boolean;
   run: (fn: () => Promise<unknown>, message?: string) => unknown;
 }) {
+  const [limit, cap] = useState(""),
+    [usd, budget] = useState("");
   const [name, setName] = useState("");
   const [events, set] = useState<Call[]>([]),
     [q, search] = useState(""),
@@ -121,7 +131,11 @@ export function History({
             disabled={!running || (!active && !name.trim())}
             onClick={() =>
               run(async () => {
-                await window.go.main.Desktop.Task(active ? "" : name);
+                await window.go.main.Desktop.Task(
+                  active ? "" : name,
+                  +limit,
+                  +usd,
+                );
                 setName("");
                 await refresh();
               })
@@ -130,6 +144,46 @@ export function History({
             {!running ? "请先启动网关" : active ? "结束任务" : "开始任务"}
           </button>
         </div>
+        {!active ? (
+          <>
+            <div className="row filters">
+              <span>最多请求</span>
+              <input
+                type="number"
+                min="0"
+                value={limit}
+                onChange={(e) => cap(e.target.value)}
+                placeholder="不限"
+              />
+              <span>费用阈值 $</span>
+              <input
+                type="number"
+                value={usd}
+                min="0"
+                step="any"
+                onChange={(e) => budget(e.target.value)}
+                placeholder="不限"
+              />
+            </div>
+            <small>
+              0
+              表示不限。费用阈值仅适用于已配置输入和输出单价的别名线路，按次结算，单次可能超出。启用后拒绝并发，缺失用量或发生重试时暂停后续请求。
+            </small>
+          </>
+        ) : (
+          task && (
+            <p>
+              已受理 {task.Used} / {task.Limit || "不限"} 次 · 已计价{" "}
+              {money(task.Spent)} {task.USD > 0 ? " / $" + task.USD : ""}{" "}
+              {task.Uncertain
+                ? "· 费用不确定，已暂停"
+                : (task.USD > 0 && task.Spent >= task.USD) ||
+                    (task.Limit > 0 && task.Used >= task.Limit)
+                  ? "· 已达阈值"
+                  : ""}
+            </p>
+          )
+        )}
         {[...new Set(rows.map((r) => r.Task.ID).filter(Boolean))]
           .slice(0, 12)
           .map((id) => {
