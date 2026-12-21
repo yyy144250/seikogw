@@ -1,3 +1,4 @@
+import { Simulator } from "./simulation";
 import { useState, useEffect } from "react";
 import { RefreshCw, Search } from "lucide-react";
 export type Call = {
@@ -330,6 +331,7 @@ export function History({
           JSON 字节数统计，仅分析每次请求最后 128 条可见结果。
         </small>
       </article>
+      <Simulator rows={rows} />
       <article>
         <h2>请求记录</h2>
         {!rows.length && (
