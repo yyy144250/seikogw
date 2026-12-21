@@ -579,3 +579,72 @@ form small {
     padding-left: 26px;
   }
 }
+.analysis {
+  margin: 18px 0;
+}
+.filters {
+  margin: 20px 0;
+}
+.filters input {
+  flex: 3;
+}
+.numbers {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(113px, 1fr));
+  gap: 10px;
+  margin: 18px 0;
+  color: #61738f;
+  font-size: 12px;
+}
+.numbers b {
+  font-size: 19px;
+  color: #1c3560;
+  font-variant-numeric: tabular-nums;
+  margin-top: 7px;
+}
+.bar {
+  margin-top: 15px;
+  font-size: 12px;
+}
+.bar > span {
+  width: 28%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bar .grow {
+  background: #eef3fb;
+  border-radius: 7px;
+  overflow: hidden;
+}
+.bar .grow div {
+  height: 9px;
+  background: linear-gradient(90deg, #3069e3, #669cf8);
+}
+.analysis details {
+  padding: 15px 0;
+  border-bottom: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+.analysis summary {
+  cursor: pointer;
+  font-size: 13px;
+}
+.analysis summary b {
+  display: inline-block;
+  margin: 0 15px;
+}
+.analysis time {
+  color: var(--muted);
+}
+.ok,
+.bad {
+  color: #168568;
+  background: #e7f8f1;
+  padding: 3px 6px;
+  border-radius: 5px;
+}
+.bad {
+  color: #b04a33;
+  background: #fff2e9;
+}

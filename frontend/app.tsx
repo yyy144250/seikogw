@@ -1,3 +1,4 @@
+import { History, type Call } from "./history";
 import { Routes, type Rule } from "./routes";
 import { useState, useEffect, type FormEvent } from "react";
 import { createRoot } from "react-dom/client";
@@ -65,6 +66,7 @@ declare global {
       main: {
         Desktop: {
           State(): Promise<State>;
+          History(): Promise<Call[]>;
           Login(setting: number): Promise<number>;
           Connect(client: string, model: string): Promise<string>;
           Disconnect(client: string): Action;
@@ -779,6 +781,7 @@ function App() {
                   </>
                 ) : page === 4 ? (
                   <>
+                    <History />
                     <p>
                       桌面网关本次启动以来的汇总。重启后清零，不保存对话正文。
                     </p>
