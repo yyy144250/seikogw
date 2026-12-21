@@ -19,6 +19,7 @@ import (
 
 // Desktop 的公开方法可由 WebView 调用。只返回展示字段，不把密钥和引用序列化到页面。
 type Desktop struct {
+	journal               *store.Journal
 	dir                   string
 	launch                map[string]launcher
 	mu                    sync.Mutex
@@ -224,7 +225,13 @@ func (d *Desktop) Start(id int64, model string, port int) error {
 		return err
 	}
 	cfg.GatewayKey = uuid.NewString()
-	h, replace, stats := server.NewMonitored(cfg)
+	db, e := openStore()
+	if e != nil {
+		l.Close()
+		return e
+	}
+	d.journal = db.Journal()
+	h, replace, stats := server.NewTracked(cfg, d.journal)
 	srv := &http.Server{Handler: h, ReadHeaderTimeout: 10 * time.Second}
 	d.srv, d.replace, d.stats = srv, replace, stats
 	d.route, d.model, d.address, d.token, d.active = id, model, l.Addr().String(), cfg.GatewayKey, len(cfg.Policy.Targets)
@@ -239,7 +246,17 @@ func (d *Desktop) Start(id int64, model string, port int) error {
 	return nil
 }
 func (d *Desktop) AccessKey() string { d.mu.Lock(); defer d.mu.Unlock(); return d.token }
-func (d *Desktop) clear()            { d.clearClients(); d.srv = nil; d.token = ""; d.active = 0; d.replace = nil }
+func (d *Desktop) clear() {
+	if d.journal != nil {
+		d.journal.Close()
+		d.journal = nil
+	}
+	d.clearClients()
+	d.srv = nil
+	d.token = ""
+	d.active = 0
+	d.replace = nil
+}
 func (d *Desktop) Stop() {
 	d.mu.Lock()
 	srv := d.srv

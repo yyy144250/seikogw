@@ -8,7 +8,7 @@ import (
 // 版本号等于步骤在列表中的位置加一。已发布的步骤不修改、不重排，只在末尾追加。
 type migration func(*sql.Tx) error
 
-var migrations = []migration{baselineProviders, providerIDs, splitKeys, switches, routing}
+var migrations = []migration{baselineProviders, providerIDs, splitKeys, switches, routing, history}
 
 // migrate 把版本号和表结构放进同一事务，失败时一起撤销。
 func migrate(db *sql.DB, steps []migration) error {

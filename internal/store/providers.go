@@ -26,7 +26,7 @@ func Open(path string) (*Store, error) {
 	if strings.Contains(path, "?") {
 		sep = "&"
 	}
-	db, err := sql.Open("sqlite", path+sep+"_pragma=foreign_keys(1)")
+	db, err := sql.Open("sqlite", path+sep+"_pragma=foreign_keys(1)&_pragma=busy_timeout(3000)")
 	if err != nil {
 		return nil, fmt.Errorf("open SQLite: %w", err)
 	}

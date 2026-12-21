@@ -52,7 +52,13 @@ func runGateway(ctx context.Context) error {
 	hup := make(chan os.Signal, 1)
 	signal.Notify(hup, syscall.SIGHUP)
 	defer signal.Stop(hup)
-	handler, replace := server.NewReloadable(cfg)
+	db, e := openStore()
+	if e != nil {
+		return e
+	}
+	journal := db.Journal()
+	defer journal.Close()
+	handler, replace, _ := server.NewTracked(cfg, journal)
 	srv := &http.Server{Addr: cfg.Listen, Handler: handler, ReadHeaderTimeout: 10 * time.Second}
 	// 缓冲一个结果，收到退出信号后监听协程也能独立结束。
 	done := make(chan error, 1)
