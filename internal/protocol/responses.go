@@ -1,0 +1,113 @@
+package protocol
+
+import (
+	"encoding/json"
+	"errors"
+	"github.com/google/uuid"
+	"strings"
+)
+
+var unsupported = errors.New("unsupported Responses input: send full text history and function tools")
+
+func textOf(v any) (string, error) {
+	if s, ok := v.(string); ok {
+		return s, nil
+	}
+	parts, ok := v.([]any)
+	if !ok {
+		return "", unsupported
+	}
+	var b strings.Builder
+	for _, part := range parts {
+		p, _ := part.(Object)
+		s, ok := p["text"].(string)
+		if !ok || p["type"] != "input_text" && p["type"] != "output_text" && p["type"] != "text" {
+			return "", unsupported
+		}
+		b.WriteString(s)
+	}
+	return b.String(), nil
+}
+
+// ResponsesToChat 只转换当前请求，自包含历史由客户端提供。
+func ResponsesToChat(data []byte) ([]byte, error) {
+	var r Object
+	if json.Unmarshal(data, &r) != nil || r["previous_response_id"] != nil || r["conversation"] != nil {
+		return nil, unsupported
+	}
+	c := Object{"model": r["model"]}
+	for _, k := range []string{"stream", "temperature", "top_p", "parallel_tool_calls"} {
+		if v := r[k]; v != nil {
+			c[k] = v
+		}
+	}
+	if c["stream"] == true {
+		c["stream_options"] = Object{"include_usage": true}
+	}
+	if n := r["max_output_tokens"]; n != nil {
+		c["max_tokens"] = n
+	}
+	var msgs []Object
+	if s, ok := r["instructions"].(string); ok && s != "" {
+		msgs = append(msgs, Object{"role": "system", "content": s})
+	}
+	items, ok := r["input"].([]any)
+	if !ok {
+		if s, ok := r["input"].(string); ok {
+			items = []any{Object{"role": "user", "content": s}}
+		}
+	}
+	if len(items) == 0 {
+		return nil, unsupported
+	}
+	for _, v := range items {
+		m, _ := v.(Object)
+		role, _ := m["role"].(string)
+		if role == "developer" {
+			role = "system"
+		}
+		if role != "system" && role != "user" && role != "assistant" {
+			return nil, unsupported
+		}
+		s, e := textOf(m["content"])
+		if e != nil {
+			return nil, e
+		}
+		msgs = append(msgs, Object{"role": role, "content": s})
+	}
+	c["messages"] = msgs
+	if t, _ := r["tools"].([]any); len(t) > 0 {
+		return nil, unsupported
+	}
+	return json.Marshal(c)
+}
+func responseID() string { return "resp_" + uuid.NewString() }
+func message(id, text, status string) Object {
+	return Object{"type": "message", "role": "assistant", "status": status, "id": id, "content": []Object{{"type": "output_text", "text": text, "annotations": []any{}}}}
+}
+func usageOf(u Object) Object {
+	a, ok := u["prompt_tokens"].(float64)
+	b, ok2 := u["completion_tokens"].(float64)
+	if !ok || !ok2 {
+		return nil
+	}
+	return Object{"input_tokens": a, "output_tokens": b, "total_tokens": a + b, "input_tokens_details": u["prompt_tokens_details"], "output_tokens_details": u["completion_tokens_details"]}
+}
+func ChatResponse(data []byte, model string) (Object, error) {
+	var r struct {
+		Choices []struct {
+			Message Object
+			Reason  string `json:"finish_reason"`
+		}
+		Usage Object
+	}
+	if json.Unmarshal(data, &r) != nil || len(r.Choices) != 1 {
+		return nil, invalid
+	}
+	m := r.Choices[0].Message
+	s, ok := m["content"].(string)
+	if !ok || m["tool_calls"] != nil {
+		return nil, invalid
+	}
+	return Object{"object": "response", "id": responseID(), "model": model, "status": "completed", "output": []Object{message("msg_"+uuid.NewString(), s, "completed")}, "usage": usageOf(r.Usage)}, nil
+}
