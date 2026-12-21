@@ -134,3 +134,35 @@
   display: block;
   margin-top: 5px;
 }
+.sessionCard {
+  border-top: 1px solid var(--line);
+  padding: 20px 0;
+}
+.sessionCard small {
+  display: block;
+  margin-top: 5px;
+}
+.sessionCard strong {
+  color: #204ec9;
+  font-size: 18px;
+}
+.tokenLine {
+  display: flex;
+  overflow: hidden;
+  border-radius: 6px;
+  height: 7px;
+  margin-top: 16px;
+  background: #edf2fa;
+}
+.tokenLine i {
+  background: #4576df;
+}
+.tokenLine i:nth-child(2) {
+  background: #21b490;
+}
+.tokenLine i:last-child {
+  background: #9263d6;
+}
+.sessionCard .numbers b {
+  display: block;
+}

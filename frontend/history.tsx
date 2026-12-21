@@ -165,6 +165,7 @@ export function History({
           change={(s) => {
             store(s);
             reset();
+            if (s) show("会话");
           }}
         />
       ) : (
@@ -173,7 +174,17 @@ export function History({
       <article className="controls">
         <div className="row switcher">
           {tabs.map((t) => (
-            <button key={t} aria-pressed={tab === t} onClick={() => show(t)}>
+            <button
+              key={t}
+              aria-pressed={tab === t}
+              onClick={() => {
+                if (t === "会话" || t === "项目") {
+                  select(undefined);
+                  search("");
+                }
+                show(t);
+              }}
+            >
               {t}
             </button>
           ))}

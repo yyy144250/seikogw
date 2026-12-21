@@ -1,3 +1,4 @@
+import { SessionCard } from "./SessionCard";
 import type { Call } from "./history";
 type Jump = (key: string) => void;
 export function Groups({
@@ -26,9 +27,22 @@ export function Groups({
       <p>
         {project
           ? "按关联 Git 仓库名汇总，同名目录会合并。到任务页关联 Git，仅统计当前筛选中的记录。"
-          : "仅归组有会话标识的记录。选择上下文查看该会话的输入增长。"}
+          : groups.size === 0
+            ? "当前筛选没有可归组的会话。"
+            : rows[0]?.Path === "local"
+              ? "总量为输入加输出。缓存和推理已包含在其中，缺失的子项按 0 展示。"
+              : "仅归组有会话标识的记录。选择上下文查看该会话的输入增长。"}
       </p>
       {[...groups].map(([key, calls]) => {
+        if (!project && calls[0].Path === "local")
+          return (
+            <SessionCard
+              key={key}
+              calls={calls}
+              open={() => open(key)}
+              chart={() => chart(key)}
+            />
+          );
         const known = calls.filter((r) => r.Priced);
         const expensive = known.slice().sort((a, b) => b.Cost - a.Cost)[0];
         return (

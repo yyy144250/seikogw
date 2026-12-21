@@ -21,10 +21,10 @@ type Window struct {
 }
 type Limits struct{ Primary, Secondary *Window }
 type Snapshot struct {
-	Rows    []insight.Event
-	Limits  Limits
-	At      int64
-	Skipped int
+	Rows                               []insight.Event
+	Limits                             Limits
+	At                                 int64
+	Skipped, Duplicates, Files, Failed int
 }
 type counts struct {
 	Input     int64 `json:"input_tokens"`
@@ -112,6 +112,7 @@ func Read(r io.Reader, filename string) (Snapshot, error) {
 		}
 		total, c := *p.Info.Total, *p.Info.Last
 		if seen[total] {
+			out.Duplicates++
 			continue
 		}
 		if c.Input < 0 || c.Output < 0 || c.Input > 1e10 || c.Output > 1e10 || c.Cached < 0 || c.Cached > c.Input || c.Reasoning < 0 || c.Reasoning > c.Output || total.Input < c.Input || total.Output < c.Output {
