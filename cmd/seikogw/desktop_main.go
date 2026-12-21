@@ -25,7 +25,8 @@ func main() {
 		Mac:         &mac.Options{TitleBar: mac.TitleBarHiddenInset(), Appearance: mac.NSAppearanceNameAqua},
 		AssetServer: &assetserver.Options{Assets: assets},
 		Bind:        []interface{}{app},
-		OnShutdown:  func(context.Context) { app.Stop() },
+		OnDomReady:  tray, HideWindowOnClose: true,
+		OnShutdown: func(context.Context) { app.Stop() },
 	})
 	if err != nil {
 		log.Fatal(err)

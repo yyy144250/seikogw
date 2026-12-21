@@ -65,6 +65,7 @@ declare global {
       main: {
         Desktop: {
           State(): Promise<State>;
+          Login(setting: number): Promise<number>;
           Connect(client: string, model: string): Promise<string>;
           Disconnect(client: string): Action;
           SaveRoute(rule: Rule): Action;
@@ -126,6 +127,7 @@ function Switch({
 }
 
 function App() {
+  const [login, setLogin] = useState(-1);
   const [agentModel, pickModel] = useState("");
   const [page, go] = useState(0),
     [state, set] = useState<State>(),
@@ -152,6 +154,10 @@ function App() {
     set(await api().State());
   }
   useEffect(() => {
+    api()
+      .Login(-1)
+      .then(setLogin)
+      .catch(() => setLogin(-1));
     sync().catch((e) => fail(String(e)));
   }, []);
   useEffect(() => {
@@ -729,6 +735,36 @@ function App() {
                       port={Number(port)}
                       run={run}
                     />
+                    <article>
+                      <h2>后台运行</h2>
+                      <p>
+                        关闭窗口后仍运行。点击菜单栏 Seiko
+                        可重新打开或退出。登录时仅启动应用，不自动监听端口。
+                      </p>
+                      <div className="row">
+                        <span className="grow">
+                          登录时打开 SeikoGW{" "}
+                          {login === 2
+                            ? "· 需在系统设置批准"
+                            : login < 0
+                              ? "· 不可用"
+                              : ""}
+                        </span>
+                        {login >= 0 && (
+                          <Switch
+                            on={login === 1}
+                            label="登录时打开"
+                            toggle={() =>
+                              run(async () =>
+                                setLogin(
+                                  await api().Login(login === 1 ? 0 : 1),
+                                ),
+                              )
+                            }
+                          />
+                        )}
+                      </div>
+                    </article>
                     <article>
                       <h2>客户端配置</h2>
                       <p>
