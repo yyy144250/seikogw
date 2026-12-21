@@ -268,12 +268,16 @@ func (d *Desktop) clear() {
 }
 func (d *Desktop) Stop() {
 	d.mu.Lock()
-	srv := d.srv
-	d.clear()
-	d.mu.Unlock()
-	if srv != nil {
-		srv.Close()
+	defer d.mu.Unlock()
+	// 先停止接单，给正在执行的请求留出记录用量的时间，再排空写入队列。
+	if d.srv != nil {
+		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+		defer cancel()
+		if d.srv.Shutdown(ctx) != nil {
+			d.srv.Close()
+		}
 	}
+	d.clear()
 }
 
 func (d *Desktop) Edit(id int64, name, url string) error {

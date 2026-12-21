@@ -6,19 +6,17 @@
 
 - HTTP 网关支持 Chat 与 Responses 原生转发，Messages 文本、部分工具调用和 SSE 可转换到 Chat。Responses 仍要求上游支持该协议。
 - 当前按模型和场景筛选、按优先级和权重选择目标。支持 429 冷却、失败重试和被动恢复。已有的虚拟 Key 与请求额度是可选保护机制。
-- 服务商可通过 Go 存储接口增删改查。启动时读取 SQLite，按环境策略绑定目标。SQLite 已升级到 v4，支持稳定 ID、多把凭证、独立开关及 macOS 钥匙串引用。供应商和凭证变更支持 SIGHUP 刷新。
-- 进程内指标和日志能看到请求数、重试、基础 Token 和费用估算。当前尚无跨重启请求历史、任务归属和缓存单独计价。
+- 服务商可通过 Go 存储接口增删改查。启动时读取 SQLite，按环境策略绑定目标。SQLite 支持自动迁移，支持稳定 ID、多把凭证、独立开关及 macOS 钥匙串引用。供应商和凭证变更支持 SIGHUP 刷新。
+- 进程内指标和日志能看到请求数、重试、基础 Token 和费用估算。桌面端还支持持久化请求历史、手动任务归属、缓存单独计价和 Git 版本关联。
 
 ## 接下来按什么顺序交付
 
 ```mermaid
 flowchart LR
-    A["当前：网关、CLI 和 macOS 桌面版"] --> B["真实厂商兼容验证"]
-    B --> C["Codex 实测与桌面接入"]
-    C --> D["请求追踪与成本报告"]
-    D --> E["兼容性体检与协议扩展"]
-    E --> F["可解释路由和预算"]
-    F --> G["项目隔离和发布"]
+    A["桌面网关与 CLI"] --> B["独立启动客户端"]
+    B --> C["任务分析、费用模拟与预算"]
+    C --> D["下一步：验证真实厂商和工具调用"]
+    D --> E["协议扩展、路由解释与发布"]
 ```
 
 | 阶段 | 用户要完成的事 | 可验证的交付条件 |
@@ -32,7 +30,7 @@ flowchart LR
 
 ## 近期课程
 
-第 11 课已完成 [SQLite 版本管理与安全迁移](https://docs.qq.com/space/DZXZrZFNNVXF1VXF2?resourceId=eoCkBybDpcWy&mode=wiki_mode)。第 12–22 课已实现以下功能。
+第 11 课已完成 [SQLite 版本管理与安全迁移](https://docs.qq.com/space/DZXZrZFNNVXF1VXF2?resourceId=eoCkBybDpcWy&mode=wiki_mode)。第 12–42 课已实现以下功能。
 
 | 课程 | 验证重点 |
 | --- | --- |
@@ -47,7 +45,27 @@ flowchart LR
 | [20 · 刷新上游](https://docs.qq.com/space/DZXZrZFNNVXF1VXF2?resourceId=efneHmuDVWHx&mode=wiki_mode) | `TestReloadRoutes` |
 | [21 · Codex 接入](https://docs.qq.com/space/DZXZrZFNNVXF1VXF2?resourceId=eqOTTlDbzslN&mode=wiki_mode) | `TestCodexCLI / TestResponsesTiming` |
 | [22 · Wails 桌面端与本地网关](https://docs.qq.com/space/DZXZrZFNNVXF1VXF2?resourceId=eHMGZRKVHcTZ&mode=wiki_mode) | `TestDesktopFlow` |
+| [23 · 供应商编辑和连接测试](https://docs.qq.com/space/DZXZrZFNNVXF1VXF2?resourceId=ebQQQaxHqahq&mode=wiki_mode) | 提交 `2fd1eb2` |
+| [24 · 模型别名](https://docs.qq.com/space/DZXZrZFNNVXF1VXF2?resourceId=emiHQSWcacMH&mode=wiki_mode) | 提交 `490fc66` |
+| [25 · 加权路由和热更新](https://docs.qq.com/space/DZXZrZFNNVXF1VXF2?resourceId=eTxPKApHtqrO&mode=wiki_mode) | 提交 `e9a47df` |
+| [26 · Codex独立启动](https://docs.qq.com/space/DZXZrZFNNVXF1VXF2?resourceId=eaLKwNmxxuCi&mode=wiki_mode) | 提交 `a120566` |
+| [27 · Claude接入](https://docs.qq.com/space/DZXZrZFNNVXF1VXF2?resourceId=euSDTkPcDLfy&mode=wiki_mode) | 提交 `c3b3ba2` |
+| [28 · 菜单栏和登录启动](https://docs.qq.com/space/DZXZrZFNNVXF1VXF2?resourceId=efLsNpWrhYlZ&mode=wiki_mode) | 提交 `e5df4af` |
+| [29 · 请求追踪](https://docs.qq.com/space/DZXZrZFNNVXF1VXF2?resourceId=eRnxuFmDMyzt&mode=wiki_mode) | 提交 `50e6529` |
+| [30 · 异步存储](https://docs.qq.com/space/DZXZrZFNNVXF1VXF2?resourceId=enEsNJZltZeZ&mode=wiki_mode) | 提交 `a4844d9` |
+| [31 · Token计量](https://docs.qq.com/space/DZXZrZFNNVXF1VXF2?resourceId=eozMNVZFDWwf&mode=wiki_mode) | 提交 `7382f8a` |
+| [32 · 缓存计价](https://docs.qq.com/space/DZXZrZFNNVXF1VXF2?resourceId=eVbPvmSdxTzq&mode=wiki_mode) | 提交 `03f36d1` |
+| [33 · 用量报告](https://docs.qq.com/space/DZXZrZFNNVXF1VXF2?resourceId=enDVxxQbWnAG&mode=wiki_mode) | 提交 `ae2cebc` |
+| [34 · 会话归组](https://docs.qq.com/space/DZXZrZFNNVXF1VXF2?resourceId=eXmPKQBnAUam&mode=wiki_mode) | 提交 `7aef7ec` |
+| [35 · 任务归属](https://docs.qq.com/space/DZXZrZFNNVXF1VXF2?resourceId=euiVaddcRLCI&mode=wiki_mode) | 提交 `3144faf` |
+| [36 · 工具调用配对](https://docs.qq.com/space/DZXZrZFNNVXF1VXF2?resourceId=eTjvriMnObfX&mode=wiki_mode) | 提交 `df06468` |
+| [37 · 重复调用识别](https://docs.qq.com/space/DZXZrZFNNVXF1VXF2?resourceId=eloDBGFbsroU&mode=wiki_mode) | 提交 `47be276` |
+| [38 · 上下文增长](https://docs.qq.com/space/DZXZrZFNNVXF1VXF2?resourceId=eStCWFwndsRY&mode=wiki_mode) | 提交 `5b157ad` |
+| [39 · 异常提醒](https://docs.qq.com/space/DZXZrZFNNVXF1VXF2?resourceId=eckUhsETXnxE&mode=wiki_mode) | 提交 `0350c5e` |
+| [40 · 任务预算](https://docs.qq.com/space/DZXZrZFNNVXF1VXF2?resourceId=eGCkgJjaJQJf&mode=wiki_mode) | 提交 `b48a790` |
+| [41 · 成本模拟](https://docs.qq.com/space/DZXZrZFNNVXF1VXF2?resourceId=ePmQAnOUysCA&mode=wiki_mode) | 提交 `6b55840` |
+| [42 · Git版本关联](https://docs.qq.com/space/DZXZrZFNNVXF1VXF2?resourceId=eUswAOXuAhZB&mode=wiki_mode) | 提交 `957d514` |
 
-第 21 课使用真实 Codex CLI 与模拟 Responses 上游验证文本流。真实厂商和工具调用仍需验证。后续优先考虑请求级 Token 记录、费用核算与任务归属。
+第 21 课使用真实 Codex CLI 与模拟 Responses 上游验证文本流。真实厂商和工具调用仍需验证。第 42 课后可用 TestDesktopProduct 在本机模拟上游，验证模型映射、请求上限和计费。
 
 初期不做团队账户、转售充值、扩展市场或独立聊天产品。后续迭代以真实任务中可复现的问题为依据。
