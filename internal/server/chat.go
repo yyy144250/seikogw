@@ -60,6 +60,14 @@ func (g *gateway) handle(w http.ResponseWriter, r *http.Request) {
 			event.Status, event.Attempts = rec.status, rec.attempts
 			event.Input, event.Output = rec.input, rec.output
 			event.Known = rec.known
+			event.Cached, event.Reasoning = rec.cached, rec.reasoning
+			if t := rec.target; t != nil {
+				event.Price = insight.Price{Input: t.InputPerMillion, Output: t.OutputPerMillion, Cache: t.CachePerMillion}
+				event.Priced = event.Known && (event.Price.Input > 0 || event.Price.Output > 0 || event.Price.Cache > 0)
+				if event.Priced {
+					event.Cost = event.Price.Estimate(event.Input, event.Cached, event.Output)
+				}
+			}
 			event.DurationMS, event.FirstMS = time.Since(rec.start).Seconds()*1000, rec.first.Seconds()*1000
 			g.sink.Record(event)
 		}()

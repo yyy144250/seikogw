@@ -2,6 +2,10 @@
 package insight
 
 type Event struct {
+	Cached, Reasoning           int64
+	Price                       Price
+	Priced                      bool
+	Cost                        float64
 	Known                       bool
 	ID, Path, Model, Upstream   string
 	At, Provider, Input, Output int64
@@ -9,3 +13,10 @@ type Event struct {
 	DurationMS, FirstMS         float64
 }
 type Sink interface{ Record(Event) }
+
+// 单位为每百万 Token 的美元价格。缓存、推理是子集，不能再次累加到总量。
+type Price struct{ Input, Cache, Output float64 }
+
+func (p Price) Estimate(in, cached, out int64) float64 {
+	return (float64(in-cached)*p.Input + float64(cached)*p.Cache + float64(out)*p.Output) / 1e6
+}

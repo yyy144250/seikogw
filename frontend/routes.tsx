@@ -1,5 +1,8 @@
 import { useState } from "react";
 export type Rule = {
+  Input: number;
+  Cache: number;
+  Output: number;
   ID: number;
   Provider: number;
   Alias: string;
@@ -31,6 +34,9 @@ export function Routes({
       Model: model,
       Priority: 0,
       Weight: 1,
+      Input: 0,
+      Cache: 0,
+      Output: 0,
     }),
     [remove, ask] = useState(0);
   const api = window.go.main.Desktop;
@@ -49,7 +55,7 @@ export function Routes({
           <small>
             优先级 {r.Priority} · 权重 {r.Weight}
           </small>
-          <button onClick={() => set(r)}>调整权重</button>
+          <button onClick={() => set(r)}>编辑</button>
           <button
             onClick={() =>
               remove === r.ID
@@ -86,6 +92,22 @@ export function Routes({
               value={draft.Model}
               onChange={(e) => set({ ...draft, Model: e.target.value })}
             />
+            单价 / 百万
+            <div>
+              {(["Input", "Cache", "Output"] as const).map((k, i) => (
+                <label key={k} style={{ display: "inline-grid", width: "33%" }}>
+                  {["输入 $", "缓存 $", "输出 $"][i]}
+                  <input
+                    type="number"
+                    min="0"
+                    step="any"
+                    value={draft[k]}
+                    onChange={(e) => set({ ...draft, [k]: +e.target.value })}
+                  />
+                </label>
+              ))}
+              <small>全为 0 表示未配置。缓存无折扣时请填输入单价。</small>
+            </div>
             优先级 · 权重
             <div className="row">
               <input

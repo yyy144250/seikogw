@@ -12,13 +12,14 @@ import (
 
 // record 只属于一次客户端请求。attempts 包含首次调用和所有重试。
 type record struct {
-	known            bool
-	start            time.Time
-	path             string
-	status, attempts int
-	target           *target
-	input, output    int64
-	first            time.Duration
+	cached, reasoning int64
+	known             bool
+	start             time.Time
+	path              string
+	status, attempts  int
+	target            *target
+	input, output     int64
+	first             time.Duration
 }
 
 // totals 记录本进程启动以来的累计值，重启后清零。
@@ -41,7 +42,7 @@ func (m *metrics) add(r *record) {
 	cost := 0.0
 	if t := r.target; t != nil {
 		// 单价按每百万 token 配置。上游未返回用量时无法估算该次费用。
-		cost = (float64(r.input)*t.InputPerMillion + float64(r.output)*t.OutputPerMillion) / 1e6
+		cost = (float64(r.input-r.cached)*t.InputPerMillion + float64(r.cached)*t.CachePerMillion + float64(r.output)*t.OutputPerMillion) / 1e6
 	}
 	m.mu.Lock()
 	m.requests++

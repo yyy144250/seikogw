@@ -63,6 +63,7 @@ type Policy struct {
 // Priority 越小越优先，同一优先级按 Weight 分配流量。价格按每百万输入或输出 token 填写。
 type Target struct {
 	ProviderID                        int64
+	CachePerMillion                   float64
 	UpstreamModel                     string
 	Provider                          string
 	providerKey                       string
