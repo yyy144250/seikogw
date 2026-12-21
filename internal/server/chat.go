@@ -57,6 +57,7 @@ func (g *gateway) handle(w http.ResponseWriter, r *http.Request) {
 	event := insight.Event{Session: insight.Session(r.Header), Parent: insight.Fingerprint(meta.Previous), ID: uuid.NewString(), At: rec.start.UnixMilli(), Model: meta.Model, Path: rec.path}
 	w.Header().Set("X-Seiko-Request-ID", event.ID)
 	if g.sink != nil {
+		event.Tools = insight.Tools(data)
 		defer func() {
 			event.Status, event.Attempts = rec.status, rec.attempts
 			event.Input, event.Output = rec.input, rec.output

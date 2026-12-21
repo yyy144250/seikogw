@@ -1,6 +1,15 @@
 import { useState, useEffect } from "react";
 import { RefreshCw, Search } from "lucide-react";
 export type Call = {
+  Tools:
+    | {
+        ID: string;
+        Name: string;
+        Action: string;
+        Result: string;
+        Bytes: number;
+      }[]
+    | null;
   Task: { ID: string; Name: string };
   Session: string;
   ID: string;
@@ -219,6 +228,12 @@ export function History({
                   [r.Price.Input, r.Price.Cache, r.Price.Output].join(" / ")
                 : "未计价"}
             </p>
+            {!!r.Tools?.length && (
+              <p>
+                上下文中的工具结果 {r.Tools.length} 条 ·{" "}
+                {r.Tools.map((t) => t.Name + " (" + t.Bytes + " B)").join("，")}
+              </p>
+            )}
             <small>{r.ID}</small>
             {r.Session && (
               <button onClick={() => search(r.Session)}>

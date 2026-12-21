@@ -2,6 +2,7 @@
 package insight
 
 type Event struct {
+	Tools                       []Tool
 	Task                        Task
 	Session, Response, Parent   string
 	Cached, Reasoning           int64
