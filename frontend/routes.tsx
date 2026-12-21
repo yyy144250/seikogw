@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useRef } from "react";
 export type Rule = {
   Input: number;
   Cache: number;
@@ -39,6 +39,24 @@ export function Routes({
       Output: 0,
     }),
     [remove, ask] = useState(0);
+  const editor = useRef<HTMLInputElement>(null);
+  function focus() {
+    requestAnimationFrame(() => editor.current?.focus());
+  }
+  function prepare(alias: string, priority: number) {
+    set({
+      ID: 0,
+      Alias: alias,
+      Provider: id,
+      Model: "",
+      Priority: priority,
+      Weight: 1,
+      Input: 0,
+      Cache: 0,
+      Output: 0,
+    });
+    focus();
+  }
   const api = window.go.main.Desktop;
   return (
     <article>
@@ -46,32 +64,79 @@ export function Routes({
       <p>
         用同一个别名添加多条线路即可故障切换。优先级数字小的先用，同级按每把密钥的权重轮询。请只组合协议兼容、允许共享请求内容的供应商。
       </p>
-      {rules.map((r) => (
-        <div className="row key" key={r.ID}>
-          <b>{r.Alias}</b>→
-          <span className="grow">
-            {providers.find((p) => p.ID === r.Provider)?.Name} / {r.Model}
-          </span>
-          <small>
-            优先级 {r.Priority} · 权重 {r.Weight}
-          </small>
-          <button onClick={() => set(r)}>编辑</button>
-          <button
-            onClick={() =>
-              remove === r.ID
-                ? run(() => api.DeleteRoute(r.ID), "已删除线路")
-                : ask(r.ID)
-            }
-          >
-            {remove === r.ID ? "确认删除" : "删除"}
-          </button>
-        </div>
-      ))}
+      <div className="row">
+        <h2 className="grow">
+          路由组 · {new Set(rules.map((r) => r.Alias)).size}
+        </h2>
+        <button onClick={() => prepare("", 0)}>新建组</button>
+      </div>
+      {[...new Set(rules.map((r) => r.Alias))].map((alias) => {
+        const members = rules
+          .filter((r) => r.Alias === alias)
+          .sort((a, b) => a.Priority - b.Priority);
+        const lowest = members[0].Priority;
+        const last = members[members.length - 1].Priority;
+        return (
+          <details open className="routeGroup" key={alias}>
+            <summary>
+              {alias} · {members.length} 条线路 ·{" "}
+              {last > lowest
+                ? "主备切换"
+                : members.length > 1
+                  ? "加权轮询"
+                  : "单线路"}
+            </summary>
+            {members.map((r) => (
+              <div className="row key" key={r.ID}>
+                <small>
+                  {r.Priority === lowest ? "首选" : "备用"} · P{r.Priority}
+                </small>
+                <span className="grow">
+                  {providers.find((p) => p.ID === r.Provider)?.Name} / {r.Model}
+                </span>
+                <small>权重 {r.Weight}</small>
+                <button
+                  onClick={() => {
+                    set(r);
+                    focus();
+                  }}
+                >
+                  编辑
+                </button>
+                <button
+                  onClick={() =>
+                    remove === r.ID
+                      ? run(async () => {
+                          await api.DeleteRoute(r.ID);
+                          ask(0);
+                          if (draft.ID === r.ID) prepare("", 0);
+                        }, "已删除线路")
+                      : ask(r.ID)
+                  }
+                >
+                  {remove === r.ID ? "确认删除" : "删除"}
+                </button>
+              </div>
+            ))}
+            <div className="sources">
+              <button onClick={() => prepare(alias, lowest)}>添加同级</button>
+              <button
+                disabled={last >= 100}
+                onClick={() => prepare(alias, last + 1)}
+              >
+                添加备用
+              </button>
+            </div>
+          </details>
+        );
+      })}
       {providers.length > 0 && (
         <>
+          <h2>{draft.ID ? "编辑线路 #" + draft.ID : "添加线路"}</h2>
           <div className="fields">
             客户端别名
             <input
+              ref={editor}
               value={draft.Alias}
               onChange={(e) => set({ ...draft, Alias: e.target.value })}
             />
@@ -124,12 +189,23 @@ export function Routes({
           </div>
           <div className="row">
             <button
-              disabled={!draft.Provider || !draft.Model || !draft.Alias}
-              onClick={() =>
-                run(
-                  () => api.SaveRoute(draft),
-                  "已保存，同名同模型线路更新权重",
+              disabled={
+                !draft.Provider ||
+                !draft.Model ||
+                !draft.Alias ||
+                rules.some(
+                  (r) =>
+                    r.ID !== draft.ID &&
+                    r.Provider === draft.Provider &&
+                    r.Model === draft.Model &&
+                    r.Alias === draft.Alias,
                 )
+              }
+              onClick={() =>
+                run(async () => {
+                  await api.SaveRoute(draft);
+                  set({ ...draft, ID: 0, Model: "" });
+                }, "线路已保存")
               }
             >
               保存线路

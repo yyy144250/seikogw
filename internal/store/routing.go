@@ -26,6 +26,16 @@ func (s *Store) SaveRoute(r Route) error {
 	if strings.TrimSpace(r.Alias) == "" || strings.TrimSpace(r.Model) == "" || strings.ContainsAny(r.Alias+r.Model, " \t\n\r") || r.Weight < 1 || r.Weight > 100 || r.Priority < 0 || r.Priority > 100 {
 		return errors.New("请填写模型和别名，优先级 0–100，权重 1–100")
 	}
+	if r.ID != 0 {
+		result, e := s.db.Exec("UPDATE routes SET provider=?,alias=?,model=?,priority=?,weight=?,pin=?,pc=?,pout=? WHERE id=?", r.Provider, r.Alias, r.Model, r.Priority, r.Weight, r.Input, r.Cache, r.Output, r.ID)
+		if e != nil {
+			return e
+		}
+		if checkProviderAffected(result) != nil {
+			return errors.New("线路已移除，请刷新")
+		}
+		return nil
+	}
 	_, e := s.db.Exec("INSERT INTO routes(provider,alias,model,priority,weight,pin,pc,pout) VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(provider,alias,model) DO UPDATE SET priority=excluded.priority,weight=excluded.weight,pin=excluded.pin,pc=excluded.pc,pout=excluded.pout", r.Provider, r.Alias, r.Model, r.Priority, r.Weight, r.Input, r.Cache, r.Output)
 	return e
 }

@@ -197,3 +197,13 @@ select {
   width: 16px;
   accent-color: var(--blue);
 }
+.routeGroup {
+  padding: 14px 0;
+  border-top: 1px solid var(--line);
+  margin: 10px 0;
+}
+.routeGroup summary {
+  font-weight: 600;
+  color: var(--blue);
+  cursor: pointer;
+}
