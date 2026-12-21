@@ -86,6 +86,7 @@ export function useDesktop() {
     return JSON.stringify([
       provider,
       p?.URL,
+      state?.Route === provider ? state.Account : 0,
       p?.Keys.filter((k) => k.Enabled).map((k) => [k.ID, k.Source]),
     ]);
   }

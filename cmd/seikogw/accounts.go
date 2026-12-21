@@ -40,3 +40,20 @@ func (d *Desktop) StartAccount(id, key int64, port int) error {
 	}
 	return d.start(id, "", port, false, key)
 }
+
+// 查询目录和测试模型时遵循同一账号限制，避免将测试费用记到其他账号。
+func (d *Desktop) discoveryCatalog(id int64) ([]config.SavedProvider, error) {
+	d.mu.Lock()
+	key := d.account
+	route := d.route
+	d.mu.Unlock()
+	rows, e := catalog()
+	if e != nil || route != id || key == 0 {
+		return rows, e
+	}
+	p, e := accountProvider(rows, id, key)
+	if e != nil {
+		return nil, e
+	}
+	return []config.SavedProvider{p}, nil
+}

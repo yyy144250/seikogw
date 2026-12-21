@@ -17,7 +17,7 @@ import (
 
 // 主动探测只使用合成提示词，不读取用户会话，不执行模型生成的工具。
 func (d *Desktop) Probe(id int64, model, kind string) (string, error) {
-	rows, e := catalog()
+	rows, e := d.discoveryCatalog(id)
 	if e != nil {
 		return "", e
 	}

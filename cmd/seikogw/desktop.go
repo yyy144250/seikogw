@@ -177,7 +177,7 @@ func (d *Desktop) Toggle(id, key int64, on bool) error {
 }
 
 func (d *Desktop) Models(id int64) ([]string, error) {
-	rows, err := catalog()
+	rows, err := d.discoveryCatalog(id)
 	if err != nil {
 		return nil, err
 	}

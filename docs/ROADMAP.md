@@ -77,3 +77,13 @@ flowchart LR
 第 21 课使用真实 Codex CLI 与模拟 Responses 上游验证文本流。真实厂商和工具调用仍需验证。第 42 课后可用 TestDesktopProduct 在本机模拟上游，验证模型映射、请求上限和计费。
 
 初期不做团队账户、转售充值、扩展市场或独立聊天产品。后续迭代以真实任务中可复现的问题为依据。
+
+## 桌面端迭代记录
+
+| 课程 | 本地提交 | 验证入口 |
+|---|---|---|
+| 51 · API 账号与指定账号转发 | ec9161d | TestAccountPin |
+| 52 · Codex 桌面配置接入和还原 | 63a1ffa | TestCodexAppLifecycle |
+| 53 · 模型收藏、分类与隐藏 | 6c82146 | modelPrefs.test.mjs |
+| 54 · 别名分组与主备线路 | b64a75d | TestRouteGroupEdit |
+| 55 · 缓存差价与会话分析 | 3a08953 | sessionCosts.test.mjs |

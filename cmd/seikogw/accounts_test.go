@@ -24,6 +24,10 @@ func TestAccountPin(t *testing.T) {
 	if m, e := d.AccountModels(1, 2); e != nil || len(m) != 1 {
 		t.Fatal(e)
 	}
+	d.route, d.account = 1, 2
+	if m, e := d.Models(1); e != nil || len(m) != 1 {
+		t.Fatal(e)
+	}
 	if _, e := accountConfig(2, "", 2); e == nil {
 		t.Fatal("cross provider")
 	}
@@ -33,6 +37,9 @@ func TestAccountPin(t *testing.T) {
 	}
 	if e = d.Toggle(1, 2, false); e != nil {
 		t.Fatal(e)
+	}
+	if _, err := d.Models(1); err == nil {
+		t.Fatal("discovery fallback")
 	}
 	if _, e = accountConfig(1, "", 2); e == nil {
 		t.Fatal("unexpected fallback")

@@ -28,7 +28,9 @@ export function Clients(ui: DesktopUI & { picker: React.ReactNode }) {
           <h2 className="grow">{running ? "网关运行中" : "选择供应商"}</h2>
           {running ? (
             <small>
-              {selected?.Name ?? "别名路由"} · {state?.Address}
+              {selected?.Name ?? "别名路由"}{" "}
+              {state?.Account ? " · 账号 #" + state.Account : ""} ·{" "}
+              {state?.Address}
             </small>
           ) : (
             picker
