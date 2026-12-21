@@ -1,3 +1,4 @@
+import { SessionCosts } from "./CostBreakdown";
 import { LocalUsage, type Snapshot } from "./LocalUsage";
 import { Groups, Advice } from "./Reports";
 import { Totals } from "./Totals";
@@ -246,6 +247,9 @@ export function History({
       {tab === "概览" && (
         <>
           <Totals rows={rows} names={names} local={local} />
+          {!local && (
+            <SessionCosts rows={rows} open={(key) => drill(key, "上下文")} />
+          )}
           {!local && children}
         </>
       )}
