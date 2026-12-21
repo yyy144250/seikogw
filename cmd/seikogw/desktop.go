@@ -220,3 +220,23 @@ func (d *Desktop) Stop() {
 		srv.Close()
 	}
 }
+
+func (d *Desktop) Edit(id int64, name, url string) error {
+	db, err := openStore()
+	if err != nil {
+		return err
+	}
+	defer db.Close()
+	if err = db.Edit(id, name, url); err != nil {
+		return err
+	}
+	return d.refresh(id)
+}
+func (d *Desktop) Remove(id, key int64) error {
+	db, err := openStore()
+	if err != nil {
+		return err
+	}
+	defer db.Close()
+	return errors.Join(db.Remove(id, key, credential.Keychain{}), d.refresh(id))
+}

@@ -62,6 +62,8 @@ declare global {
       main: {
         Desktop: {
           State(): Promise<State>;
+          Edit(id: number, name: string, url: string): Action;
+          Remove(id: number, key: number): Action;
           Add(name: string, url: string): Action;
           Rename(id: number, name: string): Action;
           Toggle(id: number, key: number, on: boolean): Action;
@@ -205,12 +207,15 @@ function App() {
   function save(e: FormEvent) {
     e.preventDefault();
     run(async () => {
-      if (modal === "添加供应商") {
+      if (modal === "移除密钥" || modal === "删除供应商") {
+        await api().Remove(id, Number(value));
+        choose(0);
+      } else if (modal === "添加供应商") {
         await api().Add(name, value);
         const res = await api().State();
         choose(res.Providers.find((p) => p.Name === name.trim())!.ID);
         go(1);
-      } else if (modal === "修改名称") await api().Rename(id, name);
+      } else if (modal === "编辑供应商") await api().Edit(id, name, value);
       else await api().AddKey(id, name, value, env);
       close();
     }, "已保存");
@@ -275,6 +280,11 @@ function App() {
               {p.Keys.map((k) => (
                 <div className="row key" key={k.ID}>
                   <KeyRound />
+                  <button
+                    onClick={() => popup("移除密钥", k.Name, String(k.ID))}
+                  >
+                    移除
+                  </button>
                   <span className="grow">
                     #{k.ID}　{k.Name}
                   </span>
@@ -299,11 +309,25 @@ function App() {
                   <Plus />
                   添加密钥
                 </button>
-                <button onClick={() => popup("修改名称", p.Name)}>
+                <button onClick={() => popup("编辑供应商", p.Name, p.URL)}>
                   <Pencil />
-                  改名
+                  编辑
                 </button>
                 <div className="grow" />
+                <button
+                  disabled={busy || !p.Enabled}
+                  onClick={() =>
+                    run(async () => {
+                      const result = await api().Models(p.ID);
+                      say("连接正常 · " + (result?.length || 0) + " 个模型");
+                    })
+                  }
+                >
+                  测试连接
+                </button>
+                <button onClick={() => popup("删除供应商", p.Name, "0")}>
+                  删除
+                </button>
                 <button onClick={() => nav(2)}>
                   查看模型
                   <ArrowRight />
@@ -718,62 +742,75 @@ function App() {
               </button>
             </div>
             {message}
-            <label>
-              {modal === "添加密钥" ? "密钥备注" : "供应商名称"}
-              <input
-                required
-                autoFocus
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                placeholder={
-                  modal === "添加密钥" ? "例如 work" : "例如 DeepSeek"
-                }
-              />
-            </label>
-            {modal === "添加供应商" && (
-              <label>
-                API 地址
-                <input
-                  required
-                  type="url"
-                  placeholder="https://example.com/v1"
-                  value={value}
-                  onChange={(e) => change(e.target.value)}
-                />
-                <small>保存后可继续添加密钥。请确认地址属于可信供应商。</small>
-              </label>
-            )}
-            {modal === "添加密钥" && (
+            {modal === "移除密钥" || modal === "删除供应商" ? (
+              <p>
+                确认{modal}「{name}
+                」？此操作无法撤销。钥匙串凭证也会清理，最后一把密钥移除时将停用供应商。
+              </p>
+            ) : (
               <>
                 <label>
-                  保存方式
-                  <select
-                    value={env ? "env" : "vault"}
-                    onChange={(e) => {
-                      setEnv(e.target.value === "env");
-                      change("");
-                    }}
-                  >
-                    <option value="vault">macOS 钥匙串</option>
-                    <option value="env">环境变量引用</option>
-                  </select>
-                </label>
-                <label>
-                  {env ? "变量名" : "API Key"}
+                  {modal === "添加密钥" ? "密钥备注" : "供应商名称"}
                   <input
-                    autoComplete="off"
-                    type={env ? "text" : "password"}
-                    placeholder={env ? "SEIKOGW_PROVIDER_WORK" : "输入厂商密钥"}
                     required
-                    value={value}
-                    onChange={(e) => change(e.target.value)}
+                    autoFocus
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    placeholder={
+                      modal === "添加密钥" ? "例如 work" : "例如 DeepSeek"
+                    }
                   />
-                  <small>
-                    {env
-                      ? "从 Finder 启动时通常无法读取终端 export 的变量。"
-                      : "凭证绑定到 " + current?.URL}
-                  </small>
                 </label>
+                {modal !== "添加密钥" && (
+                  <label>
+                    API 地址
+                    <input
+                      required
+                      type="url"
+                      placeholder="https://example.com/v1"
+                      value={value}
+                      onChange={(e) => change(e.target.value)}
+                    />
+                    <small>
+                      保存后可继续添加密钥。请确认地址属于可信供应商。
+                    </small>
+                  </label>
+                )}
+                {modal === "添加密钥" && (
+                  <>
+                    <label>
+                      保存方式
+                      <select
+                        value={env ? "env" : "vault"}
+                        onChange={(e) => {
+                          setEnv(e.target.value === "env");
+                          change("");
+                        }}
+                      >
+                        <option value="vault">macOS 钥匙串</option>
+                        <option value="env">环境变量引用</option>
+                      </select>
+                    </label>
+                    <label>
+                      {env ? "变量名" : "API Key"}
+                      <input
+                        autoComplete="off"
+                        type={env ? "text" : "password"}
+                        placeholder={
+                          env ? "SEIKOGW_PROVIDER_WORK" : "输入厂商密钥"
+                        }
+                        required
+                        value={value}
+                        onChange={(e) => change(e.target.value)}
+                      />
+                      <small>
+                        {env
+                          ? "从 Finder 启动时通常无法读取终端 export 的变量。"
+                          : "凭证绑定到 " + current?.URL}
+                      </small>
+                    </label>
+                  </>
+                )}
               </>
             )}
             <div className="row end">
@@ -781,7 +818,9 @@ function App() {
                 取消
               </button>
               <button className="primary" disabled={busy}>
-                保存
+                {modal === "删除供应商" || modal === "移除密钥"
+                  ? "确认删除"
+                  : "保存"}
               </button>
             </div>
           </form>
