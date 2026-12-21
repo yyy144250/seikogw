@@ -32,6 +32,19 @@ exec claude --model "$ANTHROPIC_MODEL" "$@"
 	}
 	if client == "codex" {
 		return fmt.Sprintf(`export SEIKO_CLIENT_KEY="$key"
+# 普通终端可能没有 ChatGPT 内置 CLI 的搜索路径，优先使用用户已有的安装。
+if ! command -v codex >/dev/null 2>&1; then
+  for dir in /Applications/ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS /Applications/Codex.app/Contents/Resources /opt/homebrew/bin /usr/local/bin; do
+    if [ -x "$dir/codex" ] && [ -f "$dir/codex" ]; then
+      export PATH="$dir:$PATH"
+      break
+    fi
+  done
+fi
+if ! command -v codex >/dev/null 2>&1; then
+  echo 'SeikoGW 找不到 Codex CLI。请安装后在终端执行 codex --version 确认。' >&2
+  exit 127
+fi
 exec codex -c 'model_provider="seiko"' -c 'model_providers.seiko={name="SeikoGW",base_url="http://%s/v1",env_key="SEIKO_CLIENT_KEY",wire_api="responses"}' -m '%s' "$@"
 `, addr, model), nil
 	}

@@ -3,6 +3,7 @@ package main
 import (
 	"net/http"
 	"os"
+	"os/exec"
 	"strings"
 	"testing"
 )
@@ -29,5 +30,23 @@ func TestClaudeProfile(t *testing.T) {
 	b, e := launchBody("claude", "demo", "127.0.0.1:8080")
 	if e != nil || !strings.Contains(b, "ANTHROPIC_AUTH_TOKEN") || !strings.Contains(b, "http://127.0.0.1:8080'") {
 		t.Fatal(b, e)
+	}
+}
+
+func TestBundledCodexLauncher(t *testing.T) {
+	const bundled = "/Applications/ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex"
+	if _, err := os.Stat(bundled); err != nil {
+		t.Skip("未安装 ChatGPT 内置 Codex")
+	}
+	d := &Desktop{srv: &http.Server{}, active: 1, token: "test", address: "127.0.0.1:8080"}
+	defer d.clearClients()
+	if _, err := d.Connect("codex", "hy4-flash"); err != nil {
+		t.Fatal(err)
+	}
+	cmd := exec.Command(d.launch["codex"].path, "--version")
+	cmd.Env = []string{"PATH=/usr/bin:/bin", "HOME=" + t.TempDir()}
+	out, err := cmd.CombinedOutput()
+	if err != nil || !strings.Contains(string(out), "codex-cli") {
+		t.Fatal(err, string(out))
 	}
 }
