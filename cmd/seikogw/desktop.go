@@ -39,6 +39,7 @@ type ProviderView struct {
 	Keys      []KeyView
 }
 type View struct {
+	Routes         []store.Route
 	Providers      []ProviderView
 	Route          int64
 	Model, Address string
@@ -74,6 +75,15 @@ func (d *Desktop) State() (View, error) {
 			p.Keys = append(p.Keys, KeyView{k.ID, k.Name, k.Source, k.Enabled})
 		}
 		v.Providers = append(v.Providers, p)
+	}
+	db, e := openStore()
+	if e != nil {
+		return View{}, e
+	}
+	defer db.Close()
+	v.Routes, e = db.Routes()
+	if e != nil {
+		return View{}, e
 	}
 	v.Active = d.active
 	return v, nil
@@ -151,7 +161,7 @@ func (d *Desktop) Models(id int64) ([]string, error) {
 func (d *Desktop) refresh(id int64) error {
 	d.mu.Lock()
 	defer d.mu.Unlock()
-	if d.srv == nil || (id != 0 && d.route != id) {
+	if d.srv == nil || (d.route != -1 && id != 0 && d.route != id) {
 		return nil
 	}
 	cfg, err := routeConfig(d.route, d.model)
@@ -169,6 +179,18 @@ func routeConfig(id int64, model string) (config.Config, error) {
 	rows, err := catalog()
 	if err != nil {
 		return config.Config{}, err
+	}
+	if id == -1 {
+		db, e := openStore()
+		if e != nil {
+			return config.Config{}, e
+		}
+		defer db.Close()
+		ts, e := db.Targets()
+		if e != nil {
+			return config.Config{}, e
+		}
+		return config.MappedRoutes(rows, ts, credential.Keychain{})
 	}
 	return config.DesktopRoute(rows, id, model, credential.Keychain{})
 }
@@ -239,4 +261,27 @@ func (d *Desktop) Remove(id, key int64) error {
 	}
 	defer db.Close()
 	return errors.Join(db.Remove(id, key, credential.Keychain{}), d.refresh(id))
+}
+
+func (d *Desktop) SaveRoute(r store.Route) error {
+	db, e := openStore()
+	if e != nil {
+		return e
+	}
+	defer db.Close()
+	if e = db.SaveRoute(r); e != nil {
+		return e
+	}
+	return d.refresh(-1)
+}
+func (d *Desktop) DeleteRoute(id int64) error {
+	db, e := openStore()
+	if e != nil {
+		return e
+	}
+	defer db.Close()
+	if e = db.DeleteRoute(id); e != nil {
+		return e
+	}
+	return d.refresh(-1)
 }

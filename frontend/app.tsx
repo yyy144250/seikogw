@@ -1,3 +1,4 @@
+import { Routes, type Rule } from "./routes";
 import { useState, useEffect, type FormEvent } from "react";
 import { createRoot } from "react-dom/client";
 import {
@@ -46,6 +47,7 @@ type Provider = {
   Keys: { ID: number; Name: string; Source: string; Enabled: boolean }[];
 };
 type State = {
+  Routes: Rule[];
   Providers: Provider[];
   Running: boolean;
   Active: number;
@@ -62,6 +64,8 @@ declare global {
       main: {
         Desktop: {
           State(): Promise<State>;
+          SaveRoute(rule: Rule): Action;
+          DeleteRoute(id: number): Action;
           Edit(id: number, name: string, url: string): Action;
           Remove(id: number, key: number): Action;
           Add(name: string, url: string): Action;
@@ -558,7 +562,10 @@ function App() {
                       {running ? (
                         <>
                           <p>
-                            {selected?.Name || "已移除"}　/　
+                            {state.Route === -1
+                              ? "别名路由"
+                              : selected?.Name || "已移除"}
+                            　/　
                             {state.Model || "全部模型"}　/　{state.Active}{" "}
                             个可用上游
                           </p>
@@ -634,6 +641,15 @@ function App() {
                         empty
                       )}
                     </article>
+                    <Routes
+                      rules={state?.Routes ?? []}
+                      providers={rows}
+                      running={!!running}
+                      model={model}
+                      id={id}
+                      port={Number(port)}
+                      run={run}
+                    />
                     <article>
                       <h2>客户端配置</h2>
                       <p>

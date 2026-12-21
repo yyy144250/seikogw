@@ -157,3 +157,11 @@ func DesktopRoute(rows []SavedProvider, id int64, model string, reader SecretRea
 	}
 	return Config{Policy: p}, nil
 }
+
+func MappedRoutes(rows []SavedProvider, targets []Target, reader SecretReader) (Config, error) {
+	p := Policy{Targets: targets}
+	if err := p.bindCatalog(rows, reader); err != nil {
+		return Config{}, err
+	}
+	return Config{Policy: p}, nil
+}
