@@ -28,8 +28,13 @@ export function useEvidence(provider: number) {
   }, [provider]);
   const groups = new Map<string, Call[]>();
   for (const r of events) {
-    if (r.Provider !== provider || r.Status < 200 || r.Status >= 300) continue;
-    const id = r.Upstream || r.Model;
+    if (
+      (provider !== 0 && r.Provider !== provider) ||
+      r.Status < 200 ||
+      r.Status >= 300
+    )
+      continue;
+    const id = JSON.stringify([r.Provider, r.Upstream || r.Model]);
     if (!groups.has(id)) groups.set(id, []);
     groups.get(id)!.push(r);
   }

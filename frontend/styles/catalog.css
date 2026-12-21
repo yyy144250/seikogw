@@ -1,0 +1,163 @@
+select {
+  appearance: none;
+  -webkit-appearance: none;
+  background: white
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14'%3E%3Cpath d='M3 5l4 4 4-4' fill='none' stroke='%23657690' stroke-width='1.6'/%3E%3C/svg%3E")
+    no-repeat right 12px center;
+  padding-right: 34px;
+}
+.sources {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.sources img,
+.sourceGroup img {
+  width: 21px;
+  height: 21px;
+}
+.sources button,
+.modelChoice,
+.modelMenu button,
+.library button:not(.primary) {
+  height: auto;
+  min-height: 32px;
+  border-color: transparent;
+  box-shadow: none;
+  padding: 6px 10px;
+  font-size: 13px;
+}
+.sources button,
+.modelChoice,
+.modelLine > button:last-child {
+  background: #f1f4fa;
+}
+.sources button[aria-pressed="true"],
+.modelMenu button[aria-pressed="true"],
+.modelLine > button:last-child:hover {
+  background: #e7efff;
+  color: var(--blue);
+}
+.sourceGroup {
+  border-top: 1px solid var(--line);
+  padding: 6px 0;
+}
+.sourceGroup .bare {
+  text-align: left;
+  min-width: 0;
+}
+.sourceGroup .bare small {
+  display: block;
+  margin-top: 4px;
+  font-weight: 400;
+}
+.modelLine {
+  border-top: 1px solid #eff2f7;
+  padding: 10px 4px 10px 22px;
+  gap: 6px;
+}
+.modelLine:hover,
+.sourceGroup .bare:hover {
+  background: #f8faff;
+  border-radius: 9px;
+}
+.modelLine > svg,
+.modelChoice svg,
+.modelMenu svg {
+  color: #7084a4;
+  width: 16px;
+}
+.modelLine > .grow,
+.modelMenu span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.modelChoice {
+  width: 32%;
+  min-width: 132px;
+  max-width: 320px;
+}
+.modelChoice span,
+.modelMenu span {
+  flex: 1;
+  text-align: left;
+}
+.modelChoice span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.modelChoice:disabled {
+  opacity: 0.85;
+}
+.modelMenu {
+  width: min(510px, 90vw);
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  box-shadow: 0 18px 65px #152b5330;
+  color: inherit;
+}
+.modelMenu::backdrop {
+  background: #14294e24;
+}
+.modelMenu > div {
+  padding: 10px;
+}
+.modelMenu .row {
+  padding: 4px 8px;
+}
+.modelMenu .row:first-child {
+  border-bottom: 1px solid var(--line);
+}
+.modelMenu input {
+  border: 0;
+  box-shadow: none;
+  outline: none;
+}
+.modelMenu .results {
+  max-height: 50vh;
+  overflow: auto;
+}
+.modelMenu .results button {
+  width: 100%;
+  min-height: 40px;
+  justify-content: flex-start;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.agentBox {
+  padding: 12px 0;
+}
+.agentBox:last-child {
+  border: 0;
+}
+.scope .modelChoice {
+  flex: 1;
+  max-width: none;
+}
+.modelLine:has(details[open]) {
+  flex-wrap: wrap;
+}
+.modelLine details[open] {
+  order: 5;
+  flex-basis: 100%;
+  padding: 10px;
+  background: #f6f8fc;
+  border-radius: 10px;
+  overflow-wrap: anywhere;
+}
+.modelLine summary {
+  color: var(--blue);
+  cursor: pointer;
+  font-size: 13px;
+}
+.modelLine details small {
+  display: block;
+  margin-top: 8px;
+}
+.modelLine details button {
+  background: white;
+  border: 1px solid var(--line);
+}

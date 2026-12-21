@@ -14,7 +14,7 @@ export function useDesktop() {
     value: string;
   }>();
   const [id, select] = useState(0),
-    [models, load] = useState<string[]>(),
+    [catalogs, save] = useState<Record<string, string[]>>({}),
     [query, search] = useState(""),
     [port, listen] = useState("8080"),
     [model, route] = useState("");
@@ -79,10 +79,29 @@ export function useDesktop() {
     show(undefined);
     fail("");
   }
+  // 按供应商、地址和启用的密钥隔离目录，避免切换账号后沿用旧列表。
+  function catalogKey(provider: number) {
+    const p = rows.find((r) => r.ID === provider);
+    return JSON.stringify([
+      provider,
+      p?.URL,
+      p?.Keys.filter((k) => k.Enabled).map((k) => k.ID),
+    ]);
+  }
+  function catalog(provider: number) {
+    return catalogs[catalogKey(provider)];
+  }
+  function refreshModels(provider: number) {
+    const key = catalogKey(provider);
+    return run(async () => {
+      const result = [...new Set((await api().Models(provider)) ?? [])];
+      save((prev) => ({ ...prev, [key]: result }));
+    });
+  }
   function choose(i: number) {
     if (i !== id) route("");
     select(i);
-    load(undefined);
+
     search("");
   }
   function nav(i: number) {
@@ -113,8 +132,8 @@ export function useDesktop() {
     busy,
     modal,
     id,
-    models,
-    load,
+    catalog,
+    refreshModels,
     query,
     search,
     port,

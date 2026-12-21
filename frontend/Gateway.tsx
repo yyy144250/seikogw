@@ -1,3 +1,4 @@
+import { ModelPicker } from "./ModelPicker";
 import { useState } from "react";
 import { KeyRound, ArrowRight, Copy, Play, Square } from "lucide-react";
 import { api } from "./desktop";
@@ -5,6 +6,9 @@ import { Switch } from "./common";
 import { Routes } from "./routes";
 import type { DesktopUI } from "./useDesktop";
 export function Gateway({
+  catalog,
+  refreshModels,
+  error,
   login,
   setLogin,
   state,
@@ -27,6 +31,9 @@ export function Gateway({
   empty,
 }: Pick<
   DesktopUI,
+  | "catalog"
+  | "refreshModels"
+  | "error"
   | "login"
   | "setLogin"
   | "state"
@@ -89,12 +96,28 @@ export function Gateway({
           <>
             <p>仅监听 127.0.0.1。选择一家供应商，启用的密钥会参与轮询。</p>
             <div className="fields">
-              供应商{picker}模型 ID
-              <input
-                value={model}
-                onChange={(e) => route(e.target.value)}
-                placeholder="留空允许所有模型，按原名转发"
-              />
+              供应商{picker}模型范围
+              <div className="row scope">
+                <ModelPicker
+                  key={id}
+                  name="本地网关"
+                  provider={current?.Name ?? ""}
+                  value={model}
+                  options={catalog(id)}
+                  refresh={() => refreshModels(id)}
+                  busy={busy}
+                  locked={!current?.Enabled}
+                  change={route}
+                  error={error}
+                />
+                {model ? (
+                  <button disabled={busy} onClick={() => route("")}>
+                    取消限定
+                  </button>
+                ) : (
+                  <small>当前允许所有模型</small>
+                )}
+              </div>
               本机端口
               <input
                 type="number"

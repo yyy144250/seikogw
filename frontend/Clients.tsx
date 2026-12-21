@@ -1,3 +1,4 @@
+import { ModelPicker } from "./ModelPicker";
 import { useState } from "react";
 import { api } from "./desktop";
 import { Switch } from "./common";
@@ -5,9 +6,9 @@ import type { DesktopUI } from "./useDesktop";
 import { SquareTerminal, Code, Monitor } from "lucide-react";
 
 export function Clients(ui: DesktopUI & { picker: React.ReactNode }) {
-  const { state, running, run, copy, nav, busy, id, port, picker, models } = ui;
+  const { state, running, run, copy, nav, busy, id, port, picker } = ui;
   const [values, set] = useState<Record<string, string>>({});
-  const [options, list] = useState<Record<number, string[]>>({});
+
   const [off, confirm] = useState("");
   const [profile, enable] = useState(false);
   const [size, resize] = useState("1024000");
@@ -16,7 +17,7 @@ export function Clients(ui: DesktopUI & { picker: React.ReactNode }) {
   const choices =
     provider === -1
       ? [...new Set(state?.Routes.map((r) => r.Alias))]
-      : (options[provider] ?? (provider === id ? models : undefined) ?? []);
+      : ui.catalog(provider);
   const fixed = running ? state?.Model : "";
   return (
     <>
@@ -30,21 +31,6 @@ export function Clients(ui: DesktopUI & { picker: React.ReactNode }) {
           ) : (
             picker
           )}
-          {provider > 0 && (
-            <button
-              disabled={busy}
-              onClick={() =>
-                run(async () =>
-                  list({
-                    ...options,
-                    [provider]: (await api().Models(provider)) ?? [],
-                  }),
-                )
-              }
-            >
-              获取模型
-            </button>
-          )}
           <button onClick={() => nav(3)}>网关设置</button>
         </div>
         <p>
@@ -53,11 +39,6 @@ export function Clients(ui: DesktopUI & { picker: React.ReactNode }) {
             : "开启任一客户端会同时启动本机网关，端口 " + port + "。"}{" "}
           厂商密钥保留在网关。
         </p>
-        <datalist id="clientModels">
-          {choices.map((m) => (
-            <option key={m} value={m} />
-          ))}
-        </datalist>
       </article>
       <article>
         {["codex", "claude"].map((client) => {
@@ -68,8 +49,7 @@ export function Clients(ui: DesktopUI & { picker: React.ReactNode }) {
           const model =
             l?.Model ||
             fixed ||
-            (values[key] ??
-              (provider === id && ui.model ? ui.model : (choices[0] ?? "")));
+            (values[key] ?? (provider === id && ui.model ? ui.model : ""));
           const hy =
             codex &&
             ["hy4", "hy4-flash"].includes(model) &&
@@ -100,16 +80,26 @@ export function Clients(ui: DesktopUI & { picker: React.ReactNode }) {
                 {codex ? <SquareTerminal /> : <Code />}
                 <div className="grow">
                   <b>{name}</b>
-                  <small>{l ? "已接入 · 可启动" : "未接入"}</small>
+                  <small>
+                    {l ? "已接入 · 可启动" : "未接入"} ·{" "}
+                    {codex ? "Responses" : "Messages"}
+                  </small>
                 </div>
-                <input
-                  style={{ width: "32%" }}
-                  aria-label={name + " 模型"}
-                  list="clientModels"
+                <ModelPicker
+                  key={key}
+                  name={name}
                   value={model}
-                  placeholder="选择或输入模型"
-                  disabled={!!l || !!fixed || busy}
-                  onChange={(e) => set({ ...values, [key]: e.target.value })}
+                  provider={selected?.Name ?? "别名路由"}
+                  options={choices}
+                  busy={busy}
+                  error={ui.error}
+                  locked={
+                    !!l || !!fixed || (!selected?.Enabled && provider !== -1)
+                  }
+                  refresh={
+                    provider > 0 ? () => ui.refreshModels(provider) : undefined
+                  }
+                  change={(m) => set({ ...values, [key]: m })}
                 />
                 {l && (
                   <button

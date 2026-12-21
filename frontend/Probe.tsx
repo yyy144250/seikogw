@@ -4,7 +4,8 @@ export function Probe({ id, model }: { id: number; model: string }) {
   const [kind, select] = useState("Chat"),
     [busy, wait] = useState(false),
     [result, set] = useState("");
-  async function test() {
+  async function test(kind: string) {
+    select(kind);
     wait(true);
     set("");
     try {
@@ -21,23 +22,15 @@ export function Probe({ id, model }: { id: number; model: string }) {
       <p>
         每次向该供应商发送一个真实请求，可能计费。直接探测不经过任务预算，不执行工具。
       </p>
-      <select
-        value={kind}
-        disabled={busy}
-        onChange={(e) => {
-          select(e.target.value);
-          set("");
-        }}
-      >
+      <div className="sources">
         {["Chat", "Responses", "Messages", "Chat SSE", "Chat Tools"].map(
           (k) => (
-            <option key={k}>{k}</option>
+            <button key={k} disabled={busy} onClick={() => test(k)}>
+              {busy && kind === k ? "测试中…" : "测试 " + k}
+            </button>
           ),
         )}
-      </select>
-      <button disabled={busy} onClick={test}>
-        {busy ? "测试中…" : "发送一次"}
-      </button>
+      </div>
       <small role="status">{result}</small>
     </details>
   );

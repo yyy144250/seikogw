@@ -1,3 +1,4 @@
+import { logo } from "./common";
 import {
   LayoutDashboard,
   Boxes,
@@ -52,22 +53,20 @@ function App() {
     status,
   } = ui;
   const picker = (
-    <select
-      aria-label="供应商"
-      disabled={busy}
-      value={id}
-      onChange={(e) => choose(Number(e.target.value))}
-    >
-      <option disabled value={0}>
-        选择供应商
-      </option>
+    <div className="sources" aria-label="供应商">
       {rows.map((p) => (
-        <option key={p.ID} value={p.ID}>
+        <button
+          key={p.ID}
+          disabled={busy || !p.Enabled}
+          aria-pressed={p.ID === id}
+          onClick={() => choose(p.ID)}
+        >
+          {logo(p.URL)}
           {p.Name}
-          {p.Enabled ? "" : "（已停用）"}
-        </option>
+          {!p.Enabled && " · 已停用"}
+        </button>
       ))}
-    </select>
+    </div>
   );
   const primary = (
     <button className="primary" onClick={() => add()}>
@@ -159,7 +158,7 @@ function App() {
                 )}
               </>
             )}
-            {page === 2 && <Models {...ui} picker={picker} empty={empty} />}
+            {page === 2 && <Models {...ui} empty={empty} />}
             {page === 3 && <Gateway {...ui} picker={picker} empty={empty} />}
             {page === 4 && <Usage {...ui} />}
             {page === 5 && <Clients {...ui} picker={picker} />}

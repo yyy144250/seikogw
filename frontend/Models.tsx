@@ -1,98 +1,119 @@
+import { useState } from "react";
+import { ChevronDown, RefreshCw, Search, Copy, Cpu } from "lucide-react";
+import { logo } from "./common";
 import { Probe } from "./Probe";
 import { ModelEvidence, useEvidence } from "./ModelEvidence";
-import { RefreshCw, Search, Cpu } from "lucide-react";
-import { api } from "./desktop";
 import type { DesktopUI } from "./useDesktop";
-export function Models({
-  go,
-  busy,
-  id,
-  models,
-  load,
-  query,
-  search,
-  route,
-  rows,
-  current,
-  running,
-  run,
-  picker,
-  empty,
-}: Pick<
-  DesktopUI,
-  | "go"
-  | "busy"
-  | "id"
-  | "models"
-  | "load"
-  | "query"
-  | "search"
-  | "route"
-  | "rows"
-  | "current"
-  | "running"
-  | "run"
-> & { picker: React.ReactNode; empty: React.ReactNode }) {
-  const { groups, failed } = useEvidence(id);
-  return rows.length ? (
-    <>
-      <article>
-        <div className="row">
-          {picker}
-          <button
-            className="primary"
-            disabled={!current?.Enabled || busy}
-            onClick={() =>
-              run(async () => load((await api().Models(id)) ?? []))
-            }
-          >
-            <RefreshCw />
-            获取模型
-          </button>
-        </div>
-        <p>
-          使用第一把启用的密钥查询模型目录。能力标签来自最近 1,000
-          条网关记录，未出现的能力仍待验证。
-        </p>
-      </article>
-      {models && (
-        <article>
-          <div className="row">
-            <Search />
-            <input
-              placeholder="搜索模型 ID"
-              value={query}
-              onChange={(e) => search(e.target.value)}
-            />
-          </div>
-          {models
-            .filter((m) => m.toLowerCase().includes(query.toLowerCase()))
-            .map((m) => (
-              <div className="row key" key={m}>
-                <Cpu />
-                <ModelEvidence
-                  model={m}
-                  url={current?.URL ?? ""}
-                  calls={groups.get(m) ?? []}
-                  failed={failed}
+
+export function Models(ui: DesktopUI & { empty: React.ReactNode }) {
+  const { rows, query, search, catalog, busy, refreshModels } = ui;
+  const [closed, fold] = useState<Record<number, boolean>>({});
+  const { groups, failed } = useEvidence(0);
+  if (!rows.length) return ui.empty;
+  const term = query.trim().toLowerCase();
+  const total = rows.reduce((n, p) => n + (catalog(p.ID)?.length ?? 0), 0);
+  return (
+    <article className="library">
+      <div className="row">
+        <Search />
+        <input
+          aria-label="搜索模型"
+          placeholder="搜索已加载的模型或供应商"
+          value={query}
+          onChange={(e) => {
+            search(e.target.value);
+            fold({});
+          }}
+        />
+        <small>
+          {rows.length} 家供应商 · 已加载 {total} 个模型
+        </small>
+      </div>
+      <p>
+        点击供应商加载目录。能力来自最近 1,000
+        条网关记录，协议测试可能产生费用。
+      </p>
+      {rows.map((p) => {
+        const models = catalog(p.ID);
+        const matches = models?.filter((m) =>
+          (m + " " + p.Name).toLowerCase().includes(term),
+        );
+        const open = !!models && !closed[p.ID];
+        return (
+          <div key={p.ID} className="sourceGroup">
+            <div className="row">
+              <button
+                className="bare grow"
+                aria-expanded={open}
+                disabled={busy || (!models && !p.Enabled)}
+                onClick={() => {
+                  if (!models) void refreshModels(p.ID);
+                  else fold({ ...closed, [p.ID]: !open });
+                }}
+              >
+                {logo(p.URL)}
+                <div className="grow">
+                  <b>{p.Name}</b>
+                  <small>
+                    {new URL(p.URL).host} ·{" "}
+                    {p.Keys.filter((k) => k.Enabled).length} 把启用密钥
+                  </small>
+                </div>
+                {!p.Enabled
+                  ? "已停用"
+                  : models
+                    ? matches?.length + " 个模型"
+                    : "加载模型"}
+                <ChevronDown
+                  style={{ transform: open ? "rotate(180deg)" : "" }}
                 />
-                <Probe id={id} model={m} />
+              </button>
+              {models && (
                 <button
-                  disabled={running}
-                  onClick={() => {
-                    route(m);
-                    go(3);
-                  }}
+                  disabled={busy || !p.Enabled}
+                  aria-label={"刷新 " + p.Name}
+                  onClick={() => refreshModels(p.ID)}
                 >
-                  用于网关
+                  <RefreshCw />
                 </button>
-              </div>
-            ))}
-          {!models.length && <p>供应商返回了空列表。</p>}
-        </article>
-      )}
-    </>
-  ) : (
-    empty
+              )}
+            </div>
+            {open &&
+              matches?.map((m) => (
+                <div className="row modelLine" key={m}>
+                  <Cpu />
+                  <ModelEvidence
+                    model={m}
+                    url={p.URL}
+                    calls={groups.get(JSON.stringify([p.ID, m])) ?? []}
+                    failed={failed}
+                  />
+                  <button
+                    aria-label={"复制 " + m}
+                    onClick={() => ui.run(() => ui.copy(m), "已复制模型 ID")}
+                  >
+                    <Copy />
+                  </button>
+                  {p.Enabled && <Probe id={p.ID} model={m} />}
+                  <button
+                    disabled={busy || !p.Enabled || ui.running}
+                    title={ui.running ? "请先停止当前网关" : "预填网关设置"}
+                    onClick={() => {
+                      ui.choose(p.ID);
+                      ui.route(m);
+                      ui.go(3);
+                    }}
+                  >
+                    用于网关
+                  </button>
+                </div>
+              ))}
+            {open && !matches?.length && (
+              <p>{models?.length ? "没有匹配的模型" : "供应商返回了空列表"}</p>
+            )}
+          </div>
+        );
+      })}
+    </article>
   );
 }
