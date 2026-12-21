@@ -1,3 +1,4 @@
+import { readMarks, visibleModels } from "./modelPrefs";
 import { useState, useEffect } from "react";
 import { api, type State } from "./desktop";
 // 页面切换时保留网关配置和模型选择，表单中的密钥仅由弹窗持有。
@@ -133,6 +134,10 @@ export function useDesktop() {
     modal,
     id,
     catalog,
+    selectable: (id: number) => {
+      const models = catalog(id);
+      return models && visibleModels(models, id, readMarks(), "全部");
+    },
     refreshModels,
     query,
     search,

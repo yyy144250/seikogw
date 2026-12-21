@@ -1,5 +1,7 @@
+import { readMarks, visibleModels, type Marks } from "./modelPrefs";
+import { Star, Eye, EyeOff } from "lucide-react";
 import { useState } from "react";
-import { ChevronDown, RefreshCw, Search, Copy, Cpu } from "lucide-react";
+import { ChevronDown, RefreshCw, Search, Copy } from "lucide-react";
 import { logo } from "./common";
 import { Probe } from "./Probe";
 import { ModelEvidence, useEvidence } from "./ModelEvidence";
@@ -8,6 +10,19 @@ import type { DesktopUI } from "./useDesktop";
 export function Models(ui: DesktopUI & { empty: React.ReactNode }) {
   const { rows, query, search, catalog, busy, refreshModels } = ui;
   const [closed, fold] = useState<Record<number, boolean>>({});
+  const [marks, mark] = useState(readMarks);
+  const [tab, filter] = useState("全部");
+  function toggle(key: string, mode: "star" | "hide") {
+    const next: Marks = { ...marks };
+    if (next[key] === mode) delete next[key];
+    else next[key] = mode;
+    try {
+      localStorage.setItem("seiko.modelMarks", JSON.stringify(next));
+      mark(next);
+    } catch {
+      ui.say("偏好保存失败");
+    }
+  }
   const { groups, failed } = useEvidence(0);
   if (!rows.length) return ui.empty;
   const term = query.trim().toLowerCase();
@@ -33,14 +48,33 @@ export function Models(ui: DesktopUI & { empty: React.ReactNode }) {
         点击供应商加载目录。能力来自最近 1,000
         条网关记录，协议测试可能产生费用。
       </p>
+      <div className="sources">
+        {["全部", "收藏", "向量", "音频", "图像视频", "其他", "隐藏"].map(
+          (t) => (
+            <button
+              key={t}
+              aria-pressed={tab === t}
+              onClick={() => {
+                filter(t);
+                fold({});
+              }}
+            >
+              {t}
+            </button>
+          ),
+        )}
+        <small>按模型名分类 · 收藏置顶</small>
+      </div>
       {rows.map((p) => {
         const models = catalog(p.ID);
         const pending =
           p.Keys.some((k) => k.Source === "pending") &&
           !p.Keys.some((k) => k.Enabled && k.Source !== "pending");
-        const matches = models?.filter((m) =>
-          (m + " " + p.Name).toLowerCase().includes(term),
-        );
+        const matches =
+          models &&
+          visibleModels(models, p.ID, marks, tab).filter((m) =>
+            (m + " " + p.Name).toLowerCase().includes(term),
+          );
         const open = !!models && !closed[p.ID];
         return (
           <div key={p.ID} className="sourceGroup">
@@ -108,7 +142,27 @@ export function Models(ui: DesktopUI & { empty: React.ReactNode }) {
             {open &&
               matches?.map((m) => (
                 <div className="row modelLine" key={m}>
-                  <Cpu />
+                  {tab !== "隐藏" && (
+                    <button
+                      aria-label={"收藏 " + m}
+                      aria-pressed={marks[JSON.stringify([p.ID, m])] === "star"}
+                      onClick={() => toggle(JSON.stringify([p.ID, m]), "star")}
+                    >
+                      <Star
+                        fill={
+                          marks[JSON.stringify([p.ID, m])] === "star"
+                            ? "#ffbf47"
+                            : "none"
+                        }
+                      />
+                    </button>
+                  )}
+                  <button
+                    aria-label={(tab === "隐藏" ? "恢复 " : "隐藏 ") + m}
+                    onClick={() => toggle(JSON.stringify([p.ID, m]), "hide")}
+                  >
+                    {tab === "隐藏" ? <Eye /> : <EyeOff />}
+                  </button>
                   <ModelEvidence
                     model={m}
                     url={p.URL}

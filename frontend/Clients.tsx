@@ -19,7 +19,7 @@ export function Clients(ui: DesktopUI & { picker: React.ReactNode }) {
   const choices =
     provider === -1
       ? [...new Set(state?.Routes.map((r) => r.Alias))]
-      : ui.catalog(provider);
+      : ui.selectable(provider);
   const fixed = running ? state?.Model : "";
   return (
     <>

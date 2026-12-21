@@ -6,7 +6,7 @@ import { Switch } from "./common";
 import { Routes } from "./routes";
 import type { DesktopUI } from "./useDesktop";
 export function Gateway({
-  catalog,
+  selectable,
   refreshModels,
   error,
   login,
@@ -31,7 +31,7 @@ export function Gateway({
   empty,
 }: Pick<
   DesktopUI,
-  | "catalog"
+  | "selectable"
   | "refreshModels"
   | "error"
   | "login"
@@ -104,7 +104,7 @@ export function Gateway({
                   name="本地网关"
                   provider={current?.Name ?? ""}
                   value={model}
-                  options={catalog(id)}
+                  options={selectable(id)}
                   refresh={() => refreshModels(id)}
                   busy={busy}
                   locked={!current?.Enabled}
