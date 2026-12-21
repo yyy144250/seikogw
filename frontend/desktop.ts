@@ -1,3 +1,4 @@
+import type { Snapshot } from "./LocalUsage";
 import type { Call } from "./history";
 import type { Rule } from "./routes";
 type Provider = {
@@ -36,6 +37,7 @@ declare global {
         Desktop: {
           State(): Promise<State>;
           Task(name: string, limit: number, usd: number): Action;
+          CodexSnapshot(): Promise<Snapshot | null>;
           History(): Promise<Call[]>;
           Project(id: string, unlink: boolean): Action;
           Login(setting: number): Promise<number>;

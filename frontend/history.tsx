@@ -1,3 +1,7 @@
+import { LocalUsage, type Snapshot } from "./LocalUsage";
+import { Groups, Advice } from "./Reports";
+import { Totals } from "./Totals";
+import { period } from "./filters";
 import { TaskPanel } from "./TaskPanel";
 import { Diagnostics } from "./Diagnostics";
 import { RequestList } from "./RequestList";
@@ -43,14 +47,14 @@ export type Call = {
   FirstMS: number;
   Price: { Input: number; Cache: number; Output: number };
 };
-const money = (v: number) => "$" + v.toFixed(6);
-const fmt = (n: number) => n.toLocaleString();
 export function History({
+  children,
   active,
   task,
   running,
   run,
 }: {
+  children: React.ReactNode;
   active: string;
   task?: {
     Used: number;
@@ -66,6 +70,32 @@ export function History({
     [q, search] = useState(""),
     [range, days] = useState(0),
     [error, fail] = useState("");
+  const [tab, show] = useState("概览"),
+    [local, source] = useState(false),
+    [snap, store] = useState<Snapshot | null>(null);
+  const [start, begin] = useState(""),
+    [end, finish] = useState("");
+  const [focus, select] = useState<{
+    field: "Session" | "Project";
+    key: string;
+  }>();
+  function reset() {
+    days(0);
+    begin("");
+    finish("");
+    search("");
+    select(undefined);
+    show("概览");
+  }
+  function details(key: string) {
+    search(key);
+    select(undefined);
+    show("请求");
+  }
+  function drill(key: string, page: string) {
+    select({ field: tab === "项目" ? "Project" : "Session", key });
+    show(page);
+  }
   async function refresh() {
     try {
       set(await window.go.main.Desktop.History());
@@ -75,13 +105,18 @@ export function History({
     }
   }
   useEffect(() => {
+    if (local) return;
     refresh();
     const t = setInterval(refresh, 8000);
     return () => clearInterval(t);
-  }, []);
-  const rows = events.filter(
+  }, [local]);
+  const { from, until } = period(range, start, end);
+  const data = local ? (snap?.Rows ?? []) : events;
+  const rows = data.filter(
     (r) =>
-      (!range || r.At >= Date.now() - range * 86400000) &&
+      r.At >= from &&
+      r.At < until &&
+      (!focus || r[focus.field] === focus.key) &&
       [
         r.Task.ID,
         r.Task.Name,
@@ -95,76 +130,127 @@ export function History({
         String(r.Status),
       ].some((x) => x.toLowerCase().includes(q.trim().toLowerCase())),
   );
-  const sum = (f: (c: Call) => number) => rows.reduce((n, r) => n + f(r), 0);
-  const priced = rows.filter((r) => r.Priced).length;
-  const cost = sum((r) => r.Cost);
-  const modelNames = [...new Set(rows.map((r) => r.Upstream || r.Model))];
-  const bars = modelNames
-    .map((n) => ({
-      n,
-      v: sum((r) =>
-        (r.Upstream || r.Model) === n && r.Known ? r.Input + r.Output : 0,
-      ),
-    }))
-    .sort((a, b) => b.v - a.v)
-    .slice(0, 6);
+
+  const tabs = local
+    ? ["概览", "请求", "会话", "上下文", "费用"]
+    : ["概览", "请求", "会话", "上下文", "费用", "任务", "项目"];
   return (
     <div className="analysis">
-      <TaskPanel {...{ active, task, running, run, rows, search, refresh }} />{" "}
-      <article>
-        <div className="row">
-          <h2>历史分析</h2>
-          <div className="grow" />
-          <small>最近 1,000 条 · 自动刷新</small>
-          <button onClick={refresh} aria-label="刷新记录">
-            <RefreshCw />
+      <div className="row switcher">
+        {["桌面网关", "本地 Codex"].map((text, i) => (
+          <button
+            key={text}
+            aria-pressed={local === !!i}
+            onClick={() => {
+              source(!!i);
+              reset();
+            }}
+          >
+            {text}
           </button>
+        ))}
+        <div className="grow" />
+        {!local && (
+          <>
+            <small>最近 1,000 条 · 每 8 秒刷新</small>
+            <button onClick={refresh} aria-label="刷新">
+              <RefreshCw />
+            </button>
+          </>
+        )}
+      </div>
+      {local ? (
+        <LocalUsage
+          snap={snap}
+          change={(s) => {
+            store(s);
+            reset();
+          }}
+        />
+      ) : (
+        error && <p className="error">{error}</p>
+      )}
+      <article className="controls">
+        <div className="row switcher">
+          {tabs.map((t) => (
+            <button key={t} aria-pressed={tab === t} onClick={() => show(t)}>
+              {t}
+            </button>
+          ))}
         </div>
-        {error && <p className="error">{error}</p>}
         <div className="row filters">
           <Search />
           <input
+            type="search"
             value={q}
-            placeholder="模型、会话、任务、项目或提交 ID"
+            placeholder="搜索模型、会话、任务、项目"
             onChange={(e) => search(e.target.value)}
           />
-          <select value={range} onChange={(e) => days(+e.target.value)}>
+          <select
+            aria-label="时间范围"
+            value={range}
+            onChange={(e) => days(Number(e.target.value))}
+          >
             <option value="0">全部时间</option>
+            <option value="-1">今天</option>
             <option value="1">过去 24 小时</option>
             <option value="7">过去 7 天</option>
+            <option value="30">过去 30 天</option>
+            <option value="-2">自定义</option>
           </select>
         </div>
-        <div className="numbers">
-          <div>
-            请求数<b>{rows.length}</b>
+        {range === -2 && (
+          <div className="row">
+            <input
+              type="date"
+              aria-label="开始日期"
+              value={start}
+              onChange={(e) => begin(e.target.value)}
+            />
+            至
+            <input
+              aria-label="结束日期"
+              type="date"
+              value={end}
+              onChange={(e) => finish(e.target.value)}
+            />
+            {from >= until && <small>日期范围无效</small>}
           </div>
-          <div>
-            已报告 Token
-            <b>{fmt(sum((r) => (r.Known ? r.Input + r.Output : 0)))}</b>
-          </div>
-          <div>
-            缓存命中 Token<b>{fmt(sum((r) => r.Cached))}</b>
-          </div>
-          <div>
-            已计价估算<b>{priced ? money(cost) : "—"}</b>
-          </div>
-        </div>
-        <small>
-          已计价 {priced} 条 · 用量未知 {rows.filter((r) => !r.Known).length}{" "}
-          条。按最终响应的用量和当时的线路单价估算，不含失败尝试的潜在费用。
-        </small>
-        {bars.map((b) => (
-          <div className="row bar" key={b.n}>
-            <span>{b.n}</span>
-            <div className="grow">
-              <div style={{ width: (100 * b.v) / (bars[0].v || 1) + "%" }} />
-            </div>
-            {fmt(b.v)}
-          </div>
-        ))}
+        )}
+        {focus && (
+          <button onClick={() => select(undefined)}>{focus.key} ×</button>
+        )}
       </article>
-      <Diagnostics rows={rows} search={search} /> <Simulator rows={rows} />
-      <RequestList hasEvents={events.length > 0} rows={rows} search={search} />
+      {tab === "概览" && (
+        <>
+          <Totals rows={rows} />
+          {!local && children}
+        </>
+      )}
+      {tab === "请求" && (
+        <RequestList hasEvents={data.length > 0} rows={rows} search={details} />
+      )}
+      {(tab === "会话" || tab === "项目") && (
+        <Groups
+          rows={rows}
+          project={tab === "项目"}
+          open={(key) => drill(key, "请求")}
+          chart={(key) => drill(key, "上下文")}
+        />
+      )}
+      {tab === "上下文" && <Diagnostics rows={rows} search={details} />}
+      {tab === "费用" && (
+        <>
+          <Advice rows={rows} open={details} />
+          {!local && <Simulator rows={rows} />}
+        </>
+      )}
+      {tab === "任务" && (
+        <TaskPanel
+          {...{ active, task, running, run, rows, refresh }}
+          search={details}
+        />
+      )}
     </div>
   );
 }

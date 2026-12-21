@@ -1,0 +1,102 @@
+import type { Call } from "./history";
+type Jump = (key: string) => void;
+export function Groups({
+  rows,
+  project = false,
+  open,
+  chart,
+}: {
+  rows: Call[];
+  project?: boolean;
+  open: Jump;
+  chart: Jump;
+}) {
+  const groups = new Map<string, Call[]>();
+  for (const r of rows) {
+    const key = project ? r.Project : r.Session;
+    if (!key) continue;
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key)!.push(r);
+  }
+  return (
+    <article>
+      <h2>
+        {project ? "项目成本报告" : "会话"} · {groups.size}
+      </h2>
+      <p>
+        {project
+          ? "按关联 Git 仓库名汇总，同名目录会合并。到任务页关联 Git，仅统计当前筛选中的记录。"
+          : "仅归组有会话标识的记录。选择上下文查看该会话的输入增长。"}
+      </p>
+      {[...groups].map(([key, calls]) => {
+        const known = calls.filter((r) => r.Priced);
+        const expensive = known.slice().sort((a, b) => b.Cost - a.Cost)[0];
+        return (
+          <div className="key row" key={key}>
+            <div className="grow">
+              <b>{project ? key : "会话 " + key.slice(0, 12)}</b>
+              <small>
+                {new Date(calls[0].At).toLocaleString()} · {calls.length} 条 ·{" "}
+                {calls
+                  .reduce((n, r) => n + r.Input + r.Output, 0)
+                  .toLocaleString()}{" "}
+                已报告 Token
+              </small>
+              {expensive && (
+                <small>
+                  已计价 {known.length}/{calls.length} · 合计 $
+                  {known.reduce((n, r) => n + r.Cost, 0).toFixed(6)} · 最高{" "}
+                  {expensive.Upstream || expensive.Model} $
+                  {expensive.Cost.toFixed(6)}
+                </small>
+              )}
+              {!expensive && <small>费用未知</small>}
+            </div>
+            <button onClick={() => chart(key)}>上下文</button>
+            <button onClick={() => open(key)}>明细</button>
+          </div>
+        );
+      })}
+    </article>
+  );
+}
+export function Advice({ rows, open }: { rows: Call[]; open: Jump }) {
+  const priced = rows.filter((r) => r.Priced).sort((a, b) => b.Cost - a.Cost);
+  const growth = rows
+    .filter((r) => r.Growth > 0)
+    .sort((a, b) => b.Growth - a.Growth)[0];
+  const repeated = rows
+    .filter((r) => r.Repeats > 0)
+    .sort((a, b) => b.RepeatedBytes - a.RepeatedBytes)[0];
+  const suggestions: [Call | undefined, string][] = [
+    [
+      priced[0],
+      `最高单次估算 $${priced[0]?.Cost.toFixed(6)}，优先核对模型和输入规模。`,
+    ],
+    [
+      growth,
+      `输入增加 ${growth?.Growth.toLocaleString()} Token，检查是否携带过长历史或工具结果。`,
+    ],
+    [
+      repeated,
+      `疑似重复工具结果 ${repeated?.RepeatedBytes.toLocaleString()} 字节，确认文件是否变化后再考虑复用。`,
+    ],
+  ];
+  return (
+    <article>
+      <h2>成本诊断</h2>
+      {!suggestions.some(([r]) => r) && (
+        <p>当前没有已计价记录或可定位的增长、重复信号。</p>
+      )}
+      {suggestions.map(
+        ([r, msg], i) =>
+          r && (
+            <div key={i} className="row key">
+              <span className="grow">{msg}</span>
+              <button onClick={() => open(r.ID)}>查看记录</button>
+            </div>
+          ),
+      )}
+    </article>
+  );
+}

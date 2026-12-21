@@ -94,3 +94,43 @@
   width: 100%;
   background: #21b490;
 }
+.analysis .switcher {
+  gap: 6px;
+  flex-wrap: wrap;
+  margin: 0 0 16px;
+}
+.switcher button {
+  background: transparent;
+  border: 1px solid transparent;
+  color: #56667e;
+}
+.switcher button[aria-pressed="true"] {
+  background: #eaf1ff;
+  color: #204ec9;
+  border-color: #cedffc;
+  font-weight: 600;
+}
+.controls .filters {
+  margin: 0;
+}
+.quotas {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 16px;
+  margin-bottom: 12px;
+}
+.quotas > div {
+  padding: 16px;
+  background: #f6f9ff;
+  border-radius: 12px;
+}
+.quotas progress {
+  display: block;
+  width: 100%;
+  margin: 10px 0;
+  accent-color: var(--blue);
+}
+.analysis .key small {
+  display: block;
+  margin-top: 5px;
+}

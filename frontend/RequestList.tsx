@@ -25,14 +25,20 @@ export function RequestList({
           <summary>
             <time>{new Date(r.At).toLocaleString()}</time>
             <b>{r.Model}</b>
-            <span className={r.Status >= 400 ? "bad" : "ok"}>{r.Status}</span>　
-            {r.Known ? fmt(r.Input + r.Output) + " tok" : "未知"}　
-            {r.DurationMS.toFixed(0)} ms
+            {r.Path === "local" ? (
+              <span className="ok">本地</span>
+            ) : (
+              <span className={r.Status >= 400 ? "bad" : "ok"}>{r.Status}</span>
+            )}
+            　{r.Known ? fmt(r.Input + r.Output) + " tok" : "未知"}　
+            {r.Path !== "local" && r.DurationMS.toFixed(0) + " ms"}
           </summary>
-          <p>
-            {r.Path} · 上游 #{r.Provider} {r.Upstream} · 尝试 {r.Attempts} 次 ·
-            首段 {r.FirstMS ? r.FirstMS.toFixed(1) + " ms" : "—"}
-          </p>
+          {r.Path !== "local" && (
+            <p>
+              {r.Path} · 上游 #{r.Provider} {r.Upstream} · 尝试 {r.Attempts} 次
+              · 首段 {r.FirstMS ? r.FirstMS.toFixed(1) + " ms" : "—"}
+            </p>
+          )}
           <p>
             {r.Known
               ? "输入 " +

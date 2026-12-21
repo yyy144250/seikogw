@@ -32,6 +32,18 @@ type counts struct {
 	Output    int64 `json:"output_tokens"`
 	Reasoning int64 `json:"reasoning_output_tokens"`
 }
+
+// 必填计数缺失不能当作零，否则不兼容的文件会生成虚假的空请求。
+func (c *counts) UnmarshalJSON(data []byte) error {
+	type fields counts
+	v := fields{Input: -1, Output: -1}
+	if err := json.Unmarshal(data, &v); err != nil {
+		return err
+	}
+	*c = counts(v)
+	return nil
+}
+
 type record struct {
 	Timestamp string
 	Type      string
