@@ -21,6 +21,7 @@ export type State = {
   Clients: Record<string, { Command: string; Model: string }>;
   Routes: Rule[];
   Providers: Provider[];
+  ChatOnly: boolean;
   Running: boolean;
   Active: number;
   Address: string;
@@ -58,6 +59,7 @@ declare global {
           AddKey(id: number, name: string, value: string, env: boolean): Action;
           Models(id: number): Promise<string[] | null>;
           Reload(): Action;
+          StartChat(id: number, model: string, port: number): Action;
           Start(id: number, model: string, port: number): Action;
           Stop(): Action;
           AccessKey(): Promise<string>;

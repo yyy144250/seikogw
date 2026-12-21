@@ -21,6 +21,7 @@ import (
 
 // Desktop 的公开方法可由 WebView 调用。只返回展示字段，不把密钥和引用序列化到页面。
 type Desktop struct {
+	chatOnly              bool
 	chooseRollout         func() ([]string, error)
 	chooseRepo            func() (string, error)
 	tracker               *insight.Tracker
@@ -47,6 +48,7 @@ type ProviderView struct {
 	Keys      []KeyView
 }
 type View struct {
+	ChatOnly       bool
 	Task           insight.Task
 	Clients        map[string]launcher
 	Routes         []store.Route
@@ -75,7 +77,7 @@ func (d *Desktop) State() (View, error) {
 	if err != nil {
 		return View{}, err
 	}
-	v := View{Providers: []ProviderView{}, Route: d.route, Model: d.model, Address: d.address, Running: d.srv != nil}
+	v := View{ChatOnly: d.chatOnly, Providers: []ProviderView{}, Route: d.route, Model: d.model, Address: d.address, Running: d.srv != nil}
 	if d.stats != nil {
 		v.Usage = d.stats()
 	}
@@ -187,6 +189,9 @@ func (d *Desktop) refresh(id int64) error {
 		d.active = 0
 		return fmt.Errorf("重新加载失败，转发已暂停：%w", err)
 	}
+	if d.chatOnly {
+		forceChat(cfg)
+	}
 	d.replace(cfg)
 	d.active = len(cfg.Policy.Targets)
 	return nil
@@ -214,6 +219,20 @@ func routeConfig(id int64, model string) (config.Config, error) {
 
 // 桌面版固定监听本机，显式启动并使用本次运行独立的访问密钥。
 func (d *Desktop) Start(id int64, model string, port int) error {
+	return d.start(id, model, port, false)
+}
+func (d *Desktop) StartChat(id int64, model string, port int) error {
+	if id <= 0 {
+		return errors.New("请选择单个供应商")
+	}
+	return d.start(id, model, port, true)
+}
+func forceChat(cfg config.Config) {
+	for i := range cfg.Policy.Targets {
+		cfg.Policy.Targets[i].ChatOnly = true
+	}
+}
+func (d *Desktop) start(id int64, model string, port int, chatOnly bool) error {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	if d.srv != nil {
@@ -238,6 +257,10 @@ func (d *Desktop) Start(id int64, model string, port int) error {
 	if e != nil {
 		l.Close()
 		return e
+	}
+	d.chatOnly = chatOnly
+	if chatOnly {
+		forceChat(cfg)
 	}
 	d.journal = db.Journal()
 	d.tracker = &insight.Tracker{Sink: d.journal}

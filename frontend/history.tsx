@@ -9,6 +9,8 @@ import { Simulator } from "./simulation";
 import { useState, useEffect } from "react";
 import { RefreshCw, Search } from "lucide-react";
 export type Call = {
+  Protocol?: string;
+  OmittedTools?: number;
   Project: string;
   Revision: string;
   Alert: string;

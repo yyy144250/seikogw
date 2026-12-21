@@ -4,7 +4,7 @@
 
 ## 已经可以验证的能力
 
-- HTTP 网关支持 Chat 与 Responses 原生转发，Messages 文本、部分工具调用和 SSE 可转换到 Chat。Responses 仍要求上游支持该协议。
+- HTTP 网关支持 Chat 与 Responses 原生转发，Messages 文本、部分工具调用和 SSE 可转换到 Chat。Responses 可在受限模式下转 Chat。
 - 当前按模型和场景筛选、按优先级和权重选择目标。支持 429 冷却、失败重试和被动恢复。已有的虚拟 Key 与请求额度是可选保护机制。
 - 服务商可通过 Go 存储接口增删改查。启动时读取 SQLite，按环境策略绑定目标。SQLite 支持自动迁移，支持稳定 ID、多把凭证、独立开关及 macOS 钥匙串引用。供应商和凭证变更支持 SIGHUP 刷新。
 - 进程内指标和日志能看到请求数、重试、基础 Token 和费用估算。桌面端还支持持久化请求历史、手动任务归属、缓存单独计价和 Git 版本关联。
@@ -65,6 +65,14 @@ flowchart LR
 | [40 · 任务预算](https://docs.qq.com/space/DZXZrZFNNVXF1VXF2?resourceId=eGCkgJjaJQJf&mode=wiki_mode) | 提交 `b48a790` |
 | [41 · 成本模拟](https://docs.qq.com/space/DZXZrZFNNVXF1VXF2?resourceId=ePmQAnOUysCA&mode=wiki_mode) | 提交 `6b55840` |
 | [42 · Git版本关联](https://docs.qq.com/space/DZXZrZFNNVXF1VXF2?resourceId=eUswAOXuAhZB&mode=wiki_mode) | 提交 `957d514` |
+| [43 · 协议适配器](https://docs.qq.com/space/DZXZrZFNNVXF1VXF2?resourceId=etKYtQpDIhlN&mode=wiki_mode) | 5fed7f5 |
+| [44 · 文本转换](https://docs.qq.com/space/DZXZrZFNNVXF1VXF2?resourceId=ewRkewcjJPJj&mode=wiki_mode) | 0581f1b |
+| [45 · 流式事件](https://docs.qq.com/space/DZXZrZFNNVXF1VXF2?resourceId=etXslkaVOLzT&mode=wiki_mode) | 710d977 |
+| [46 · 并行工具](https://docs.qq.com/space/DZXZrZFNNVXF1VXF2?resourceId=evoGCyNfuKBL&mode=wiki_mode) | 23690e5 |
+| [47 · 多轮历史](https://docs.qq.com/space/DZXZrZFNNVXF1VXF2?resourceId=eWtJFOnlWHWn&mode=wiki_mode) | 9fd8e0e |
+| [48 · 原生Messages](https://docs.qq.com/space/DZXZrZFNNVXF1VXF2?resourceId=eJEcAwdFUylJ&mode=wiki_mode) | cc17e83 |
+| [49 · 能力测试](https://docs.qq.com/space/DZXZrZFNNVXF1VXF2?resourceId=eMuITnLlGCbd&mode=wiki_mode) | 5fbebb2 |
+| [50 · 受控降级](https://docs.qq.com/space/DZXZrZFNNVXF1VXF2?resourceId=ejwXmHoupogR&mode=wiki_mode) | TestProtocolFallback |
 
 第 21 课使用真实 Codex CLI 与模拟 Responses 上游验证文本流。真实厂商和工具调用仍需验证。第 42 课后可用 TestDesktopProduct 在本机模拟上游，验证模型映射、请求上限和计费。
 

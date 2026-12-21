@@ -51,13 +51,13 @@ flowchart LR
 ```mermaid
 flowchart TD
     A["POST /v1/chat/completions、/v1/responses 或 /v1/messages"] --> B["g.handle：校验客户端 Key 并读取请求"]
-    B --> C{"请求是 Messages？"}
-    C -->|是| D["MessagesToChat：转换请求体和上游路径"]
-    C -->|否| E["沿用原生请求体和路径"]
-    D --> F["检查限流并扣除一次请求额度"]
-    E --> F
-    F --> G["pool.pick：按模型和场景选择上游"]
-    G --> H["http.Client.Do：使用上游凭证发送请求"]
+    B --> F["检查限流并扣除一次请求额度"]
+    F --> G["pool.pick 按模型和场景选择上游"]
+    G --> C{"adapt 选择协议"}
+    C -->|原生| H["使用上游凭证发送请求"]
+    C -->|转换| D["完整历史转换成 Chat"]
+    D --> H
+    H -->|原生返回 405 或 501 且允许降级| D
     H -->|网络错误、429 或 5xx| X["更新渠道状态，排除已尝试目标"]
     X --> G
     G -->|无可用候选| Y["返回错误"]

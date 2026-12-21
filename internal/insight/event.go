@@ -2,6 +2,8 @@
 package insight
 
 type Event struct {
+	Protocol                                  string
+	OmittedTools                              int
 	Project, Revision                         string
 	Alert                                     string
 	Growth                                    int64

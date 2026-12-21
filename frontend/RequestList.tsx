@@ -66,14 +66,21 @@ export function RequestList({
           )}
           {r.Path !== "local" && (
             <p>
-              {r.Path} · 上游 #{r.Provider} {r.Upstream} · 尝试 {r.Attempts} 次
-              · 首段 {r.FirstMS ? r.FirstMS.toFixed(1) + " ms" : "—"}
+              {r.Path}
+              {r.Protocol && r.Protocol !== r.Path ? " → " + r.Protocol : ""} ·
+              上游 #{r.Provider} {r.Upstream} · 尝试 {r.Attempts} 次 · 首段{" "}
+              {r.FirstMS ? r.FirstMS.toFixed(1) + " ms" : "—"}
             </p>
           )}
           <p>
             {r.Known
               ? "缓存计入输入，推理计入输出。未上报的子项按 0 展示。"
               : "用量未知。"}{" "}
+            {!!r.OmittedTools && (
+              <strong>
+                Chat 转换省略 {r.OmittedTools} 个不兼容的可选工具。{" "}
+              </strong>
+            )}
             {r.Priced
               ? money(r.Cost) +
                 "　单价 " +

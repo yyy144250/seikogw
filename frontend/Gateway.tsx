@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { KeyRound, ArrowRight, Copy, Play, Square } from "lucide-react";
 import { api } from "./desktop";
 import { Switch } from "./common";
@@ -45,10 +46,14 @@ export function Gateway({
   | "copy"
   | "status"
 > & { picker: React.ReactNode; empty: React.ReactNode }) {
+  const [chatID, only] = useState<number>();
   return (
     <>
       <article>
-        <h2>桌面网关 · {status}</h2>
+        <h2>
+          桌面网关 · {status}
+          {running && state?.ChatOnly ? " · 强制 Chat" : ""}
+        </h2>
         {running && state ? (
           <>
             <p>
@@ -97,11 +102,26 @@ export function Gateway({
                 onChange={(e) => listen(e.target.value)}
               />
             </div>
+            <label>
+              <input
+                type="checkbox"
+                style={{ width: "auto", height: "auto" }}
+                checked={chatID === id}
+                onChange={(e) => only(e.target.checked ? id : undefined)}
+              />{" "}
+              此供应商仅用 Chat（转换 Responses 和 Messages，限文本与函数工具）
+            </label>
             <button
               className="primary"
               disabled={!current?.Enabled || busy}
               onClick={() =>
-                run(() => api().Start(id, model, Number(port)), "网关已启动")
+                run(
+                  () =>
+                    chatID === id
+                      ? api().StartChat(id, model, Number(port))
+                      : api().Start(id, model, Number(port)),
+                  "网关已启动",
+                )
               }
             >
               <Play />

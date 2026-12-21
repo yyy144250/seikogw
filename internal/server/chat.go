@@ -164,7 +164,32 @@ func (g *gateway) handle(w http.ResponseWriter, r *http.Request) {
 		if meta.Stream {
 			req.Header.Set("Accept", "text/event-stream")
 		}
+		event.Protocol = path
+		event.OmittedTools = 0
 		res, err := g.client.Do(req)
+		// 只有明确拒绝原生协议，且尚未输出时，才在同一个目标上转换一次。
+		if err == nil && plan.kind == native && (path == responsesPath || path == messagesPath) && (res.StatusCode == 405 || res.StatusCode == 501) && base != "https://api.anthropic.com" && event.Task.USD == 0 {
+			fallback := target{Target: t.Target}
+			fallback.ChatOnly = true
+			next, convertErr := adapt(&fallback, rec.path, data, meta.Stream)
+			if convertErr == nil {
+				res.Body.Close()
+				rec.attempts++
+				messages = next.kind == messagesBridge
+				plan = next
+				retry, e := http.NewRequestWithContext(r.Context(), "POST", base+next.path, bytes.NewReader(next.body))
+				if e != nil {
+					routes.finish(t, 502, "")
+					fail(502, "invalid Chat endpoint")
+					return
+				}
+				retry.Header = req.Header.Clone()
+				retry.Header.Del("Anthropic-Version")
+				retry.Header.Del("Anthropic-Beta")
+				event.Protocol = next.path
+				res, err = g.client.Do(retry)
+			}
+		}
 		if err != nil {
 			status = 502
 			if r.Context().Err() != nil {
@@ -174,6 +199,12 @@ func (g *gateway) handle(w http.ResponseWriter, r *http.Request) {
 			}
 			routes.finish(t, status, "")
 			continue
+		}
+		if plan.kind == responsesBridge {
+			var before, after struct{ Tools []json.RawMessage }
+			if json.Unmarshal(data, &before) == nil && json.Unmarshal(plan.body, &after) == nil {
+				event.OmittedTools = max(0, len(before.Tools)-len(after.Tools))
+			}
 		}
 		status = res.StatusCode
 		// 这些状态尚未转发给客户端，可以关闭旧响应并尝试下一个候选。

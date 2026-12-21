@@ -28,19 +28,28 @@ func TestCodexCLI(t *testing.T) {
 	if profile {
 		model = "hy4-flash"
 	}
+	bridge := os.Getenv("SEIKO_CHAT_TEST") == "1"
 	var seen atomic.Bool
 	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if bridge && r.URL.Path == "/v1/responses" {
+			w.WriteHeader(405)
+			return
+		}
 		var body struct {
 			Model  string
 			Stream bool
 		}
-		if r.Method != "POST" || r.URL.Path != "/v1/responses" || r.Header.Get("Authorization") != "Bearer mock-upstream" || json.NewDecoder(r.Body).Decode(&body) != nil || !body.Stream || body.Model != model {
+		if r.Method != "POST" || (!bridge && r.URL.Path != "/v1/responses" || bridge && r.URL.Path != "/v1/chat/completions") || r.Header.Get("Authorization") != "Bearer mock-upstream" || json.NewDecoder(r.Body).Decode(&body) != nil || !body.Stream || body.Model != model {
 			t.Error("请求路径、模型、流式标记或上游凭证不匹配")
 			w.WriteHeader(400)
 			return
 		}
 		seen.Store(true)
 		w.Header().Set("Content-Type", "text/event-stream")
+		if bridge {
+			fmt.Fprint(w, "data: "+`{"choices":[{"delta":{"content":"SEIKO_OK"},"finish_reason":"stop"}]}`+"\n\ndata: [DONE]\n\n")
+			return
+		}
 		// 增量用于显示，完整消息用于客户端保存最终答案。
 		for _, event := range []string{
 			`{"type":"response.created","response":{"id":"resp_demo","status":"in_progress","output":[]}}`,

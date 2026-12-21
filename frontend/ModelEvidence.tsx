@@ -51,7 +51,8 @@ export function ModelEvidence({
     ["hy4", "hy4-flash"].includes(model);
   const tags = [
     hy && "文档窗口 1024K",
-    calls.some((r) => r.Path === "/v1/responses") && "Responses",
+    calls.some((r) => r.Protocol && r.Protocol !== r.Path) && "协议转换",
+    calls.some((r) => r.Path === "/v1/responses") && "Responses 入口",
     calls.some((r) => r.Path === "/v1/chat/completions") && "Chat",
     calls.some((r) => r.Path === "/v1/messages") && "Messages 入口",
     calls.some((r) => r.Tools?.length) && "含工具结果",

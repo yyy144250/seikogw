@@ -23,7 +23,7 @@ type plan struct {
 }
 
 // 选定上游后再构造请求，每次尝试从同一份原文出发，避免别名或协议转换污染备用线路。
-func adapt(t *target, path string, data []byte, stream bool) (plan, error) {
+func adapt(t *target, path string, data []byte, _ bool) (plan, error) {
 	p := plan{path, data, native}
 	if t.UpstreamModel != "" {
 		var raw map[string]json.RawMessage
@@ -33,13 +33,13 @@ func adapt(t *target, path string, data []byte, stream bool) (plan, error) {
 		raw["model"], _ = json.Marshal(t.UpstreamModel)
 		p.body, _ = json.Marshal(raw)
 	}
-	if path == responsesPath && codebuddy.Match(t.URL) {
+	if path == responsesPath && (t.ChatOnly || codebuddy.Match(t.URL)) {
 		p.kind, p.path = responsesBridge, chatCompletionsPath
 		var err error
 		p.body, err = protocol.ResponsesToChat(p.body)
 		return p, err
 	}
-	if path == messagesPath && nativeMessages(t.URL) {
+	if path == messagesPath && !t.ChatOnly && nativeMessages(t.URL) {
 		return p, nil
 	}
 	if path == messagesPath {

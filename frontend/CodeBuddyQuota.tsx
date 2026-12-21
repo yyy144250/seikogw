@@ -34,8 +34,7 @@ export function CodeBuddyQuota() {
   return (
     <div>
       <p>
-        CodeBuddy · Chat Completions。模型密钥用 ck_，暂不支持 Codex 原生
-        Responses。
+        CodeBuddy · Chat Completions。模型密钥用 ck_，Codex 请求经 Chat 转换。
       </p>
       <details>
         <summary>查询企业额度（可选）</summary>

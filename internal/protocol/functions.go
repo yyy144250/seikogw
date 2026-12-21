@@ -11,7 +11,16 @@ func definitions(r, c Object) error {
 	var defs []Object
 	for _, v := range tools {
 		f, _ := v.(Object)
-		if f["type"] != "function" || str(f, "name") == "" {
+		if f["type"] != "function" {
+			switch f["type"] {
+			case "namespace", "web_search", "web_search_preview", "custom", "tool_search", "image_generation":
+				if r["tool_choice"] == nil || r["tool_choice"] == "auto" || r["tool_choice"] == "none" {
+					continue
+				}
+			}
+			return unsupported
+		}
+		if str(f, "name") == "" {
 			return unsupported
 		}
 		fn := Object{"name": f["name"]}

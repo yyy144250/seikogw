@@ -4,6 +4,14 @@
 
 [产品设计与交互](docs/PRODUCT.md) · [启动、选路与 SSE 流程图](docs/ARCHITECTURE.md) · [开发路线与验收标准](docs/ROADMAP.md)
 
+## 协议选择和模型测试
+
+单供应商模式可在启动前勾选「仅用 Chat」，CLI 策略可在目标设置 `"ChatOnly":true`。原生 Responses 或 Messages 返回 405 或 501 时，若无金额预算且目标不是 Anthropic 官方地址，网关可向同一目标改用 Chat 一次。404、鉴权失败、限流或已开始输出均不触发协议降级。
+
+转换要求自包含文本历史，支持函数调用和工具结果。无法通过 previous_response_id 还原服务端历史。网页搜索、命名空间和自定义工具等可选声明可能省略，数量见请求详情。工具参数缓冲到结束后校验。不要将转换线路视为完整的原生协议实现。
+
+模型库的能力测试会产生真实请求，点击一次只测试一个选项，使用第一把启用的密钥。探测直接访问供应商，不计入任务预算。Chat Tools 只检查模型是否生成 ping 调用，不执行命令。
+
 ## 现在能用什么
 
 当前可运行的是 Go 本地 HTTP 服务，默认监听 `127.0.0.1:8080`。使用环境变量配置路由，SQLite 保存服务商、开关和密钥引用。支持从环境变量或 macOS 钥匙串读取密钥。提供 CLI 供应商和密钥管理。macOS 桌面端已可用。支持菜单栏常驻、独立启动 Codex 和 Claude Code、任务用量报告与成本模拟。
@@ -32,8 +40,8 @@
 | 客户端入口 | 当前上游要求 |
 | --- | --- |
 | `POST /v1/chat/completions` | OpenAI 兼容 Chat，支持 JSON 和 SSE |
-| `POST /v1/messages` | 转换为 Chat，覆盖常用文本、工具和流式事件，暂不覆盖所有扩展 |
-| `POST /v1/responses` | 上游原生支持 Responses，尚不能自动转换为 Chat |
+| `POST /v1/messages` | Anthropic 官方与 TokenLink 默认原生转发，其他线路转换为 Chat |
+| `POST /v1/responses` | 优先原生，copilotTencent 或 ChatOnly 目标转换成 Chat |
 
 ```mermaid
 flowchart LR
@@ -153,7 +161,7 @@ go test -v ./internal/server -run 'TestChatProxy'
 2. 打开 [chat.go](internal/server/chat.go) 的 handle。先验身份，解析请求，再扣一次额度。进入 for 循环后，即使上游返回 429，切换到备用 Key 也不会重复扣减。无匹配渠道或最终失败也消耗这次额度。
 3. 查看 [auth.go](internal/server/auth.go) 的 check。Quota 限制总次数，RPS 限制长期速率，Burst 允许短时突发。例如 RPS 为 2、Burst 为 4 时，满桶能立即发 4 次，之后每半秒恢复一次。
 4. 查看 [pool.go](internal/server/pool.go) 的 pick 和 finish。先匹配 model 和客户端提供的 X-Seiko-Scene，再选数字最小的优先级组。组内按权重轮询。场景头只做路由，不能作为权限证明。429 优先采用 Retry-After，默认冷却 30 秒。连续三次服务端失败后暂停 30 秒，到期用下一次请求探测恢复。
-5. 查看 [messages.go](internal/protocol/messages.go) 和 [stream.go](internal/protocol/stream.go)。Messages 的 system 被放进 Chat 消息列表首位。流式返回时，Push 逐段发送内容，End 在上游正常结束后补发用量和结束事件。当前支持常见文本和工具块，暂不覆盖图片、思考块等扩展。Responses 需要上游原生支持。
+5. 查看 [messages.go](internal/protocol/messages.go) 和 [stream.go](internal/protocol/stream.go)。Messages 的 system 被放进 Chat 消息列表首位。流式返回时，Push 逐段发送内容，End 在上游正常结束后补发用量和结束事件。当前支持常见文本和工具块，暂不覆盖图片、思考块等扩展。Responses 转换见 internal/protocol/responses.go。
 6. 查看 [metrics.go](internal/server/metrics.go)。TTFT 统计到首个非空 Chat 文本或工具片段的时间，非流式请求等到完整响应。日志 TPS 为输出 token 数除以请求总秒数。费用按上游报告的用量和配置单价估算，缺少用量或价格时为零，不能用作结算。Chat 流式请求可传 stream_options.include_usage 获取用量。
 
 ## 可选的多上游策略

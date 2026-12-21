@@ -30,8 +30,8 @@ export function Clients({
       <article>
         <h2>独立启动器</h2>
         <p>
-          Codex 需要原生 Responses。Claude Code 通过 Messages 转
-          Chat，支持文本和部分工具，暂不支持图片和扩展思考。
+          Codex 使用 Responses，Claude Code 使用 Messages。转到 Chat
+          时仅支持完整文本历史和函数工具，网页搜索等可选工具可能被省略。
         </p>
         <p>
           先启动本地网关。选择模型后生成仅本次网关有效的启动命令，在项目终端粘贴运行。原客户端配置保持不变。断开只影响新启动，已运行的会话请自行退出。
@@ -126,7 +126,7 @@ export function Clients({
         </p>
         <p>
           3　启动网关，复制地址和本次访问密钥，填入支持自定义地址的客户端。Codex
-          需要上游支持 Responses。
+          优先使用原生 Responses。
         </p>
         <button onClick={() => nav(3)}>
           <Cable />
