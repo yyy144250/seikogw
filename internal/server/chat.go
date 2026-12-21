@@ -82,16 +82,6 @@ func (g *gateway) handle(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	// Messages 需要同时转换路径和 JSON。Chat 和 Responses 保留各自的原生协议。
-	path := r.URL.Path
-	if messages {
-		path = chatCompletionsPath
-		data, e = protocol.MessagesToChat(data)
-		if e != nil {
-			fail(400, e.Error())
-			return
-		}
-	}
 	// 在重试循环外扣一次请求额度。即使所有上游都失败，也算一次已受理请求。
 	if code := g.gate.check(r, true); code != 0 {
 		fail(code, "quota or rate limit exceeded")
@@ -123,18 +113,14 @@ func (g *gateway) handle(w http.ResponseWriter, r *http.Request) {
 		if event.Upstream == "" {
 			event.Upstream = meta.Model
 		}
-		// 每次重试都从原文重新映射，避免备用厂商收到首选厂商的型号。
-		payload := data
-		if t.UpstreamModel != "" {
-			var raw map[string]json.RawMessage
-			if json.Unmarshal(data, &raw) != nil || raw == nil {
-				routes.finish(t, 400, "")
-				fail(400, "invalid model request")
-				return
-			}
-			raw["model"], _ = json.Marshal(t.UpstreamModel)
-			payload, _ = json.Marshal(raw)
+		plan, err := adapt(t, rec.path, data, meta.Stream)
+		if err != nil {
+			routes.finish(t, 400, "")
+			fail(400, err.Error())
+			return
 		}
+		path, payload := plan.path, plan.body
+		messages := plan.kind == messagesBridge
 		// 路由常量已含 /v1，先去掉配置中可选的同名后缀。
 		base := strings.TrimSuffix(strings.TrimRight(t.URL, "/"), "/v1")
 		// 沿用入站请求的上下文，客户端断开时，Go 会取消对应的上游请求。

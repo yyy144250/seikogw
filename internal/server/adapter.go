@@ -1,0 +1,41 @@
+package server
+
+import (
+	"encoding/json"
+	"errors"
+	"github.com/yyy144250/seikogw/internal/protocol"
+)
+
+type bridge int
+
+const (
+	native bridge = iota
+	messagesBridge
+	responsesBridge
+)
+
+type plan struct {
+	path string
+	body []byte
+	kind bridge
+}
+
+// 选定上游后再构造请求，每次尝试从同一份原文出发，避免别名或协议转换污染备用线路。
+func adapt(t *target, path string, data []byte, stream bool) (plan, error) {
+	p := plan{path, data, native}
+	if t.UpstreamModel != "" {
+		var raw map[string]json.RawMessage
+		if json.Unmarshal(data, &raw) != nil || raw == nil {
+			return p, errors.New("invalid model request")
+		}
+		raw["model"], _ = json.Marshal(t.UpstreamModel)
+		p.body, _ = json.Marshal(raw)
+	}
+	if path == messagesPath {
+		p.path, p.kind = chatCompletionsPath, messagesBridge
+		var err error
+		p.body, err = protocol.MessagesToChat(p.body)
+		return p, err
+	}
+	return p, nil
+}
