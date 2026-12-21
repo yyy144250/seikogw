@@ -59,6 +59,7 @@ func (g *gateway) handle(w http.ResponseWriter, r *http.Request) {
 		defer func() {
 			event.Status, event.Attempts = rec.status, rec.attempts
 			event.Input, event.Output = rec.input, rec.output
+			event.Known = rec.known
 			event.DurationMS, event.FirstMS = time.Since(rec.start).Seconds()*1000, rec.first.Seconds()*1000
 			g.sink.Record(event)
 		}()
@@ -193,6 +194,7 @@ func forwardJSON(w http.ResponseWriter, body io.Reader, messages bool, rec *reco
 	} else {
 		rec.readChat(c)
 	}
+	rec.meter(b)
 	if messages {
 		if e != nil {
 			return e

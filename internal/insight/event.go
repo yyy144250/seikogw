@@ -2,6 +2,7 @@
 package insight
 
 type Event struct {
+	Known                       bool
 	ID, Path, Model, Upstream   string
 	At, Provider, Input, Output int64
 	Status, Attempts            int
