@@ -161,3 +161,39 @@ select {
   background: white;
   border: 1px solid var(--line);
 }
+.library .sourceGroup .bare small {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.library .modelLine {
+  padding: 9px 0 9px 12px;
+}
+.library .evidence {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 5px;
+}
+.evidence span {
+  border-radius: 5px;
+  font-size: 11px;
+  background: #f0f4fa;
+  padding: 2px 5px;
+  color: #536786;
+}
+.evidence span:first-child {
+  background: #edf2ff;
+  color: #355ac1;
+}
+.launchOption {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.launchOption input {
+  height: 16px;
+  width: 16px;
+  accent-color: var(--blue);
+}

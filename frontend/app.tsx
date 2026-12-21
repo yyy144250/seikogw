@@ -130,7 +130,7 @@ function App() {
             <RefreshCw className={busy ? "spin" : ""} />
           </button>
         </header>
-        <section>
+        <section key={page}>
           <div className="body">
             {!modal && message}
             {page !== 0 && (

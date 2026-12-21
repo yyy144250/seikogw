@@ -9,6 +9,7 @@ export function Clients(ui: DesktopUI & { picker: React.ReactNode }) {
   const { state, running, run, copy, nav, busy, id, port, picker } = ui;
   const [values, set] = useState<Record<string, string>>({});
 
+  const [launch, autoLaunch] = useState(true);
   const [off, confirm] = useState("");
   const [profile, enable] = useState(false);
   const [size, resize] = useState("1024000");
@@ -35,10 +36,18 @@ export function Clients(ui: DesktopUI & { picker: React.ReactNode }) {
         </div>
         <p>
           {running
-            ? "开启接入后，选择工作目录即可在终端启动。"
+            ? "已有终端会话不受影响。"
             : "开启任一客户端会同时启动本机网关，端口 " + port + "。"}{" "}
           厂商密钥保留在网关。
         </p>
+        <label className="launchOption">
+          <input
+            type="checkbox"
+            checked={launch}
+            onChange={(e) => autoLaunch(e.target.checked)}
+          />
+          接入后立即选择项目并打开新终端（取消选目录仍保留接入）
+        </label>
       </article>
       <article>
         {["codex", "claude"].map((client) => {
@@ -72,7 +81,8 @@ export function Clients(ui: DesktopUI & { picker: React.ReactNode }) {
                 if (!running) await api().Stop();
                 throw e;
               }
-            }, name + " 已接入，可选择项目启动");
+              if (launch) await api().OpenClient(client);
+            }, name + " 已接入");
           }
           return (
             <div key={client} className="agentBox">

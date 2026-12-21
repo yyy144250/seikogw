@@ -1,51 +1,131 @@
 import type { Call } from "./history";
-const money = (v: number) => "$" + v.toFixed(6);
+import { summarize } from "./usageStats";
 const fmt = (n: number) => n.toLocaleString();
-export function Totals({ rows }: { rows: Call[] }) {
-  const sum = (f: (c: Call) => number) => rows.reduce((n, r) => n + f(r), 0);
-  const priced = rows.filter((r) => r.Priced).length;
-  const cost = sum((r) => r.Cost);
-  const modelNames = [...new Set(rows.map((r) => r.Upstream || r.Model))];
-  const bars = modelNames
-    .map((n) => ({
-      n,
-      v: sum((r) =>
-        (r.Upstream || r.Model) === n && r.Known ? r.Input + r.Output : 0,
-      ),
-    }))
-    .sort((a, b) => b.v - a.v)
-    .slice(0, 6);
+const money = (n: number) => "$" + n.toFixed(6);
+const pct = (n: number, d: number) =>
+  d ? ((100 * n) / d).toFixed(1) + "%" : "—";
+export function Totals({
+  rows,
+  names,
+  local,
+}: {
+  rows: Call[];
+  names: Map<number, string>;
+  local: boolean;
+}) {
+  if (!rows.length)
+    return (
+      <article>
+        <h2>当前范围暂无记录</h2>
+        <p>
+          {local
+            ? "导入 Codex 用量文件，或调整筛选条件。"
+            : "检查时间和搜索条件，或通过网关发送一次请求。"}
+        </p>
+      </article>
+    );
+  const s = summarize(rows);
+  const max = Math.max(1, ...s.series.map(([, b]) => b.input + b.output));
+  const metrics = [
+    ["记录", fmt(rows.length)],
+    ["已报告 Token", s.known ? fmt(s.input + s.output) : "—"],
+    ["缓存占输入", pct(s.cache, s.input)],
+    ["推理占输出", pct(s.reason, s.output)],
+    ["已计价估算", s.priced ? money(s.cost) : "—"],
+  ];
   return (
-    <article>
-      <h2>筛选汇总</h2>{" "}
+    <article className="insights">
       <div className="numbers">
-        <div>
-          记录数<b>{rows.length}</b>
-        </div>
-        <div>
-          已报告 Token
-          <b>{fmt(sum((r) => (r.Known ? r.Input + r.Output : 0)))}</b>
-        </div>
-        <div>
-          缓存命中 Token<b>{fmt(sum((r) => r.Cached))}</b>
-        </div>
-        <div>
-          已计价估算<b>{priced ? money(cost) : "—"}</b>
-        </div>
-      </div>
-      <small>
-        已计价 {priced} 条 · 用量未知 {rows.filter((r) => !r.Known).length}{" "}
-        条。按最终响应的用量和当时的线路单价估算，不含失败尝试的潜在费用。
-      </small>
-      {bars.map((b) => (
-        <div className="row bar" key={b.n}>
-          <span>{b.n}</span>
-          <div className="grow">
-            <div style={{ width: (100 * b.v) / (bars[0].v || 1) + "%" }} />
+        {metrics.map(([label, value]) => (
+          <div key={label}>
+            {label}
+            <b>{value}</b>
           </div>
-          {fmt(b.v)}
-        </div>
-      ))}
+        ))}
+      </div>
+      {!!s.known && (
+        <>
+          <div className="row">
+            <b className="grow">Token 走势</b>
+            <small>
+              输入 {fmt(s.input)} · 含缓存 {fmt(s.cache)}
+            </small>
+            <small>
+              输出 {fmt(s.output)} · 含推理 {fmt(s.reason)}
+            </small>
+          </div>
+          <div className="spark">
+            {s.series.map(([at, b]) => (
+              <div
+                key={at}
+                title={
+                  new Date(at).toLocaleString() +
+                  " · " +
+                  b.count +
+                  " 条 · 输入 " +
+                  fmt(b.input) +
+                  " · 输出 " +
+                  fmt(b.output)
+                }
+              >
+                <i style={{ height: (b.output / max) * 100 + "%" }} />
+                <i style={{ height: (b.input / max) * 100 + "%" }} />
+              </div>
+            ))}
+          </div>
+          <div className="row">
+            <small className="grow">
+              最近 {s.series.length} 个有用量的{s.hourly ? "小时" : "日期"} ·
+              蓝色输入 / 青色输出
+            </small>
+            <small>
+              {new Date(s.series[0][0]).toLocaleString()} —{" "}
+              {new Date(s.series.at(-1)![0]).toLocaleString()}
+            </small>
+          </div>
+        </>
+      )}
+      <table>
+        <thead>
+          <tr>
+            {[
+              "模型 / 来源",
+              "记录",
+              "Token",
+              "占比",
+              "缓存占输入",
+              "估算费用",
+            ].map((t) => (
+              <th key={t}>{t}</th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {s.models.map((g) => (
+            <tr key={JSON.stringify([g.provider, g.model])}>
+              <td>
+                <b>{g.model}</b>
+                <small>
+                  {local
+                    ? "本地 Codex"
+                    : names.get(g.provider) || "供应商 #" + g.provider}
+                </small>
+              </td>
+              <td>{g.count}</td>
+              <td>{g.known ? fmt(g.input + g.output) : "—"}</td>
+              <td>
+                {g.known ? pct(g.input + g.output, s.input + s.output) : "—"}
+              </td>
+              <td>{pct(g.cache, g.input)}</td>
+              <td>{g.priced ? money(g.cost) : "—"}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <small>
+        用量未知 {rows.length - s.known} 条 · 已计价 {s.priced}{" "}
+        条。缓存与推理子项缺失按 0 计。仅按最终响应估算，未计价不代表免费。
+      </small>
     </article>
   );
 }

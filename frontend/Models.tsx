@@ -56,7 +56,16 @@ export function Models(ui: DesktopUI & { empty: React.ReactNode }) {
                   <b>{p.Name}</b>
                   <small>
                     {new URL(p.URL).host} ·{" "}
-                    {p.Keys.filter((k) => k.Enabled).length} 把启用密钥
+                    {p.Keys.filter((k) => k.Enabled).length} 把启用密钥{" "}
+                    {p.Keys.some((k) => k.Enabled) && (
+                      <span>
+                        {" "}
+                        · 备注{" "}
+                        {p.Keys.filter((k) => k.Enabled)
+                          .map((k) => k.Name || "#" + k.ID)
+                          .join("、")}
+                      </span>
+                    )}
                   </small>
                 </div>
                 {!p.Enabled
@@ -96,15 +105,28 @@ export function Models(ui: DesktopUI & { empty: React.ReactNode }) {
                   </button>
                   {p.Enabled && <Probe id={p.ID} model={m} />}
                   <button
-                    disabled={busy || !p.Enabled || ui.running}
-                    title={ui.running ? "请先停止当前网关" : "预填网关设置"}
+                    disabled={busy || !p.Enabled}
+                    title={
+                      ui.running
+                        ? "查看运行中的网关，停止后可修改"
+                        : "预填网关设置"
+                    }
                     onClick={() => {
+                      if (ui.running) {
+                        ui.nav(3);
+                        return;
+                      }
                       ui.choose(p.ID);
                       ui.route(m);
                       ui.go(3);
                     }}
                   >
-                    用于网关
+                    {ui.running
+                      ? ui.state?.Route === p.ID &&
+                        (!ui.state.Model || ui.state.Model === m)
+                        ? "网关可用"
+                        : "查看网关"
+                      : "用于网关"}
                   </button>
                 </div>
               ))}

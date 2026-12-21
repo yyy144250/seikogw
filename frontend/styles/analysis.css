@@ -168,10 +168,9 @@
 }
 .analysis .requestHead {
   display: grid;
-  grid-template-columns: 12px minmax(140px, 1.35fr) minmax(
-      70px,
-      1fr
-    ) 54px minmax(90px, auto) minmax(78px, auto);
+  grid-template-columns:
+    12px minmax(140px, 1.35fr) minmax(70px, 1fr)
+    54px minmax(90px, auto) minmax(78px, auto);
   gap: 14px;
   align-items: center;
   font-variant-numeric: tabular-nums;
@@ -233,4 +232,95 @@ details[open] > .requestHead::before {
     grid-column: 2;
     text-align: left;
   }
+}
+.analysis .controls,
+.analysis .insights {
+  padding: 14px 18px;
+}
+.analysis .switcher {
+  margin-bottom: 10px;
+  gap: 4px;
+}
+.analysis .switcher button {
+  height: 32px;
+  padding: 0 10px;
+  font-size: 13px;
+}
+.analysis .filters {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.analysis .filters input {
+  min-width: 140px;
+  height: 34px;
+}
+.analysis .periods {
+  margin: 0;
+}
+.insights .numbers {
+  margin: 0 0 16px;
+  grid-template-columns: repeat(auto-fit, minmax(116px, 1fr));
+}
+.insights .numbers b {
+  display: block;
+  font-size: 17px;
+  overflow-wrap: anywhere;
+}
+.insights table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  text-align: right;
+  margin: 14px 0;
+}
+.insights th,
+.insights td {
+  padding: 8px 4px;
+  border-bottom: 1px solid var(--line);
+  font-variant-numeric: tabular-nums;
+}
+.insights th {
+  color: var(--muted);
+  font-size: 12px;
+  background: #f6f8fc;
+}
+.insights tr > :first-child {
+  text-align: left;
+  max-width: 180px;
+  overflow-wrap: anywhere;
+}
+.insights td small {
+  display: block;
+  margin-top: 2px;
+}
+.insights .row {
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.spark {
+  height: 94px;
+  background: repeating-linear-gradient(
+    to top,
+    #e5ebf6 0 1px,
+    transparent 1px 31px
+  );
+  display: flex;
+  gap: 6px;
+  margin: 10px 0;
+}
+.spark > div {
+  flex: 1;
+  max-width: 46px;
+  display: flex;
+  flex-direction: column;
+  justify-content: end;
+}
+.spark i {
+  background: #21b490;
+}
+.spark i:last-child {
+  background: #4675e6;
+}
+.spark > div:hover {
+  background: #ecf2ff;
 }

@@ -63,9 +63,9 @@ export function LocalUsage({
           </small>
           {snap.At > 0 ? (
             <>
-              <details>
+              <details open>
                 <summary>
-                  最新额度快照 · {new Date(snap.At).toLocaleString()} · 展开查看
+                  最新额度快照 · {new Date(snap.At).toLocaleString()}
                 </summary>
                 <div className="quotas">
                   {[snap.Limits.Primary, snap.Limits.Secondary].map((w, i) => {
@@ -80,7 +80,8 @@ export function LocalUsage({
                             : m % 60 === 0
                               ? m / 60 + " 小时"
                               : m + " 分钟"}{" "}
-                          · 已用 {w.used_percent}%
+                          · 已用 {w.used_percent}% · 剩余{" "}
+                          {Math.max(0, 100 - w.used_percent).toFixed(1)}%
                         </b>
                         <progress max={100} value={w.used_percent} />
                         <small>

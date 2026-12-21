@@ -1,0 +1,43 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { summarize } from "./usageStats.ts";
+const row = {
+  At: 1700000000000,
+  Provider: 1,
+  Model: "alias",
+  Upstream: "hy4",
+  Known: true,
+  Input: 100,
+  Output: 30,
+  Cached: 90,
+  Reasoning: 20,
+  Priced: true,
+  Cost: 0.5,
+};
+test("按供应商区分同名模型，缓存和推理不重复相加", () => {
+  const s = summarize([
+    row,
+    { ...row, Provider: 2, Priced: false },
+    { ...row, Known: false, Priced: false },
+  ]);
+  assert.equal(s.models.length, 2);
+  assert.equal(s.input + s.output, 260);
+  assert.equal(s.cache, 180);
+  assert.equal(s.reason, 40);
+  assert.equal(s.cost, 0.5);
+  assert.equal(s.known, 2);
+  assert.equal(s.series.length, 1);
+  assert.equal(s.series[0][1].count, 2);
+});
+test("趋势只保留最近 24 个有用量的日期，汇总保留全部", () => {
+  const s = summarize(
+    Array.from({ length: 30 }, (_, i) => ({
+      ...row,
+      At: row.At - i * 86400000,
+    })),
+  );
+  assert.equal(s.hourly, false);
+  assert.equal(s.series.length, 24);
+  assert.equal(s.input, 3000);
+  assert.deepEqual(summarize([]).series, []);
+});

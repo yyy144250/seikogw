@@ -67,7 +67,7 @@ export function ModelEvidence({
   return (
     <div className="grow">
       <b>{model}</b>
-      <small style={{ display: "block", marginTop: 5 }}>
+      <small className="evidence">
         {[
           ...tags,
           failed
@@ -75,7 +75,7 @@ export function ModelEvidence({
             : calls.length
               ? calls.length + " 次成功"
               : "暂无成功记录",
-        ].join(" · ")}
+        ].map((t) => t && <span key={String(t)}>{t}</span>)}
       </small>
     </div>
   );

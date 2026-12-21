@@ -50,12 +50,14 @@ export type Call = {
   Price: { Input: number; Cache: number; Output: number };
 };
 export function History({
+  names,
   children,
   active,
   task,
   running,
   run,
 }: {
+  names: Map<number, string>;
   children: React.ReactNode;
   active: string;
   task?: {
@@ -167,7 +169,6 @@ export function History({
           change={(s) => {
             store(s);
             reset();
-            if (s) show("会话");
           }}
         />
       ) : (
@@ -199,18 +200,26 @@ export function History({
             placeholder="搜索模型、会话、任务、项目"
             onChange={(e) => search(e.target.value)}
           />
-          <select
-            aria-label="时间范围"
-            value={range}
-            onChange={(e) => days(Number(e.target.value))}
-          >
-            <option value="0">全部时间</option>
-            <option value="-1">今天</option>
-            <option value="1">过去 24 小时</option>
-            <option value="7">过去 7 天</option>
-            <option value="30">过去 30 天</option>
-            <option value="-2">自定义</option>
-          </select>
+          <div className="row switcher periods" aria-label="时间范围">
+            {(
+              [
+                [-1, "今天"],
+                [1, "24 小时"],
+                [7, "7 天"],
+                [30, "30 天"],
+                [0, "全部"],
+                [-2, "自定义"],
+              ] as const
+            ).map(([value, label]) => (
+              <button
+                key={value}
+                aria-pressed={range === value}
+                onClick={() => days(value)}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
         </div>
         {range === -2 && (
           <div className="row">
@@ -236,7 +245,7 @@ export function History({
       </article>
       {tab === "概览" && (
         <>
-          <Totals rows={rows} />
+          <Totals rows={rows} names={names} local={local} />
           {!local && children}
         </>
       )}

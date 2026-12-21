@@ -19,39 +19,44 @@ export function Usage({
   return (
     <>
       <History
+        names={new Map(state?.Providers.map((p) => [p.ID, p.Name]))}
         active={state?.Task.Name || ""}
         task={state?.Task}
         running={!!running}
         run={run}
       >
-        <p>桌面网关本次启动以来的汇总。重启后清零，不保存对话正文。</p>
-        {metrics([
-          [Activity, "请求次数", usage.Requests ?? 0],
-          [ArrowDownLeft, "输入 Token", usage.Input ?? 0],
-          [ArrowUpRight, "输出 Token", usage.Output ?? 0],
-        ])}
-        {metrics([
-          [RotateCw, "重试次数", usage.Retries ?? 0],
-          [Unplug, "失败次数", usage.Failures ?? 0],
-          [
-            Clock3,
-            "平均首段耗时",
-            usage.FirstMS ? usage.FirstMS.toFixed(1) + " ms" : "—",
-          ],
-        ])}
-        <article>
-          <h2>Token 构成</h2>
-          <div className="meter">
-            <div
-              style={{
-                width:
-                  (100 * usage.Input) / (usage.Input + usage.Output || 1) + "%",
-              }}
-            />
-            <i style={{ flex: usage.Output ? 1 : 0 }} />
-          </div>
-          <p>蓝色为输入，青色为输出。仅汇总上游已报告的用量。</p>
-        </article>
+        <details>
+          <summary>本次网关运行统计 · 不受筛选影响</summary>
+          <p>桌面网关本次启动以来的汇总。重启后清零，不保存对话正文。</p>
+          {metrics([
+            [Activity, "请求次数", usage.Requests ?? 0],
+            [ArrowDownLeft, "输入 Token", usage.Input ?? 0],
+            [ArrowUpRight, "输出 Token", usage.Output ?? 0],
+          ])}
+          {metrics([
+            [RotateCw, "重试次数", usage.Retries ?? 0],
+            [Unplug, "失败次数", usage.Failures ?? 0],
+            [
+              Clock3,
+              "平均首段耗时",
+              usage.FirstMS ? usage.FirstMS.toFixed(1) + " ms" : "—",
+            ],
+          ])}
+          <article>
+            <h2>Token 构成</h2>
+            <div className="meter">
+              <div
+                style={{
+                  width:
+                    (100 * usage.Input) / (usage.Input + usage.Output || 1) +
+                    "%",
+                }}
+              />
+              <i style={{ flex: usage.Output ? 1 : 0 }} />
+            </div>
+            <p>蓝色为输入，青色为输出。仅汇总上游已报告的用量。</p>
+          </article>
+        </details>
       </History>
     </>
   );
