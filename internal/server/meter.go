@@ -4,6 +4,12 @@ import "encoding/json"
 
 // 仅在上游返回完整用量时标记已知；累计事件覆盖旧值，绝不逐块相加。
 func (r *record) meter(data []byte) {
+	if r.path == messagesPath {
+		r.meterMessages(data)
+		if r.hasMessageInput {
+			return
+		}
+	}
 	type breakdown struct {
 		Cached    int64 `json:"cached_tokens"`
 		Reasoning int64 `json:"reasoning_tokens"`
@@ -55,4 +61,38 @@ func (r *record) meter(data []byte) {
 	r.reasoning = min(*out, max(0, u.CompletionDetails.Reasoning, u.OutputDetails.Reasoning))
 	r.known = true
 	r.input, r.output = *in, *out
+}
+
+// Messages 将缓存读取和写入单列。message_delta 的输出是累计数，不与起始帧相加。
+func (r *record) meterMessages(data []byte) {
+	type counts struct {
+		In    *int64 `json:"input_tokens"`
+		Out   *int64 `json:"output_tokens"`
+		Read  int64  `json:"cache_read_input_tokens"`
+		Write int64  `json:"cache_creation_input_tokens"`
+	}
+	var v struct {
+		Usage   *counts
+		Message struct{ Usage *counts }
+		Type    string
+	}
+	if json.Unmarshal(data, &v) != nil {
+		return
+	}
+	u := v.Usage
+	if v.Message.Usage != nil {
+		u = v.Message.Usage
+	}
+	if u == nil {
+		return
+	}
+	if u.In != nil && *u.In >= 0 {
+		r.input = *u.In + u.Read + u.Write
+		r.cached = u.Read
+		r.hasMessageInput = true
+	}
+	if u.Out != nil && *u.Out >= 0 && r.hasMessageInput {
+		r.output = *u.Out
+		r.known = true
+	}
 }

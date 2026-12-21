@@ -147,6 +147,20 @@ func (g *gateway) handle(w http.ResponseWriter, r *http.Request) {
 		if key := t.UpstreamKey(); key != "" {
 			req.Header.Set("Authorization", "Bearer "+key)
 		}
+		if path == messagesPath {
+			version := r.Header.Get("Anthropic-Version")
+			if version == "" {
+				version = "2023-06-01"
+			}
+			req.Header.Set("Anthropic-Version", version)
+			if beta := r.Header.Get("Anthropic-Beta"); beta != "" {
+				req.Header.Set("Anthropic-Beta", beta)
+			}
+			if strings.HasPrefix(endpoint, "https://api.anthropic.com/") {
+				req.Header.Del("Authorization")
+				req.Header.Set("X-Api-Key", t.UpstreamKey())
+			}
+		}
 		if meta.Stream {
 			req.Header.Set("Accept", "text/event-stream")
 		}

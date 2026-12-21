@@ -5,6 +5,7 @@ import (
 	"errors"
 	"github.com/yyy144250/seikogw/internal/codebuddy"
 	"github.com/yyy144250/seikogw/internal/protocol"
+	"strings"
 )
 
 type bridge int
@@ -38,6 +39,9 @@ func adapt(t *target, path string, data []byte, stream bool) (plan, error) {
 		p.body, err = protocol.ResponsesToChat(p.body)
 		return p, err
 	}
+	if path == messagesPath && nativeMessages(t.URL) {
+		return p, nil
+	}
 	if path == messagesPath {
 		p.path, p.kind = chatCompletionsPath, messagesBridge
 		var err error
@@ -45,4 +49,12 @@ func adapt(t *target, path string, data []byte, stream bool) (plan, error) {
 		return p, err
 	}
 	return p, nil
+}
+
+func nativeMessages(url string) bool {
+	switch strings.TrimSuffix(strings.TrimRight(url, "/"), "/v1") {
+	case "https://api.anthropic.com", "https://tokenlink.woa.com/openapi":
+		return true
+	}
+	return false
 }
