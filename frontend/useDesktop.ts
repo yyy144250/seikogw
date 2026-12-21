@@ -85,7 +85,7 @@ export function useDesktop() {
     return JSON.stringify([
       provider,
       p?.URL,
-      p?.Keys.filter((k) => k.Enabled).map((k) => k.ID),
+      p?.Keys.filter((k) => k.Enabled).map((k) => [k.ID, k.Source]),
     ]);
   }
   function catalog(provider: number) {

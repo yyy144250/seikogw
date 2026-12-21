@@ -19,13 +19,13 @@ type Config struct {
 
 // Load 合并持久化的服务商和环境配置。传 nil 时只使用环境变量。
 func Load(saved []SavedProvider) (Config, error) {
-	return LoadCatalog(saved, nil)
+	return LoadCatalog(saved)
 }
 
 // LoadCatalog 将已选的持久化凭证展开成运行时路由。显式策略优先，禁止停用时绕回旧配置。
-func LoadCatalog(saved []SavedProvider, secrets SecretReader) (Config, error) {
+func LoadCatalog(saved []SavedProvider) (Config, error) {
 	raw := os.Getenv("SEIKOGW_POLICY")
-	policy, err := parsePolicy(raw, saved, secrets)
+	policy, err := parsePolicy(raw, saved)
 	if err != nil {
 		return Config{}, err
 	}
@@ -84,10 +84,10 @@ type Client struct {
 
 // ParsePolicy 解析可选的 SEIKOGW_POLICY。拒绝未知字段和重复 Key，避免拼写错误让限制失效。
 func ParsePolicy(raw string) (Policy, error) {
-	return parsePolicy(raw, nil, nil)
+	return parsePolicy(raw, nil)
 }
 
-func parsePolicy(raw string, saved []SavedProvider, secrets SecretReader) (Policy, error) {
+func parsePolicy(raw string, saved []SavedProvider) (Policy, error) {
 	var p Policy
 	if raw == "" {
 		return p, nil
@@ -104,7 +104,7 @@ func parsePolicy(raw string, saved []SavedProvider, secrets SecretReader) (Polic
 		}
 		seen[c.Key] = true
 	}
-	if err := p.bindCatalog(saved, secrets); err != nil {
+	if err := p.bindCatalog(saved); err != nil {
 		return Policy{}, err
 	}
 	if err := p.resolveProviders(os.Getenv); err != nil {

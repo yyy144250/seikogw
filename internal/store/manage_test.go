@@ -10,14 +10,14 @@ func TestManage(t *testing.T) {
 	if err := s.AddProvider(t.Context(), config.Provider{Name: "a", URL: "https://example.org", KeyEnv: "SEIKOGW_PROVIDER_A"}); err != nil {
 		t.Fatal(err)
 	}
-	if s.Edit(1, "b", "https://example.net") == nil || s.Remove(1, 0, nil) == nil {
+	if s.Edit(1, "b", "https://example.net") == nil || s.Remove(1, 0) == nil {
 		t.Fatal("unsafe change")
 	}
-	if s.Remove(1, 1, nil) != nil {
+	if s.Remove(1, 1) != nil {
 		t.Fatal("remove")
 	}
 	rows, _ := s.Catalog(t.Context())
-	if rows[0].Enabled || s.Edit(1, "b", "http://localhost") != nil || s.Remove(1, 0, nil) != nil {
+	if rows[0].Enabled || s.Edit(1, "b", "http://localhost") != nil || s.Remove(1, 0) != nil {
 		t.Fatal("cleanup")
 	}
 }

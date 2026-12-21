@@ -46,6 +46,11 @@ func (s *Store) Catalog(ctx context.Context) ([]config.SavedProvider, error) {
 			all = append(all, p)
 		}
 		if id.Valid {
+			// 旧版本仅保存外部引用；保留备注与开关，等待用户重新填写。
+			if source.String == "keychain" {
+				source.String = "pending"
+				ref.String = ""
+			}
 			current := &all[len(all)-1]
 			current.Keys = append(current.Keys, config.KeyRef{ID: id.Int64, Name: name.String, Source: source.String, Ref: ref.String, Enabled: enabled.Bool}.WithLocalValue(value.String, url.String))
 		}

@@ -62,20 +62,20 @@ export function ProviderList({
                       ? "环境变量"
                       : k.Source === "local"
                         ? "本地明文"
-                        : "系统钥匙串"}
+                        : "待补填"}
                   </small>
                   {k.Source !== "env" && (
                     <button
                       disabled={busy}
                       onClick={() =>
                         popup(
-                          k.Source === "local" ? "更新本地密钥" : "改存本地",
+                          k.Source === "local" ? "更新本地密钥" : "补填密钥",
                           k.Name,
                           String(k.ID),
                         )
                       }
                     >
-                      {k.Source === "local" ? "更新" : "改存本地"}
+                      {k.Source === "local" ? "更新" : "补填密钥"}
                     </button>
                   )}
                   <Switch

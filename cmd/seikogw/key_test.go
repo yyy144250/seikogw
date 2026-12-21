@@ -5,11 +5,6 @@ import (
 	"testing"
 )
 
-type testVault struct{ value string }
-
-func (v *testVault) Put(_, _, s string) error { v.value = s; return nil }
-func (v *testVault) Delete(_, _ string) error { v.value = ""; return nil }
-
 func TestKeyCLI(t *testing.T) {
 	tempDB(t)
 	cli(t, "", false, "provider", "add", "local", "http://localhost")
@@ -19,15 +14,14 @@ func TestKeyCLI(t *testing.T) {
 	if out := cli(t, "", false, "key", "list", "1"); out != "1\t\"work\"\tenv\tenabled=false\n" {
 		t.Fatal(out)
 	}
-	v := new(testVault)
-	c := keyCommand(v)
+	c := keyCommand()
 	c.SetArgs([]string{"add-stdin", "1", "backup"})
 	c.SetIn(strings.NewReader("fake-input\r\n"))
-	if err := c.ExecuteContext(t.Context()); err != nil || v.value != "fake-input" {
+	if err := c.ExecuteContext(t.Context()); err != nil {
 		t.Fatal("管道读取失败", err)
 	}
 	out := cli(t, "", false, "key", "list", "1")
-	if strings.Contains(out, v.value) || !strings.Contains(out, "keychain") {
+	if strings.Contains(out, "fake-input") || !strings.Contains(out, "local") {
 		t.Fatal("清单字段错误")
 	}
 	for _, s := range []string{"", "a\nb", strings.Repeat("x", 8193)} {

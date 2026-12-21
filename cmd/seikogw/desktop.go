@@ -13,7 +13,6 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/yyy144250/seikogw/internal/config"
-	"github.com/yyy144250/seikogw/internal/credential"
 	"github.com/yyy144250/seikogw/internal/insight"
 	"github.com/yyy144250/seikogw/internal/server"
 	"github.com/yyy144250/seikogw/internal/store"
@@ -70,7 +69,7 @@ func catalog() ([]config.SavedProvider, error) {
 	return db.Catalog(context.Background())
 }
 
-// 清单读取不访问钥匙串。只有显式启动或刷新时才解析启用的凭证。
+// 清单不返回密钥。只有显式启动或刷新时才解析启用的凭证。
 func (d *Desktop) State() (View, error) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
@@ -140,7 +139,7 @@ func (d *Desktop) AddKey(id int64, name, value string, env bool) error {
 	if env {
 		err = db.AddEnvKey(ctx, id, name, value)
 	} else {
-		err = db.AddKeychainKey(ctx, credential.Keychain{}, id, name, value)
+		err = db.SaveLocalKey(id, 0, name, value)
 	}
 	if err != nil {
 		return err
@@ -148,7 +147,7 @@ func (d *Desktop) AddKey(id int64, name, value string, env bool) error {
 	return d.refresh(id)
 }
 
-// key 为零时新增，否则重新填写旧凭证，不触发系统钥匙串读取。
+// key 为零时新增，否则重新填写旧凭证。
 func (d *Desktop) SaveLocalKey(id, key int64, name, value string) error {
 	db, err := openStore()
 	if err != nil {
@@ -184,7 +183,7 @@ func (d *Desktop) Models(id int64) ([]string, error) {
 	}
 	for _, p := range rows {
 		if p.ID == id {
-			return discover(context.Background(), p, credential.Keychain{})
+			return discover(context.Background(), p)
 		}
 	}
 	return nil, store.ErrProviderNotFound
@@ -226,9 +225,9 @@ func routeConfig(id int64, model string) (config.Config, error) {
 		if e != nil {
 			return config.Config{}, e
 		}
-		return config.MappedRoutes(rows, ts, credential.Keychain{})
+		return config.MappedRoutes(rows, ts)
 	}
-	return config.DesktopRoute(rows, id, model, credential.Keychain{})
+	return config.DesktopRoute(rows, id, model)
 }
 
 // 桌面版固定监听本机，显式启动并使用本次运行独立的访问密钥。
@@ -336,7 +335,7 @@ func (d *Desktop) Remove(id, key int64) error {
 		return err
 	}
 	defer db.Close()
-	return errors.Join(db.Remove(id, key, credential.Keychain{}), d.refresh(id))
+	return errors.Join(db.Remove(id, key), d.refresh(id))
 }
 
 func (d *Desktop) SaveRoute(r store.Route) error {

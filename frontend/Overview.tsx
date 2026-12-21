@@ -60,7 +60,7 @@ export function Overview({
       )}
       <footer>
         <ShieldCheck />
-        配置保存在本机，支持 macOS 钥匙串
+        密钥保存在本机 SQLite 或通过环境变量提供
       </footer>
     </>
   );

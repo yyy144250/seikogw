@@ -28,13 +28,8 @@ func (k KeyRef) WithLocalValue(value, url string) KeyRef {
 	return k
 }
 
-// SecretReader 将密钥读取与配置解码分开。测试可传入内存实现。
-type SecretReader interface {
-	Get(ref, url string) (string, error)
-}
-
 // bindCatalog 按名称或稳定 ID 查找本地服务商。未引用的记录不读取密钥。
-func (p *Policy) bindCatalog(saved []SavedProvider, secrets SecretReader) error {
+func (p *Policy) bindCatalog(saved []SavedProvider) error {
 	byName := make(map[string]SavedProvider)
 	byID := make(map[int64]SavedProvider)
 	for _, row := range saved {
@@ -75,7 +70,7 @@ func (p *Policy) bindCatalog(saved []SavedProvider, secrets SecretReader) error 
 		keys, ok := cache[row.ID]
 		if !ok {
 			var err error
-			keys, err = row.activeKeys(secrets)
+			keys, err = row.activeKeys()
 			if err != nil {
 				return err
 			}
@@ -94,14 +89,14 @@ func (p *Policy) bindCatalog(saved []SavedProvider, secrets SecretReader) error 
 	return nil
 }
 
-func (p SavedProvider) activeKeys(secrets SecretReader) ([]string, error) {
+func (p SavedProvider) activeKeys() ([]string, error) {
 	// 只有从未配置凭证的服务商允许匿名访问。全部停用意味着零个候选。
 	if len(p.Keys) == 0 {
 		return []string{""}, nil
 	}
 	var keys []string
 	for _, k := range p.Keys {
-		if !k.Enabled {
+		if !k.Enabled || k.Source == "pending" {
 			continue
 		}
 		var value string
@@ -116,15 +111,6 @@ func (p SavedProvider) activeKeys(secrets SecretReader) ([]string, error) {
 				return nil, errors.New("local credential URL mismatch")
 			}
 			value = k.localValue
-		case "keychain":
-			if secrets == nil {
-				return nil, errors.New("keychain unavailable")
-			}
-			var err error
-			value, err = secrets.Get(k.Ref, p.URL)
-			if err != nil {
-				return nil, fmt.Errorf("read provider %d key %d: %w", p.ID, k.ID, err)
-			}
 		default:
 			return nil, errors.New("unknown key source")
 		}
@@ -133,11 +119,18 @@ func (p SavedProvider) activeKeys(secrets SecretReader) ([]string, error) {
 		}
 		keys = append(keys, value)
 	}
+	if len(keys) == 0 {
+		for _, k := range p.Keys {
+			if k.Enabled && k.Source == "pending" {
+				return nil, errors.New("请在供应商页面重新填写旧 API Key")
+			}
+		}
+	}
 	return keys, nil
 }
 
 // DiscoveryKey 只读取清单中第一把启用的凭证，不因其他凭证缺失而阻止查询。
-func (p SavedProvider) DiscoveryKey(secrets SecretReader) (string, error) {
+func (p SavedProvider) DiscoveryKey() (string, error) {
 	if !p.Enabled {
 		return "", errors.New("provider disabled")
 	}
@@ -145,33 +138,33 @@ func (p SavedProvider) DiscoveryKey(secrets SecretReader) (string, error) {
 		return "", nil
 	}
 	for _, k := range p.Keys {
-		if k.Enabled {
+		if k.Enabled && k.Source != "pending" {
 			p.Keys = []KeyRef{k}
-			keys, err := p.activeKeys(secrets)
+			keys, err := p.activeKeys()
 			if err != nil {
 				return "", err
 			}
 			return keys[0], nil
 		}
 	}
-	return "", errors.New("all keys disabled")
+	return "", errors.New("没有可用密钥，请在供应商页面补填或启用 API Key")
 }
 
 // DesktopRoute 只绑定界面选中的供应商。不能因空池回退到 CLI 的默认环境配置。
-func DesktopRoute(rows []SavedProvider, id int64, model string, reader SecretReader) (Config, error) {
+func DesktopRoute(rows []SavedProvider, id int64, model string) (Config, error) {
 	if id <= 0 {
 		return Config{}, errors.New("请选择供应商")
 	}
 	p := Policy{Targets: []Target{{ProviderID: id, Model: strings.TrimSpace(model)}}}
-	if err := p.bindCatalog(rows, reader); err != nil {
+	if err := p.bindCatalog(rows); err != nil {
 		return Config{}, err
 	}
 	return Config{Policy: p}, nil
 }
 
-func MappedRoutes(rows []SavedProvider, targets []Target, reader SecretReader) (Config, error) {
+func MappedRoutes(rows []SavedProvider, targets []Target) (Config, error) {
 	p := Policy{Targets: targets}
-	if err := p.bindCatalog(rows, reader); err != nil {
+	if err := p.bindCatalog(rows); err != nil {
 		return Config{}, err
 	}
 	return Config{Policy: p}, nil

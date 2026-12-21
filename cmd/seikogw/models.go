@@ -14,7 +14,6 @@ import (
 
 	"github.com/spf13/cobra"
 	"github.com/yyy144250/seikogw/internal/config"
-	"github.com/yyy144250/seikogw/internal/credential"
 	"github.com/yyy144250/seikogw/internal/store"
 )
 
@@ -32,7 +31,7 @@ func modelsCommand() *cobra.Command {
 			if r.ID != id {
 				continue
 			}
-			names, err := discover(c.Context(), r, credential.Keychain{})
+			names, err := discover(c.Context(), r)
 			if err != nil {
 				return err
 			}
@@ -46,8 +45,8 @@ func modelsCommand() *cobra.Command {
 }
 
 // 只做发现，不改路由。禁止重定向，避免把授权头带往另一个地址。
-func discover(ctx context.Context, p config.SavedProvider, secrets config.SecretReader) ([]string, error) {
-	key, err := p.DiscoveryKey(secrets)
+func discover(ctx context.Context, p config.SavedProvider) ([]string, error) {
+	key, err := p.DiscoveryKey()
 	if err != nil {
 		return nil, err
 	}

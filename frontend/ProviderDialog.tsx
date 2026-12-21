@@ -18,7 +18,7 @@ export function ProviderDialog({
   "go" | "error" | "busy" | "id" | "current" | "run" | "close" | "choose"
 >) {
   const { kind: modal } = initial;
-  const replacing = modal === "改存本地" || modal === "更新本地密钥";
+  const replacing = modal === "补填密钥" || modal === "更新本地密钥";
   const [name, setName] = useState(initial.name),
     [value, change] = useState(replacing ? "" : initial.value),
     [mode, setMode] = useState("local");
@@ -69,7 +69,7 @@ export function ProviderDialog({
         {modal === "移除密钥" || modal === "删除供应商" ? (
           <p>
             确认{modal}「{name}
-            」？此操作无法撤销。钥匙串凭证也会清理，最后一把密钥移除时将停用供应商。
+            」？此操作无法撤销。最后一把密钥移除时将停用供应商。
           </p>
         ) : (
           <>
@@ -113,16 +113,14 @@ export function ProviderDialog({
                         change("");
                       }}
                     >
-                      <option value="local">本地明文 · 无需钥匙串授权</option>
-                      <option value="vault">macOS 钥匙串</option>
+                      <option value="local">本地明文（SQLite）</option>
+
                       <option value="env">环境变量引用</option>
                     </select>
                   </label>
                 )}{" "}
-                {modal === "改存本地" && (
-                  <p>
-                    重新粘贴 API Key，原钥匙串条目会保留。此操作不读取旧密钥。
-                  </p>
+                {modal === "补填密钥" && (
+                  <p>请重新粘贴 API Key，保存后沿用原备注和开关。</p>
                 )}
                 <label>
                   {env ? "变量名" : "API Key"}

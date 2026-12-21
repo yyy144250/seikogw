@@ -28,6 +28,15 @@ func TestLocalKeyUpgrade(t *testing.T) {
 	s, e := Open(path)
 	check(e)
 	defer s.Close()
+	old, e := s.Catalog(ctx)
+	check(e)
+	if old[0].Keys[0].Source != "pending" {
+		t.Fatal("legacy key must require re-entry")
+	}
+	old[0].Keys[0].Enabled = true
+	if _, e = old[0].DiscoveryKey(); e == nil {
+		t.Fatal("legacy key must not allow anonymous access")
+	}
 	const secret = "fake-test-only"
 	if s.SaveLocalKey(2, 1, "", secret) == nil {
 		t.Fatal("wrong provider")
@@ -45,17 +54,21 @@ func TestLocalKeyUpgrade(t *testing.T) {
 	if bytes.Contains(data, []byte(secret)) {
 		t.Fatal("secret in catalog JSON")
 	}
+	old[0].Keys = append(old[0].Keys, keys[1])
+	if got, err := old[0].DiscoveryKey(); err != nil || got != "second-test-value" {
+		t.Fatal("pending key blocked local credential")
+	}
 	check(s.SetKeyEnabled(ctx, 1, 1, true))
 	rows, e = s.Catalog(ctx)
 	check(e)
-	key, e := rows[0].DiscoveryKey(nil)
+	key, e := rows[0].DiscoveryKey()
 	check(e)
 	if key != secret {
 		t.Fatal("missing local key")
 	}
 	rows[0].URL = "https://other.example.org"
-	if _, e = rows[0].DiscoveryKey(nil); e == nil {
+	if _, e = rows[0].DiscoveryKey(); e == nil {
 		t.Fatal("wrong URL")
 	}
-	check(s.Remove(1, 1, nil))
+	check(s.Remove(1, 1))
 }

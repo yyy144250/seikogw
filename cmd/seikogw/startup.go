@@ -7,7 +7,6 @@ import (
 	"path/filepath"
 
 	"github.com/yyy144250/seikogw/internal/config"
-	"github.com/yyy144250/seikogw/internal/credential"
 	"github.com/yyy144250/seikogw/internal/store"
 )
 
@@ -51,5 +50,5 @@ func loadConfig(ctx context.Context) (config.Config, error) {
 	if err != nil {
 		return config.Config{}, fmt.Errorf("read saved providers: %w", err)
 	}
-	return config.LoadCatalog(saved, credential.Keychain{})
+	return config.LoadCatalog(saved)
 }

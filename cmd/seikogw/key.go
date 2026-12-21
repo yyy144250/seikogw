@@ -26,10 +26,10 @@ func readSecret(in io.Reader) (string, error) {
 	return value, nil
 }
 
-func keyCommand(v store.Vault) *cobra.Command {
+func keyCommand() *cobra.Command {
 	p := &cobra.Command{Use: "key", Short: "管理供应商凭证"}
 	for _, use := range []string{"list PROVIDER", "add-env PROVIDER NAME ENV", "add-stdin PROVIDER NAME", "enable PROVIDER KEY", "disable PROVIDER KEY"} {
-		p.AddCommand(action(use, "使用供应商编号管理凭证，add-stdin 从管道写入钥匙串", cobra.ExactArgs(len(strings.Fields(use))-1), func(c *cobra.Command, db *store.Store, a []string) error {
+		p.AddCommand(action(use, "使用供应商编号管理凭证，add-stdin 从管道写入本地 SQLite（明文）", cobra.ExactArgs(len(strings.Fields(use))-1), func(c *cobra.Command, db *store.Store, a []string) error {
 			id, err := identifier(a[0])
 			if err != nil {
 				return err
@@ -58,7 +58,7 @@ func keyCommand(v store.Vault) *cobra.Command {
 				if err != nil {
 					return err
 				}
-				return db.AddKeychainKey(ctx, v, id, a[1], value)
+				return db.SaveLocalKey(id, 0, a[1], value)
 			default:
 				kid, err := identifier(a[1])
 				if err != nil {

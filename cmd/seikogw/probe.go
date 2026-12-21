@@ -8,7 +8,6 @@ import (
 	"errors"
 	"fmt"
 	"github.com/yyy144250/seikogw/internal/codebuddy"
-	"github.com/yyy144250/seikogw/internal/credential"
 	"github.com/yyy144250/seikogw/internal/protocol"
 	"io"
 	"net/http"
@@ -24,7 +23,7 @@ func (d *Desktop) Probe(id int64, model, kind string) (string, error) {
 	}
 	for _, p := range rows {
 		if p.ID == id && p.Enabled {
-			key, e := p.DiscoveryKey(credential.Keychain{})
+			key, e := p.DiscoveryKey()
 			if e != nil {
 				return "", e
 			}

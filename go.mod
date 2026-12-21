@@ -5,7 +5,6 @@ go 1.26.0
 require (
 	github.com/anthropics/anthropic-sdk-go v1.84.0
 	github.com/google/uuid v1.6.0
-	github.com/keybase/go-keychain v0.0.1
 	github.com/openai/openai-go/v4 v4.12.0
 	github.com/spf13/cobra v1.9.1
 	github.com/wailsapp/wails/v2 v2.17.4

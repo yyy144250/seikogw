@@ -21,7 +21,7 @@ func (s *Store) Edit(id int64, name, url string) error {
 }
 
 // 删除最后一把密钥时同时停用供应商，避免意外切换为匿名访问。
-func (s *Store) Remove(id, key int64, v Vault) error {
+func (s *Store) Remove(id, key int64) error {
 	tx, err := s.db.Begin()
 	if err != nil {
 		return err
@@ -37,23 +37,15 @@ func (s *Store) Remove(id, key int64, v Vault) error {
 		}
 		return tx.Commit()
 	}
-	var source, ref, url string
-	if err = tx.QueryRow("SELECT source,ref,url FROM api_keys k JOIN providers p ON p.id=k.provider_id WHERE p.id=? AND k.id=?", id, key).Scan(&source, &ref, &url); err != nil {
+	result, err := tx.Exec("DELETE FROM api_keys WHERE provider_id=? AND id=?", id, key)
+	if err != nil {
 		return err
 	}
-	if _, err = tx.Exec("DELETE FROM api_keys WHERE provider_id=? AND id=?", id, key); err != nil {
-		return err
+	if checkProviderAffected(result) != nil {
+		return ErrKeyNotFound
 	}
 	if _, err = tx.Exec("UPDATE providers SET enabled=0 WHERE id=? AND NOT EXISTS(SELECT 1 FROM api_keys WHERE provider_id=?)", id, id); err != nil {
 		return err
 	}
-	if err = tx.Commit(); err != nil {
-		return err
-	}
-	if source == "keychain" {
-		if err = v.Delete(ref, url); err != nil {
-			return errors.New("引用已移除，请检查系统钥匙串中是否有残留条目")
-		}
-	}
-	return nil
+	return tx.Commit()
 }

@@ -35,6 +35,9 @@ export function Models(ui: DesktopUI & { empty: React.ReactNode }) {
       </p>
       {rows.map((p) => {
         const models = catalog(p.ID);
+        const pending =
+          p.Keys.some((k) => k.Source === "pending") &&
+          !p.Keys.some((k) => k.Enabled && k.Source !== "pending");
         const matches = models?.filter((m) =>
           (m + " " + p.Name).toLowerCase().includes(term),
         );
@@ -47,6 +50,11 @@ export function Models(ui: DesktopUI & { empty: React.ReactNode }) {
                 aria-expanded={open}
                 disabled={busy || (!models && !p.Enabled)}
                 onClick={() => {
+                  if (pending) {
+                    ui.choose(p.ID);
+                    ui.nav(1);
+                    return;
+                  }
                   if (!models) void refreshModels(p.ID);
                   else fold({ ...closed, [p.ID]: !open });
                 }}
@@ -56,12 +64,20 @@ export function Models(ui: DesktopUI & { empty: React.ReactNode }) {
                   <b>{p.Name}</b>
                   <small>
                     {new URL(p.URL).host} ·{" "}
-                    {p.Keys.filter((k) => k.Enabled).length} 把启用密钥{" "}
-                    {p.Keys.some((k) => k.Enabled) && (
+                    {
+                      p.Keys.filter((k) => k.Enabled && k.Source !== "pending")
+                        .length
+                    }{" "}
+                    把启用密钥{" "}
+                    {p.Keys.some(
+                      (k) => k.Enabled && k.Source !== "pending",
+                    ) && (
                       <span>
                         {" "}
                         · 备注{" "}
-                        {p.Keys.filter((k) => k.Enabled)
+                        {p.Keys.filter(
+                          (k) => k.Enabled && k.Source !== "pending",
+                        )
                           .map((k) => k.Name || "#" + k.ID)
                           .join("、")}
                       </span>
@@ -72,7 +88,9 @@ export function Models(ui: DesktopUI & { empty: React.ReactNode }) {
                   ? "已停用"
                   : models
                     ? matches?.length + " 个模型"
-                    : "加载模型"}
+                    : pending
+                      ? "前往补填"
+                      : "加载模型"}
                 <ChevronDown
                   style={{ transform: open ? "rotate(180deg)" : "" }}
                 />
