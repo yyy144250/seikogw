@@ -1,11 +1,14 @@
 package server
 
+// meter.go 归一化不同协议的用量字段。累计值覆盖旧值，不把分段用量相加。
+
 import "encoding/json"
 
 // 仅在上游返回完整用量时标记已知；累计事件覆盖旧值，绝不逐块相加。
 func (r *record) meter(data []byte) {
 	if r.path == messagesPath {
 		r.meterMessages(data)
+		// Messages 的输入计数一旦读到就不再走 Chat 字段，避免两套字段互相覆盖。
 		if r.hasMessageInput {
 			return
 		}
@@ -57,6 +60,7 @@ func (r *record) meter(data []byte) {
 	if in == nil || out == nil || *in < 0 || *out < 0 {
 		return
 	}
+	// 不同厂商把缓存和推理放在不同字段里。取最大值后再截到总量以内，避免重复累加。
 	r.cached = min(*in, max(0, u.PromptDetails.Cached, u.InputDetails.Cached, u.Hit))
 	r.reasoning = min(*out, max(0, u.CompletionDetails.Reasoning, u.OutputDetails.Reasoning))
 	r.known = true
@@ -87,6 +91,7 @@ func (r *record) meterMessages(data []byte) {
 		return
 	}
 	if u.In != nil && *u.In >= 0 {
+		// Messages 把普通输入、缓存读取和缓存写入分开报告。总量要把后两项加回去。
 		r.input = *u.In + u.Read + u.Write
 		r.cached = u.Read
 		r.hasMessageInput = true

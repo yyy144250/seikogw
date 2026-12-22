@@ -1,5 +1,7 @@
 package main
 
+// codex_restart.go 请求系统正常退出 Codex 或 WorkBuddy，超时后不强制杀进程。
+
 import (
 	"context"
 	"errors"
@@ -13,6 +15,8 @@ import (
 func (d *Desktop) RestartCodex(revision string) error {
 	return d.restartCodex(revision, func() error { return restartDesktopApp("Codex") })
 }
+
+// RestartWorkBuddy 在配置修订号仍匹配时请求正常退出 WorkBuddy。
 func (d *Desktop) RestartWorkBuddy(revision string) error {
 	v, e := d.WorkBuddyState()
 	if e != nil {

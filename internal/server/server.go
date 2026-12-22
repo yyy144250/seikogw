@@ -1,4 +1,7 @@
+// Package server 实现本机 HTTP 网关：鉴权、选路、协议适配、转发和用量统计。
 package server
+
+// server.go 创建共享网关状态，并注册健康检查、三个模型入口和观测接口。
 
 import (
 	"encoding/json"
@@ -17,7 +20,7 @@ const (
 
 // gateway 保存由这组路由共享的运行状态，由 New 创建一次，随后供各个请求复用。
 type gateway struct {
-	sink   insight.Sink
+	sink   insight.Sink         // 用量事件出口。桌面端接到任务计量和历史队列
 	gate   *gate                // 校验客户端 Key，并记录各客户端的限流与额度状态。
 	pool   atomic.Pointer[pool] // 保存上游列表以及选路、失败和冷却状态。
 	client http.Client          // 向上游发 HTTP 请求，复用底层 Transport 的连接池。
@@ -42,6 +45,8 @@ func NewReloadable(cfg config.Config) (http.Handler, func(config.Config)) {
 func NewMonitored(cfg config.Config) (http.Handler, func(config.Config), func() Summary) {
 	return NewTracked(cfg, nil)
 }
+
+// NewTracked 创建可热替换上游池的网关，并把用量事件交给 sink。sink 为空时只保留进程内统计。
 func NewTracked(cfg config.Config, sink insight.Sink) (http.Handler, func(config.Config), func() Summary) {
 	// 配置里的值是毫秒，乘以 time.Millisecond 后才是 Go 使用的时间长度。
 	// 例如配置为 1500，实际等待时间就是 1.5 秒。填 0 或省略时使用默认值。

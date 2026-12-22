@@ -1,3 +1,4 @@
+// QuickAdd.tsx：从常用供应商模板快速添加地址，保存后再展开填写密钥。
 import { useState } from "react";
 import { Plus, ChevronLeft, Check } from "lucide-react";
 import { presets } from "./common";

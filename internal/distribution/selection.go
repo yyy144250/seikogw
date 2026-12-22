@@ -1,4 +1,7 @@
+// Package distribution 按客户端声明的数量限制，从目录中选出要发布的模型。
 package distribution
+
+// selection.go 按客户端给出的顺序筛选模型。空选择不会被理解成全选。
 
 import (
 	"errors"
@@ -7,7 +10,7 @@ import (
 	"github.com/yyy144250/seikogw/internal/catalog"
 )
 
-// Select uses the order supplied by the client. An empty selection never means all.
+// Select 按客户端给出的顺序筛选模型。空选择不会被理解成全选。
 func Select(spec agent.Spec, available []catalog.Model, ids []string) ([]catalog.Model, error) {
 	if len(ids) == 0 || !spec.Multiple && len(ids) != 1 {
 		return nil, errors.New("请检查所选模型数量")

@@ -1,5 +1,7 @@
 package server
 
+// diagnostic.go 把传输失败归成固定标签，历史记录不保存上游原文或任意错误码。
+
 import (
 	"context"
 	"crypto/x509"

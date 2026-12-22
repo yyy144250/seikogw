@@ -1,5 +1,7 @@
 package main
 
+// accounts.go 把网关或探测限制在用户选定的一把密钥上，账号失效时拒绝改用其他额度。
+
 import (
 	"context"
 	"errors"
@@ -22,6 +24,7 @@ func accountProvider(rows []config.SavedProvider, id, key int64) (config.SavedPr
 	return config.SavedProvider{}, errors.New("账号不可用，请检查所属供应商、密钥和启用状态")
 }
 
+// AccountModels 只用指定账号查询模型列表。
 func (d *Desktop) AccountModels(id, key int64) ([]string, error) {
 	rows, e := catalog()
 	if e != nil {
@@ -34,6 +37,7 @@ func (d *Desktop) AccountModels(id, key int64) ([]string, error) {
 	return discover(context.Background(), p)
 }
 
+// StartAccount 启动只使用一把密钥的网关。
 func (d *Desktop) StartAccount(id, key int64, port int) error {
 	if key <= 0 || id <= 0 {
 		return errors.New("请选择账号")

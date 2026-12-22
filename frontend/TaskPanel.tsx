@@ -1,3 +1,4 @@
+// TaskPanel.tsx：开启或结束任务，并设置次数、金额预算。任务期间的网关请求归入该任务。
 import { useState } from "react";
 import type { Call } from "./history";
 const money = (v: number) => "$" + v.toFixed(6);

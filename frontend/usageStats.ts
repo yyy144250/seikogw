@@ -1,17 +1,18 @@
+// usageStats.ts：汇总请求、Token、费用和耗时。缺少用量的记录不按零费用处理。
 import type { Call } from "./history";
 export function summarize(rows: Call[]) {
   const groups = new Map<
     string,
     {
-      provider: number;
-      model: string;
-      count: number;
-      known: number;
-      input: number;
-      output: number;
-      cache: number;
-      cost: number;
-      priced: number;
+      provider: number; // 供应商 ID
+      model: string; // 实际模型名
+      count: number; // 请求次数
+      known: number; // 报告了用量的次数
+      input: number; // 输入 Token
+      output: number; // 输出 Token
+      cache: number; // 缓存读取 Token
+      cost: number; // 已计价费用
+      priced: number; // 已计价次数
     }
   >();
   const buckets = new Map<
@@ -25,6 +26,7 @@ export function summarize(rows: Call[]) {
     cost = 0,
     priced = 0,
     known = 0;
+  // 时间跨度不足一天时按小时分桶，否则按天分桶，避免图表挤成一根柱。
   const hourly =
     rows.reduce((max, r) => Math.max(max, r.At), 0) -
       rows.reduce((min, r) => Math.min(min, r.At), Infinity) <
@@ -108,7 +110,7 @@ export function accountUsage(
   );
 }
 
-// Nearest-rank quantiles. Zero means no first output was observed.
+// performanceSummary 用最近秩分位数统计成功请求的首段和总耗时。0 表示没有观察到首段输出。
 export function performanceSummary(rows: Call[]) {
   const ok = rows.filter((r) => r.Status >= 200 && r.Status < 300);
   function percentile(values: number[], p: number) {

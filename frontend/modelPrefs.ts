@@ -1,3 +1,5 @@
+// modelPrefs.ts：在本机保存模型的星标和隐藏偏好，不写入网关数据库。
+// Marks 记录模型的本机偏好。star 表示星标，hide 表示在选择列表中隐藏。
 export type Marks = Record<string, "star" | "hide">;
 export function readMarks(): Marks {
   try {

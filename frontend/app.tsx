@@ -1,3 +1,4 @@
+// app.tsx：桌面窗口外壳。左侧切换页面，右侧渲染当前功能，密钥只在弹窗中短暂持有。
 import { Updates, useUpdates } from "./Updates";
 import { NativeModels } from "./NativeModels";
 import { useEffect, useState } from "react";

@@ -1,3 +1,4 @@
+// SubscriptionCard.tsx：展示 Codex 登录身份和额度窗口，邮箱默认打码。
 import { QuotaHint } from "./QuotaHint";
 import { Eye, EyeOff, RefreshCw } from "lucide-react";
 import type { DesktopUI } from "./useDesktop";

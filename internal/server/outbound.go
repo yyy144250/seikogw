@@ -1,5 +1,7 @@
 package server
 
+// outbound.go 构造发往上游的请求。客户端凭证不会被复制到出站头。
+
 import (
 	"bytes"
 	"errors"

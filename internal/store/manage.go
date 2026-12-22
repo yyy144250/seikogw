@@ -1,5 +1,7 @@
 package store
 
+// manage.go 修改服务商地址或删除密钥。已有凭证时禁止直接换地址。
+
 import (
 	"errors"
 	"github.com/yyy144250/seikogw/internal/config"

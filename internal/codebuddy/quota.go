@@ -1,5 +1,7 @@
 package codebuddy
 
+// quota.go 用用户当场输入的令牌查询企业额度，结果不写入本地数据库。
+
 import (
 	"context"
 	"errors"
@@ -10,13 +12,15 @@ import (
 )
 
 type Quota struct {
-	Used, Total, Daily *float64
-	DailyEnabled       *bool
-	Products           []Product
+	Used         *float64  // 已用额度。查询失败时为空
+	Total        *float64  // 总额度
+	Daily        *float64  // 当日已用
+	DailyEnabled *bool     // 是否启用日限额
+	Products     []Product // 分产品额度
 }
 type Product struct {
-	Name  string
-	Limit *float64
+	Name  string   // 产品名
+	Limit *float64 // 该产品上限
 }
 
 var decimal = regexp.MustCompile("^[0-9]+([.][0-9]+)?$")

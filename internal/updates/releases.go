@@ -1,6 +1,8 @@
 // Package updates checks public release metadata. It never runs downloaded code.
 package updates
 
+// releases.go 查询公开版本信息，并按本机架构拼出下载链接。
+
 import (
 	"context"
 	"encoding/json"
@@ -22,19 +24,19 @@ const Page = "https://github.com/" + repo + "/releases"
 var validTag = regexp.MustCompile(`^v[0-9]+\.[0-9]+\.[0-9]+(-(alpha|beta|rc)\.[0-9]+)?$`)
 
 type Release struct {
-	Tag        string `json:"tag_name"`
-	Draft      bool
-	Prerelease bool
+	Tag        string `json:"tag_name"` // 版本标签，例如 v1.2.3
+	Draft      bool   // 草稿版本不提示
+	Prerelease bool   // 是否为预发布
 	Assets     []struct {
-		Name  string
-		State string
+		Name  string // 安装包文件名
+		State string // 上传状态，uploaded 才可下载
 	}
 }
 
 type Result struct {
-	Latest    string
-	Available bool
-	Format    string
+	Latest    string // 可提示的最新版本
+	Available bool   // 是否比当前版本新
+	Format    string // 建议下载的安装包格式，dmg 或 zip
 }
 
 func asset(tag, arch, ext string) string {
@@ -56,6 +58,7 @@ func Link(tag, arch, format string) (string, error) {
 	}
 }
 
+// Select 按版本通道和本机架构挑选可下载的发布文件。
 func Select(list []Release, current, arch string) Result {
 	var out Result
 	for _, r := range list {
@@ -85,6 +88,7 @@ func Select(list []Release, current, arch string) Result {
 	return out
 }
 
+// Check 查询公开版本信息，判断当前构建是否有可提示的更新。
 func Check(current, arch string) (Result, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 12*time.Second)
 	defer cancel()

@@ -1,3 +1,4 @@
+// useDirectory.ts：读取并缓存对外模型目录，供模型库和客户端接入页共用。
 import { useEffect, useState, useCallback, useRef } from "react";
 import {
   api,

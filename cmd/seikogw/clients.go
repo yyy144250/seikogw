@@ -1,5 +1,7 @@
 package main
 
+// clients.go 为 Codex CLI 和 Claude Code 生成独立启动器，不改用户原有登录配置。
+
 import (
 	"bytes"
 	"errors"
@@ -13,13 +15,19 @@ import (
 
 // 在网关会话的私有目录中管理启动器，不覆盖用户的登录态、项目规则或全局配置。
 type launcher struct {
-	Provider, Account    int64
-	Paused               bool
-	token, access        string
-	replace              func(config.Config)
-	Command, Name, Model string
-	path, catalog        string
-	content, backup      []byte
+	Provider int64               // 独立线路绑定的供应商。共享网关时为 0
+	Account  int64               // 独立线路绑定的密钥
+	Paused   bool                // 账号失效后暂停该线路，避免改用其他额度
+	token    string              // 独立线路的访问密钥
+	access   string              // 保存独立线路密钥的临时文件
+	replace  func(config.Config) // 独立线路的热更新函数
+	Command  string              // 可复制的启动命令
+	Name     string              // 客户端显示名
+	Model    string              // 启动时锁定的模型
+	path     string              // 启动器脚本路径
+	catalog  string              // Codex 单模型目录路径
+	content  []byte              // 生成时的启动器内容，打开前用来核对是否被改过
+	backup   []byte              // 接入前的备份
 }
 
 var safeModel = regexp.MustCompile(`^[a-zA-Z0-9_./:@+-]{1,160}$`)
@@ -56,6 +64,8 @@ exec codex -c 'model_provider="seiko"' -c 'model_providers.seiko={name="SeikoGW"
 	return "", errors.New("未知客户端")
 }
 func quote(s string) string { return "'" + strings.ReplaceAll(s, "'", "'\\''") + "'" }
+
+// Connect 为指定客户端生成启动器，并返回可复制的启动命令。
 func (d *Desktop) Connect(client, model string) (string, error) {
 	return d.connect(client, model, 0)
 }
@@ -160,6 +170,8 @@ func atomicWrite(path string, data []byte) error {
 	}
 	return os.Rename(f.Name(), path)
 }
+
+// Disconnect 删除该客户端的启动器，并停止对应独立线路。
 func (d *Desktop) Disconnect(client string) error {
 	d.mu.Lock()
 	defer d.mu.Unlock()

@@ -1,5 +1,7 @@
 package main
 
+// key.go 提供凭证的命令行管理。明文密钥只从标准输入读取，不出现在命令参数里。
+
 import (
 	"errors"
 	"io"

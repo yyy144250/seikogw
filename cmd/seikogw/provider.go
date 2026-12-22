@@ -1,5 +1,7 @@
 package main
 
+// provider.go 提供供应商的命令行增删改查。帮助和参数校验发生在打开数据库之前。
+
 import (
 	"fmt"
 	"strconv"

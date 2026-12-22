@@ -1,5 +1,7 @@
 package main
 
+// unified.go 维护对外模型目录，并把未隐藏的 API 与订阅模型合成统一网关路由。
+
 import (
 	"context"
 	"errors"
@@ -14,9 +16,10 @@ import (
 
 const unifiedRoute int64 = -3
 
+// index 是模型目录的本地索引，保存在数据库旁的 JSON 文件中。
 type index struct {
-	Names  map[string][]string
-	Hidden map[string]bool
+	Names  map[string][]string // 每个来源前缀对应的上游模型名
+	Hidden map[string]bool     // 用户隐藏的对外模型 ID
 }
 
 func readIndex() (index, string, error) {
@@ -61,7 +64,7 @@ func (d *Desktop) sources() ([]models.Source, []config.SavedProvider, error) {
 	return ss, rows, nil
 }
 
-// Remote discovery runs outside the listener lock. Failed refreshes keep the last catalog.
+// SyncSource 向远端拉取模型名并写入本地索引。网络请求在锁外进行，失败时保留上次目录。
 func (d *Desktop) SyncSource(provider, key int64, id string) error {
 	var names []string
 	if id != "" {
@@ -129,6 +132,7 @@ func (d *Desktop) unified() (config.Config, error) {
 			api = append(api, t)
 			continue
 		}
+		// 订阅模型不能走数据库凭证展开，单独标成 Responses 线路，并要求流式完成事件。
 		t.Source = config.PlanSource(s.Plan)
 		t.ProviderID = planRoute
 		t.ResponsesOnly = true
@@ -158,6 +162,8 @@ func (d *Desktop) reloadUnified() error {
 	d.active = len(cfg.Policy.Targets)
 	return e
 }
+
+// StartUnified 按当前模型目录启动统一网关。目录为空时拒绝启动。
 func (d *Desktop) StartUnified(port int) error {
 	d.mu.Lock()
 	defer d.mu.Unlock()
@@ -187,9 +193,10 @@ func (d *Desktop) StartUnified(port int) error {
 
 type PublishedModel struct {
 	models.Model
-	Hidden bool
+	Hidden bool // 用户是否在模型库中隐藏了该模型
 }
 
+// Directory 返回对外模型清单，并标出用户隐藏的条目。
 func (d *Desktop) Directory() ([]PublishedModel, error) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
@@ -200,6 +207,8 @@ func (d *Desktop) Directory() ([]PublishedModel, error) {
 	}
 	return out, e
 }
+
+// SetVisible 隐藏或重新显示一个模型。仍被客户端使用的模型不能隐藏。
 func (d *Desktop) SetVisible(id string, on bool) error {
 	d.mu.Lock()
 	defer d.mu.Unlock()

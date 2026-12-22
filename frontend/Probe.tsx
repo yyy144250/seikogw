@@ -1,3 +1,4 @@
+// Probe.tsx：对当前模型发起一次能力测试。每次点击只测一个选项，会产生真实上游请求。
 import { useState } from "react";
 import { api } from "./desktop";
 export function Probe({ id, model }: { id: number; model: string }) {

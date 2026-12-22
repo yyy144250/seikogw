@@ -1,5 +1,7 @@
 package plan
 
+// revoke.go 撤销订阅授权。远端撤销失败时保留本地记录，便于重试。
+
 import (
 	"context"
 	"errors"
@@ -9,6 +11,7 @@ import (
 	"strings"
 )
 
+// Revoke 向授权服务器撤销令牌，成功后再删除本地记录。
 func (s *Store) Revoke(ctx context.Context, id string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()

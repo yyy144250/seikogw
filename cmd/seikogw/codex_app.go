@@ -1,5 +1,7 @@
 package main
 
+// codex_app.go 预览并写入 Codex 桌面端配置，只改托管字段，发现冲突时拒绝覆盖。
+
 import (
 	"bytes"
 	"crypto/sha256"
@@ -16,23 +18,31 @@ import (
 )
 
 type AppPreview struct {
-	OriginalModel, OriginalProvider string
-	Last                            *server.CodexResult
-	Path, Model, Address, Revision  string
-	Connected, Conflict, Current    bool
+	OriginalModel    string              // 接入前的模型名
+	OriginalProvider string              // 接入前的供应商名
+	Last             *server.CodexResult // 最近一次经该接入发出的请求结果
+	Path             string              // Codex 配置文件路径
+	Model            string              // 当前或即将写入的模型
+	Address          string              // 当前网关地址
+	Revision         string              // 配置内容摘要，写入前用来确认预览未过期
+	Connected        bool                // 当前是否已接入 SeikoGW
+	Conflict         bool                // 配置已被外部改动，不能直接覆盖
+	Current          bool                // 预览内容是否仍与磁盘一致
 }
 type appBackup struct {
-	Original       []byte
-	Existed        bool
-	Applied        [32]byte
-	Model, Address string
-	Override       string `json:",omitempty"`
+	Original []byte   // 接入前的配置原文
+	Existed  bool     // 接入前文件是否已存在
+	Applied  [32]byte // 接入后配置摘要
+	Model    string   // 接入时写入的模型
+	Address  string   // 接入时写入的网关地址
+	Override string   `json:",omitempty"` // 需要保留的用户覆盖项
 }
 type appFiles struct {
-	path, backup string
-	data         []byte
-	exists       bool
-	saved        *appBackup
+	path   string     // 配置文件路径
+	backup string     // 备份文件路径
+	data   []byte     // 当前配置内容
+	exists bool       // 配置文件当前是否存在
+	saved  *appBackup // 已保存的接入备份
 }
 
 func appRead(path string) ([]byte, bool, error) {
@@ -90,6 +100,7 @@ func appConfig(src []byte, model, addr, token string) ([]byte, error) {
 		return nil, errors.New("已有同名 seikogw 供应商，未覆盖")
 	}
 	pending := map[string]string{"model": model, "model_provider": "seikogw"}
+	// 按 TOML 语法节点替换值，避免误改多行字符串或其他表里的同名字段。
 	var p unstable.Parser
 	p.Reset(src)
 	var out bytes.Buffer
@@ -185,6 +196,8 @@ func (f appFiles) preview(addr, token string) AppPreview {
 	}
 	return v
 }
+
+// CodexPreview 读取 Codex 桌面端当前配置，并报告能否安全接入。
 func (d *Desktop) CodexPreview() (AppPreview, error) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
@@ -198,6 +211,8 @@ func (d *Desktop) CodexPreview() (AppPreview, error) {
 	}
 	return v, nil
 }
+
+// SetCodexApp 在预览未过期且无冲突时写入托管配置。
 func (d *Desktop) SetCodexApp(model, revision string) error {
 	d.mu.Lock()
 	defer d.mu.Unlock()

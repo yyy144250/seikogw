@@ -1,3 +1,4 @@
+// history.tsx：读取最近用量记录，组合任务、会话、诊断、模拟和本地 Codex 快照。
 import { OptimizationPanel } from "./OptimizationPanel";
 import { SessionCosts } from "./CostBreakdown";
 import { LocalUsage, type Snapshot } from "./LocalUsage";
@@ -11,49 +12,49 @@ import { Simulator } from "./simulation";
 import { useState, useEffect } from "react";
 import { RefreshCw, Search } from "lucide-react";
 export type Call = {
-  AccountRef?: string;
-  SourceKind?: string;
-  Protocol?: string;
-  OmittedTools?: number;
-  Project: string;
-  Revision: string;
-  Alert: string;
-  Growth: number;
-  Repeats: number;
-  Carried: number;
-  NewTools: number;
-  RepeatedBytes: number;
-  Requested?: { ID: string; Name: string }[];
+  AccountRef?: string; // 脱敏账号引用
+  SourceKind?: string; // 来源类型：api、subscription 或 anonymous
+  Protocol?: string; // 实际发给上游的路径
+  OmittedTools?: number; // 转换时省略的可选工具数量
+  Project: string; // 关联仓库目录名
+  Revision: string; // 关联时的 Git HEAD
+  Alert: string; // 诊断提示
+  Growth: number; // 相对上一条已知输入的 Token 增量
+  Repeats: number; // 参数和结果都重复的工具调用次数
+  Carried: number; // 历史中已出现、本轮再次携带的工具调用数
+  NewTools: number; // 本条记录中首次出现的工具调用数
+  RepeatedBytes: number; // 重复工具结果的字节数
+  Requested?: { ID: string; Name: string }[]; // 模型本轮新提出的工具
   Tools:
     | {
-        ID: string;
-        Name: string;
-        Action: string;
-        Result: string;
-        Bytes: number;
+        ID: string; // 工具调用 ID
+        Name: string; // 工具名
+        Action: string; // 参数摘要
+        Result: string; // 结果摘要
+        Bytes: number; // 原始字节数
       }[]
     | null;
-  Task: { ID: string; Name: string };
-  Session: string;
-  ID: string;
-  Path: string;
-  Model: string;
-  Upstream: string;
-  At: number;
-  Provider: number;
-  Input: number;
-  Output: number;
-  Known: boolean;
-  Cached: number;
-  Reasoning: number;
-  Priced: boolean;
-  Cost: number;
-  Status: number;
-  Failure?: string;
-  Attempts: number;
-  DurationMS: number;
-  FirstMS: number;
-  Price: { Input: number; Cache: number; Output: number };
+  Task: { ID: string; Name: string }; // 请求开始时锁定的任务
+  Session: string; // 会话摘要
+  ID: string; // 请求 ID
+  Path: string; // 客户端入口路径
+  Model: string; // 客户端请求的模型
+  Upstream: string; // 实际发给上游的模型
+  At: number; // 开始时间，Unix 毫秒
+  Provider: number; // 实际供应商 ID
+  Input: number; // 输入 Token，含缓存
+  Output: number; // 输出 Token，含推理
+  Known: boolean; // 上游是否报告了用量
+  Cached: number; // 缓存读取 Token
+  Reasoning: number; // 推理 Token
+  Priced: boolean; // 是否已按单价估算出费用
+  Cost: number; // 估算美元费用
+  Status: number; // HTTP 状态
+  Failure?: string; // 失败标签
+  Attempts: number; // 上游尝试次数
+  DurationMS: number; // 总耗时
+  FirstMS: number; // 首段耗时
+  Price: { Input: number; Cache: number; Output: number }; // 结算单价快照
 };
 export function History({
   names,

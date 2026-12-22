@@ -1,3 +1,4 @@
+// DirectoryPicker.tsx：从已发布目录中多选模型，供 WorkBuddy 等支持多模型的客户端使用。
 import type { PublishedModel } from "./desktop";
 import { useRef, useState } from "react";
 import { Check, ChevronDown, Layers, Search, X } from "lucide-react";

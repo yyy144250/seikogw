@@ -1,5 +1,7 @@
 package main
 
+// project.go 把当前任务关联到用户选定仓库的目录名和 HEAD，不改 Git 状态。
+
 import (
 	"context"
 	"errors"

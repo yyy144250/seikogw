@@ -1,5 +1,7 @@
 package main
 
+// model_catalog.go 为独立 Codex 启动器写单模型目录，不修改用户主目录下的 ~/.codex。
+
 import (
 	"encoding/json"
 	"errors"

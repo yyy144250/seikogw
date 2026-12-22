@@ -1,3 +1,4 @@
+// PlanGateway.tsx：授权 ChatGPT 订阅、刷新订阅模型，并启动仅使用该订阅的网关。
 import { accountUsage } from "./usageStats";
 import type { Call } from "./history";
 import { useState } from "react";

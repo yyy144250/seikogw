@@ -1,5 +1,7 @@
 package server
 
+// chat.go 处理三个模型入口的共同流程：鉴权、选路、重试、回传和记账。
+
 import (
 	"encoding/json"
 	"errors"
@@ -121,6 +123,7 @@ func (g *gateway) handle(w http.ResponseWriter, r *http.Request) {
 		}
 		t := routes.pick(meta.Model, r.Header.Get("X-Seiko-Scene"), tried)
 		if t == nil {
+			// 一次都没试过且候选都在冷却，才返回 Retry-After。已经试过失败的线路不再重复提示冷却。
 			if len(tried) == 0 {
 				if sec, reason := routes.pause(meta.Model, r.Header.Get("X-Seiko-Scene")); sec > 0 {
 					w.Header().Set("Retry-After", strconv.Itoa(sec))
@@ -159,6 +162,7 @@ func (g *gateway) handle(w http.ResponseWriter, r *http.Request) {
 		path := plan.path
 		messages := plan.kind == messagesBridge
 		reverse := plan.kind == chatFromResponses
+		// Chat 转 Responses 时，上游必须走流式，否则无法等到完成事件再还原客户端格式。
 		req, err := outbound(t, r, plan, meta.Stream || reverse)
 		if err != nil {
 			routes.finish(t, 400, "")
@@ -169,6 +173,7 @@ func (g *gateway) handle(w http.ResponseWriter, r *http.Request) {
 		event.OmittedTools = 0
 		res, err := g.client.Do(req)
 		// 只有明确拒绝原生协议，且尚未输出时，才在同一个目标上转换一次。
+		// 订阅线路、只支持 Responses 的上游、Anthropic 官方地址，以及按金额计费的任务，都不做这次回退。
 		if err == nil && plan.kind == native && (path == responsesPath || path == messagesPath) && (res.StatusCode == 405 || res.StatusCode == 501) && !t.ResponsesOnly && t.Driver == nil && !strings.HasPrefix(req.URL.String(), "https://api.anthropic.com/") && event.Task.USD == 0 {
 			fallback := target{Target: t.Target}
 			fallback.ChatOnly = true
@@ -230,6 +235,7 @@ func (g *gateway) handle(w http.ResponseWriter, r *http.Request) {
 		contentType := res.Header.Get("Content-Type")
 		sse := eventStreamType(contentType)
 		var streamBody io.Reader = res.Body
+		// 订阅流和 Chat 转 Responses 都要求真正的事件流。Content-Type 不可靠时先探测首段内容。
 		if (t.RequireCompleted || reverse) && !sse {
 			streamBody, sse = rec.probeStream(res.Body, contentType, 60*time.Second)
 		}
@@ -248,6 +254,7 @@ func (g *gateway) handle(w http.ResponseWriter, r *http.Request) {
 			routes.finish(t, code, res.Header.Get("Retry-After"))
 			return
 		} else if reverse {
+			// 上游只接受 Responses，客户端却发的是 Chat 或 Messages，需要把事件流还原回去。
 			err = fromResponses(w, streamBody, &rec, meta.Model, meta.Stream)
 		} else if plan.kind == responsesBridge {
 			if sse != meta.Stream {

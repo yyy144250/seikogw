@@ -1,5 +1,7 @@
 package server
 
+// messages.go 回传 JSON 或 SSE。原生接口按字节转发，Messages 则逐条转换。
+
 import (
 	"bufio"
 	"bytes"
@@ -87,8 +89,8 @@ func forwardStream(w http.ResponseWriter, body io.Reader, messages bool, rec *re
 
 // sseEvent 只暂存当前事件。原生接口已经转发了原始字节，这里拼接数据用于统计或协议转换。
 type sseEvent struct {
-	data    []byte
-	hasData bool
+	data    []byte // 当前事件拼出的 data 字段
+	hasData bool   // 是否已经读到至少一行 data
 }
 
 // feed 每次接收一行，返回事件内容、是否可解析、读取错误。

@@ -1,5 +1,7 @@
 package protocol
 
+// stream.go 把 Chat 流式增量转换成 Anthropic 事件，工具参数要等前一块关闭后再发送。
+
 import (
 	"encoding/json"
 	"fmt"
@@ -12,14 +14,15 @@ import (
 // Stream 是网关自己的转换状态，消息、工具调用和用量使用官方 SDK 类型。
 // 同一条回复复用一个 Stream，后续工具的参数等待前面的内容块关闭后再发送。
 type Stream struct {
-	Writer        io.Writer
-	Flush         func()
-	started, text bool
-	index         int64
-	calls         []openai.ChatCompletionChunkChoiceDeltaToolCall
-	stop          anthropic.StopReason
-	usage         openai.CompletionUsage
-	err           error
+	Writer  io.Writer                                       // 向客户端写出 SSE
+	Flush   func()                                          // 每写出一个事件后立即刷新
+	started bool                                            // 是否已发送 message_start
+	text    bool                                            // 当前是否处于文本块中
+	index   int64                                           // 下一个 Anthropic 内容块编号
+	calls   []openai.ChatCompletionChunkChoiceDeltaToolCall // 已收集的工具调用。非首个工具先缓冲参数
+	stop    anthropic.StopReason                            // 映射后的停止原因
+	usage   openai.CompletionUsage                          // 最近一次累计用量
+	err     error                                           // 首次写出失败后停止继续发送
 }
 
 // emit 将官方 Anthropic 事件编码为 SSE，并在写出成功后立即刷新。
@@ -117,6 +120,7 @@ func (s *Stream) Push(chunk openai.ChatCompletionChunk) error {
 			meta.Function.Arguments = ""
 			s.calls = append(s.calls, meta)
 		}
+		// Anthropic 一次只能打开一个内容块。第一个工具边收边发，后续工具先把参数攒齐。
 		if call.Index == 0 {
 			s.arguments(call.Function.Arguments)
 		} else {

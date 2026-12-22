@@ -1,5 +1,7 @@
 package main
 
+// analytics.go 向桌面页返回最近的用量记录，并允许用户开启带预算的任务。
+
 import "errors"
 import "github.com/yyy144250/seikogw/internal/insight"
 
@@ -14,6 +16,8 @@ func (d *Desktop) History() ([]insight.Event, error) {
 	insight.Diagnose(rows)
 	return rows, e
 }
+
+// Task 开启、更新或结束当前任务。名称为空表示结束任务。
 func (d *Desktop) Task(name string, limit int, usd float64) error {
 	d.mu.Lock()
 	defer d.mu.Unlock()

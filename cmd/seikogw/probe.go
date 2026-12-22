@@ -1,5 +1,7 @@
 package main
 
+// probe.go 用合成提示词测试模型能力。探测直连供应商，不计入任务预算，也不执行工具。
+
 import (
 	"bufio"
 	"bytes"

@@ -1,5 +1,7 @@
 package protocol
 
+// request.go 把 Messages 请求解码并转换成 Chat 请求，保留工具参数的原始 JSON。
+
 import (
 	"bytes"
 	"encoding/json"
@@ -76,7 +78,7 @@ func decodeMessagesRequest(data []byte) (anthropic.MessageNewParams, bool, error
 	if err = json.Unmarshal(canonical, &req); err != nil || req.Model == "" || req.MaxTokens <= 0 {
 		return req, false, invalid
 	}
-	// SDK 的 Input 为  JSON 修复其 float64 解码造成的精度损失。
+	// SDK 会把工具参数解码成 float64。这里用原始 JSON 覆盖，避免大整数精度丢失。
 	for i, message := range req.Messages {
 		originals := messages[i].(map[string]any)["content"].([]any)
 		for j, block := range message.Content {
@@ -192,6 +194,7 @@ func MessagesToChat(data []byte) ([]byte, error) {
 				})
 			case block.OfToolResult != nil:
 				result := block.OfToolResult
+				// Chat 的 tool 消息不能和普通文本混在同一条里，所以结果必须单独成条。
 				if message.Role != "user" || result.ToolUseID == "" || len(texts) > 0 {
 					return nil, invalid
 				}

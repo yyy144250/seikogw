@@ -1,3 +1,4 @@
+// Clients.tsx：客户端接入页。为 Codex、Claude Code 等生成启动方式，并展示当前接入状态。
 import { WorkBuddy } from "./WorkBuddy";
 import { ClientAccounts } from "./ClientAccounts";
 import { available, choicesFor } from "./clientCapabilities";

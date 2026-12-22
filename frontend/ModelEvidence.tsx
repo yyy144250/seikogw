@@ -1,3 +1,4 @@
+// ModelEvidence.tsx：展示某个模型最近一次探测结果，区分原生成功和转换后成功。
 import { useEffect, useState } from "react";
 import { api } from "./desktop";
 import type { Call } from "./history";

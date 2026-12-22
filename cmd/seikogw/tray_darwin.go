@@ -2,6 +2,8 @@
 
 package main
 
+// tray_darwin.go 安装 macOS 菜单栏图标，并管理开机登录项。菜单不改变路由。
+
 /*
 #cgo CFLAGS: -x objective-c -fblocks
 #cgo LDFLAGS: -framework Cocoa -framework ServiceManagement
@@ -56,6 +58,8 @@ import (
 )
 
 func tray(context.Context) { C.installMenu() }
+
+// Login 查询或修改开机登录项。setting 为负数时只读取当前状态。
 func (d *Desktop) Login(setting int) (int, error) {
 	status := int(C.loginState(C.int(setting)))
 	if status < 0 {

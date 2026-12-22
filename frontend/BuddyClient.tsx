@@ -1,3 +1,4 @@
+// BuddyClient.tsx：展示 WorkBuddy / CodeBuddy 的接入入口和当前状态。
 import { useState } from "react";
 import work from "@lobehub/icons-static-svg/icons/workbuddy-color.svg";
 import code from "@lobehub/icons-static-svg/icons/codebuddy-color.svg";

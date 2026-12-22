@@ -1,3 +1,4 @@
+// modelSources.ts：把模型目录按来源分组，并生成稳定的来源键。
 import type { PlanAccount, PublishedModel, State } from "./desktop";
 
 type Source = PublishedModel["Source"];

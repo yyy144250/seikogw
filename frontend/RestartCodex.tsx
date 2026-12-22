@@ -1,3 +1,4 @@
+// RestartCodex.tsx：在配置变更后请求重启 Codex，让新模型目录生效。
 import { useRef } from "react";
 import type { DesktopUI } from "./useDesktop";
 import { api } from "./desktop";

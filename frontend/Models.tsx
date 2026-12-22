@@ -1,3 +1,4 @@
+// Models.tsx：模型库。按来源同步目录，控制显示隐藏，并可对单个模型做能力测试。
 import { groupModels, sourceKey, toggleClosed } from "./modelSources";
 import { readMarks, visibleModels, type Marks } from "./modelPrefs";
 import { Star, Eye, EyeOff } from "lucide-react";

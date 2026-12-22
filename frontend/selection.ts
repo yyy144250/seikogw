@@ -1,3 +1,4 @@
+// selection.ts：处理目录多选。再次点击一组已全选的模型会取消这一组。
 export function batch(ids: string[], group: string[]) {
   const set = new Set(ids);
   if (group.every((id) => set.has(id)))

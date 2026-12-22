@@ -1,14 +1,15 @@
+// toolStats.ts：统计工具调用次数、失败和重复信号，供诊断面板使用。
 import type { Call } from "./history";
 
 export function toolStats(rows: Call[]) {
   type Stats = {
-    name: string;
-    requests: number;
-    results: number;
-    bytes: number;
-    carried: number;
-    peak: number;
-    example: string;
+    name: string; // 工具名
+    requests: number; // 模型提出该工具的次数
+    results: number; // 看到结果的次数
+    bytes: number; // 结果字节数
+    carried: number; // 历史再次携带的字节数
+    peak: number; // 单次结果最大字节数
+    example: string; // 峰值对应的请求 ID
   };
   const groups = new Map<string, Stats>();
   const requested = new Map<string, string>(),
@@ -30,6 +31,7 @@ export function toolStats(rows: Call[]) {
     return g;
   }
   for (const row of [...rows].sort((a, b) => a.At - b.At)) {
+    // 同一会话、任务、供应商和账号内，同一个工具调用 ID 只统计一次。
     const scope = JSON.stringify([
       row.Session || row.ID,
       row.Task?.ID,

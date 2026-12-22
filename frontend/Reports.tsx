@@ -1,3 +1,4 @@
+// Reports.tsx：按会话或项目分组展示用量，并给出可核对的诊断提示。
 import { SessionCard } from "./SessionCard";
 import type { Call } from "./history";
 type Jump = (key: string) => void;

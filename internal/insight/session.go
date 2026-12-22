@@ -1,5 +1,7 @@
 package insight
 
+// session.go 从请求头提取会话标识摘要，并按 previous_response_id 串联同一会话。
+
 import (
 	"crypto/sha256"
 	"fmt"
@@ -14,6 +16,8 @@ func Fingerprint(value string) string {
 	sum := sha256.Sum256([]byte(value))
 	return fmt.Sprintf("%x", sum[:12])
 }
+
+// Session 从已知会话请求头中提取摘要。没有可靠来源时返回空字符串。
 func Session(h http.Header) string {
 	for _, k := range []string{"X-Seiko-Session", "Session-Id", "Session_id", "X-Claude-Code-Session-Id"} {
 		if id := h.Get(k); id != "" {

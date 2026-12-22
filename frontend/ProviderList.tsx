@@ -1,3 +1,4 @@
+// ProviderList.tsx：展示已保存的 API 供应商、密钥开关和编辑入口。
 import { KeyRound, ArrowRight, Plus, ChevronRight, Pencil } from "lucide-react";
 import { api } from "./desktop";
 import { CodeBuddyQuota } from "./CodeBuddyQuota";

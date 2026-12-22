@@ -1,3 +1,4 @@
+// ProviderDialog.tsx：添加或补填密钥的弹窗。提交后由后端写入本机存储。
 import { buddyURL } from "./common";
 import { X } from "lucide-react";
 import { useState, type FormEvent } from "react";

@@ -1,5 +1,7 @@
 package config
 
+// provider.go 校验服务商名称、地址和环境变量名，避免把网关密码误当成上游密钥。
+
 import (
 	"errors"
 	"net/url"
@@ -10,9 +12,9 @@ import (
 // Provider 描述一个 OpenAI 兼容服务。KeyEnv 只保存环境变量名。
 // 无需鉴权的本地模型服务可以省略 KeyEnv。
 type Provider struct {
-	Name   string
-	URL    string
-	KeyEnv string
+	Name   string // 服务商显示名称
+	URL    string // OpenAI 兼容上游地址
+	KeyEnv string // 保存密钥的环境变量名。免密本地服务可留空
 }
 
 // 只允许读取专门留给服务商的环境变量，避免误用网关自身的访问密码。
@@ -88,4 +90,5 @@ func (t Target) UpstreamKey() string {
 	return t.Key
 }
 
+// ValidKeyEnv 判断名称是否为允许的服务商环境变量。
 func ValidKeyEnv(name string) bool { return providerKeyName.MatchString(name) }

@@ -1,3 +1,4 @@
+// Diagnostics.tsx：根据工具调用和失败记录给出排查提示，不会自动改模型或中止任务。
 import { toolStats } from "./toolStats";
 import type { Call } from "./history";
 const fmt = (n: number) => n.toLocaleString();

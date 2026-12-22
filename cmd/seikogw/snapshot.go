@@ -1,5 +1,7 @@
 package main
 
+// snapshot.go 通过系统文件选择器读取 Codex 会话用量。快照只留在内存，不写入 SQLite。
+
 import (
 	"errors"
 	"github.com/yyy144250/seikogw/internal/rollout"

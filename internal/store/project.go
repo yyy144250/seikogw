@@ -1,5 +1,7 @@
 package store
 
+// project.go 保存任务与仓库目录名、提交 ID 的关联，不记录绝对路径和源代码。
+
 import (
 	"database/sql"
 	"errors"

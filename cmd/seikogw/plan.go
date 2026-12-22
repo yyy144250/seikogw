@@ -1,5 +1,7 @@
 package main
 
+// plan.go 处理桌面端的 ChatGPT 订阅授权、模型目录和单模型订阅网关。
+
 import (
 	"context"
 	"errors"
@@ -11,8 +13,14 @@ import (
 
 const planRoute = config.PlanProvider
 
-type PlanAccountView struct{ ID, Email, AccountRef string }
+// PlanAccountView 是页面可见的订阅账号，不含访问令牌。
+type PlanAccountView struct {
+	ID         string // 本地注册 ID
+	Email      string // 登录邮箱
+	AccountRef string // 脱敏账号引用
+}
 
+// PlanAccounts 返回已授权订阅账号的展示信息，不含访问令牌。
 func (d *Desktop) PlanAccounts() ([]PlanAccountView, error) {
 	if d.plans == nil {
 		return nil, errors.New("桌面订阅服务未初始化")
@@ -25,6 +33,7 @@ func (d *Desktop) PlanAccounts() ([]PlanAccountView, error) {
 	return out, err
 }
 
+// AuthorizePlan 打开系统浏览器完成订阅登录。previous 非空时复用原注册。
 func (d *Desktop) AuthorizePlan(previous string) error {
 	if d.browser == nil || d.plans == nil {
 		return errors.New("请在桌面应用内授权")
@@ -34,6 +43,7 @@ func (d *Desktop) AuthorizePlan(previous string) error {
 	return d.plans.Login(ctx, previous, d.browser)
 }
 
+// RevokePlan 撤销指定订阅。该订阅网关仍在运行时拒绝撤销。
 func (d *Desktop) RevokePlan(id string) error {
 	d.planChange.Lock()
 	defer d.planChange.Unlock()
@@ -54,6 +64,7 @@ func (d *Desktop) RevokePlan(id string) error {
 	return d.refresh(0)
 }
 
+// PlanModels 查询指定订阅账号当前可见的模型。
 func (d *Desktop) PlanModels(id string) ([]plan.Model, error) {
 	if d.plans == nil || id == "" {
 		return nil, errors.New("请选择订阅账号")
@@ -63,6 +74,7 @@ func (d *Desktop) PlanModels(id string) ([]plan.Model, error) {
 	return (plan.Driver{Store: d.plans, ID: id}).Models(ctx)
 }
 
+// StartPlan 启动只转发到一个订阅模型的网关。
 func (d *Desktop) StartPlan(id, model string, port int) error {
 	d.planChange.Lock()
 	defer d.planChange.Unlock()

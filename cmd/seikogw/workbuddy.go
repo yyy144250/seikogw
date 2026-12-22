@@ -1,5 +1,7 @@
 package main
 
+// workbuddy.go 预览、写入并还原 WorkBuddy 的模型配置，只管理本应用接入的条目。
+
 import (
 	"crypto/sha256"
 	"errors"
@@ -18,9 +20,10 @@ import (
 const buddyID = "workbuddy"
 
 type BuddyState struct {
-	IDs            []string
-	Port           int
-	Path, Revision string
+	IDs      []string // 当前接入的模型 ID。未接入时为空
+	Port     int      // 接入时使用的网关端口
+	Path     string   // WorkBuddy 配置文件路径
+	Revision string   // 配置内容摘要，写入前用来确认未被外部修改
 }
 
 func buddyFile() (string, []byte, error) {
@@ -59,12 +62,16 @@ func buddySnapshot() (BuddyState, serviceProfile, string, []byte, error) {
 	v := BuddyState{IDs: g.IDs, Port: p.Port, Path: path, Revision: fmt.Sprintf("%x", sha256.Sum256([]byte(fmt.Sprintf("%q/%t/%x/%d/%v/%s", path, data != nil, sha256.Sum256(data), p.Port, g.IDs, g.Token))))}
 	return v, p, file, data, e
 }
+
+// WorkBuddyState 返回 WorkBuddy 当前接入的模型、端口和配置修订号。
 func (d *Desktop) WorkBuddyState() (BuddyState, error) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	v, _, _, _, e := buddySnapshot()
 	return v, e
 }
+
+// SetWorkBuddy 按用户选择写入 WorkBuddy 模型配置。修订号不匹配时拒绝覆盖。
 func (d *Desktop) SetWorkBuddy(ids []string, port int, revision string) error {
 	d.mu.Lock()
 	defer d.mu.Unlock()

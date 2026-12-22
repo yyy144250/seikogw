@@ -1,3 +1,4 @@
+// ModelPicker.tsx：在网关或接入流程中选择模型，区分供应商目录和已发布目录。
 import { NativeModels } from "./NativeModels";
 import type { DesktopUI } from "./useDesktop";
 import { logo } from "./common";

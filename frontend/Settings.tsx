@@ -1,3 +1,4 @@
+// Settings.tsx：桌面设置页，例如开机启动。不在这里修改供应商密钥。
 import { api } from "./desktop";
 import { Switch } from "./common";
 import type { DesktopUI } from "./useDesktop";

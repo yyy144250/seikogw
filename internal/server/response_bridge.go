@@ -1,5 +1,7 @@
 package server
 
+// response_bridge.go 把上游 Chat 回复转换成 Responses 客户端需要的 JSON 或事件流。
+
 import (
 	"bufio"
 	"bytes"

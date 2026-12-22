@@ -1,5 +1,7 @@
 package protocol
 
+// responses.go 把 Responses 请求转换成 Chat。无法还原的服务端历史会直接拒绝。
+
 import (
 	"encoding/json"
 	"errors"
@@ -60,6 +62,7 @@ func ResponsesToChat(data []byte) ([]byte, error) {
 	if len(items) == 0 {
 		return nil, unsupported
 	}
+	// pending 记录尚未收到结果的工具调用。并行调用要先收齐，再按 Chat 的 assistant + tool 顺序写出。
 	pending := map[string]bool{}
 	var group []Object
 	for _, v := range items {
@@ -91,6 +94,7 @@ func ResponsesToChat(data []byte) ([]byte, error) {
 			delete(pending, id)
 			continue
 		}
+		// 普通消息不能插在尚未配对的工具调用中间。
 		if len(pending) != 0 {
 			return nil, unsupported
 		}
@@ -128,6 +132,8 @@ func usageOf(u Object) Object {
 	}
 	return Object{"input_tokens": a, "output_tokens": b, "total_tokens": a + b, "input_tokens_details": u["prompt_tokens_details"], "output_tokens_details": u["completion_tokens_details"]}
 }
+
+// ChatResponse 把 Chat 完整回复转换成 Responses 对象。
 func ChatResponse(data []byte, model string) (Object, error) {
 	var r struct {
 		Choices []struct {

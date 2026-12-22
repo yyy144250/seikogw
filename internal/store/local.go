@@ -1,5 +1,7 @@
 package store
 
+// local.go 把本地明文密钥写入 SQLite。重新填写时保留原编号和开关。
+
 import (
 	"database/sql"
 	"errors"

@@ -1,3 +1,4 @@
+// Accounts.tsx：账号与额度页。分开展示订阅额度、Codex 登录信息和网关侧最近上游。
 import { PlanGateway } from "./PlanGateway";
 import { NativeModels } from "./NativeModels";
 import { SubscriptionCard } from "./SubscriptionCard";

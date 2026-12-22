@@ -1,5 +1,7 @@
 package main
 
+// profiles.go 保存统一网关的端口和客户端授权，供桌面重启后恢复接入。
+
 import (
 	"errors"
 	"github.com/google/uuid"
@@ -10,16 +12,16 @@ import (
 )
 
 type clientGrant struct {
-	Original []byte
-	Applied  [32]byte
-	Exact    bool
-	Path     string
-	Token    string
-	IDs      []string
+	Original []byte   // 接入前的配置原文
+	Applied  [32]byte // 接入后配置的摘要，用于发现用户后来的修改
+	Exact    bool     // 是否要求配置与接入结果完全一致
+	Path     string   // 被托管的配置文件路径
+	Token    string   // 该客户端专用的网关访问密钥
+	IDs      []string // 允许该客户端使用的模型 ID
 }
 type serviceProfile struct {
-	Port    int
-	Clients map[string]clientGrant
+	Port    int                    // 统一网关端口
+	Clients map[string]clientGrant // 按客户端名保存的接入授权
 }
 
 func loadService() (serviceProfile, string, error) {
@@ -55,7 +57,8 @@ func (g clientGrant) scoped(cfg config.Config) config.Config {
 	return cfg
 }
 
-// Called under Desktop.mu. Keep existing handlers so refresh doesn't reset their counters.
+// applyGrants 按客户端授权重建分流表。调用方必须持有 Desktop.mu。
+// 已有处理器只热更新配置，避免刷新目录时把该客户端的计数清零。
 func (d *Desktop) applyGrants(p serviceProfile, cfg config.Config) {
 	keep := map[string]func(config.Config){}
 	for _, g := range p.Clients {
@@ -63,6 +66,7 @@ func (d *Desktop) applyGrants(p serviceProfile, cfg config.Config) {
 			continue
 		}
 		c := g.scoped(cfg)
+		// 已有处理器只热更新上游，避免刷新目录时把该客户端的额度和计数清零。
 		if replace := d.grants[g.Token]; replace != nil {
 			replace(c)
 			keep[g.Token] = replace

@@ -1,6 +1,8 @@
 // Package plan owns ChatGPT plan registrations. Only Account crosses the UI boundary.
 package plan
 
+// store.go 把订阅注册信息写入用户目录下的 plans.json，页面只能看到账号展示字段。
+
 import (
 	"context"
 	"encoding/json"
@@ -14,21 +16,30 @@ import (
 	"time"
 )
 
-type Account struct{ ID, Email string }
+// Account 是可以交给页面展示的订阅账号信息。
+type Account struct {
+	ID    string // 本地注册 ID
+	Email string // 登录邮箱
+}
 type registration struct {
 	Account
-	Client, Subject, Hint, Access, Refresh, Scope string
-	Expiry                                        time.Time
+	Client  string    // 授权服务器签发的客户端 ID
+	Subject string    // 身份令牌中的账号主体
+	Hint    string    // 重新授权时使用的 id_token 提示
+	Access  string    // 访问令牌
+	Refresh string    // 续期令牌
+	Scope   string    // 已授予的权限范围
+	Expiry  time.Time // 访问令牌过期时间
 }
 type state struct {
-	Host     string
-	Profiles []registration
+	Host     string         // 本机安装标识，授权时交给服务器
+	Profiles []registration // 已保存的订阅注册
 }
 type Store struct {
-	Path  string
-	mu    sync.Mutex
-	login sync.Mutex
-	retry map[string]time.Time
+	Path  string               // plans.json 路径
+	mu    sync.Mutex           // 保护读写和续期
+	login sync.Mutex           // 同一时刻只允许一次浏览器授权
+	retry map[string]time.Time // 续期失败后的暂缓截止时间
 }
 
 func (s *Store) load() (state, error) {
@@ -64,6 +75,8 @@ func (s *Store) save(v state) error {
 	}
 	return os.Rename(f.Name(), s.Path)
 }
+
+// Accounts 返回可展示的订阅账号列表。
 func (s *Store) Accounts() ([]Account, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()

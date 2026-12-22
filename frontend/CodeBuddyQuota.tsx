@@ -1,11 +1,12 @@
+// CodeBuddyQuota.tsx：用用户当场输入的令牌查询企业额度，查询结果不写入本地库。
 import { useState } from "react";
 import { api } from "./desktop";
 export type Quota = {
-  Used: number | null;
-  Total: number | null;
-  Daily: number | null;
-  DailyEnabled: boolean | null;
-  Products: { Name: string; Limit: number | null }[] | null;
+  Used: number | null; // 已用额度。查询失败时为空
+  Total: number | null; // 总额度
+  Daily: number | null; // 当日已用
+  DailyEnabled: boolean | null; // 是否启用日限额
+  Products: { Name: string; Limit: number | null }[] | null; // 分产品额度
 };
 const yuan = (v: number | null) =>
   v == null ? "暂不可见" : "¥" + v.toFixed(2);

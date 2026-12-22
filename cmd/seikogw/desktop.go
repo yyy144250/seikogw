@@ -1,5 +1,7 @@
 package main
 
+// desktop.go 实现桌面端可被页面调用的管理方法，并启动只监听回环地址的网关。
+
 import (
 	"context"
 	"errors"
@@ -21,56 +23,63 @@ import (
 
 // Desktop 的公开方法可由 WebView 调用。只返回展示字段，不把密钥和引用序列化到页面。
 type Desktop struct {
-	grants                map[string]func(config.Config)
-	strategy              string
-	clients               clientRoutes
-	planChange            sync.Mutex
-	plans                 *plan.Store
-	browser               func(string) error
-	planID                string
-	codexBinding          server.CodexBinding
-	chooseWork            func() (string, error)
-	chatOnly              bool
-	chooseRollout         func() ([]string, error)
-	chooseRepo            func() (string, error)
-	tracker               *insight.Tracker
-	journal               *store.Journal
-	dir                   string
-	launch                map[string]launcher
-	mu                    sync.Mutex
-	srv                   *http.Server
-	replace               func(config.Config)
-	stats                 func() server.Summary
-	route, account        int64
-	active                int
-	model, token, address string
+	grants        map[string]func(config.Config) // 统一网关下各客户端令牌对应的热更新函数
+	strategy      string                         // 当前桌面选路策略
+	clients       clientRoutes                   // 按客户端令牌分发到独立处理器
+	planChange    sync.Mutex                     // 串行化订阅启动和撤销，避免交叉改池
+	plans         *plan.Store                    // 订阅授权存储
+	browser       func(string) error             // 打开系统浏览器
+	planID        string                         // 当前订阅网关使用的账号 ID
+	codexBinding  server.CodexBinding            // Codex 桌面端接入令牌
+	chooseWork    func() (string, error)         // 选择启动客户端的工作目录
+	chatOnly      bool                           // 当前网关是否强制走 Chat
+	chooseRollout func() ([]string, error)       // 选择 Codex 会话文件
+	chooseRepo    func() (string, error)         // 选择要关联的 Git 仓库
+	tracker       *insight.Tracker               // 当前任务计量
+	journal       *store.Journal                 // 用量异步写入队列
+	dir           string                         // 本次网关会话的启动器目录
+	launch        map[string]launcher            // 已接入客户端的启动器
+	mu            sync.Mutex                     // 保护网关运行状态
+	srv           *http.Server                   // 正在运行的桌面网关
+	replace       func(config.Config)            // 热替换上游池
+	stats         func() server.Summary          // 读取进程内汇总
+	route         int64                          // 当前模式：供应商 ID，或 -1/-2/-3
+	account       int64                          // 锁定的密钥 ID。0 表示未锁定
+	active        int                            // 当前上游候选数量
+	model         string                         // 单模型模式下锁定的模型名
+	token         string                         // 本次网关访问密钥
+	address       string                         // 当前监听地址
 }
 type KeyView struct {
-	ID           int64
-	Name, Source string
-	Enabled      bool
+	ID      int64  // 密钥稳定 ID
+	Name    string // 用户备注名
+	Source  string // 来源：env、local 或 pending
+	Enabled bool   // 是否参与选路
 }
 type ProviderView struct {
-	ID        int64
-	Name, URL string
-	Enabled   bool
-	Keys      []KeyView
+	ID      int64     // 供应商稳定 ID
+	Name    string    // 显示名称
+	URL     string    // 上游地址
+	Enabled bool      // 供应商总开关
+	Keys    []KeyView // 该供应商下的密钥清单，不含密钥原文
 }
 type View struct {
-	Strategy       string
-	Protocols      []string
-	Launchers      []LauncherSpec
-	PlanID         string
-	ChatOnly       bool
-	Task           insight.Task
-	Clients        map[string]launcher
-	Routes         []store.Route
-	Providers      []ProviderView
-	Route, Account int64
-	Model, Address string
-	Active         int
-	Running        bool
-	Usage          server.Summary
+	Strategy  string              // 当前选路策略
+	Protocols []string            // 当前网关开放的协议
+	Launchers []LauncherSpec      // 可自动启动的客户端
+	PlanID    string              // 当前订阅账号。非订阅模式为空
+	ChatOnly  bool                // 是否强制 Chat
+	Task      insight.Task        // 当前任务
+	Clients   map[string]launcher // 已接入客户端
+	Routes    []store.Route       // 已保存的别名路由
+	Providers []ProviderView      // 供应商清单
+	Route     int64               // 当前网关模式
+	Account   int64               // 锁定的密钥 ID
+	Model     string              // 锁定的模型名
+	Address   string              // 监听地址
+	Active    int                 // 可用上游数量
+	Running   bool                // 网关是否在运行
+	Usage     server.Summary      // 本次启动以来的汇总
 }
 
 func catalog() ([]config.SavedProvider, error) {
@@ -121,6 +130,7 @@ func (d *Desktop) State() (View, error) {
 	return v, nil
 }
 
+// Add 保存一家新的 API 供应商。
 func (d *Desktop) Add(name, url string) error {
 	db, err := openStore()
 	if err != nil {
@@ -130,6 +140,7 @@ func (d *Desktop) Add(name, url string) error {
 	return db.AddProvider(context.Background(), config.Provider{Name: strings.TrimSpace(name), URL: strings.TrimSpace(url)})
 }
 
+// Rename 只修改供应商显示名称，已有路由仍按稳定 ID 引用。
 func (d *Desktop) Rename(id int64, name string) error {
 	db, err := openStore()
 	if err != nil {
@@ -139,6 +150,7 @@ func (d *Desktop) Rename(id int64, name string) error {
 	return db.RenameProvider(context.Background(), id, strings.TrimSpace(name))
 }
 
+// AddKey 为供应商新增一把密钥。env 为真时只保存环境变量名。
 func (d *Desktop) AddKey(id int64, name, value string, env bool) error {
 	if strings.ContainsAny(value, "\r\n\x00") || strings.TrimSpace(value) != value {
 		return errors.New("请检查密钥中的空格或换行")
@@ -172,6 +184,8 @@ func (d *Desktop) SaveLocalKey(id, key int64, name, value string) error {
 	}
 	return d.refresh(id)
 }
+
+// Toggle 启用或停用供应商或单把密钥。key 为 0 时操作供应商本身。
 func (d *Desktop) Toggle(id, key int64, on bool) error {
 	db, err := openStore()
 	if err != nil {
@@ -189,6 +203,7 @@ func (d *Desktop) Toggle(id, key int64, on bool) error {
 	return d.refresh(id)
 }
 
+// Models 查询指定供应商的模型 ID 列表。
 func (d *Desktop) Models(id int64) ([]string, error) {
 	rows, err := d.discoveryCatalog(id)
 	if err != nil {
@@ -227,6 +242,8 @@ func (d *Desktop) refresh(id int64) error {
 	d.active = len(cfg.Policy.Targets)
 	return clientErr
 }
+
+// Reload 重新读取本地配置，并在网关运行时刷新上游池。
 func (d *Desktop) Reload() error { return d.refresh(0) }
 func routeConfig(id int64, model string) (config.Config, error) {
 	return accountConfig(id, model, 0)
@@ -260,6 +277,8 @@ func accountConfig(id int64, model string, key int64) (config.Config, error) {
 func (d *Desktop) Start(id int64, model string, port int) error {
 	return d.start(id, model, port, false, 0)
 }
+
+// StartChat 启动只走 Chat 协议的单供应商网关。
 func (d *Desktop) StartChat(id int64, model string, port int) error {
 	if id <= 0 {
 		return errors.New("请选择单个供应商")
@@ -281,7 +300,8 @@ func (d *Desktop) start(id int64, model string, port int, chatOnly bool, key int
 	return d.serve(cfg, id, model, port, chatOnly, key)
 }
 
-// Caller holds d.mu. All sources share one listener and one accounting path.
+// serve 启动只监听回环地址的桌面网关。调用方必须持有 d.mu。
+// 所有来源共用一个监听端口和同一条记账路径。
 func (d *Desktop) serve(cfg config.Config, id int64, model string, port int, chatOnly bool, key int64) error {
 	if d.srv != nil {
 		return errors.New("请先停止桌面网关")
@@ -296,6 +316,7 @@ func (d *Desktop) serve(cfg config.Config, id int64, model string, port int, cha
 	if err != nil {
 		return err
 	}
+	// 每次启动都生成新的访问密钥，旧启动器不能继续使用上一次的令牌。
 	cfg.GatewayKey = uuid.NewString()
 	db, e := openStore()
 	if e != nil {
@@ -311,6 +332,7 @@ func (d *Desktop) serve(cfg config.Config, id int64, model string, port int, cha
 	d.journal = db.Journal()
 	d.tracker = &insight.Tracker{Sink: d.journal}
 	h, replace, stats := server.NewTracked(cfg, d.tracker)
+	// 请求先按客户端令牌分流，再检查 Codex 桌面接入令牌，最后进入共享网关。
 	srv := &http.Server{Handler: d.clients.handler(d.codexBinding.Handler(h, cfg.GatewayKey)), ReadHeaderTimeout: 10 * time.Second}
 	d.srv, d.replace, d.stats = srv, replace, stats
 	d.route, d.model, d.address, d.token, d.active = id, model, l.Addr().String(), cfg.GatewayKey, len(cfg.Policy.Targets)
@@ -324,6 +346,8 @@ func (d *Desktop) serve(cfg config.Config, id int64, model string, port int, cha
 	}()
 	return nil
 }
+
+// AccessKey 返回本次桌面网关的访问密钥。网关停止后为空。
 func (d *Desktop) AccessKey() string { d.mu.Lock(); defer d.mu.Unlock(); return d.token }
 func (d *Desktop) clear() {
 	if d.journal != nil {
@@ -342,6 +366,8 @@ func (d *Desktop) clear() {
 	d.active = 0
 	d.replace = nil
 }
+
+// Stop 停止桌面网关，等待进行中的请求记账后再关闭写入队列。
 func (d *Desktop) Stop() {
 	d.mu.Lock()
 	defer d.mu.Unlock()
@@ -356,6 +382,7 @@ func (d *Desktop) Stop() {
 	d.clear()
 }
 
+// Edit 修改供应商名称或地址。已有密钥时禁止直接更换地址。
 func (d *Desktop) Edit(id int64, name, url string) error {
 	db, err := openStore()
 	if err != nil {
@@ -367,6 +394,8 @@ func (d *Desktop) Edit(id int64, name, url string) error {
 	}
 	return d.refresh(id)
 }
+
+// Remove 删除供应商或其中一把密钥。
 func (d *Desktop) Remove(id, key int64) error {
 	db, err := openStore()
 	if err != nil {
@@ -376,6 +405,7 @@ func (d *Desktop) Remove(id, key int64) error {
 	return errors.Join(db.Remove(id, key), d.refresh(id))
 }
 
+// SaveRoute 新增或更新一条别名路由。
 func (d *Desktop) SaveRoute(r store.Route) error {
 	db, e := openStore()
 	if e != nil {
@@ -387,6 +417,8 @@ func (d *Desktop) SaveRoute(r store.Route) error {
 	}
 	return d.refresh(-1)
 }
+
+// DeleteRoute 删除一条别名路由。
 func (d *Desktop) DeleteRoute(id int64) error {
 	db, e := openStore()
 	if e != nil {
@@ -399,10 +431,12 @@ func (d *Desktop) DeleteRoute(id int64) error {
 	return d.refresh(-1)
 }
 
+// CodeBuddyQuota 用页面当场提交的令牌查询企业额度。
 func (d *Desktop) CodeBuddyQuota(token string) (codebuddy.Quota, error) {
 	return codebuddy.Balance(context.Background(), strings.TrimSpace(token))
 }
 
+// StartRoutes 按已保存的别名路由启动网关，并可选择价格或速度策略。
 func (d *Desktop) StartRoutes(port int, strategy string) error {
 	if strategy != "" && strategy != "cost" && strategy != "speed" {
 		return errors.New("未知路由策略")

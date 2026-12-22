@@ -1,5 +1,7 @@
 package protocol
 
+// functions.go 在 Responses 与 Chat 之间映射函数工具声明和调用结果。
+
 import (
 	"encoding/json"
 	"github.com/google/uuid"
@@ -51,12 +53,13 @@ func str(m Object, k string) string { s, _ := m[k].(string); return s }
 
 // Chat 使用 index 关联并行工具的参数碎片。参数拼完且 JSON 合法后才发出可执行的完成事件。
 type call struct {
-	id, name string
-	args     strings.Builder
+	id   string          // 上游工具调用 ID
+	name string          // 函数名
+	args strings.Builder // 尚未拼完的参数碎片
 }
 type calls struct {
-	items []*call
-	size  int
+	items []*call // 按 index 存放的并行调用
+	size  int     // 已累计的参数字节数，防止无限拼接
 }
 
 func (c *calls) add(v any) error {
@@ -69,6 +72,7 @@ func (c *calls) add(v any) error {
 	}
 	for i, entry := range list {
 		m, _ := entry.(Object)
+		// Chat 并行工具用 index 对齐碎片。没有 index 时按数组位置处理。
 		if n, ok := m["index"].(float64); ok {
 			i = int(n)
 			if float64(i) != n {
