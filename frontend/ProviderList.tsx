@@ -6,7 +6,7 @@ import type { DesktopUI } from "./useDesktop";
 export function ProviderList({
   say,
   loadCatalog,
-  catalog,
+  refreshSource,
   busy,
   rows,
   current,
@@ -17,7 +17,7 @@ export function ProviderList({
 }: Pick<
   DesktopUI,
   | "loadCatalog"
-  | "catalog"
+  | "refreshSource"
   | "say"
   | "busy"
   | "rows"
@@ -93,14 +93,12 @@ export function ProviderList({
                     disabled={
                       busy || !p.Enabled || !k.Enabled || k.Source === "pending"
                     }
-                    onClick={() =>
-                      run(async () => {
-                        await api().SyncSource(p.ID, k.ID, "");
-                        nav(2);
-                      }, "已同步此账号的模型")
-                    }
+                    onClick={() => {
+                      refreshSource(p.ID, k.ID, "");
+                      nav(2);
+                    }}
                   >
-                    同步模型
+                    刷新模型
                   </button>
                   <Switch
                     label={"启停 " + k.Name}
@@ -143,7 +141,6 @@ export function ProviderList({
                   disabled={busy || !p.Enabled}
                   onClick={() => {
                     nav(2);
-                    if (!catalog(p.ID)) void run(() => loadCatalog(p.ID));
                   }}
                 >
                   查看模型

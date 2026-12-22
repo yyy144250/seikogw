@@ -30,12 +30,12 @@ select {
 }
 .sources button,
 .modelChoice,
-.modelLine > button:last-child {
+.modelLine > button:last-child:not([role="switch"]) {
   background: #f1f4fa;
 }
 .sources button[aria-pressed="true"],
 .modelMenu button[aria-pressed="true"],
-.modelLine > button:last-child:hover {
+.modelLine > button:last-child:not([role="switch"]):hover {
   background: #e7efff;
   color: var(--blue);
 }
@@ -299,4 +299,35 @@ select {
 .routeEditorHeading {
   border-top: 1px solid var(--line);
   padding-top: 18px;
+}
+
+.publishedGroup .bare {
+  gap: 10px;
+  color: var(--muted);
+}
+.publishedGroup .bare b {
+  color: #182943;
+  font-size: 15px;
+}
+.publishedGroup .folded {
+  transform: rotate(-90deg);
+}
+.publishedGroup .sourceType {
+  padding: 2px 7px;
+  background: #edf3ff;
+  color: #345daf;
+  border-radius: 6px;
+  font-size: 12px;
+}
+.publishedGroup .modelLine {
+  padding: 9px 4px 9px 38px;
+}
+.publishedGroup .modelLine small {
+  margin: 2px 0 0;
+}
+.publishedGroup > small {
+  margin: 6px 10px 10px;
+}
+.publishedGroup > small[role="alert"] {
+  color: #b54523;
 }

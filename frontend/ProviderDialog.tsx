@@ -59,8 +59,8 @@ export function ProviderDialog({
           );
         else await api().AddKey(id, name, buddy ? value.trim() : value, env);
         close();
-        say("密钥已保存，正在查询模型目录");
-        await discover(id);
+        say("密钥已保存，已启用的账号会自动同步模型");
+        discover(id, modal === "更新本地密钥" ? Number(initial.value) : 0);
         return;
       }
       close();

@@ -1,11 +1,14 @@
 import { accountUsage } from "./usageStats";
 import type { Call } from "./history";
-import { useEffect, useState } from "react";
-import { api, type PlanAccount, type PlanModel } from "./desktop";
+import { useState } from "react";
+import { api, type PlanModel } from "./desktop";
 import type { DesktopUI } from "./useDesktop";
 
 export function PlanGateway({
   calls,
+  plans: accounts,
+  planError: failed,
+  refreshSource,
   state,
   run,
   busy,
@@ -13,33 +16,15 @@ export function PlanGateway({
   port,
   nav,
 }: DesktopUI & { calls?: Call[] }) {
-  const [accounts, setAccounts] = useState<PlanAccount[]>([]);
-  const [failed, error] = useState(false);
   const [catalog, show] = useState<{ id: string; models: PlanModel[] }>();
   const [remove, confirm] = useState("");
   const [visible, reveal] = useState(false);
-  useEffect(() => {
-    let live = true;
-    api()
-      .PlanAccounts()
-      .then((a) => {
-        if (live) {
-          setAccounts(a);
-          error(false);
-        }
-      })
-      .catch(() => {
-        if (live) error(true);
-      });
-    return () => {
-      live = false;
-    };
-  }, [state]);
   function authorize(id = "") {
     run(async () => {
       show(undefined);
       confirm("");
       await api().AuthorizePlan(id);
+      if (id) refreshSource(0, 0, id);
     }, "订阅已授权");
   }
   return (
@@ -96,14 +81,12 @@ export function PlanGateway({
             </button>
             <button
               disabled={busy}
-              onClick={() =>
-                run(async () => {
-                  await api().SyncSource(0, 0, ID);
-                  nav(2);
-                }, "订阅模型已同步")
-              }
+              onClick={() => {
+                refreshSource(0, 0, ID);
+                nav(2);
+              }}
             >
-              同步模型
+              刷新模型
             </button>
             <button
               disabled={busy || running}

@@ -1,12 +1,10 @@
+import { useDirectory } from "./useDirectory";
 import { useSubscription } from "./useSubscription";
 import { readMarks, visibleModels } from "./modelPrefs";
 import { useState, useEffect } from "react";
 import { api, type State } from "./desktop";
 // 页面切换时保留网关配置和模型选择，表单中的密钥仅由弹窗持有。
 export function useDesktop() {
-  const [directory, setDirectory] = useState<
-    import("./desktop").PublishedModel[]
-  >([]);
   const loginInfo = useSubscription();
   const [login, setLogin] = useState(-1);
   const [agentModel, pickModel] = useState("");
@@ -14,6 +12,7 @@ export function useDesktop() {
     [state, set] = useState<State>(),
     [error, fail] = useState(""),
     [busy, wait] = useState(false);
+  const models = useDirectory(state);
   const [modal, show] = useState<{
     kind: string;
     name: string;
@@ -34,13 +33,10 @@ export function useDesktop() {
   // 从 Go 获取清单和汇总，不在前端保存厂商密钥。
   async function sync() {
     set(await api().State());
-    setDirectory(await api().Directory());
+    await models.readDirectory();
   }
   useEffect(() => {
-    api()
-      .Directory()
-      .then(setDirectory)
-      .catch((e) => fail(String(e)));
+    models.readDirectory().catch((e) => fail(String(e)));
     api()
       .Login(-1)
       .then(setLogin)
@@ -116,7 +112,20 @@ export function useDesktop() {
     ]);
   }
   function catalog(provider: number) {
-    return catalogs[catalogKey(provider)];
+    const cached = catalogs[catalogKey(provider)];
+    if (cached) return cached;
+    const account = state?.Route === provider ? state.Account : 0;
+    const key = rows
+      .find((p) => p.ID === provider && p.Enabled)
+      ?.Keys.find(
+        (k) =>
+          k.Enabled && k.Source !== "pending" && (!account || k.ID === account),
+      );
+    if (!key) return;
+    const names = models.directory
+      .filter((m) => m.Source.Provider === provider && m.Source.Key === key.ID)
+      .map((m) => m.Upstream);
+    return names.length ? names : undefined;
   }
   async function loadCatalog(provider: number, snapshot = state) {
     const key = catalogKey(provider, snapshot);
@@ -124,24 +133,13 @@ export function useDesktop() {
     save((prev) => ({ ...prev, [key]: result }));
     return result.length;
   }
-  async function discover(provider: number) {
+  function discover(provider: number, key: number) {
     save((prev) =>
       Object.fromEntries(
         Object.entries(prev).filter(([key]) => JSON.parse(key)[0] !== provider),
       ),
     );
-    try {
-      const snapshot = await api().State();
-      const p = snapshot.Providers.find((p) => p.ID === provider);
-      if (!p?.Enabled) {
-        say("密钥已保存，启用供应商后可查询模型");
-        return;
-      }
-      const count = await loadCatalog(provider, snapshot);
-      say("密钥已保存 · 目录含 " + count + " 个模型");
-    } catch {
-      say("密钥已保存，目录加载失败，可在模型库重试");
-    }
+    if (key) models.refreshSource(provider, key, "");
   }
   function refreshModels(provider: number) {
     return run(() => loadCatalog(provider));
@@ -171,7 +169,7 @@ export function useDesktop() {
   const status = running ? (state.Active ? "运行中" : "转发暂停") : "未启动";
   return {
     ...loginInfo,
-    directory,
+    ...models,
     login,
     setLogin,
     agentModel,

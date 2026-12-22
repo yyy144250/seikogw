@@ -1,3 +1,4 @@
+import { groupModels, sourceKey } from "./modelSources";
 import { readMarks, visibleModels, type Marks } from "./modelPrefs";
 import { Star, Eye, EyeOff } from "lucide-react";
 import { useState } from "react";
@@ -12,9 +13,9 @@ import { Switch } from "./common";
 export function Models(ui: DesktopUI & { empty: React.ReactNode }) {
   const [probe, set] = useState(false),
     [term, search] = useState("");
-  const list = ui.directory.filter((m) =>
-    (m.Source.Label + " " + m.ID).toLowerCase().includes(term.toLowerCase()),
-  );
+  const [closed, fold] = useState<Record<string, boolean>>({});
+  const groups = groupModels(ui.sources, ui.directory, term);
+  const count = groups.reduce((n, g) => n + g.items.length, 0);
   return (
     <>
       <div className="sources">
@@ -35,40 +36,105 @@ export function Models(ui: DesktopUI & { empty: React.ReactNode }) {
           <div className="row">
             <Search />
             <input
-              placeholder="搜索账号或模型 ID"
+              placeholder="搜索供应商、账号或模型 ID"
               value={term}
               onChange={(e) => search(e.target.value)}
             />
-            <button onClick={() => ui.nav(1)}>同步来源</button>
+            <button onClick={() => ui.nav(1)}>管理供应商</button>
           </div>
           <p>
-            共 {list.length} 项 · 关闭后统一网关不再转发，独立线路不受影响。
+            {groups.length} 个来源 · {count} 个模型 ·
+            关闭后统一网关不再转发，独立线路不受影响。
           </p>
-          {!ui.directory.length && (
-            <p>请到供应商展开账号，点击「同步模型」。</p>
+          {ui.planError && (
+            <p role="alert">无法读取订阅账号，请检查供应商设置。</p>
           )}
-          {list.map((m) => (
-            <div key={m.ID} className="row key">
-              <div className="grow" style={{ overflowWrap: "anywhere" }}>
-                <b>{m.Name}</b>
-                <small>
-                  {m.Source.Label} · {m.ID}
-                </small>
-              </div>
-              {!!m.Context && <small>{m.Context / 1000}K</small>}
-              <button
-                title="复制统一模型 ID"
-                onClick={() => ui.run(() => ui.copy(m.ID), "已复制模型 ID")}
-              >
-                <Copy />
-              </button>
-              <Switch
-                label={"发布 " + m.ID}
-                on={!m.Hidden}
-                toggle={() => ui.run(() => api().SetVisible(m.ID, m.Hidden))}
-              />
-            </div>
-          ))}
+          {!groups.length && (
+            <p>
+              {term.trim()
+                ? "没有匹配的来源或模型"
+                : "在供应商中登录订阅账号或启用 API 密钥，模型会自动同步。"}
+            </p>
+          )}
+          {groups.map(({ source, items, total }) => {
+            const key = sourceKey(source);
+            const status = ui.sourceStatus[key];
+            const open = !closed[key];
+            return (
+              <section key={key} className="sourceGroup publishedGroup">
+                <div className="row">
+                  <button
+                    className="bare grow"
+                    aria-expanded={open}
+                    onClick={() => fold((old) => ({ ...old, [key]: !open }))}
+                  >
+                    <ChevronDown className={open ? "" : "folded"} />
+                    {logo(source.url)}
+                    <b className="grow">{source.Label}</b>
+                    <span className="sourceType">{source.kind}</span>
+                    <span>
+                      {items.length === total
+                        ? total
+                        : items.length + " / " + total}{" "}
+                      个模型
+                    </span>
+                  </button>
+                  <button
+                    disabled={status === "loading"}
+                    title={"刷新 " + source.Label}
+                    aria-label={"刷新 " + source.Label}
+                    onClick={() =>
+                      ui.refreshSource(source.Provider, source.Key, source.Plan)
+                    }
+                  >
+                    <RefreshCw />
+                    {status === "loading"
+                      ? "同步中"
+                      : status === "failed"
+                        ? "重试"
+                        : null}
+                  </button>
+                </div>
+                {status === "failed" && (
+                  <small role="alert">
+                    同步失败。{total ? "已保留上次的模型列表。" : ""}
+                    请检查连接和账号授权后重试。
+                  </small>
+                )}
+                {!total && status === "ready" && (
+                  <small>此来源未返回可用模型。</small>
+                )}
+                {open &&
+                  items.map((m) => (
+                    <div key={m.ID} className="row modelLine">
+                      <div
+                        className="grow"
+                        style={{ overflowWrap: "anywhere" }}
+                      >
+                        <b>{m.Name}</b>
+                        <small>{m.ID}</small>
+                      </div>
+                      {!!m.Context && <small>{m.Context / 1000}K</small>}
+                      <button
+                        title="复制统一模型 ID"
+                        onClick={() =>
+                          ui.run(() => ui.copy(m.ID), "已复制模型 ID")
+                        }
+                      >
+                        <Copy />
+                      </button>
+                      <Switch
+                        label={"发布 " + m.ID}
+                        on={!m.Hidden}
+                        toggle={() =>
+                          ui.run(() => api().SetVisible(m.ID, m.Hidden))
+                        }
+                      />
+                    </div>
+                  ))}
+              </section>
+            );
+          })}
         </article>
       )}
     </>

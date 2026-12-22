@@ -39,9 +39,9 @@ export function Clients(ui: DesktopUI & { picker: React.ReactNode }) {
         {!running && !unified && (
           <div className="row clientHeader">
             <small className="grow">
-              从供应商同步模型即可跨账号选择。也可直接使用以下单一来源。
+              启用账号后自动同步模型。也可直接使用以下单一来源。
             </small>
-            <button onClick={() => nav(1)}>同步来源</button>
+            <button onClick={() => nav(1)}>管理供应商</button>
             {ui.picker}
           </div>
         )}

@@ -82,3 +82,24 @@ func TestUnified(t *testing.T) {
 	send("api/1/1/demo", 503)
 	send("api/2/2/demo", 200)
 }
+
+func TestSyncFailureKeepsPublishedDirectory(t *testing.T) {
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet || r.URL.Path != "/v1/models" {
+			t.Errorf("unexpected discovery request %s %s", r.Method, r.URL.Path)
+		}
+		w.WriteHeader(http.StatusServiceUnavailable)
+	}))
+	defer upstream.Close()
+	d, _, id := buddyFixture(t, upstream.URL)
+	if err := d.SetVisible(id, false); err != nil {
+		t.Fatal(err)
+	}
+	if d.SyncSource(1, 1, "") == nil {
+		t.Fatal("expected failed model discovery")
+	}
+	list, err := d.Directory()
+	if err != nil || len(list) != 2 || list[0].ID != id || !list[0].Hidden {
+		t.Fatal("cached models or visibility lost", err)
+	}
+}

@@ -1,0 +1,83 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { setImmediate } from "node:timers/promises";
+import {
+  groupModels,
+  modelSources,
+  syncQueue,
+  sourceKey,
+} from "./modelSources.ts";
+
+const provider = {
+  ID: 2,
+  Name: "TokenLink",
+  Enabled: true,
+  URL: "https://example.org",
+  Keys: [
+    { ID: 1, Name: "one", Enabled: true, Source: "local" },
+    { ID: 2, Name: "two", Enabled: true, Source: "env" },
+    { ID: 3, Enabled: true, Source: "pending" },
+    { ID: 4, Enabled: false, Source: "local" },
+  ],
+};
+const sources = modelSources(
+  [provider, { ...provider, Enabled: false }],
+  [{ ID: "sub", AccountRef: "123456789" }],
+);
+test("only active accounts, independent groups and empty sources", () => {
+  assert.deepEqual(sources.map(sourceKey), ["plan/sub", "api/2/1", "api/2/2"]);
+  const rows = sources
+    .slice(0, 2)
+    .map((Source) => ({
+      Source,
+      ID: sourceKey(Source) + "/demo",
+      Name: "demo",
+    }));
+  const sizes = (q) => groupModels(sources, rows, q).map((g) => g.items.length);
+  assert.deepEqual(sizes(""), [1, 1, 0]);
+  assert.deepEqual(sizes("TOKENLINK"), [1, 0]);
+  assert.deepEqual(sizes("demo"), [1, 1]);
+  assert.deepEqual(sizes("12345678"), [1]);
+  assert.deepEqual(sizes(" api/2/1 "), [1]);
+  assert.deepEqual(sizes("missing"), []);
+});
+test("polling does not repeat discovery, enabling and editing do", async () => {
+  const calls = [];
+  const queue = syncQueue(async (s) => {
+    calls.push(sourceKey(s));
+  });
+  queue.reconcile(sources);
+  await setImmediate();
+  queue.reconcile(structuredClone(sources));
+  assert.deepEqual(calls, sources.map(sourceKey));
+  queue.reconcile(sources.slice(1));
+  queue.reconcile(sources);
+  queue.reconcile(
+    sources.map((s) =>
+      s.Key === 2 ? { ...s, url: "https://changed.example" } : s,
+    ),
+  );
+  assert.deepEqual(calls.slice(3), ["plan/sub", "api/2/2"]);
+});
+test("coalesce queued refreshes and discard pending disabled sources", async () => {
+  const calls = [];
+  let finish;
+  const queue = syncQueue(async (s) => {
+    calls.push(s.url);
+    await new Promise((resolve) => {
+      finish = resolve;
+    });
+  });
+  queue.reconcile([sources[0]]);
+  queue.refresh(sources[0]);
+  queue.refresh({ ...sources[0], url: "latest" });
+  assert.equal(calls.length, 1);
+  finish();
+  await setImmediate();
+  assert.deepEqual(calls, [sources[0].url, "latest"]);
+  queue.refresh(sources[0]);
+  queue.reconcile([]);
+  finish();
+  await setImmediate();
+  assert.equal(calls.length, 2);
+});

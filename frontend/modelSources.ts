@@ -1,0 +1,97 @@
+import type { PlanAccount, PublishedModel, State } from "./desktop";
+
+type Source = PublishedModel["Source"];
+export function sourceKey(s: Pick<Source, "Plan" | "Provider" | "Key">) {
+  return s.Plan ? "plan/" + s.Plan : "api/" + s.Provider + "/" + s.Key;
+}
+
+export function modelSources(rows: State["Providers"], plans: PlanAccount[]) {
+  const sources = plans.map((a) => ({
+    Provider: 0,
+    Key: 0,
+    Plan: a.ID,
+    Label: "ChatGPT · " + a.AccountRef.slice(0, 8),
+    url: "https://api.openai.com",
+    kind: "订阅",
+  }));
+  for (const p of rows) {
+    if (!p.Enabled) continue;
+    for (const k of p.Keys ?? []) {
+      if (k.Enabled && k.Source !== "pending")
+        sources.push({
+          Provider: p.ID,
+          Key: k.ID,
+          Plan: "",
+          Label: p.Name + " · " + k.Name + " #" + k.ID,
+          url: p.URL,
+          kind: "API",
+        });
+    }
+  }
+  return sources;
+}
+export type ModelSource = ReturnType<typeof modelSources>[number];
+export function groupModels(
+  sources: ModelSource[],
+  models: PublishedModel[],
+  query: string,
+) {
+  const q = query.trim().toLowerCase();
+  const groups = new Map(
+    sources.map((s) => [
+      sourceKey(s),
+      { source: s, items: [] as PublishedModel[] },
+    ]),
+  );
+  for (const m of models) groups.get(sourceKey(m.Source))?.items.push(m);
+  return [...groups.values()].flatMap(({ source, items }) => {
+    const match = (source.Label + " " + source.kind).toLowerCase().includes(q);
+    const hits = match
+      ? items
+      : items.filter((m) => (m.Name + " " + m.ID).toLowerCase().includes(q));
+    return match || hits.length
+      ? [{ source, items: hits, total: items.length }]
+      : [];
+  });
+}
+
+// State polling must not trigger another remote discovery. Serialize replacements
+// for a source so an earlier response cannot overwrite the refreshed catalog.
+export function syncQueue(load: (s: ModelSource) => Promise<void>) {
+  const known = new Map<string, string>();
+  const pending = new Map<string, ModelSource>();
+  const active = new Set<string>();
+  async function drain(key: string) {
+    if (active.has(key)) return;
+    active.add(key);
+    try {
+      while (pending.has(key)) {
+        const s = pending.get(key)!;
+        pending.delete(key);
+        await load(s);
+      }
+    } finally {
+      active.delete(key);
+    }
+  }
+  function refresh(s: ModelSource) {
+    const key = sourceKey(s);
+    pending.set(key, s);
+    void drain(key);
+  }
+  function reconcile(sources: ModelSource[]) {
+    const current = new Set(sources.map(sourceKey));
+    for (const key of known.keys())
+      if (!current.has(key)) {
+        known.delete(key);
+        pending.delete(key);
+      }
+    for (const s of sources) {
+      const key = sourceKey(s);
+      if (known.get(key) === s.url) continue;
+      known.set(key, s.url);
+      refresh(s);
+    }
+  }
+  return { refresh, reconcile };
+}
