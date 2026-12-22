@@ -49,6 +49,7 @@ func (d Driver) ObserveResponse(h http.Header) {
 		a = a[:n-1]
 	}
 	a = append(a, v)
+	s.blocked.Store(d.ID, v.until())
 	if len(a) > 720 {
 		a = a[len(a)-720:]
 	}
@@ -74,4 +75,35 @@ func (d Driver) Quota(ctx context.Context) ([]Sample, error) {
 		return nil, e
 	}
 	return d.Store.History(d.ID)
+}
+
+func (v Sample) until() int64 {
+	var end int64
+	for _, w := range []*Window{v.Primary, v.Secondary} {
+		if w != nil && w.Used >= 100 {
+			end = max(end, w.Reset)
+		}
+	}
+	return end
+}
+
+// Load once outside the request pool lock. All clients observe new samples.
+func (d Driver) LoadQuota() {
+	if _, ok := d.Store.blocked.Load(d.ID); ok {
+		return
+	}
+	h, e := d.Store.History(d.ID)
+	if e != nil {
+		return
+	}
+	var end int64
+	if len(h) > 0 {
+		end = h[len(h)-1].until()
+	}
+	d.Store.blocked.LoadOrStore(d.ID, end)
+}
+func (d Driver) QuotaUntil() time.Time {
+	v, _ := d.Store.blocked.Load(d.ID)
+	end, _ := v.(int64)
+	return time.Unix(end, 0)
 }

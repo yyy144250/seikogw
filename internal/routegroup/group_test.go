@@ -22,3 +22,14 @@ func TestAccounts(t *testing.T) {
 		t.Fatal(ts)
 	}
 }
+func TestPaidOptIn(t *testing.T) {
+	g := Group{Name: "x", IDs: []string{"a", "b"}}
+	base := []config.Target{{Model: "a", ProviderID: 1}, {Model: "b", ProviderID: config.PlanProvider}}
+	if g.Targets(base) != nil {
+		t.Fatal("unexpected paid fallback")
+	}
+	g.AllowPaid = true
+	if v := g.Targets(base); v[0].Priority <= v[1].Priority {
+		t.Fatal(v)
+	}
+}

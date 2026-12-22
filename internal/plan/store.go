@@ -25,10 +25,11 @@ type state struct {
 	Profiles []registration
 }
 type Store struct {
-	Path  string
-	mu    sync.Mutex
-	login sync.Mutex
-	retry map[string]time.Time
+	Path    string
+	mu      sync.Mutex
+	login   sync.Mutex
+	blocked sync.Map
+	retry   map[string]time.Time
 }
 
 func (s *Store) load() (state, error) {

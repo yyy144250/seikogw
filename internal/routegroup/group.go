@@ -9,8 +9,9 @@ import (
 )
 
 type Group struct {
-	Name string
-	IDs  []string
+	AllowPaid bool
+	Name      string
+	IDs       []string
 }
 
 var valid = regexp.MustCompile("^[a-zA-Z0-9_-]{1,48}$")
@@ -23,7 +24,7 @@ func (g Group) Model(ms []catalog.Model, hidden map[string]bool) (catalog.Model,
 	}
 	byID := map[string]catalog.Model{}
 	for _, v := range ms {
-		if v.Source.Plan != "" {
+		if v.Source.Plan != "" || g.AllowPaid && v.Source.Provider > 0 {
 			byID[v.ID] = v
 		}
 	}
@@ -61,6 +62,12 @@ func (g Group) Targets(base []config.Target) []config.Target {
 		t.Model = g.ID()
 		t.Weight = 1
 		t.Priority = 0
+		if t.ProviderID > 0 {
+			if !g.AllowPaid {
+				return nil
+			}
+			t.Priority = 100
+		}
 		out = append(out, t)
 	}
 	return out

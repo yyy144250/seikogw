@@ -140,7 +140,9 @@ func (d *Desktop) unified() (config.Config, error) {
 		t.ProviderID = planRoute
 		t.ResponsesOnly = true
 		t.RequireCompleted = true
-		t.Driver = plan.Driver{Store: d.plans, ID: s.Plan}
+		driver := plan.Driver{Store: d.plans, ID: s.Plan}
+		driver.LoadQuota()
+		t.Driver = driver
 		plans = append(plans, t)
 	}
 	cfg, e := config.MappedRoutes(rows, api)

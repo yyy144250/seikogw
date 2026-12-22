@@ -40,3 +40,9 @@ func TestProfileStatus(t *testing.T) {
 		t.Fatal(v, e)
 	}
 }
+func TestQuotaDeadline(t *testing.T) {
+	v := Sample{Primary: &Window{Used: 100, Reset: 42}, Secondary: &Window{Used: 99, Reset: 50}}
+	if v.until() != 42 {
+		t.Fatal(v.until())
+	}
+}

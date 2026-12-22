@@ -49,6 +49,9 @@ func (p *pool) pick(model, scene string, tried map[*target]bool) *target {
 		if tried[t] || t.probing || now.Before(t.until) || t.Model != "" && model != t.Model || t.Scene != "" && scene != t.Scene {
 			continue
 		}
+		if q, ok := t.Driver.(interface{ QuotaUntil() time.Time }); ok && now.Before(q.QuotaUntil()) {
+			continue
+		}
 		// 优先级数字越小越优先。发现更优的一组时，丢弃此前收集的备用候选。
 		if len(candidates) > 0 && t.Priority > candidates[0].Priority {
 			continue
