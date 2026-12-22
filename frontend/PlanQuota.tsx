@@ -28,7 +28,7 @@ export function PlanQuota({ id }: { id: string }) {
   }, [id]);
   const latest = history.at(-1);
   return (
-    <div>
+    <div className="quotaHistory">
       <div className="row">
         <small className="grow">
           {latest ? "额度快照 · " + date(latest.At) : "上游尚未上报额度"}

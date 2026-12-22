@@ -12,3 +12,41 @@
 .bindingChanges { padding: 8px 12px; border-radius: 10px; background: #f4f7fc; }
 .bindingChanges > div { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 8px; padding: 7px 0; font-size: 12px; overflow-wrap: anywhere; }
 .bindingChanges b { color: #2255ba; }
+
+/* Shared rhythm for desktop controls and disclosure panels. */
+.body {
+  --space: 12px;
+  padding-inline: clamp(16px, 3vw, 36px);
+}
+.body :is(button, summary, input, select):focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}
+.body summary { cursor: pointer; overflow-wrap: anywhere; }
+.body :is(.grow, .row > input) { min-width: 0; }
+.body > .sources + article,
+.body > article + h2,
+.body .gatewayActions + details { margin-top: 16px; }
+.body :is(.routeEditor, .quotaHistory) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space);
+}
+.routeEditor > p { margin: 0; }
+.routeEditor > .row:has(details) {
+  border-bottom: 1px solid var(--line);
+  padding-bottom: var(--space);
+}
+.routeEditor details[open] > summary { margin-bottom: 8px; }
+.routeEditor details small { overflow-wrap: anywhere; }
+.routeEditor details label { flex: 1 1 120px; }
+.routeEditor .modelChoice { max-width: 260px; }
+.quotaHistory { margin-top: var(--space); font-variant-numeric: tabular-nums; }
+.quotaHistory progress { accent-color: var(--blue); max-width: 140px; }
+.body :is(.routeEditor, .quotaHistory, .insights) .row,
+.body .healthLinks, .body .gatewayActions { flex-wrap: wrap; gap: 10px; }
+.body .insights details { overflow-x: auto; }
+@media (max-width: 940px) {
+  .body .insights .numbers { grid-template-columns: repeat(auto-fit,minmax(112px,1fr)); }
+  .body .agentBox > .row { flex-wrap: wrap; }
+}

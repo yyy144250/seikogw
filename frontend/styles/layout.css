@@ -211,7 +211,7 @@ header button,
   color: #596980;
   padding: 0 8px;
 }
-section {
+main > section {
   overflow: auto;
   height: calc(100% - 62px);
 }

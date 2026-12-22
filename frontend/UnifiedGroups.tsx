@@ -16,6 +16,7 @@ export function UnifiedGroups({
   readDirectory,
   busy,
 }: DesktopUI) {
+  const [pending, ask] = useState("");
   const [groups, set] = useState<Group[]>([]),
     [draft, edit] = useState(empty),
     [error, fail] = useState(false);
@@ -42,7 +43,7 @@ export function UnifiedGroups({
     });
   }
   return (
-    <article>
+    <article className="routeEditor">
       <h2>统一网关 · 路由组</h2>
       <p>
         订阅优先于
@@ -51,21 +52,39 @@ export function UnifiedGroups({
       {error && <small role="alert">无法读取组配置</small>}
       {groups.map((g) => (
         <div className="row" key={g.Name}>
-          <b className="grow">
-            group/{g.Name} · {g.IDs.length} 条线路{" "}
-            {g.AllowPaid ? "· 允许付费" : ""}
-          </b>
+          <details className="grow">
+            <summary>
+              group/{g.Name} · {g.IDs.length} 条线路{" "}
+              {g.AllowPaid ? "· 允许付费" : ""}·{" "}
+              {g.Template === "ordered"
+                ? "顺序备用"
+                : g.Template === "primary"
+                  ? "首项加权"
+                  : "均匀轮询"}
+            </summary>
+            {g.IDs.map((id) => (
+              <small key={id}>
+                {directory.find((m) => m.ID === id && !m.Hidden)?.Source
+                  .Label || "不可用"}{" "}
+                · {id}
+              </small>
+            ))}
+          </details>
           <button onClick={() => edit({ ...g, Name: "", AllowPaid: false })}>
             套用
           </button>
           <button
             disabled={busy}
             onClick={() => {
-              if (window.confirm("删除组 " + g.Name + "？")) save(g, true);
+              if (pending === g.Name) {
+                save(g, true);
+                ask("");
+              } else ask(g.Name);
             }}
           >
-            删除
+            {pending === g.Name ? "确认删除" : "删除"}
           </button>
+          {pending === g.Name && <button onClick={() => ask("")}>取消</button>}
         </div>
       ))}
       <div className="sources">
@@ -103,7 +122,13 @@ export function UnifiedGroups({
           }
         />
         <button
-          disabled={busy || draft.IDs.length < 2 || !draft.Name}
+          disabled={
+            busy ||
+            (!draft.AllowPaid &&
+              draft.IDs.some((id) => id.startsWith("api/"))) ||
+            draft.IDs.length < 2 ||
+            !draft.Name
+          }
           onClick={() => save(draft)}
         >
           创建组
