@@ -82,6 +82,12 @@ declare global {
             } | null;
             Revision: string;
           }>;
+          RebindCodex(
+            model: string,
+            revision: string,
+            route: number,
+            account: number,
+          ): Action;
           SetCodexApp(model: string, revision: string): Action;
           AccountModels(id: number, key: number): Promise<string[]>;
           StartAccount(id: number, key: number, port: number): Action;

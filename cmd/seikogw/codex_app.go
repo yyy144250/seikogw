@@ -25,6 +25,7 @@ type appBackup struct {
 	Existed        bool
 	Applied        [32]byte
 	Model, Address string
+	Override       string `json:",omitempty"`
 }
 type appFiles struct {
 	path, backup string
@@ -162,6 +163,9 @@ func (f appFiles) preview(addr, token string) AppPreview {
 	v := AppPreview{Path: f.path, Connected: f.saved != nil, Revision: fmt.Sprintf("%x:%t:%x", sha256.Sum256(f.data), f.exists, sha256.Sum256(b))}
 	if a := f.saved; a != nil {
 		v.Model, v.Address = a.Model, a.Address
+		if a.Override != "" {
+			v.Model = a.Override
+		}
 		_, ok := f.restoreConfig()
 		v.Conflict = !ok
 		v.Current = !v.Conflict && addr == a.Address && token != "" && bytes.Contains(f.data, []byte(token))
@@ -232,7 +236,7 @@ func (d *Desktop) SetCodexApp(model, revision string) error {
 	if e != nil {
 		return e
 	}
-	b, e := json.Marshal(appBackup{f.data, f.exists, sha256.Sum256(data), model, d.address})
+	b, e := json.Marshal(appBackup{Original: f.data, Existed: f.exists, Applied: sha256.Sum256(data), Model: model, Address: d.address})
 	if e != nil {
 		return e
 	}
@@ -245,6 +249,61 @@ func (d *Desktop) SetCodexApp(model, revision string) error {
 	}
 	if e = appWrite(f.path, data, !f.exists); e != nil {
 		return e
+	}
+	d.codexBinding.Bind(token, model)
+	return nil
+}
+
+// RebindCodex 只改网关绑定。保留首次写入的模型和摘要，供断开时三方合并。
+func (d *Desktop) RebindCodex(model, revision string, route, account int64) error {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	f, err := appLoad()
+	if err != nil {
+		return err
+	}
+	v := f.preview(d.address, d.codexBinding.Token())
+	if !v.Connected || v.Conflict || v.Revision != revision {
+		return errors.New("配置已变化，请重新检查接入")
+	}
+	if d.srv == nil || d.active == 0 || d.token == "" || d.route != route || d.account != account || d.model != "" && d.model != model {
+		return errors.New("网关或账号已变化，请重新选择模型")
+	}
+	if d.address != v.Address {
+		return errors.New("端口已变化，请恢复原端口或断开后重新接入")
+	}
+	var cfg struct {
+		Providers map[string]struct {
+			Token string `toml:"experimental_bearer_token"`
+		} `toml:"model_providers"`
+	}
+	if toml.Unmarshal(f.data, &cfg) != nil {
+		return errors.New("无法读取 Codex 配置")
+	}
+	token := cfg.Providers["seikogw"].Token
+	if _, err = uuid.Parse(token); err != nil || token == d.token {
+		return errors.New("无效的接入令牌")
+	}
+	if !safeModel.MatchString(model) || strings.HasPrefix(model, "-") {
+		return errors.New("请选择有效模型")
+	}
+	if model != v.Model {
+		a := *f.saved
+		a.Override = model
+		data, err := json.Marshal(a)
+		if err != nil {
+			return err
+		}
+		latest, err := appLoad()
+		if err != nil {
+			return err
+		}
+		if latest.preview(d.address, token).Revision != revision {
+			return errors.New("配置已变化，请重新选择模型")
+		}
+		if err = appWrite(f.backup, data, false); err != nil {
+			return err
+		}
 	}
 	d.codexBinding.Bind(token, model)
 	return nil

@@ -18,7 +18,7 @@ func TestCodexAppForward(t *testing.T) {
 	t.Setenv("CODEX_HOME", t.TempDir())
 	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var req struct{ Model string }
-		if json.NewDecoder(r.Body).Decode(&req) != nil || req.Model != "hy4-flash" {
+		if json.NewDecoder(r.Body).Decode(&req) != nil || req.Model != "hy4-flash" && req.Model != "hy4" {
 			t.Error("wrong upstream model")
 		}
 		w.Header().Set("Content-Type", "application/json")
@@ -65,6 +65,34 @@ func TestCodexAppForward(t *testing.T) {
 	check(e)
 	if v.Last == nil || v.Last.Status != 200 || v.Last.Requested != "gpt-6.3-astra" || v.Last.Upstream != "hy4-flash" {
 		t.Fatalf("unexpected result %+v", v.Last)
+	}
+	old := v.Revision
+	if d.RebindCodex("hy4", old, 2, 0) == nil {
+		t.Fatal("wrong provider accepted")
+	}
+	check(d.RebindCodex("hy4", old, 1, 0))
+	if d.RebindCodex("hy4-flash", old, 1, 0) == nil {
+		t.Fatal("stale switch accepted")
+	}
+	v, e = d.CodexPreview()
+	check(e)
+	if !v.Current || v.Model != "hy4" || v.Last != nil {
+		t.Fatal("switch failed")
+	}
+	data, e := os.ReadFile(v.Path)
+	check(e)
+	if string(data) != string(raw) {
+		t.Fatal("client config overwritten")
+	}
+	d.Stop()
+	check(d.Start(1, "", port))
+	send(401)
+	check(d.RebindCodex(v.Model, v.Revision, 1, 0))
+	send(200)
+	v, e = d.CodexPreview()
+	check(e)
+	if v.Last == nil || v.Last.Upstream != "hy4" {
+		t.Fatalf("resume failed %+v", v.Last)
 	}
 	check(d.SetCodexApp("", v.Revision))
 	v, e = d.CodexPreview()

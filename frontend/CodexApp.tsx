@@ -17,6 +17,7 @@ export function CodexApp({
   const [preview, set] = useState<Preview>();
   const [draft, pick] = useState<{ id: number; model: string }>();
   const [confirm, ask] = useState(false);
+  const [resume, reconnect] = useState(false);
   const [issue, fail] = useState("");
   const { state, run, busy, running, port } = ui;
   const selected = ui.rows.find((p) => p.ID === provider);
@@ -48,7 +49,7 @@ export function CodexApp({
     }
   }
   useEffect(() => {
-    if (busy || confirm) return;
+    if (busy || confirm || resume) return;
     const check = () => {
       void refresh();
     };
@@ -60,7 +61,29 @@ export function CodexApp({
       window.removeEventListener("focus", check);
       clearInterval(timer);
     };
-  }, [running, state?.Address, busy, confirm]);
+  }, [running, state?.Address, busy, confirm, resume]);
+  const sameAddress =
+    preview?.Address === (running ? state?.Address : "127.0.0.1:" + port);
+  function rebind(target: string) {
+    if (!preview) return;
+    reconnect(false);
+    run(async () => {
+      if (!running) await api().Start(provider, "", Number(port));
+      try {
+        await api().RebindCodex(
+          target,
+          preview.Revision,
+          provider,
+          running ? state?.Account || 0 : 0,
+        );
+      } catch (e) {
+        if (!running) await api().Stop();
+        throw e;
+      } finally {
+        await refresh();
+      }
+    }, "后续请求将转发到 " + target);
+  }
   function prepare() {
     run(async () => {
       const next = await api().CodexPreview();
@@ -136,10 +159,12 @@ export function CodexApp({
                           last.Status +
                           " · " +
                           new Date(last.At).toLocaleTimeString()
-                        : "等待请求 · 重开 Codex 后新建会话"
+                        : "等待请求 · 若无记录请重开 Codex"
                       : !running
                         ? "已保留配置 · 网关未启动"
-                        : "网关已变更 · 请断开后重新接入")}
+                        : sameAddress
+                          ? "网关已重启 · 等待恢复"
+                          : "端口已变更 · 请恢复原端口或重新接入")}
           </small>
           {last && (
             <small style={{ overflowWrap: "anywhere" }}>
@@ -168,13 +193,29 @@ export function CodexApp({
           busy={busy}
           error={ui.error}
           locked={
-            connected ||
+            (connected && !preview?.Current) ||
             !!(running && state?.Model) ||
             (!selected?.Enabled && provider !== -1)
           }
           refresh={provider > 0 ? () => ui.refreshModels(provider) : undefined}
-          change={(model) => pick({ id: provider, model })}
+          change={(target) =>
+            connected
+              ? target !== model && rebind(target)
+              : pick({ id: provider, model: target })
+          }
         />
+        {connected &&
+          !preview?.Conflict &&
+          !preview?.Current &&
+          sameAddress && (
+            <button
+              className="primary"
+              disabled={busy || (!selected?.Enabled && provider !== -1)}
+              onClick={() => reconnect(true)}
+            >
+              恢复接入
+            </button>
+          )}
         <button
           disabled={busy || !preview || (!connected && !model)}
           onClick={prepare}
@@ -182,6 +223,47 @@ export function CodexApp({
           {connected ? "断开并还原" : "接入"}
         </button>
       </div>
+      {preview?.Current && (
+        <small>
+          切换后，使用此配置的桌面端和 CLI 从下一次请求起转发到新模型。Codex
+          内显示的名称可能不变。
+        </small>
+      )}
+      {resume && preview && (
+        <div className="shade">
+          <form
+            role="dialog"
+            aria-modal="true"
+            onSubmit={(e) => {
+              e.preventDefault();
+              rebind(model);
+            }}
+          >
+            <h2>恢复 Codex 接入？</h2>
+            <b>
+              {selected?.Name || "别名路由"} · {model}
+            </b>
+            <p>
+              {preview.Address} ·{" "}
+              {running && state?.Account
+                ? "账号 #" + state.Account
+                : "使用当前路由的可用密钥"}
+            </p>
+            <p>
+              共享这份配置的桌面端和 CLI
+              请求将发往上述供应商，请确认账号和数据去向。
+            </p>
+            <div className="row end">
+              <button type="button" autoFocus onClick={() => reconnect(false)}>
+                取消
+              </button>
+              <button className="primary" disabled={busy}>
+                {running ? "确认恢复" : "启动网关并恢复"}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
       {confirm && preview && (
         <div className="shade">
           <form
@@ -210,7 +292,7 @@ export function CodexApp({
             <p>
               影响共享此配置的桌面端和
               CLI。已有会话可能显示原模型，请新建会话并核对网关请求记录。请完全退出并重开
-              Codex。网关重启后需断开再接入。
+              Codex。网关以相同端口重启后可直接恢复接入。
             </p>
             <div className="row end">
               <button type="button" autoFocus onClick={() => ask(false)}>
