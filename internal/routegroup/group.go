@@ -1,0 +1,67 @@
+// Package routegroup compiles explicit public IDs without persisting credentials.
+package routegroup
+
+import (
+	"errors"
+	"github.com/yyy144250/seikogw/internal/catalog"
+	"github.com/yyy144250/seikogw/internal/config"
+	"regexp"
+)
+
+type Group struct {
+	Name string
+	IDs  []string
+}
+
+var valid = regexp.MustCompile("^[a-zA-Z0-9_-]{1,48}$")
+
+func (g Group) ID() string { return "group/" + g.Name }
+func (g Group) Model(ms []catalog.Model, hidden map[string]bool) (catalog.Model, error) {
+	m := catalog.Model{ID: g.ID(), Name: g.Name, Source: catalog.Source{Label: "路由组"}, Kind: "对话", Chat: true, Responses: true, Messages: true}
+	if !valid.MatchString(g.Name) || len(g.IDs) < 2 || len(g.IDs) > 32 {
+		return m, errors.New("组名限 1–48 位字母、数字、下划线或短横线，请选 2–32 项")
+	}
+	byID := map[string]catalog.Model{}
+	for _, v := range ms {
+		if v.Source.Plan != "" {
+			byID[v.ID] = v
+		}
+	}
+	for i, id := range g.IDs {
+		v, ok := byID[id]
+		delete(byID, id)
+		if !ok || hidden[id] || !v.Chat {
+			return m, errors.New("成员不可用或重复")
+		}
+		if i > 0 && v.Upstream != m.Upstream {
+			return m, errors.New("请选择相同模型")
+		}
+		m.Upstream = v.Upstream
+		if i == 0 || v.Context < m.Context {
+			m.Context = v.Context
+		}
+		m.Messages = m.Messages && v.Messages
+		m.Responses = m.Responses && v.Responses
+	}
+	return m, nil
+}
+
+// Only compile complete groups. Missing accounts never broaden the route.
+func (g Group) Targets(base []config.Target) []config.Target {
+	byID := map[string]config.Target{}
+	for _, t := range base {
+		byID[t.Model] = t
+	}
+	var out []config.Target
+	for _, id := range g.IDs {
+		t, ok := byID[id]
+		if !ok {
+			return nil
+		}
+		t.Model = g.ID()
+		t.Weight = 1
+		t.Priority = 0
+		out = append(out, t)
+	}
+	return out
+}

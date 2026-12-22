@@ -76,7 +76,7 @@ func (d *Desktop) BuddyStatus(buddyID string) (BuddyState, error) {
 			v.Warning = err.Error()
 		} else if d.route == unifiedRoute && d.srv != nil {
 			cfg, err := d.unified()
-			if err != nil || len(p.Clients[buddyID].scoped(cfg).Policy.Targets) != len(v.IDs) {
+			if err != nil || coveredModels(p.Clients[buddyID].scoped(cfg)) != len(v.IDs) {
 				v.Warning = "部分模型不可用，请重新同步"
 			}
 		}
@@ -179,7 +179,7 @@ func (d *Desktop) SetBuddy(buddyID string, ids []string, port int, revision stri
 	if e != nil && len(ids) > 0 {
 		return e
 	}
-	if len(ids) > 0 && len(p.Clients[buddyID].scoped(cfg).Policy.Targets) != len(ids) {
+	if len(ids) > 0 && coveredModels(p.Clients[buddyID].scoped(cfg)) != len(ids) {
 		return errors.New("部分模型已不可用")
 	}
 	started := len(ids) > 0 && d.srv == nil

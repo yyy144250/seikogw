@@ -8,6 +8,7 @@ import (
 	"github.com/yyy144250/seikogw/internal/config"
 	"github.com/yyy144250/seikogw/internal/localfile"
 	"github.com/yyy144250/seikogw/internal/plan"
+	"github.com/yyy144250/seikogw/internal/routegroup"
 	"slices"
 	"time"
 )
@@ -15,6 +16,7 @@ import (
 const unifiedRoute int64 = -3
 
 type index struct {
+	Groups []routegroup.Group
 	Names  map[string][]string
 	Hidden map[string]bool
 }
@@ -111,6 +113,11 @@ func (d *Desktop) directory() (index, []models.Model, []config.SavedProvider, er
 	for _, s := range ss {
 		ms = append(ms, models.Build(s, i.Names[s.Prefix()])...)
 	}
+	for _, g := range i.Groups {
+		if m, err := g.Model(ms, i.Hidden); err == nil {
+			ms = append(ms, m)
+		}
+	}
 	return i, ms, rows, e
 }
 func (d *Desktop) unified() (config.Config, error) {
@@ -120,7 +127,7 @@ func (d *Desktop) unified() (config.Config, error) {
 	}
 	var api, plans []config.Target
 	for _, m := range ms {
-		if i.Hidden[m.ID] {
+		if i.Hidden[m.ID] || m.Source.Label == "路由组" {
 			continue
 		}
 		s := m.Source
@@ -141,6 +148,12 @@ func (d *Desktop) unified() (config.Config, error) {
 		return config.Config{}, e
 	}
 	cfg.Policy.Targets = append(cfg.Policy.Targets, plans...)
+	base := cfg.Policy.Targets
+	for _, g := range i.Groups {
+		if _, err := g.Model(ms, i.Hidden); err == nil && !i.Hidden[g.ID()] {
+			cfg.Policy.Targets = append(cfg.Policy.Targets, g.Targets(base)...)
+		}
+	}
 	return cfg, nil
 }
 func (d *Desktop) reloadUnified() error {

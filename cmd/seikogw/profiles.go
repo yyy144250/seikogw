@@ -92,3 +92,10 @@ func checkServicePort(p serviceProfile, port int) error {
 	}
 	return nil
 }
+func coveredModels(cfg config.Config) int {
+	seen := map[string]bool{}
+	for _, t := range cfg.Policy.Targets {
+		seen[t.Model] = true
+	}
+	return len(seen)
+}
