@@ -73,7 +73,10 @@ export function CodexApp({
     if (!preview) return;
     reconnect(false);
     run(async () => {
-      if (!running) await api().Start(provider, "", Number(port));
+      if (!running)
+        await (provider === -3
+          ? api().StartUnified(Number(port))
+          : api().Start(provider, "", Number(port)));
       try {
         await api().RebindCodex(
           target,
@@ -114,7 +117,10 @@ export function CodexApp({
         if (latest.Connected === connected) ask(true);
         return;
       }
-      if (!connected && !running) await api().Start(provider, "", Number(port));
+      if (!connected && !running)
+        await (provider === -3
+          ? api().StartUnified(Number(port))
+          : api().Start(provider, "", Number(port)));
       try {
         await api().SetCodexApp(connected ? "" : model, revision);
         markRestored(connected);
@@ -176,9 +182,11 @@ export function CodexApp({
             <small style={{ overflowWrap: "anywhere" }}>
               请求 {last.Requested || "未知"} →{" "}
               {source?.Name ||
-                (last.Provider
-                  ? "供应商 #" + last.Provider
-                  : "未选定供应商")}{" "}
+                (last.Provider === -2
+                  ? "ChatGPT 订阅"
+                  : last.Provider
+                    ? "供应商 #" + last.Provider
+                    : "未选定供应商")}{" "}
               · {last.Upstream || "未选定模型"}
             </small>
           )}
@@ -197,10 +205,16 @@ export function CodexApp({
         </button>
         <ModelPicker
           name="Codex 桌面端"
-          sources={!running ? ui : undefined}
-          value={model}
+          sources={!running && provider !== -3 ? ui : undefined}
+          value={
+            !connected && running && state?.Model ? "接入后 · " + model : model
+          }
           provider={
-            state?.PlanID ? "ChatGPT 订阅" : (selected?.Name ?? "别名路由")
+            provider === -3
+              ? "统一目录"
+              : state?.PlanID
+                ? "ChatGPT 订阅"
+                : (selected?.Name ?? "别名路由")
           }
           options={options}
           busy={busy}
@@ -208,7 +222,10 @@ export function CodexApp({
           locked={
             (connected && !preview?.Current) ||
             !!(running && state?.Model) ||
-            (!selected?.Enabled && provider !== -1 && !state?.PlanID)
+            (!selected?.Enabled &&
+              provider !== -3 &&
+              provider !== -1 &&
+              !state?.PlanID)
           }
           refresh={provider > 0 ? () => ui.refreshModels(provider) : undefined}
           change={(target) =>
@@ -225,7 +242,10 @@ export function CodexApp({
               className="primary"
               disabled={
                 busy ||
-                (!selected?.Enabled && provider !== -1 && !state?.PlanID)
+                (!selected?.Enabled &&
+                  provider !== -3 &&
+                  provider !== -1 &&
+                  !state?.PlanID)
               }
               onClick={() => reconnect(true)}
             >
@@ -280,8 +300,12 @@ export function CodexApp({
           >
             <h2>恢复 Codex 接入？</h2>
             <b>
-              {state?.PlanID ? "ChatGPT 订阅" : selected?.Name || "别名路由"} ·{" "}
-              {model}
+              {provider === -3
+                ? "统一目录"
+                : state?.PlanID
+                  ? "ChatGPT 订阅"
+                  : selected?.Name || "别名路由"}{" "}
+              · {model}
             </b>
             <p>
               {preview.Address} ·{" "}

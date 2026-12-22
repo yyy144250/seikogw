@@ -206,7 +206,7 @@ function App() {
             {page === 7 && <Settings {...ui} />}
 
             {page === 5 &&
-              (rows.length || running ? (
+              (rows.length || running || ui.directory.length ? (
                 <Clients {...ui} picker={picker} />
               ) : (
                 <>

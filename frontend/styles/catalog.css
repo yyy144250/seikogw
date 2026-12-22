@@ -275,3 +275,9 @@ select {
   background: #e6eeff;
   color: #2457cd;
 }
+.clientHub .agentBox { padding: 13px 16px; }
+.clientHub .agentBox > .row {flex-wrap:wrap; gap:10px}
+.clientHub .agentBox .modelChoice {max-width:min(32vw,262px)}
+.clientHub .agentBox summary {font-size:12px;margin-top:7px;color:var(--muted)}
+.clientHub .clientHeader { flex-wrap:wrap; }
+.clientHub .launchOption {margin:10px 0}

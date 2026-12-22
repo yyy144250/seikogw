@@ -23,7 +23,8 @@ export function BuddyClient({
   const [open, show] = useState(false);
   const fixed = running ? state?.Model : "";
   const model = fixed || draft || (provider === ui.id ? ui.model : "");
-  const locked = !state?.PlanID && provider !== -1 && !selected?.Enabled;
+  const locked =
+    !state?.PlanID && provider !== -3 && provider !== -1 && !selected?.Enabled;
   const url = base + "/chat/completions";
   async function copyAccess(config: boolean) {
     const apiKey = await api().AccessKey();
@@ -54,9 +55,13 @@ export function BuddyClient({
         </div>
         <ModelPicker
           name={name}
-          value={model}
+          value={fixed ? "待配置 · " + model : model}
           provider={
-            state?.PlanID ? "ChatGPT 订阅" : (selected?.Name ?? "别名路由")
+            provider === -3
+              ? "统一目录"
+              : state?.PlanID
+                ? "ChatGPT 订阅"
+                : (selected?.Name ?? "别名路由")
           }
           options={options}
           busy={busy}
@@ -73,7 +78,9 @@ export function BuddyClient({
               return;
             }
             run(async () => {
-              await api().Start(provider, "", Number(port));
+              await (provider === -3
+                ? api().StartUnified(Number(port))
+                : api().Start(provider, "", Number(port)));
               show(true);
             }, "网关已启动");
           }}

@@ -78,7 +78,7 @@ func (d *Desktop) connect(client, model string, window int) (string, error) {
 }
 func (d *Desktop) installLauncher(client, model string, window int, token string) (string, error) {
 	body, err := launchBody(client, model, d.address)
-	if token == "" && d.planID != "" && client == "codex" {
+	if token == "" && (d.planID != "" || d.route == unifiedRoute && strings.HasPrefix(model, "chatgpt/")) && client == "codex" {
 		body = strings.Replace(body, `wire_api="responses"`, `wire_api="responses",request_max_retries=0,stream_max_retries=0`, 1)
 	}
 	if err != nil {
