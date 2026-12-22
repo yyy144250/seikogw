@@ -5,6 +5,8 @@ import { api } from "./desktop";
 import type { DesktopUI } from "./useDesktop";
 export function ProviderDialog({
   initial,
+  discover,
+  say,
   go,
   error,
   busy,
@@ -15,7 +17,16 @@ export function ProviderDialog({
   choose,
 }: { initial: NonNullable<DesktopUI["modal"]> } & Pick<
   DesktopUI,
-  "go" | "error" | "busy" | "id" | "current" | "run" | "close" | "choose"
+  | "discover"
+  | "say"
+  | "go"
+  | "error"
+  | "busy"
+  | "id"
+  | "current"
+  | "run"
+  | "close"
+  | "choose"
 >) {
   const { kind: modal } = initial;
   const replacing = modal === "补填密钥" || modal === "更新本地密钥";
@@ -47,9 +58,14 @@ export function ProviderDialog({
             buddy ? value.trim() : value,
           );
         else await api().AddKey(id, name, buddy ? value.trim() : value, env);
+        close();
+        say("密钥已保存，正在查询模型目录");
+        await discover(id);
+        return;
       }
       close();
-    }, "已保存");
+      say("已保存");
+    });
   }
   return (
     <div
@@ -65,6 +81,9 @@ export function ProviderDialog({
             <X />
           </button>
         </div>
+        {(replacing || modal === "添加密钥") && (
+          <small>保存后自动查询供应商模型目录，不发送推理请求。</small>
+        )}
         {error && <div className="error">{error}</div>}
         {modal === "移除密钥" || modal === "删除供应商" ? (
           <p>

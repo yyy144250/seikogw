@@ -81,24 +81,45 @@ export function useDesktop() {
     fail("");
   }
   // 按供应商、地址和启用的密钥隔离目录，避免切换账号后沿用旧列表。
-  function catalogKey(provider: number) {
-    const p = rows.find((r) => r.ID === provider);
+  function catalogKey(provider: number, snapshot = state) {
+    const p = snapshot?.Providers.find((r) => r.ID === provider);
     return JSON.stringify([
       provider,
       p?.URL,
-      state?.Route === provider ? state.Account : 0,
+      snapshot?.Route === provider ? snapshot.Account : 0,
       p?.Keys.filter((k) => k.Enabled).map((k) => [k.ID, k.Source]),
     ]);
   }
   function catalog(provider: number) {
     return catalogs[catalogKey(provider)];
   }
+  async function loadCatalog(provider: number, snapshot = state) {
+    const key = catalogKey(provider, snapshot);
+    const result = [...new Set((await api().Models(provider)) ?? [])];
+    save((prev) => ({ ...prev, [key]: result }));
+    return result.length;
+  }
+  async function discover(provider: number) {
+    save((prev) =>
+      Object.fromEntries(
+        Object.entries(prev).filter(([key]) => JSON.parse(key)[0] !== provider),
+      ),
+    );
+    try {
+      const snapshot = await api().State();
+      const p = snapshot.Providers.find((p) => p.ID === provider);
+      if (!p?.Enabled) {
+        say("密钥已保存，启用供应商后可查询模型");
+        return;
+      }
+      const count = await loadCatalog(provider, snapshot);
+      say("密钥已保存 · 目录含 " + count + " 个模型");
+    } catch {
+      say("密钥已保存，目录加载失败，可在模型库重试");
+    }
+  }
   function refreshModels(provider: number) {
-    const key = catalogKey(provider);
-    return run(async () => {
-      const result = [...new Set((await api().Models(provider)) ?? [])];
-      save((prev) => ({ ...prev, [key]: result }));
-    });
+    return run(() => loadCatalog(provider));
   }
   function choose(i: number) {
     if (i !== id) route("");
@@ -109,7 +130,8 @@ export function useDesktop() {
   function nav(i: number) {
     go(i);
     fail("");
-    if (!current && rows.length) choose(rows[0].ID);
+    if (!current && rows.length)
+      choose((rows.find((p) => p.Enabled) || rows[0]).ID);
   }
   function popup(kind: string, n = "", v = "") {
     show({ kind, name: n, value: v });
@@ -139,6 +161,8 @@ export function useDesktop() {
       const models = catalog(id);
       return models && visibleModels(models, id, readMarks(), "全部");
     },
+    discover,
+    loadCatalog,
     refreshModels,
     query,
     search,

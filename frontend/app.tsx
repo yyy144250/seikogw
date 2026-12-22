@@ -29,12 +29,12 @@ import { Usage } from "./Usage";
 import { ProviderDialog } from "./ProviderDialog";
 const pages = [
   "概览",
-  "供应商",
+  "供应商与账号",
   "模型库",
   "本地网关",
   "任务与用量",
   "客户端接入",
-  "账号",
+  "供应商与账号",
 ];
 const icons = [
   LayoutDashboard,
@@ -118,7 +118,7 @@ function App() {
           </span>
           SeikoGW
         </div>
-        {[0, 1, 6, 2, 3, 4, 5].map((i) => {
+        {[0, 1, 2, 3, 4, 5].map((i) => {
           const n = pages[i];
           const Icon = icons[i];
           return (
@@ -126,7 +126,9 @@ function App() {
               {i === 1 && <label>配置</label>}
               {i === 4 && <label>监控</label>}
               <button
-                className={page === i ? "selected" : ""}
+                className={
+                  page === i || (i === 1 && page === 6) ? "selected" : ""
+                }
                 onClick={() => nav(i)}
               >
                 <Icon />
@@ -163,18 +165,29 @@ function App() {
             {page !== 0 && (
               <div className="section title">
                 <h1>{pages[page]}</h1>
-                {page === 1 && !picking && primary}
+                {(page === 1 || page === 6) && !picking && primary}
               </div>
             )}
             {page === 0 && (
               <Overview {...ui} primary={primary} list={list} quick={quick} />
+            )}
+            {(page === 1 || page === 6) && !picking && (
+              <div className="sources">
+                <button aria-pressed={page === 1} onClick={() => nav(1)}>
+                  供应商
+                </button>
+                <button aria-pressed={page === 6} onClick={() => nav(6)}>
+                  <Users />
+                  账号与额度
+                </button>
+              </div>
             )}
             {page === 1 &&
               (picking ? (
                 quick
               ) : (
                 <>
-                  <p>展开供应商即可管理密钥。配置与命令行共用。</p>
+                  <p>展开管理密钥，切到账号可指定网关使用的密钥。</p>
                   {list}
                 </>
               ))}

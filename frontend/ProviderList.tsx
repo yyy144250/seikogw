@@ -5,6 +5,8 @@ import { Switch, logo, buddyURL } from "./common";
 import type { DesktopUI } from "./useDesktop";
 export function ProviderList({
   say,
+  loadCatalog,
+  catalog,
   busy,
   rows,
   current,
@@ -14,7 +16,16 @@ export function ProviderList({
   popup,
 }: Pick<
   DesktopUI,
-  "say" | "busy" | "rows" | "current" | "run" | "choose" | "nav" | "popup"
+  | "loadCatalog"
+  | "catalog"
+  | "say"
+  | "busy"
+  | "rows"
+  | "current"
+  | "run"
+  | "choose"
+  | "nav"
+  | "popup"
 >) {
   return (
     <div className="stack">
@@ -105,8 +116,8 @@ export function ProviderList({
                   disabled={busy || !p.Enabled}
                   onClick={() =>
                     run(async () => {
-                      const result = await api().Models(p.ID);
-                      say("连接正常 · " + (result?.length || 0) + " 个模型");
+                      const count = await loadCatalog(p.ID);
+                      say("连接正常 · " + count + " 个模型");
                     })
                   }
                 >
@@ -115,7 +126,13 @@ export function ProviderList({
                 <button onClick={() => popup("删除供应商", p.Name, "0")}>
                   删除
                 </button>
-                <button onClick={() => nav(2)}>
+                <button
+                  disabled={busy || !p.Enabled}
+                  onClick={() => {
+                    nav(2);
+                    if (!catalog(p.ID)) void run(() => loadCatalog(p.ID));
+                  }}
+                >
                   查看模型
                   <ArrowRight />
                 </button>
