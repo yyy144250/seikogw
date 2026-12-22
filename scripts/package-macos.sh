@@ -27,8 +27,11 @@ file="SeikoGW-$version-macOS-$arch.zip"
 ditto -c -k --norsrc --keepParent "$app" "$work/$file"
 ditto -x -k "$work/$file" "$work/check"
 codesign --verify --deep --strict "$work/check/SeikoGW.app"
+dmg="${file%.zip}.dmg"
+sh scripts/dmg.sh "$app" "$work/$dmg"
 cd "$work"
-shasum -a 256 "$file" > SHA256SUMS.txt
+shasum -a 256 "$file" "$dmg" > SHA256SUMS.txt
 mkdir -p "$out"
-cp "$file" SHA256SUMS.txt "$out/"
+cp "$file" "$dmg" SHA256SUMS.txt "$out/"
 echo "$out/$file"
+echo "$out/$dmg"

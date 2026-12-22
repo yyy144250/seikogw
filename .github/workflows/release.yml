@@ -56,5 +56,5 @@ jobs:
           fi
           gh release create "$tag" --repo "$GITHUB_REPOSITORY" --verify-tag \
             --title "SeikoGW $tag · macOS Apple 芯片版" \
-            --notes "下载 $base.zip，解压并拖入「应用程序」。仅本地签名，未经 Apple 公证。安装与凭证存储说明见仓库 README。" \
-            --generate-notes "${options[@]}" "$base.zip" SHA256SUMS.txt
+            --notes "下载 $base.dmg，打开后将 SeikoGW 拖入「应用程序」。仅本地签名，未经 Apple 公证。安装与凭证存储说明见仓库 README。" \
+            --generate-notes "${options[@]}" "$base.dmg" "$base.zip" SHA256SUMS.txt

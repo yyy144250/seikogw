@@ -20,13 +20,17 @@
 
 ### 下载与安装
 
-在 [GitHub Releases](https://github.com/yyy144250/seikogw/releases) 选择版本，展开 Assets。Apple 芯片的 Mac 请下载文件名以 `macOS-arm64.zip` 结尾的应用包。将同一版本的 `SHA256SUMS.txt` 放在同一目录，在该目录运行 `shasum -a 256 -c SHA256SUMS.txt`，确认结果为 `OK` 后解压，将 SeikoGW.app 拖入「应用程序」。
+在 [GitHub Releases](https://github.com/yyy144250/seikogw/releases) 选择版本，展开 Assets。Apple 芯片的 Mac 推荐下载以 `macOS-arm64.dmg` 结尾的安装包。打开 DMG，把 SeikoGW 拖到 Applications 文件夹，然后推出磁盘映像。也可以下载 ZIP，解压后将应用拖入「应用程序」。升级前请先从菜单栏退出旧版。
+
+如需校验，请下载同版本的 `SHA256SUMS.txt`，在下载目录运行 `shasum -a 256 SeikoGW-*.dmg`（ZIP 请替换扩展名），与文件中对应名称的值核对。
 
 当前测试版采用本地临时签名，未经 Apple 公证，macOS 可能会阻止打开。应用会把手动保存的 API 密钥及订阅授权凭证明文存放在当前用户目录。请勿分享本机配置和备份文件。
 
 ### 从源码构建
 
-使用 Node.js 22.22 或更新的 22.x 版本，执行 `make package-macos VERSION=v0.1.0-beta.1` 可从当前 Git 提交构建本机架构的 ZIP 和校验文件，产物位于 `dist/`。未提交的更改不会进入安装包。
+使用 Node.js 22.22 或更新的 22.x 版本，执行 `make package-macos VERSION=v0.1.0-beta.2` 可从当前 Git 提交构建本机架构的 DMG、ZIP 和校验文件，产物位于 `dist/`。未提交的更改不会进入安装包。
+
+维护者推送版本标签（如 `v1.2.3` 或 `v1.2.3-beta.1`）后，GitHub Actions 会在 Apple 芯片上测试、构建、挂载验签并发布。带 `alpha.N`、`beta.N` 或 `rc.N` 后缀的版本标为预发布，普通分支推送不会触发发布。
 
 首次构建需要 Go 1.26+、启用 cgo、Xcode 命令行工具和 Node.js/npm（建议 Node 22）。在仓库根目录执行 `make desktop-open`，后续直接 `open bin/SeikoGW.app`。这是本机构建和临时签名的开发版。界面使用 Wails、React、TypeScript 和 Vite，品牌图标来自 [Lobe Icons](https://github.com/lobehub/lobe-icons)。
 
