@@ -21,6 +21,7 @@ import (
 
 // Desktop 的公开方法可由 WebView 调用。只返回展示字段，不把密钥和引用序列化到页面。
 type Desktop struct {
+	clients               clientRoutes
 	planChange            sync.Mutex
 	plans                 *plan.Store
 	browser               func(string) error
@@ -202,8 +203,9 @@ func (d *Desktop) Models(id int64) ([]string, error) {
 func (d *Desktop) refresh(id int64) error {
 	d.mu.Lock()
 	defer d.mu.Unlock()
+	clientErr := d.refreshClients(id)
 	if d.srv == nil || d.planID != "" || (d.route != -1 && id != 0 && d.route != id) {
-		return nil
+		return clientErr
 	}
 	cfg, err := accountConfig(d.route, d.model, d.account)
 	if err != nil {
@@ -216,7 +218,7 @@ func (d *Desktop) refresh(id int64) error {
 	}
 	d.replace(cfg)
 	d.active = len(cfg.Policy.Targets)
-	return nil
+	return clientErr
 }
 func (d *Desktop) Reload() error { return d.refresh(0) }
 func routeConfig(id int64, model string) (config.Config, error) {
@@ -301,7 +303,7 @@ func (d *Desktop) serve(cfg config.Config, id int64, model string, port int, cha
 	d.journal = db.Journal()
 	d.tracker = &insight.Tracker{Sink: d.journal}
 	h, replace, stats := server.NewTracked(cfg, d.tracker)
-	srv := &http.Server{Handler: d.codexBinding.Handler(h, cfg.GatewayKey), ReadHeaderTimeout: 10 * time.Second}
+	srv := &http.Server{Handler: d.clients.handler(d.codexBinding.Handler(h, cfg.GatewayKey)), ReadHeaderTimeout: 10 * time.Second}
 	d.srv, d.replace, d.stats = srv, replace, stats
 	d.route, d.model, d.address, d.token, d.active = id, model, l.Addr().String(), cfg.GatewayKey, len(cfg.Policy.Targets)
 	go func() {

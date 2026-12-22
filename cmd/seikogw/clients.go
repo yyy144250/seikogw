@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+	"github.com/yyy144250/seikogw/internal/config"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -12,6 +13,10 @@ import (
 
 // 在网关会话的私有目录中管理启动器，不覆盖用户的登录态、项目规则或全局配置。
 type launcher struct {
+	Provider, Account    int64
+	Paused               bool
+	token, access        string
+	replace              func(config.Config)
 	Command, Name, Model string
 	path, catalog        string
 	content, backup      []byte
@@ -66,8 +71,14 @@ func (d *Desktop) connect(client, model string, window int) (string, error) {
 	if d.model != "" && model != d.model {
 		return "", errors.New("该网关只允许 " + d.model)
 	}
+	if d.launch[client].token != "" {
+		return "", errors.New("请先断开独立线路")
+	}
+	return d.installLauncher(client, model, window, "")
+}
+func (d *Desktop) installLauncher(client, model string, window int, token string) (string, error) {
 	body, err := launchBody(client, model, d.address)
-	if d.planID != "" && client == "codex" {
+	if token == "" && d.planID != "" && client == "codex" {
 		body = strings.Replace(body, `wire_api="responses"`, `wire_api="responses",request_max_retries=0,stream_max_retries=0`, 1)
 	}
 	if err != nil {
@@ -107,8 +118,18 @@ func (d *Desktop) connect(client, model string, window int) (string, error) {
 		}
 		body = withCatalog(body, catalog)
 	}
-	content := []byte("#!/bin/sh\nset -eu\nkey=$(cat " + quote(filepath.Join(d.dir, "access")) + ")\n" + body)
+	access := filepath.Join(d.dir, "access")
+	if token != "" {
+		access = filepath.Join(d.dir, client+".key")
+		if e = os.WriteFile(access, []byte(token), 0600); e != nil {
+			return "", e
+		}
+	}
+	content := []byte("#!/bin/sh\nset -eu\nkey=$(cat " + quote(access) + ")\n" + body)
 	if e = atomicWrite(path, content); e != nil {
+		if token != "" {
+			os.Remove(access)
+		}
 		if catalog != "" {
 			os.Remove(catalog)
 		}
@@ -117,7 +138,7 @@ func (d *Desktop) connect(client, model string, window int) (string, error) {
 	if prev.catalog != "" {
 		os.Remove(prev.catalog)
 	}
-	l := launcher{Command: quote(path), Name: client, Model: model, path: path, catalog: catalog, content: content, backup: old}
+	l := launcher{access: access, Command: quote(path), Name: client, Model: model, path: path, catalog: catalog, content: content, backup: old}
 	d.launch[client] = l
 	return l.Command, nil
 }
@@ -162,6 +183,10 @@ func (d *Desktop) Disconnect(client string) error {
 		if l.catalog != "" {
 			os.Remove(l.catalog)
 		}
+		if l.token != "" {
+			d.clients.entries.Delete(l.token)
+			os.Remove(l.access)
+		}
 		delete(d.launch, client)
 	}
 	return e
@@ -171,6 +196,10 @@ func (d *Desktop) clearClients() {
 		os.Remove(filepath.Join(d.dir, "access"))
 		for _, l := range d.launch {
 			os.Remove(l.path)
+			if l.token != "" {
+				d.clients.entries.Delete(l.token)
+				os.Remove(l.access)
+			}
 			if l.catalog != "" {
 				os.Remove(l.catalog)
 			}

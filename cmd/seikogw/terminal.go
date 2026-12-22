@@ -19,7 +19,7 @@ func (d *Desktop) OpenClient(client string) error {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	l, ok := d.launch[client]
-	if !ok || d.srv == nil || d.active == 0 {
+	if !ok || d.srv == nil || l.Paused || (l.token == "" && d.active == 0) {
 		return errors.New("请先接入并启动网关")
 	}
 	b, e := os.ReadFile(l.path)
