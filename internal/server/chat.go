@@ -167,7 +167,7 @@ func (g *gateway) handle(w http.ResponseWriter, r *http.Request) {
 		event.OmittedTools = 0
 		res, err := g.client.Do(req)
 		// 只有明确拒绝原生协议，且尚未输出时，才在同一个目标上转换一次。
-		if err == nil && plan.kind == native && (path == responsesPath || path == messagesPath) && (res.StatusCode == 405 || res.StatusCode == 501) && t.Driver == nil && !strings.HasPrefix(req.URL.String(), "https://api.anthropic.com/") && event.Task.USD == 0 {
+		if err == nil && plan.kind == native && (path == responsesPath || path == messagesPath) && (res.StatusCode == 405 || res.StatusCode == 501) && !t.ResponsesOnly && t.Driver == nil && !strings.HasPrefix(req.URL.String(), "https://api.anthropic.com/") && event.Task.USD == 0 {
 			fallback := target{Target: t.Target}
 			fallback.ChatOnly = true
 			next, convertErr := adapt(&fallback, rec.path, data, meta.Stream)

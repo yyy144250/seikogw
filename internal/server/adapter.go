@@ -34,6 +34,14 @@ func adapt(t *target, path string, data []byte, _ bool) (plan, error) {
 		raw["model"], _ = json.Marshal(t.UpstreamModel)
 		p.body, _ = json.Marshal(raw)
 	}
+	if t.ResponsesOnly && path == messagesPath {
+		chat, err := protocol.MessagesToChat(p.body)
+		if err != nil {
+			return p, err
+		}
+		b, err := protocol.ChatToResponses(chat, t.Driver != nil)
+		return plan{responsesPath, b, chatFromResponses}, err
+	}
 	if t.ResponsesOnly && path == chatCompletionsPath {
 		b, err := protocol.ChatToResponses(p.body, t.Driver != nil)
 		return plan{responsesPath, b, chatFromResponses}, err
@@ -41,7 +49,7 @@ func adapt(t *target, path string, data []byte, _ bool) (plan, error) {
 	if t.Driver != nil {
 		return p, nil
 	}
-	if path == responsesPath && (t.ChatOnly || codebuddy.Match(t.URL)) {
+	if !t.ResponsesOnly && path == responsesPath && (t.ChatOnly || codebuddy.Match(t.URL)) {
 		p.kind, p.path = responsesBridge, chatCompletionsPath
 		var err error
 		p.body, err = protocol.ResponsesToChat(p.body)

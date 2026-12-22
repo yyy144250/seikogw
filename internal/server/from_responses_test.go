@@ -43,3 +43,28 @@ data: {"type":"response.completed","response":{"usage":{"input_tokens":17,"outpu
 		}
 	}
 }
+func TestMessagesViaResponses(t *testing.T) {
+	up := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var v map[string]any
+		if json.NewDecoder(r.Body).Decode(&v) != nil || v["max_output_tokens"] != float64(120) || v["stream"] != true || r.URL.Path != responsesPath {
+			t.Error("missing output bound")
+		}
+		w.Header().Set("Content-Type", "text/event-stream")
+		fmt.Fprint(w, `data: {"type":"response.output_text.delta","delta":"hi"}
+
+data: {"type":"response.completed","response":{"usage":{"input_tokens":7,"output_tokens":2},"output":[{"type":"function_call","call_id":"c1","name":"read","arguments":"{}"}]}}
+
+`)
+	}))
+	defer up.Close()
+	h := New(config.Config{Policy: config.Policy{Targets: []config.Target{{URL: up.URL, ResponsesOnly: true}}}})
+	for _, stream := range []bool{true, false} {
+		body := fmt.Sprintf(`{"model":"x","max_tokens":120,"messages":[{"role":"user","content":"hello"}],"stream":%t}`, stream)
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, httptest.NewRequest("POST", messagesPath, strings.NewReader(body)))
+		s := w.Body.String()
+		if w.Code != 200 || !strings.Contains(s, "tool_use") || !strings.Contains(s, "c1") || strings.Contains(s, "message_stop") != stream || !stream && !json.Valid(w.Body.Bytes()) {
+			t.Fatal(s)
+		}
+	}
+}

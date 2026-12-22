@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/openai/openai-go/v4"
 	"github.com/yyy144250/seikogw/internal/protocol"
 )
 
@@ -28,6 +29,8 @@ func fromResponses(w http.ResponseWriter, body io.Reader, r *record, model strin
 	var calls []obj
 	seen := map[string]bool{}
 	id := "chatcmpl-" + fmt.Sprint(r.start.UnixNano())
+	messages := r.path == messagesPath
+	anthropic := protocol.Stream{Writer: w, Flush: func() { _ = http.NewResponseController(w).Flush() }}
 	started := false
 	emit := func(delta obj, reason any, usage obj) error {
 		if !stream {
@@ -47,6 +50,13 @@ func fromResponses(w http.ResponseWriter, body io.Reader, r *record, model strin
 		if e != nil {
 			return e
 		}
+		if messages {
+			var part openai.ChatCompletionChunk
+			if e = json.Unmarshal(b, &part); e != nil {
+				return e
+			}
+			return anthropic.Push(part)
+		}
 		if _, e = fmt.Fprintf(w, "data: %s\n\n", b); e != nil {
 			return e
 		}
@@ -62,7 +72,13 @@ func fromResponses(w http.ResponseWriter, body io.Reader, r *record, model strin
 				if code == 0 {
 					code = 502
 				}
-				writeJSON(w, code, obj{"error": obj{"message": r.failure, "type": "api_error"}})
+				payload := obj{"error": obj{"message": r.failure, "type": "api_error"}}
+				if messages {
+					payload["type"] = "error"
+				}
+				writeJSON(w, code, payload)
+			} else if messages {
+				anthropic.Fail()
 			} else {
 				fmt.Fprint(w, "data: {\"error\":{\"message\":\"incomplete Responses stream\"}}\n\n")
 			}
@@ -157,11 +173,35 @@ func fromResponses(w http.ResponseWriter, body io.Reader, r *record, model strin
 				usage = obj{"prompt_tokens": r.input, "completion_tokens": r.output, "total_tokens": r.input + r.output, "prompt_tokens_details": obj{"cached_tokens": r.cached}, "completion_tokens_details": obj{"reasoning_tokens": r.reasoning}}
 			}
 			if !stream {
-				writeJSON(w, 200, obj{"id": id, "created": r.start.Unix(), "object": "chat.completion", "model": model, "choices": []obj{{"index": 0, "message": msg, "finish_reason": reason}}, "usage": usage})
+				out := obj{"id": id, "created": r.start.Unix(), "object": "chat.completion", "model": model, "choices": []obj{{"index": 0, "message": msg, "finish_reason": reason}}, "usage": usage}
+				if messages {
+					raw, e := json.Marshal(out)
+					if e != nil {
+						return e
+					}
+					var completion openai.ChatCompletion
+					if e = json.Unmarshal(raw, &completion); e != nil {
+						return e
+					}
+					msg, e := protocol.MessageFromChat(completion)
+					if e != nil {
+						return e
+					}
+					b, e := protocol.MarshalMessage(msg)
+					if e != nil {
+						return e
+					}
+					writeJSON(w, 200, b)
+				} else {
+					writeJSON(w, 200, out)
+				}
 				return nil
 			}
 			if e = emit(obj{}, reason, usage); e != nil {
 				return e
+			}
+			if messages {
+				return anthropic.End()
 			}
 			_, e = fmt.Fprint(w, "data: [DONE]\n\n")
 			return e
