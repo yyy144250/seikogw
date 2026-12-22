@@ -23,3 +23,34 @@ func TestRouteStorage(t *testing.T) {
 		t.Fatal(ts)
 	}
 }
+
+func TestPinnedRouteFallback(t *testing.T) {
+	s := testStore(t)
+	if e := s.AddProvider(t.Context(), config.Provider{Name: "home", URL: "http://localhost"}); e != nil {
+		t.Fatal(e)
+	}
+	if _, e := s.db.Exec("INSERT INTO api_keys(provider_id,name,source,ref) VALUES(1,'a','env','a'),(1,'b','env','b')"); e != nil {
+		t.Fatal(e)
+	}
+	p := config.SavedProvider{ID: 1, URL: "http://localhost", Enabled: true}
+	for i := int64(1); i <= 2; i++ {
+		if e := s.SaveRoute(Route{Provider: 1, Account: i, Alias: "code", Model: "real", Priority: int(i), Weight: 1}); e != nil {
+			t.Fatal(e)
+		}
+		p.Keys = append(p.Keys, config.KeyRef{ID: i, Source: "local", Enabled: true}.WithLocalValue("value", p.URL))
+	}
+	targets, e := s.Targets()
+	if e != nil || len(targets) != 2 {
+		t.Fatal(e)
+	}
+	p.Keys[0].Enabled = false
+	c, e := config.MappedRoutes([]config.SavedProvider{p}, targets)
+	if e != nil || len(c.Policy.Targets) != 1 || c.Policy.Targets[0].AccountID != 2 {
+		t.Fatal("disabled primary did not yield to explicit backup", e)
+	}
+	p.Keys = nil
+	c, e = config.MappedRoutes([]config.SavedProvider{p}, targets)
+	if e != nil || len(c.Policy.Targets) != 0 {
+		t.Fatal("deleted account fell back to anonymous")
+	}
+}

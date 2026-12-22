@@ -40,7 +40,7 @@ func (p *Policy) bindCatalog(saved []SavedProvider) error {
 	for _, v := range p.Providers {
 		inline[v.Name] = true
 	}
-	cache := make(map[int64][]credential)
+	cache := make(map[[2]int64][]credential)
 	var routes []Target
 	for _, t := range p.Targets {
 		if t.ProviderID < 0 || t.ProviderID != 0 && t.Provider != "" {
@@ -67,14 +67,28 @@ func (p *Policy) bindCatalog(saved []SavedProvider) error {
 		if !row.Enabled {
 			continue
 		}
-		keys, ok := cache[row.ID]
+		if t.AccountID != 0 {
+			keys := row.Keys
+			row.Keys = nil
+			for _, k := range keys {
+				if k.ID == t.AccountID && k.Enabled && k.Source != "pending" {
+					row.Keys = []KeyRef{k}
+					break
+				}
+			}
+			if len(row.Keys) == 0 {
+				continue
+			}
+		}
+		slot := [2]int64{row.ID, t.AccountID}
+		keys, ok := cache[slot]
 		if !ok {
 			var err error
 			keys, err = row.activeKeys()
 			if err != nil {
 				return err
 			}
-			cache[row.ID] = keys
+			cache[slot] = keys
 		}
 		// 每把可用凭证产生一个独立的轮询候选，继承原路由的模型、权重与价格。
 		for _, key := range keys {

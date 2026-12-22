@@ -1,5 +1,6 @@
 import { useState, useRef } from "react";
 export type Rule = {
+  Account?: number;
   Input: number;
   Cache: number;
   Output: number;
@@ -19,7 +20,11 @@ export function Routes({
   port,
   run,
 }: {
-  providers: { ID: number; Name: string }[];
+  providers: {
+    ID: number;
+    Name: string;
+    Keys: { ID: number; Name: string; Enabled: boolean; Source: string }[];
+  }[];
   rules: Rule[];
   running: boolean;
   model: string;
@@ -92,7 +97,14 @@ export function Routes({
                   {r.Priority === lowest ? "首选" : "备用"} · P{r.Priority}
                 </small>
                 <span className="grow">
-                  {providers.find((p) => p.ID === r.Provider)?.Name} / {r.Model}
+                  {providers.find((p) => p.ID === r.Provider)?.Name} / {r.Model}{" "}
+                  ·{" "}
+                  {r.Account
+                    ? providers
+                        .find((p) => p.ID === r.Provider)
+                        ?.Keys.find((k) => k.ID === r.Account)?.Name ||
+                      "账号 #" + r.Account
+                    : "全部启用账号"}
                 </span>
                 <small>权重 {r.Weight}</small>
                 <button
@@ -143,7 +155,9 @@ export function Routes({
             供应商
             <select
               value={draft.Provider}
-              onChange={(e) => set({ ...draft, Provider: +e.target.value })}
+              onChange={(e) =>
+                set({ ...draft, Provider: +e.target.value, Account: 0 })
+              }
             >
               <option value={0}>请选择</option>
               {providers.map((p) => (
@@ -152,6 +166,28 @@ export function Routes({
                 </option>
               ))}
             </select>
+            使用账号
+            <div className="sources">
+              <button
+                aria-pressed={!draft.Account}
+                onClick={() => set({ ...draft, Account: 0 })}
+              >
+                {!draft.Account ? "✓ " : ""}全部启用账号
+              </button>
+              {providers
+                .find((p) => p.ID === draft.Provider)
+                ?.Keys.map((k) => (
+                  <button
+                    key={k.ID}
+                    disabled={!k.Enabled || k.Source === "pending"}
+                    aria-pressed={draft.Account === k.ID}
+                    onClick={() => set({ ...draft, Account: k.ID })}
+                  >
+                    {draft.Account === k.ID ? "✓ " : ""}
+                    {k.Name || "#" + k.ID}
+                  </button>
+                ))}
+            </div>
             上游模型
             <input
               value={draft.Model}
@@ -198,6 +234,7 @@ export function Routes({
                     r.ID !== draft.ID &&
                     r.Provider === draft.Provider &&
                     r.Model === draft.Model &&
+                    (r.Account || 0) === (draft.Account || 0) &&
                     r.Alias === draft.Alias,
                 )
               }

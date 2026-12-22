@@ -64,6 +64,7 @@ type Policy struct {
 // Model 和 Scene 为空时匹配任意值。
 // Priority 越小越优先，同一优先级按 Weight 分配流量。价格按每百万输入或输出 token 填写。
 type Target struct {
+	AccountID                         int64     `json:"-"`
 	Source                            SourceRef `json:"-"`
 	ResponsesOnly                     bool
 	RequireCompleted                  bool          `json:"-"`
