@@ -58,7 +58,7 @@ func (g clientGrant) scoped(cfg config.Config) config.Config {
 // Called under Desktop.mu. Keep existing handlers so refresh doesn't reset their counters.
 func (d *Desktop) applyGrants(p serviceProfile, cfg config.Config) {
 	keep := map[string]func(config.Config){}
-	for _, g := range p.Clients {
+	for name, g := range p.Clients {
 		if g.Token == "" {
 			continue
 		}
@@ -68,7 +68,7 @@ func (d *Desktop) applyGrants(p serviceProfile, cfg config.Config) {
 			keep[g.Token] = replace
 			continue
 		}
-		h, replace, _ := server.NewTracked(c, d.tracker)
+		h, replace, _ := server.NewTrackedFor(c, d.tracker, name)
 		d.clients.entries.Store(g.Token, h)
 		keep[g.Token] = replace
 	}

@@ -48,7 +48,7 @@ func (d *Desktop) pinClient(client, model string, provider, key int64, cfg confi
 		return "", errors.New("请先断开原启动器")
 	}
 	cfg.GatewayKey = uuid.NewString()
-	h, replace, _ := server.NewTracked(cfg, d.tracker)
+	h, replace, _ := server.NewTrackedFor(cfg, d.tracker, client)
 	cmd, e := d.installLauncher(client, model, 0, cfg.GatewayKey)
 	if e != nil {
 		return "", e

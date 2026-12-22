@@ -1,3 +1,4 @@
+import { Dimensions } from "./Dimensions";
 import { RouteReport } from "./RouteReport";
 import { OptimizationPanel } from "./OptimizationPanel";
 import { SessionCosts } from "./CostBreakdown";
@@ -12,6 +13,7 @@ import { Simulator } from "./simulation";
 import { useState, useEffect } from "react";
 import { RefreshCw, Search } from "lucide-react";
 export type Call = {
+  Client?: string;
   Route?: {
     Account: string;
     Model: string;
@@ -95,7 +97,7 @@ export function History({
     [end, finish] = useState("");
   const [status, filterStatus] = useState<number>();
   const [focus, select] = useState<{
-    field: "Session" | "Project";
+    field: "Session" | "Project" | "Client" | "AccountRef";
     key: string;
   }>();
   function reset() {
@@ -137,10 +139,12 @@ export function History({
       (status === undefined || r.Status === status) &&
       r.At >= from &&
       r.At < until &&
-      (!focus || r[focus.field] === focus.key) &&
+      (!focus || (r[focus.field] || "") === focus.key) &&
       [
         r.Task.ID,
         r.Task.Name,
+        r.Client ?? "",
+        r.AccountRef ?? "",
         r.Project,
         r.Revision,
         r.Session,
@@ -156,7 +160,17 @@ export function History({
 
   const tabs = local
     ? ["概览", "请求", "会话", "上下文", "费用"]
-    : ["概览", "请求", "会话", "上下文", "费用", "任务", "项目", "路由"];
+    : [
+        "概览",
+        "请求",
+        "会话",
+        "上下文",
+        "费用",
+        "任务",
+        "项目",
+        "路由",
+        "维度",
+      ];
   return (
     <div className="analysis">
       <div className="row switcher">
@@ -270,6 +284,15 @@ export function History({
           <button onClick={() => select(undefined)}>{focus.key} ×</button>
         )}
       </article>
+      {tab === "维度" && (
+        <Dimensions
+          rows={rows}
+          open={(field, key) => {
+            select({ field, key });
+            show("请求");
+          }}
+        />
+      )}
       {tab === "路由" && <RouteReport rows={rows} open={details} />}
       {tab === "概览" && (
         <>

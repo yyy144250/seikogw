@@ -32,3 +32,13 @@ func TestGroupTrace(t *testing.T) {
 		t.Fatal(c.event)
 	}
 }
+func TestGrantTrace(t *testing.T) {
+	c := new(capture)
+	h, _, _ := NewTrackedFor(config.Config{}, c, "buddy")
+	r := httptest.NewRequest("POST", "/v1/responses", strings.NewReader(`{"model":"x"}`))
+	r.Header.Set("X-Client", "fake")
+	h.ServeHTTP(httptest.NewRecorder(), r)
+	if c.event.Client != "buddy" {
+		t.Fatal(c.event)
+	}
+}

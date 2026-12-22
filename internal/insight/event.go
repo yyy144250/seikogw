@@ -6,6 +6,7 @@ type Attempt struct {
 	Priority, Weight, Status int
 }
 type Event struct {
+	Client                                    string
 	Route                                     []Attempt
 	SourceKind, AccountRef                    string
 	Failure                                   string
