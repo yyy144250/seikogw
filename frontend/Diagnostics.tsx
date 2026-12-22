@@ -1,3 +1,4 @@
+import { waste } from "./waste";
 import { toolStats } from "./toolStats";
 import type { Call } from "./history";
 const fmt = (n: number) => n.toLocaleString();
@@ -16,10 +17,27 @@ export function Diagnostics({
   const peak = Math.max(1, ...series.map((r) => r.Input));
   const inputs = sum((r) => (r.Known ? r.Input : 0));
   const latest = series.at(-1);
+  const candidates = waste(rows);
   const tools = toolStats(rows);
   return (
     <>
-      {" "}
+      {!!candidates.length && (
+        <article>
+          <h2>优先排查 · 上下文增长</h2>
+          <p>
+            按重复工具结果字节数、输入增量排序，最多显示 5 条。输入增长达到
+            4,096 Token 或出现重复结果时提示，请结合任务判断是否必要。
+          </p>
+          {candidates.map((r) => (
+            <div className="row key" key={r.ID}>
+              <b className="grow">{r.Upstream || r.Model}</b>
+              <span>重复 {fmt(r.RepeatedBytes)} 字节</span>
+              <span>输入变化 {fmt(r.Growth)} Token</span>
+              <button onClick={() => search(r.ID)}>查看请求</button>
+            </div>
+          ))}
+        </article>
+      )}
       <article>
         <h2>输入与缓存</h2>
         {latest && (

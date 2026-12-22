@@ -37,3 +37,10 @@ func TestNoCrossAccountAdvice(t *testing.T) {
 		t.Fatal("cross-account attribution")
 	}
 }
+func TestSeparateClients(t *testing.T) {
+	rows := []Event{{Client: "a", Session: "one", Known: true, Input: 9000}, {Client: "b", Session: "one", Known: true, Input: 10}}
+	Diagnose(rows)
+	if rows[0].Growth != 0 {
+		t.Fatal(rows)
+	}
+}

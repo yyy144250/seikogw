@@ -11,8 +11,8 @@ type scope struct {
 
 func Diagnose(rows []Event) {
 	type source struct {
-		group, account string
-		provider       int64
+		group, account, client string
+		provider               int64
 	}
 	scopes := map[source]*scope{}
 	for i := len(rows) - 1; i >= 0; i-- {
@@ -21,7 +21,7 @@ func Diagnose(rows []Event) {
 		if key == "|" {
 			key = r.ID
 		}
-		slot := source{key, r.AccountRef, r.Provider}
+		slot := source{key, r.AccountRef, r.Client, r.Provider}
 		s := scopes[slot]
 		if s == nil {
 			s = &scope{recent: map[string][]int64{}, ids: map[string]bool{}, actions: map[string]bool{}}
