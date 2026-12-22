@@ -1,3 +1,9 @@
+export type BackupView = {
+  Summary: string;
+  Path: string;
+  Revision: string;
+  Paid: number;
+};
 export type UpdateResult = {
   Latest: string;
   Available: boolean;
@@ -81,6 +87,10 @@ declare global {
     go: {
       main: {
         Desktop: {
+          BackupCatalog(): Promise<BackupView>;
+          CatalogBackups(): Promise<string[]>;
+          RestoreCatalog(stamp: string, revision: string): Promise<BackupView>;
+          InspectCatalog(): Promise<string>;
           AppVersion(): Promise<string>;
           CheckUpdate(): Promise<UpdateResult>;
           OpenRelease(tag: string, format: string): Action;

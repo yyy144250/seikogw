@@ -45,3 +45,9 @@ CLI 启动器 / 桌面配置 ────────────┴→ 回环�
 - **多账号与路由**。引入稳定的来源和脱敏授权引用，替换特殊编号，补跨进程凭证锁与按授权统计。只有明确选择后才允许跨账号或计费渠道切换。流式输出开始后禁止自动重放。
 
 参考 [授权注册](https://developers.openai.com/siwc/token-sharing-open-source/sign-in)、[会话续期](https://developers.openai.com/siwc/token-sharing-open-source/profiles-and-sessions)、[模型与推理](https://developers.openai.com/siwc/token-sharing-open-source/models-and-inference)、[预览限制](https://developers.openai.com/siwc/token-sharing-open-source/preview-limitations)。
+
+## 添加新的客户端或上游
+
+- 客户端适配器消费统一目录，按协议过滤，保存授权范围并核对写入后的配置。参考 `SetBuddy` 和 `SetCodexList`。客户端归属由 `NewTrackedFor` 绑定，不能从请求头推断。
+- 上游适配器负责鉴权、模型发现和请求构造。可选实现 `ObserveResponse` 和 `QuotaUntil` 提供额度信息。调度时只读内存，避免在池锁中访问网络或磁盘。
+- 路由模板由 `internal/routegroup` 编译成优先级与权重。新增模板需要同步验证计费授权、缺失账号、模型能力和备份兼容性。
