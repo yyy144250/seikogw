@@ -11,6 +11,13 @@ import { Simulator } from "./simulation";
 import { useState, useEffect } from "react";
 import { RefreshCw, Search } from "lucide-react";
 export type Call = {
+  Route?: {
+    Account: string;
+    Model: string;
+    Priority: number;
+    Weight: number;
+    Status: number;
+  }[];
   AccountRef?: string;
   SourceKind?: string;
   Protocol?: string;

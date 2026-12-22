@@ -149,6 +149,9 @@ func (g *gateway) handle(w http.ResponseWriter, r *http.Request) {
 		attemptStart := time.Now()
 		tried[t] = true
 		rec.attempts++
+		if strings.HasPrefix(meta.Model, "group/") && len(event.Route) < 32 {
+			event.Route = append(event.Route, insight.Attempt{Account: t.Source.Account, Model: t.UpstreamModel, Priority: t.Priority, Weight: t.Weight})
+		}
 		event.SourceKind, event.AccountRef = t.Source.Kind, t.Source.Account
 		event.Provider, event.Upstream = t.ProviderID, t.UpstreamModel
 		if event.Upstream == "" {
@@ -211,6 +214,9 @@ func (g *gateway) handle(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		status = res.StatusCode
+		if len(event.Route) == rec.attempts {
+			event.Route[rec.attempts-1].Status = status
+		}
 		if observer, ok := t.Driver.(interface{ ObserveResponse(http.Header) }); ok {
 			observer.ObserveResponse(res.Header)
 		}

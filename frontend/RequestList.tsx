@@ -77,6 +77,18 @@ export function RequestList({
               {r.FirstMS ? r.FirstMS.toFixed(1) + " ms" : "—"}
             </p>
           )}
+          {!!r.Route?.length && (
+            <details>
+              <summary>路由过程 · 数字越小越优先，同级按权重轮询</summary>
+              {r.Route.map((v, i) => (
+                <p key={i}>
+                  {i + 1}. {v.Model} · 账号 {v.Account.slice(0, 8)} · 优先级{" "}
+                  {v.Priority} · 权重 {v.Weight} ·{" "}
+                  {v.Status ? "HTTP " + v.Status : "未收到响应"}
+                </p>
+              ))}
+            </details>
+          )}
           {r.Failure && <p className="bad">{r.Failure}</p>}
           <p>
             {r.Known

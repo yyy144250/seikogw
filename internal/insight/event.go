@@ -1,7 +1,12 @@
 // Package insight 只接收白名单中的计量字段，不持久化对话、请求头或代码文件。
 package insight
 
+type Attempt struct {
+	Account, Model           string
+	Priority, Weight, Status int
+}
 type Event struct {
+	Route                                     []Attempt
 	SourceKind, AccountRef                    string
 	Failure                                   string
 	Protocol                                  string

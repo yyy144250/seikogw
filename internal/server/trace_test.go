@@ -3,6 +3,7 @@ package server
 import (
 	"github.com/yyy144250/seikogw/internal/config"
 	"github.com/yyy144250/seikogw/internal/insight"
+	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
@@ -18,5 +19,16 @@ func TestTrace(t *testing.T) {
 	h.ServeHTTP(w, httptest.NewRequest("POST", "/v1/responses", strings.NewReader(`{"model":"x"}`)))
 	if c.event.ID == "" || c.event.ID != w.Header().Get("X-Seiko-Request-ID") || c.event.Status != 503 {
 		t.Fatal(c)
+	}
+}
+func TestGroupTrace(t *testing.T) {
+	u := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(429) }))
+	defer u.Close()
+	c := new(capture)
+	v := config.Target{URL: u.URL, Model: "group/x", UpstreamModel: "x", Key: "private"}
+	h, _, _ := NewTracked(config.Config{Policy: config.Policy{Targets: []config.Target{v, v}}}, c)
+	h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest("POST", "/v1/responses", strings.NewReader(`{"model":"group/x"}`)))
+	if len(c.event.Route) != 2 || c.event.Route[0].Status != 429 {
+		t.Fatal(c.event)
 	}
 }
