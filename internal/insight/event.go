@@ -2,6 +2,7 @@
 package insight
 
 type Event struct {
+	SourceKind, AccountRef                    string
 	Failure                                   string
 	Protocol                                  string
 	OmittedTools                              int

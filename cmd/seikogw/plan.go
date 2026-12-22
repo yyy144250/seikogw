@@ -9,7 +9,7 @@ import (
 	"time"
 )
 
-const planRoute int64 = -2
+const planRoute = config.PlanProvider
 
 func (d *Desktop) PlanAccounts() ([]plan.Account, error) {
 	if d.plans == nil {
@@ -65,7 +65,7 @@ func (d *Desktop) StartPlan(id, model string, port int) error {
 			continue
 		}
 		cfg := config.Config{Policy: config.Policy{Targets: []config.Target{{
-			ProviderID: planRoute, Model: model, ResponsesOnly: true, RequireCompleted: true, Driver: plan.Driver{Store: d.plans, ID: id},
+			Source: config.PlanSource(id), ProviderID: planRoute, Model: model, ResponsesOnly: true, RequireCompleted: true, Driver: plan.Driver{Store: d.plans, ID: id},
 		}}}}
 		d.mu.Lock()
 		defer d.mu.Unlock()

@@ -144,6 +144,7 @@ func (g *gateway) handle(w http.ResponseWriter, r *http.Request) {
 		rec.failure = ""
 		tried[t] = true
 		rec.attempts++
+		event.SourceKind, event.AccountRef = t.Source.Kind, t.Source.Account
 		event.Provider, event.Upstream = t.ProviderID, t.UpstreamModel
 		if event.Upstream == "" {
 			event.Upstream = meta.Model

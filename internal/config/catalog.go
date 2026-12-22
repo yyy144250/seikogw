@@ -40,7 +40,7 @@ func (p *Policy) bindCatalog(saved []SavedProvider) error {
 	for _, v := range p.Providers {
 		inline[v.Name] = true
 	}
-	cache := make(map[int64][]string)
+	cache := make(map[int64][]credential)
 	var routes []Target
 	for _, t := range p.Targets {
 		if t.ProviderID < 0 || t.ProviderID != 0 && t.Provider != "" {
@@ -81,7 +81,8 @@ func (p *Policy) bindCatalog(saved []SavedProvider) error {
 			t.ProviderID = row.ID
 			t.Provider = ""
 			t.URL = row.URL
-			t.providerKey = key
+			t.providerKey = key.value
+			t.Source = APISource(row.ID, key.id)
 			routes = append(routes, t)
 		}
 	}
@@ -89,12 +90,17 @@ func (p *Policy) bindCatalog(saved []SavedProvider) error {
 	return nil
 }
 
-func (p SavedProvider) activeKeys() ([]string, error) {
+type credential struct {
+	id    int64
+	value string
+}
+
+func (p SavedProvider) activeKeys() ([]credential, error) {
 	// 只有从未配置凭证的服务商允许匿名访问。全部停用意味着零个候选。
 	if len(p.Keys) == 0 {
-		return []string{""}, nil
+		return []credential{{}}, nil
 	}
-	var keys []string
+	var keys []credential
 	for _, k := range p.Keys {
 		if !k.Enabled || k.Source == "pending" {
 			continue
@@ -117,7 +123,7 @@ func (p SavedProvider) activeKeys() ([]string, error) {
 		if strings.TrimSpace(value) == "" {
 			return nil, fmt.Errorf("missing provider API key for provider %d key %d", p.ID, k.ID)
 		}
-		keys = append(keys, value)
+		keys = append(keys, credential{k.ID, value})
 	}
 	if len(keys) == 0 {
 		for _, k := range p.Keys {
@@ -144,7 +150,7 @@ func (p SavedProvider) DiscoveryKey() (string, error) {
 			if err != nil {
 				return "", err
 			}
-			return keys[0], nil
+			return keys[0].value, nil
 		}
 	}
 	return "", errors.New("没有可用密钥，请在供应商页面补填或启用 API Key")
