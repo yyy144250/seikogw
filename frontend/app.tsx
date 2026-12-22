@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { Accounts } from "./Accounts";
 import { logo } from "./common";
 import {
-  LayoutDashboard,
+  GitBranch,
   Boxes,
   Server,
   Layers,
@@ -13,7 +13,7 @@ import {
   ChevronRight,
   Check,
   Monitor,
-  Users,
+  Settings2,
 } from "lucide-react";
 import { api } from "./desktop";
 
@@ -22,29 +22,32 @@ import "./style.css";
 import { useDesktop } from "./useDesktop";
 import { ProviderList } from "./ProviderList";
 import { QuickAdd } from "./QuickAdd";
-import { Overview } from "./Overview";
+import { Settings } from "./Settings";
+import { Routes } from "./routes";
 import { Models } from "./Models";
 import { Gateway } from "./Gateway";
 import { Clients } from "./Clients";
 import { Usage } from "./Usage";
 import { ProviderDialog } from "./ProviderDialog";
 const pages = [
-  "概览",
+  "路由",
   "供应商",
   "模型库",
-  "本地网关",
-  "任务与用量",
+  "网关",
+  "用量分析",
   "客户端接入",
   "账号与额度",
+  "设置",
 ];
 const icons = [
-  LayoutDashboard,
+  GitBranch,
   Boxes,
   Layers,
   Server,
   Activity,
   Monitor,
-  Users,
+  Settings2,
+  Settings2,
 ];
 function App() {
   const ui = useDesktop();
@@ -119,13 +122,13 @@ function App() {
           </span>
           SeikoGW
         </div>
-        {[5, 0, 6, 1, 2, 4, 3].map((i) => {
+        {[5, 1, 2, 0, 3, 4, 7].map((i) => {
           const n = pages[i];
           const Icon = icons[i];
           return (
-            <div className={i === 3 ? "bottom" : ""} key={n}>
-              {i === 6 && <label>配置</label>}
-              {i === 4 && <label>监控</label>}
+            <div className={i === 7 ? "bottom" : ""} key={n}>
+              {i === 1 && <label>我的模型</label>}
+              {i === 3 && <label>服务与监控</label>}
               <button
                 className={page === i ? "selected" : ""}
                 onClick={() => nav(i)}
@@ -161,27 +164,36 @@ function App() {
         <section key={page}>
           <div className="body">
             {!modal && message}
-            {page !== 0 && (
+            {
               <div className="section title">
                 <h1>{pages[page]}</h1>
                 {(page === 1 || page === 6) && !picking && primary}
               </div>
-            )}
+            }
             {page === 0 && (
-              <Overview {...ui} primary={primary} list={list} quick={quick} />
+              <Routes
+                rules={state?.Routes ?? []}
+                providers={rows}
+                running={!!running}
+                model={ui.model}
+                id={id}
+                port={Number(port)}
+                run={run}
+              />
             )}
             {page === 1 &&
               (picking ? (
                 quick
               ) : (
                 <>
-                  <p>展开管理密钥。可在「账号与额度」中指定网关使用的密钥。</p>
+                  <button onClick={() => nav(6)}>账号与额度</button>
                   {list}
                 </>
               ))}
             {page === 2 && <Models {...ui} empty={empty} />}
             {page === 3 && <Gateway {...ui} picker={picker} empty={empty} />}
             {page === 4 && <Usage {...ui} />}
+            {page === 7 && <Settings {...ui} />}
             {page === 6 && <Accounts {...ui} />}
             {page === 5 &&
               (rows.length || running ? (

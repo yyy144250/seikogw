@@ -7,7 +7,7 @@ export function useDesktop() {
   const loginInfo = useSubscription();
   const [login, setLogin] = useState(-1);
   const [agentModel, pickModel] = useState("");
-  const [page, go] = useState(0),
+  const [page, go] = useState(5),
     [state, set] = useState<State>(),
     [error, fail] = useState(""),
     [busy, wait] = useState(false);

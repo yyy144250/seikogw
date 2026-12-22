@@ -3,7 +3,7 @@ import { useState } from "react";
 import { KeyRound, ArrowRight, Copy, Play, Square } from "lucide-react";
 import { api } from "./desktop";
 import { Switch } from "./common";
-import { Routes } from "./routes";
+
 import type { DesktopUI } from "./useDesktop";
 export function Gateway({
   selectable,
@@ -64,16 +64,18 @@ export function Gateway({
         {running && state ? (
           <>
             <p>
-              {state.PlanID
-                ? "ChatGPT 订阅 · " + state.PlanID.slice(0, 8)
-                : state.Route === -1
-                  ? "别名路由 · " +
-                    (state.Strategy === "cost"
-                      ? "低价优先"
-                      : state.Strategy === "speed"
-                        ? "速度优先"
-                        : "加权轮询")
-                  : selected?.Name || "已移除"}
+              {state.Route === -3
+                ? "统一网关"
+                : state.PlanID
+                  ? "ChatGPT 订阅 · " + state.PlanID.slice(0, 8)
+                  : state.Route === -1
+                    ? "别名路由 · " +
+                      (state.Strategy === "cost"
+                        ? "低价优先"
+                        : state.Strategy === "speed"
+                          ? "速度优先"
+                          : "加权轮询")
+                    : selected?.Name || "已移除"}
               　/　
               {state.Account > 0 && "密钥 #" + state.Account + " · "}
               {state.Model || "全部模型"}　/　{state.Active} 个可用上游
@@ -103,7 +105,9 @@ export function Gateway({
                 请勿设置输出上限。
               </p>
             )}
-            <p>密钥随每次启动更新。停止网关或退出应用将断开正在进行的请求。</p>
+            <p>
+              手动接入密钥随每次启动更新。停止网关或退出应用将断开正在进行的请求。
+            </p>
             <button onClick={() => run(() => api().Stop(), "网关已停止")}>
               <Square />
               停止网关
@@ -179,39 +183,6 @@ export function Gateway({
         ) : (
           empty
         )}
-      </article>
-      <Routes
-        rules={state?.Routes ?? []}
-        providers={rows}
-        running={!!running}
-        model={model}
-        id={id}
-        port={Number(port)}
-        run={run}
-      />
-      <article>
-        <h2>后台运行</h2>
-        <p>
-          关闭窗口后仍运行。点击菜单栏 Seiko
-          可重新打开或退出。登录时仅启动应用，不自动监听端口。
-        </p>
-        <div className="row">
-          <span className="grow">
-            登录时打开 SeikoGW{" "}
-            {login === 2 ? "· 需在系统设置批准" : login < 0 ? "· 不可用" : ""}
-          </span>
-          {login >= 0 && (
-            <Switch
-              on={login === 1}
-              label="登录时打开"
-              toggle={() =>
-                run(async () =>
-                  setLogin(await api().Login(login === 1 ? 0 : 1)),
-                )
-              }
-            />
-          )}
-        </div>
       </article>
       <article>
         <h2>客户端配置</h2>
