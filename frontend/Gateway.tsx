@@ -64,7 +64,11 @@ export function Gateway({
         {running && state ? (
           <>
             <p>
-              {state.Route === -1 ? "别名路由" : selected?.Name || "已移除"}
+              {state.PlanID
+                ? "ChatGPT 订阅 · " + state.PlanID.slice(0, 8)
+                : state.Route === -1
+                  ? "别名路由"
+                  : selected?.Name || "已移除"}
               　/　
               {state.Account > 0 && "密钥 #" + state.Account + " · "}
               {state.Model || "全部模型"}　/　{state.Active} 个可用上游
@@ -87,6 +91,12 @@ export function Gateway({
                 复制访问密钥
               </button>
             </div>
+            {state.PlanID && (
+              <p>
+                本机工具可填写上方 Base URL 和访问密钥，模型填 {state.Model}
+                。使用 /responses，开启流式并发送完整历史。部分工具调用不兼容。
+              </p>
+            )}
             <p>密钥随每次启动更新。停止网关或退出应用将断开正在进行的请求。</p>
             <button onClick={() => run(() => api().Stop(), "网关已停止")}>
               <Square />

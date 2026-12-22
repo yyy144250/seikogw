@@ -184,11 +184,14 @@ function App() {
             {page === 4 && <Usage {...ui} />}
             {page === 6 && <Accounts {...ui} />}
             {page === 5 &&
-              (rows.length ? (
+              (rows.length || running ? (
                 <Clients {...ui} picker={picker} />
               ) : (
                 <>
                   <article>
+                    <button onClick={() => nav(6)}>
+                      授权 ChatGPT 订阅网关
+                    </button>
                     <NativeModels ui={ui} />
                   </article>
                   {empty}

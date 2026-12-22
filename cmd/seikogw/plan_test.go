@@ -16,7 +16,13 @@ func TestPlanIsolation(t *testing.T) {
 	if _, e := d.Connect("codex", "other"); e == nil {
 		t.Fatal("accepted another model")
 	}
+	if !d.supportsLauncher("codex") || d.supportsLauncher("unknown") {
+		t.Fatal("launcher registry")
+	}
 	d.clear()
+	if !d.supportsLauncher("claude") {
+		t.Fatal("stale contract")
+	}
 	if d.planID != "" {
 		t.Fatal("profile retained")
 	}

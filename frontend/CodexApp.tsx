@@ -199,14 +199,16 @@ export function CodexApp({
           name="Codex 桌面端"
           sources={!running ? ui : undefined}
           value={model}
-          provider={selected?.Name ?? "别名路由"}
+          provider={
+            state?.PlanID ? "ChatGPT 订阅" : (selected?.Name ?? "别名路由")
+          }
           options={options}
           busy={busy}
           error={ui.error}
           locked={
             (connected && !preview?.Current) ||
             !!(running && state?.Model) ||
-            (!selected?.Enabled && provider !== -1)
+            (!selected?.Enabled && provider !== -1 && !state?.PlanID)
           }
           refresh={provider > 0 ? () => ui.refreshModels(provider) : undefined}
           change={(target) =>
@@ -221,7 +223,10 @@ export function CodexApp({
           sameAddress && (
             <button
               className="primary"
-              disabled={busy || (!selected?.Enabled && provider !== -1)}
+              disabled={
+                busy ||
+                (!selected?.Enabled && provider !== -1 && !state?.PlanID)
+              }
               onClick={() => reconnect(true)}
             >
               恢复接入
@@ -275,13 +280,16 @@ export function CodexApp({
           >
             <h2>恢复 Codex 接入？</h2>
             <b>
-              {selected?.Name || "别名路由"} · {model}
+              {state?.PlanID ? "ChatGPT 订阅" : selected?.Name || "别名路由"} ·{" "}
+              {model}
             </b>
             <p>
               {preview.Address} ·{" "}
-              {running && state?.Account
-                ? "密钥 #" + state.Account
-                : "使用当前路由的可用密钥"}
+              {state?.PlanID
+                ? "授权 " + state.PlanID.slice(0, 8)
+                : running && state?.Account
+                  ? "密钥 #" + state.Account
+                  : "使用当前路由的可用密钥"}
             </p>
             <p>
               共享这份配置的桌面端和 CLI
@@ -316,7 +324,10 @@ export function CodexApp({
                 : "先保存同目录备份 seikogw-backup.json，再设置默认模型和供应商。使用独立令牌，该配置发出的 Responses 请求统一按所选模型路由。"}{" "}
             </p>
             <b>
-              {!connected && (selected?.Name || "别名路由") + " · "}
+              {!connected &&
+                (state?.PlanID
+                  ? "ChatGPT 订阅"
+                  : selected?.Name || "别名路由") + " · "}
               {model} ·{" "}
               {connected
                 ? preview.Address

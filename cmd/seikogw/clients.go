@@ -60,8 +60,8 @@ func (d *Desktop) connect(client, model string, window int) (string, error) {
 	if d.srv == nil || d.active == 0 {
 		return "", errors.New("请先启动网关")
 	}
-	if d.planID != "" && client != "codex" {
-		return "", errors.New("当前订阅仅支持流式 Responses")
+	if !d.supportsLauncher(client) {
+		return "", errors.New("当前网关不支持此启动器的协议")
 	}
 	if d.model != "" && model != d.model {
 		return "", errors.New("该网关只允许 " + d.model)

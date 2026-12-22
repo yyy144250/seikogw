@@ -1,0 +1,153 @@
+import { useEffect, useState } from "react";
+import { api, type PlanAccount, type PlanModel } from "./desktop";
+import type { DesktopUI } from "./useDesktop";
+
+export function PlanGateway({
+  state,
+  run,
+  busy,
+  running,
+  port,
+  nav,
+}: DesktopUI) {
+  const [accounts, setAccounts] = useState<PlanAccount[]>([]);
+  const [failed, error] = useState(false);
+  const [catalog, show] = useState<{ id: string; models: PlanModel[] }>();
+  const [remove, confirm] = useState("");
+  const [visible, reveal] = useState(false);
+  useEffect(() => {
+    let live = true;
+    api()
+      .PlanAccounts()
+      .then((a) => {
+        if (live) {
+          setAccounts(a);
+          error(false);
+        }
+      })
+      .catch(() => {
+        if (live) error(true);
+      });
+    return () => {
+      live = false;
+    };
+  }, [state]);
+  function authorize(id = "") {
+    run(async () => {
+      show(undefined);
+      confirm("");
+      await api().AuthorizePlan(id);
+    }, "订阅已授权");
+  }
+  return (
+    <article className="sourceUsage">
+      <div className="row">
+        <h2 className="grow">ChatGPT 订阅网关 · 实验中</h2>
+        {accounts.length > 0 && (
+          <button onClick={() => reveal(!visible)}>
+            {visible ? "隐藏邮箱" : "显示邮箱"}
+          </button>
+        )}
+        <button disabled={busy || failed} onClick={() => authorize()}>
+          使用 ChatGPT 登录
+        </button>
+      </div>
+      <p>
+        在浏览器单独授权给 SeikoGW，3
+        分钟内完成。授权凭证明文保存在本机用户目录。下方 Codex
+        登录与此授权相互独立。
+      </p>
+      <small>
+        仅支持流式 Responses。请求会使用所选账号的订阅额度，失败时不会转用 API
+        密钥。
+      </small>
+      {failed && <p role="alert">无法加载授权记录，请检查 plans.json。</p>}
+      {running && (
+        <button onClick={() => nav(3)}>
+          {state?.PlanID ? "查看订阅网关" : "切换前请先停止当前网关"}
+        </button>
+      )}
+      {accounts.map(({ ID, Email }) => (
+        <div className="agentBox" key={ID}>
+          <div className="row">
+            <b className="grow">
+              {Email
+                ? visible
+                  ? Email
+                  : Email.slice(0, 1) + "•••@•••"
+                : "ChatGPT"}{" "}
+              · {ID.slice(0, 8)}
+              {state?.PlanID === ID && " · 使用中 · " + state.Model}
+            </b>
+            <button
+              disabled={busy || state?.PlanID === ID}
+              onClick={() => authorize(ID)}
+            >
+              重新授权
+            </button>
+            <button
+              disabled={busy || state?.PlanID === ID}
+              onClick={() => confirm(ID)}
+            >
+              撤销
+            </button>
+            <button
+              disabled={busy || running}
+              onClick={() =>
+                run(async () => {
+                  show(undefined);
+                  show({ id: ID, models: await api().PlanModels(ID) });
+                })
+              }
+            >
+              获取模型
+            </button>
+          </div>
+          {remove === ID && (
+            <div className="row">
+              <span className="grow">撤销此授权并移除本机记录？</span>
+              <button onClick={() => confirm("")}>取消</button>
+              <button
+                disabled={busy}
+                onClick={() =>
+                  run(async () => {
+                    await api().RevokePlan(ID);
+                    confirm("");
+                    show(undefined);
+                  }, "已撤销授权")
+                }
+              >
+                确认撤销
+              </button>
+            </div>
+          )}
+          {!running &&
+            catalog?.id === ID &&
+            (!catalog.models.length ? (
+              <p>此授权没有可见模型。</p>
+            ) : (
+              catalog.models.map((m) => (
+                <div key={m.Slug} className="row agentBox">
+                  <div className="grow">
+                    <b>{m.display_name || m.Slug}</b>
+                    <small>{m.Slug}</small>
+                  </div>
+                  <button
+                    disabled={busy}
+                    onClick={() =>
+                      run(async () => {
+                        await api().StartPlan(ID, m.Slug, Number(port));
+                        nav(3);
+                      }, "订阅网关已启动")
+                    }
+                  >
+                    启动网关 · {port}
+                  </button>
+                </div>
+              ))
+            ))}
+        </div>
+      ))}
+    </article>
+  );
+}

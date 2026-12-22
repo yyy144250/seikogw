@@ -8,7 +8,12 @@ type Provider = {
   Enabled: boolean;
   Keys: { ID: number; Name: string; Source: string; Enabled: boolean }[];
 };
+export type PlanAccount = { ID: string; Email: string };
+export type PlanModel = { Slug: string; display_name: string };
 export type State = {
+  Protocols: string[];
+  Launchers: import("./clientCapabilities").LauncherSpec[];
+  PlanID: string;
   Task: {
     ID: string;
     Name: string;
@@ -38,6 +43,11 @@ declare global {
       main: {
         Desktop: {
           State(): Promise<State>;
+          PlanAccounts(): Promise<PlanAccount[]>;
+          AuthorizePlan(previous: string): Action;
+          RevokePlan(id: string): Action;
+          PlanModels(id: string): Promise<PlanModel[]>;
+          StartPlan(id: string, model: string, port: number): Action;
           Task(name: string, limit: number, usd: number): Action;
           CodexAccount(): Promise<import("./subscription").Subscription>;
           CodexSnapshot(): Promise<Snapshot | null>;

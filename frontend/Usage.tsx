@@ -19,7 +19,10 @@ export function Usage({
   return (
     <>
       <History
-        names={new Map(state?.Providers.map((p) => [p.ID, p.Name]))}
+        names={new Map(state?.Providers.map((p) => [p.ID, p.Name])).set(
+          -2,
+          "ChatGPT 订阅",
+        )}
         active={state?.Task.Name || ""}
         task={state?.Task}
         running={!!running}

@@ -1,3 +1,4 @@
+import { PlanGateway } from "./PlanGateway";
 import { NativeModels } from "./NativeModels";
 import { SubscriptionCard } from "./SubscriptionCard";
 import { CodeBuddyQuota } from "./CodeBuddyQuota";
@@ -33,6 +34,7 @@ export function Accounts(ui: DesktopUI) {
   const [lists, set] = useState<Record<number, string[]>>({});
   return (
     <>
+      <PlanGateway {...ui} />
       <SubscriptionCard {...ui} />
       {ui.subscription?.Identity?.Type === "chatgpt" && (
         <article>

@@ -54,6 +54,8 @@ type ProviderView struct {
 	Keys      []KeyView
 }
 type View struct {
+	Protocols      []string
+	Launchers      []LauncherSpec
 	PlanID         string
 	ChatOnly       bool
 	Task           insight.Task
@@ -84,7 +86,7 @@ func (d *Desktop) State() (View, error) {
 	if err != nil {
 		return View{}, err
 	}
-	v := View{PlanID: d.planID, Account: d.account, ChatOnly: d.chatOnly, Providers: []ProviderView{}, Route: d.route, Model: d.model, Address: d.address, Running: d.srv != nil}
+	v := View{Protocols: d.protocols(), Launchers: launcherSpecs, PlanID: d.planID, Account: d.account, ChatOnly: d.chatOnly, Providers: []ProviderView{}, Route: d.route, Model: d.model, Address: d.address, Running: d.srv != nil}
 	if d.stats != nil {
 		v.Usage = d.stats()
 	}
