@@ -1,11 +1,15 @@
 #!/bin/sh
 set -eu
 cd "$(dirname "$0")/.."
+version=${SEIKO_VERSION:-dev}
+short=${version#v}
+short=${short%%-*}
+if [ "$version" = dev ]; then short=0.0.0; fi
 bundle="bin/SeikoGW.app/Contents"
 mkdir -p "$bundle/MacOS" "$bundle/Resources"
 cp assets/SeikoGW.icns "$bundle/Resources/SeikoGW.icns"
-CGO_LDFLAGS="-framework UniformTypeIdentifiers" go build -tags desktop,production -o "$bundle/MacOS/SeikoGW" ./cmd/seikogw
-cat >"$bundle/Info.plist" <<'PLIST'
+CGO_LDFLAGS="-framework UniformTypeIdentifiers" go build -trimpath -ldflags "-s -w -X main.version=$version" -tags desktop,production -o "$bundle/MacOS/SeikoGW" ./cmd/seikogw
+cat >"$bundle/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <plist version="1.0"><dict>
 <key>CFBundleExecutable</key><string>SeikoGW</string>
@@ -13,7 +17,9 @@ cat >"$bundle/Info.plist" <<'PLIST'
 <key>CFBundleIdentifier</key><string>com.seikogw.desktop</string>
 <key>CFBundleName</key><string>SeikoGW</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleVersion</key><string>1</string>
+<key>CFBundleShortVersionString</key><string>$short</string>
+<key>CFBundleVersion</key><string>$short</string>
+<key>CFBundleGetInfoString</key><string>SeikoGW $version</string>
 <key>NSHighResolutionCapable</key><true/>
 </dict></plist>
 PLIST

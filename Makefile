@@ -20,3 +20,7 @@ desktop:
 
 desktop-open: desktop
 	open bin/SeikoGW.app
+
+.PHONY: package-macos
+package-macos:
+	sh scripts/package-macos.sh "$(VERSION)"

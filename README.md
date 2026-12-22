@@ -2,7 +2,7 @@
 
 **面向 AI 编程开发者的本地模型网关与用量分析工具。** 用自己的 API Key 连接模型，逐步看清一次编程任务发了几轮请求、上下文怎样增长、费用花在哪里。
 
-[产品设计与交互](docs/PRODUCT.md) · [启动、选路与 SSE 流程图](docs/ARCHITECTURE.md) · [开发路线与验收标准](docs/ROADMAP.md)
+[下载 macOS 桌面版（含预发布版本）](https://github.com/yyy144250/seikogw/releases) · [产品设计与交互](docs/PRODUCT.md) · [启动、选路与 SSE 流程图](docs/ARCHITECTURE.md) · [开发路线与验收标准](docs/ROADMAP.md)
 
 ## 协议选择和模型测试
 
@@ -17,6 +17,16 @@
 当前可运行的是 Go 本地 HTTP 服务，默认监听 `127.0.0.1:8080`。使用环境变量配置路由，SQLite 保存服务商、开关、本地明文密钥和其他密钥引用。支持环境变量。提供 CLI 供应商和密钥管理。macOS 桌面端已可用。支持菜单栏常驻、独立启动 Codex 和 Claude Code、任务用量报告与成本模拟。
 
 ## macOS 桌面版
+
+### 下载与安装
+
+在 [GitHub Releases](https://github.com/yyy144250/seikogw/releases) 选择版本，展开 Assets。Apple 芯片的 Mac 请下载文件名以 `macOS-arm64.zip` 结尾的应用包。将同一版本的 `SHA256SUMS.txt` 放在同一目录，在该目录运行 `shasum -a 256 -c SHA256SUMS.txt`，确认结果为 `OK` 后解压，将 SeikoGW.app 拖入「应用程序」。
+
+当前测试版采用本地临时签名，未经 Apple 公证，macOS 可能会阻止打开。应用会把手动保存的 API 密钥及订阅授权凭证明文存放在当前用户目录。请勿分享本机配置和备份文件。
+
+### 从源码构建
+
+使用 Node.js 22.22 或更新的 22.x 版本，执行 `make package-macos VERSION=v0.1.0-beta.1` 可从当前 Git 提交构建本机架构的 ZIP 和校验文件，产物位于 `dist/`。未提交的更改不会进入安装包。
 
 首次构建需要 Go 1.26+、启用 cgo、Xcode 命令行工具和 Node.js/npm（建议 Node 22）。在仓库根目录执行 `make desktop-open`，后续直接 `open bin/SeikoGW.app`。这是本机构建和临时签名的开发版。界面使用 Wails、React、TypeScript 和 Vite，品牌图标来自 [Lobe Icons](https://github.com/lobehub/lobe-icons)。
 
