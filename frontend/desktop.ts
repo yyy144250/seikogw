@@ -10,6 +10,17 @@ type Provider = {
 };
 export type PlanAccount = { AccountRef: string; ID: string; Email: string };
 export type PlanModel = { Slug: string; display_name: string };
+export type PublishedModel = {
+  ID: string;
+  Name: string;
+  Upstream: string;
+  Context: number;
+  Chat: boolean;
+  Responses: boolean;
+  Messages: boolean;
+  Hidden: boolean;
+  Source: { Label: string; Plan: string; Key: number; Provider: number };
+};
 export type State = {
   Protocols: string[];
   Launchers: import("./clientCapabilities").LauncherSpec[];
@@ -54,6 +65,8 @@ declare global {
         Desktop: {
           State(): Promise<State>;
           SyncSource(provider: number, key: number, id: string): Action;
+          Directory(): Promise<PublishedModel[]>;
+          SetVisible(id: string, on: boolean): Action;
           StartUnified(port: number): Action;
           PlanAccounts(): Promise<PlanAccount[]>;
           AuthorizePlan(previous: string): Action;

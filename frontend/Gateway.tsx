@@ -113,75 +113,104 @@ export function Gateway({
               停止网关
             </button>
           </>
-        ) : rows.length ? (
+        ) : (
           <>
-            <p>仅监听 127.0.0.1。选择一家供应商，启用的密钥会参与轮询。</p>
-            <div className="fields">
-              供应商{picker}模型范围
-              <div className="row scope">
-                <ModelPicker
-                  key={id}
-                  name="本地网关"
-                  provider={current?.Name ?? ""}
-                  value={model}
-                  options={selectable(id)}
-                  refresh={() => refreshModels(id)}
-                  busy={busy}
-                  locked={!current?.Enabled}
-                  change={route}
-                  error={error}
-                />
-                {model ? (
-                  <button disabled={busy} onClick={() => route("")}>
-                    取消限定
-                  </button>
-                ) : (
-                  <small>当前允许所有模型</small>
-                )}
-              </div>
-              本机端口
+            <div className="row gatewayActions">
+              <label>本机端口</label>
               <input
                 type="number"
-                aria-label="本机端口"
                 value={port}
                 onChange={(e) => listen(e.target.value)}
               />
-              协议转换
-              <label className="gatewayChat">
-                <input
-                  type="checkbox"
-                  checked={chatID === id}
-                  onChange={(e) => only(e.target.checked ? id : undefined)}
-                />
-                <span>
-                  仅使用 Chat Completions
-                  <small>
-                    将 Responses 和 Messages 转为 Chat，仅支持文本和函数工具。
-                  </small>
-                </span>
-              </label>
-            </div>
-            <div className="row gatewayActions">
               <button
                 className="primary"
-                disabled={!current?.Enabled || busy}
+                disabled={busy}
                 onClick={() =>
-                  run(
-                    () =>
-                      chatID === id
-                        ? api().StartChat(id, model, Number(port))
-                        : api().Start(id, model, Number(port)),
-                    "网关已启动",
-                  )
+                  run(() => api().StartUnified(Number(port)), "统一网关已启动")
                 }
               >
-                <Play />
-                启动网关
+                启动统一网关
               </button>
             </div>
+            <details>
+              <summary>单供应商模式</summary>
+              {rows.length ? (
+                <>
+                  <p>
+                    仅监听 127.0.0.1。选择一家供应商，启用的密钥会参与轮询。
+                  </p>
+                  <div className="fields">
+                    供应商{picker}模型范围
+                    <div className="row scope">
+                      <ModelPicker
+                        key={id}
+                        name="本地网关"
+                        provider={current?.Name ?? ""}
+                        value={model}
+                        options={selectable(id)}
+                        refresh={() => refreshModels(id)}
+                        busy={busy}
+                        locked={!current?.Enabled}
+                        change={route}
+                        error={error}
+                      />
+                      {model ? (
+                        <button disabled={busy} onClick={() => route("")}>
+                          取消限定
+                        </button>
+                      ) : (
+                        <small>当前允许所有模型</small>
+                      )}
+                    </div>
+                    本机端口
+                    <input
+                      type="number"
+                      aria-label="本机端口"
+                      value={port}
+                      onChange={(e) => listen(e.target.value)}
+                    />
+                    协议转换
+                    <label className="gatewayChat">
+                      <input
+                        type="checkbox"
+                        checked={chatID === id}
+                        onChange={(e) =>
+                          only(e.target.checked ? id : undefined)
+                        }
+                      />
+                      <span>
+                        仅使用 Chat Completions
+                        <small>
+                          将 Responses 和 Messages 转为
+                          Chat，仅支持文本和函数工具。
+                        </small>
+                      </span>
+                    </label>
+                  </div>
+                  <div className="row gatewayActions">
+                    <button
+                      className="primary"
+                      disabled={!current?.Enabled || busy}
+                      onClick={() =>
+                        run(
+                          () =>
+                            chatID === id
+                              ? api().StartChat(id, model, Number(port))
+                              : api().Start(id, model, Number(port)),
+                          "网关已启动",
+                        )
+                      }
+                    >
+                      <Play />
+                      启动网关
+                    </button>
+                  </div>
+                </>
+              ) : (
+                empty
+              )}
+            </details>
           </>
-        ) : (
-          empty
         )}
       </article>
       <article>

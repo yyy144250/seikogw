@@ -7,7 +7,74 @@ import { Probe } from "./Probe";
 import { ModelEvidence, useEvidence } from "./ModelEvidence";
 import type { DesktopUI } from "./useDesktop";
 
+import { api } from "./desktop";
+import { Switch } from "./common";
 export function Models(ui: DesktopUI & { empty: React.ReactNode }) {
+  const [probe, set] = useState(false),
+    [term, search] = useState("");
+  const list = ui.directory.filter((m) =>
+    (m.Source.Label + " " + m.ID).toLowerCase().includes(term.toLowerCase()),
+  );
+  return (
+    <>
+      <div className="sources">
+        {["统一目录", "供应商测试与收藏"].map((name, i) => (
+          <button
+            key={name}
+            aria-pressed={probe === !!i}
+            onClick={() => set(!!i)}
+          >
+            {name}
+          </button>
+        ))}
+      </div>
+      {probe ? (
+        <Discovery {...ui} />
+      ) : (
+        <article className="library">
+          <div className="row">
+            <Search />
+            <input
+              placeholder="搜索账号或模型 ID"
+              value={term}
+              onChange={(e) => search(e.target.value)}
+            />
+            <button onClick={() => ui.nav(1)}>同步来源</button>
+          </div>
+          <p>
+            共 {list.length} 项 · 关闭后统一网关不再转发，独立线路不受影响。
+          </p>
+          {!ui.directory.length && (
+            <p>请到供应商展开账号，点击「同步模型」。</p>
+          )}
+          {list.map((m) => (
+            <div key={m.ID} className="row key">
+              <div className="grow" style={{ overflowWrap: "anywhere" }}>
+                <b>{m.Name}</b>
+                <small>
+                  {m.Source.Label} · {m.ID}
+                </small>
+              </div>
+              {!!m.Context && <small>{m.Context / 1000}K</small>}
+              <button
+                title="复制统一模型 ID"
+                onClick={() => ui.run(() => ui.copy(m.ID), "已复制模型 ID")}
+              >
+                <Copy />
+              </button>
+              <Switch
+                label={"发布 " + m.ID}
+                on={!m.Hidden}
+                toggle={() => ui.run(() => api().SetVisible(m.ID, m.Hidden))}
+              />
+            </div>
+          ))}
+        </article>
+      )}
+    </>
+  );
+}
+function Discovery(ui: DesktopUI & { empty: React.ReactNode }) {
   const { rows, query, search, catalog, busy, refreshModels } = ui;
   const [closed, fold] = useState<Record<number, boolean>>({});
   const [marks, mark] = useState(readMarks);

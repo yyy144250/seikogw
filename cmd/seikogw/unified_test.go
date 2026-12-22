@@ -64,6 +64,18 @@ func TestUnified(t *testing.T) {
 	send("api/1/1/demo", 200)
 	send("api/2/2/demo", 200)
 	send("demo", 503)
+	if e := d.SetVisible("api/1/1/demo", false); e != nil {
+		t.Fatal(e)
+	}
+	send("api/1/1/demo", 503)
+	ms, e := d.Directory()
+	if e != nil || len(ms) != 2 || !ms[0].Hidden {
+		t.Fatal(ms, e)
+	}
+	if e := d.SetVisible("api/1/1/demo", true); e != nil {
+		t.Fatal(e)
+	}
+	send("api/1/1/demo", 200)
 	if e := d.Toggle(1, 1, false); e != nil {
 		t.Fatal(e)
 	}

@@ -8,6 +8,7 @@ import (
 	"github.com/yyy144250/seikogw/internal/config"
 	"github.com/yyy144250/seikogw/internal/localfile"
 	"github.com/yyy144250/seikogw/internal/plan"
+	"slices"
 	"time"
 )
 
@@ -182,4 +183,51 @@ func (d *Desktop) StartUnified(port int) error {
 	}
 	d.applyGrants(p, cfg)
 	return nil
+}
+
+type PublishedModel struct {
+	models.Model
+	Hidden bool
+}
+
+func (d *Desktop) Directory() ([]PublishedModel, error) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	i, ms, _, e := d.directory()
+	out := make([]PublishedModel, 0, len(ms))
+	for _, m := range ms {
+		out = append(out, PublishedModel{m, i.Hidden[m.ID]})
+	}
+	return out, e
+}
+func (d *Desktop) SetVisible(id string, on bool) error {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	i, path, e := readIndex()
+	if e != nil {
+		return e
+	}
+	if !on {
+		p, _, e := loadService()
+		if e != nil {
+			return e
+		}
+		for name, g := range p.Clients {
+			if slices.Contains(g.IDs, id) {
+				return fmt.Errorf("请先在 %s 的模型列表移除此模型", name)
+			}
+		}
+		for _, l := range d.launch {
+			if l.Model == id {
+				return errors.New("请先断开正在使用此模型的启动器")
+			}
+		}
+		i.Hidden[id] = true
+	} else {
+		delete(i.Hidden, id)
+	}
+	if e = localfile.Write(path, i); e != nil {
+		return e
+	}
+	return d.reloadUnified()
 }

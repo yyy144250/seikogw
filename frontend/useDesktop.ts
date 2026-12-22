@@ -4,6 +4,9 @@ import { useState, useEffect } from "react";
 import { api, type State } from "./desktop";
 // 页面切换时保留网关配置和模型选择，表单中的密钥仅由弹窗持有。
 export function useDesktop() {
+  const [directory, setDirectory] = useState<
+    import("./desktop").PublishedModel[]
+  >([]);
   const loginInfo = useSubscription();
   const [login, setLogin] = useState(-1);
   const [agentModel, pickModel] = useState("");
@@ -31,8 +34,13 @@ export function useDesktop() {
   // 从 Go 获取清单和汇总，不在前端保存厂商密钥。
   async function sync() {
     set(await api().State());
+    setDirectory(await api().Directory());
   }
   useEffect(() => {
+    api()
+      .Directory()
+      .then(setDirectory)
+      .catch((e) => fail(String(e)));
     api()
       .Login(-1)
       .then(setLogin)
@@ -163,6 +171,7 @@ export function useDesktop() {
   const status = running ? (state.Active ? "运行中" : "转发暂停") : "未启动";
   return {
     ...loginInfo,
+    directory,
     login,
     setLogin,
     agentModel,
