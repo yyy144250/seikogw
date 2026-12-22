@@ -1,3 +1,4 @@
+import { UnifiedGroups } from "./UnifiedGroups";
 import { Updates, useUpdates } from "./Updates";
 import { NativeModels } from "./NativeModels";
 import { useEffect, useState } from "react";
@@ -179,15 +180,18 @@ function App() {
               </div>
             }
             {page === 0 && (
-              <Routes
-                rules={state?.Routes ?? []}
-                providers={rows}
-                running={!!running}
-                model={ui.model}
-                id={id}
-                port={Number(port)}
-                run={run}
-              />
+              <>
+                <UnifiedGroups {...ui} />
+                <Routes
+                  rules={state?.Routes ?? []}
+                  providers={rows}
+                  running={!!running}
+                  model={ui.model}
+                  id={id}
+                  port={Number(port)}
+                  run={run}
+                />
+              </>
             )}
             {page === 1 &&
               (picking ? (

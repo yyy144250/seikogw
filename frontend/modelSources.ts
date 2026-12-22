@@ -43,6 +43,18 @@ export function groupModels(
       { source: s, items: [] as PublishedModel[] },
     ]),
   );
+  if (models.some((m) => m.ID.startsWith("group/")))
+    groups.set("api/0/0", {
+      source: {
+        Provider: 0,
+        Key: 0,
+        Plan: "",
+        Label: "路由组",
+        url: "",
+        kind: "本地",
+      },
+      items: [],
+    });
   for (const m of models) groups.get(sourceKey(m.Source))?.items.push(m);
   return [...groups.values()].flatMap(({ source, items }) => {
     const match = (source.Label + " " + source.kind).toLowerCase().includes(q);

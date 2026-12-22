@@ -101,6 +101,11 @@ declare global {
           Directory(): Promise<PublishedModel[]>;
           SetVisible(id: string, on: boolean): Action;
           StartUnified(port: number): Action;
+          Groups(): Promise<import("./UnifiedGroups").Group[]>;
+          ChangeGroup(
+            g: import("./UnifiedGroups").Group,
+            remove: boolean,
+          ): Action;
           PlanAccounts(): Promise<PlanAccount[]>;
           PlanQuota(
             id: string,

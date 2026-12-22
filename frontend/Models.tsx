@@ -103,21 +103,27 @@ export function Models(ui: DesktopUI & { empty: React.ReactNode }) {
                       个模型
                     </span>
                   </button>
-                  <button
-                    disabled={status === "loading"}
-                    title={"刷新 " + source.Label}
-                    aria-label={"刷新 " + source.Label}
-                    onClick={() =>
-                      ui.refreshSource(source.Provider, source.Key, source.Plan)
-                    }
-                  >
-                    <RefreshCw />
-                    {status === "loading"
-                      ? "同步中"
-                      : status === "failed"
-                        ? "重试"
-                        : null}
-                  </button>
+                  {source.kind !== "本地" && (
+                    <button
+                      disabled={status === "loading"}
+                      title={"刷新 " + source.Label}
+                      aria-label={"刷新 " + source.Label}
+                      onClick={() =>
+                        ui.refreshSource(
+                          source.Provider,
+                          source.Key,
+                          source.Plan,
+                        )
+                      }
+                    >
+                      <RefreshCw />
+                      {status === "loading"
+                        ? "同步中"
+                        : status === "failed"
+                          ? "重试"
+                          : null}
+                    </button>
+                  )}
                 </div>
                 {status === "failed" && (
                   <small role="alert">
