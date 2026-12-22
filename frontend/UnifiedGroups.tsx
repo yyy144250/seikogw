@@ -3,6 +3,7 @@ import { api } from "./desktop";
 import type { DesktopUI } from "./useDesktop";
 import { DirectoryPicker } from "./DirectoryPicker";
 export type Group = {
+  Prices?: Record<string, { Input: number; Cache: number; Output: number }>;
   Template: string;
   Name: string;
   IDs: string[];
@@ -97,7 +98,9 @@ export function UnifiedGroups({
             (m) => !m.Hidden && m.Chat && !m.ID.startsWith("group/"),
           )}
           value={draft.IDs}
-          change={(IDs) => edit({ ...draft, IDs, AllowPaid: false })}
+          change={(IDs) =>
+            edit({ ...draft, IDs, Prices: {}, AllowPaid: false })
+          }
         />
         <button
           disabled={busy || draft.IDs.length < 2 || !draft.Name}
@@ -106,6 +109,39 @@ export function UnifiedGroups({
           创建组
         </button>
       </div>
+      {draft.IDs.filter((id) => id.startsWith("api/")).map((id) => (
+        <details key={id}>
+          <summary>{id} · 可选单价（美元 / 百万 Token）</summary>
+          <div className="row">
+            {(["Input", "Cache", "Output"] as const).map((k, i) => (
+              <label key={k}>
+                {["普通输入", "缓存输入", "输出"][i]}
+                <input
+                  type="number"
+                  min="0"
+                  step="any"
+                  value={draft.Prices?.[id]?.[k] ?? ""}
+                  onChange={(e) =>
+                    edit({
+                      ...draft,
+                      Prices: {
+                        ...draft.Prices,
+                        [id]: {
+                          Input: 0,
+                          Cache: 0,
+                          Output: 0,
+                          ...draft.Prices?.[id],
+                          [k]: Number(e.target.value),
+                        },
+                      },
+                    })
+                  }
+                />
+              </label>
+            ))}
+          </div>
+        </details>
+      ))}
       {draft.IDs.some((id) => id.startsWith("api/")) && (
         <label>
           <input

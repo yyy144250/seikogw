@@ -1,3 +1,4 @@
+import { RouteReport } from "./RouteReport";
 import { OptimizationPanel } from "./OptimizationPanel";
 import { SessionCosts } from "./CostBreakdown";
 import { LocalUsage, type Snapshot } from "./LocalUsage";
@@ -155,7 +156,7 @@ export function History({
 
   const tabs = local
     ? ["概览", "请求", "会话", "上下文", "费用"]
-    : ["概览", "请求", "会话", "上下文", "费用", "任务", "项目"];
+    : ["概览", "请求", "会话", "上下文", "费用", "任务", "项目", "路由"];
   return (
     <div className="analysis">
       <div className="row switcher">
@@ -269,6 +270,7 @@ export function History({
           <button onClick={() => select(undefined)}>{focus.key} ×</button>
         )}
       </article>
+      {tab === "路由" && <RouteReport rows={rows} open={details} />}
       {tab === "概览" && (
         <>
           <Totals

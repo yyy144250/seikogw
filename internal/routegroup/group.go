@@ -8,7 +8,9 @@ import (
 	"regexp"
 )
 
+type Price struct{ Input, Cache, Output float64 }
 type Group struct {
+	Prices    map[string]Price
 	Template  string
 	AllowPaid bool
 	Name      string
@@ -41,6 +43,9 @@ func (g Group) Model(ms []catalog.Model, hidden map[string]bool) (catalog.Model,
 		if g.Template == "" && i > 0 && v.Upstream != m.Upstream {
 			return m, errors.New("请选择相同模型")
 		}
+		if price, ok := g.Prices[id]; ok && (v.Source.Plan != "" || price.Input <= 0 || price.Output <= 0 || price.Cache < 0) {
+			return m, errors.New("API 输入输出单价须为正，缓存单价不能为负")
+		}
 		m.Upstream = v.Upstream
 		if i == 0 || v.Context < m.Context {
 			m.Context = v.Context
@@ -71,6 +76,11 @@ func (g Group) Targets(base []config.Target) []config.Target {
 				return nil
 			}
 			t.Priority = 100
+			if p, ok := g.Prices[id]; ok {
+				t.InputPerMillion = p.Input
+				t.CachePerMillion = p.Cache
+				t.OutputPerMillion = p.Output
+			}
 		}
 		switch g.Template {
 		case "ordered":

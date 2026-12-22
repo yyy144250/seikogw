@@ -44,3 +44,10 @@ func TestTemplate(t *testing.T) {
 		t.Fatal("weight")
 	}
 }
+func TestGroupPrices(t *testing.T) {
+	g := Group{AllowPaid: true, Name: "x", IDs: []string{"a", "b"}, Prices: map[string]Price{"a": {2, 1, 4}}}
+	v := g.Targets([]config.Target{{Model: "a", ProviderID: 1}, {Model: "b", ProviderID: 1}})
+	if v[0].CachePerMillion != 1 || v[1].InputPerMillion != 0 {
+		t.Fatal(v)
+	}
+}
