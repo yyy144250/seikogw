@@ -15,6 +15,7 @@ import (
 	"github.com/wailsapp/wails/v2/pkg/options/mac"
 	"github.com/wailsapp/wails/v2/pkg/runtime"
 	"github.com/yyy144250/seikogw/frontend"
+	"github.com/yyy144250/seikogw/internal/plan"
 )
 
 func main() {
@@ -22,13 +23,18 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	app := &Desktop{}
+	dir, err := os.UserConfigDir()
+	if err != nil {
+		log.Fatal(err)
+	}
+	app := &Desktop{plans: &plan.Store{Path: filepath.Join(dir, "SeikoGW", "plans.json")}}
 	err = wails.Run(&options.App{
 		Title: "SeikoGW", Width: 1140, Height: 780, MinWidth: 900, MinHeight: 640,
 		Mac:         &mac.Options{TitleBar: mac.TitleBarHiddenInset(), Appearance: mac.NSAppearanceNameAqua},
 		AssetServer: &assetserver.Options{Assets: assets},
 		Bind:        []interface{}{app},
 		OnStartup: func(ctx context.Context) {
+			app.browser = func(link string) error { runtime.BrowserOpenURL(ctx, link); return nil }
 			app.chooseRollout = func() ([]string, error) {
 				home, _ := os.UserHomeDir()
 				return runtime.OpenMultipleFilesDialog(ctx, runtime.OpenDialogOptions{Title: "选择 Codex 会话（可多选），仅分析本次快照", DefaultDirectory: filepath.Join(home, ".codex", "sessions"), Filters: []runtime.FileFilter{{DisplayName: "Codex JSONL", Pattern: "*.jsonl"}}})

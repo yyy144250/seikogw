@@ -14,12 +14,17 @@ import (
 	"github.com/google/uuid"
 	"github.com/yyy144250/seikogw/internal/config"
 	"github.com/yyy144250/seikogw/internal/insight"
+	"github.com/yyy144250/seikogw/internal/plan"
 	"github.com/yyy144250/seikogw/internal/server"
 	"github.com/yyy144250/seikogw/internal/store"
 )
 
 // Desktop 的公开方法可由 WebView 调用。只返回展示字段，不把密钥和引用序列化到页面。
 type Desktop struct {
+	planChange            sync.Mutex
+	plans                 *plan.Store
+	browser               func(string) error
+	planID                string
 	codexBinding          server.CodexBinding
 	chooseWork            func() (string, error)
 	chatOnly              bool
@@ -49,6 +54,7 @@ type ProviderView struct {
 	Keys      []KeyView
 }
 type View struct {
+	PlanID         string
 	ChatOnly       bool
 	Task           insight.Task
 	Clients        map[string]launcher
@@ -78,7 +84,7 @@ func (d *Desktop) State() (View, error) {
 	if err != nil {
 		return View{}, err
 	}
-	v := View{Account: d.account, ChatOnly: d.chatOnly, Providers: []ProviderView{}, Route: d.route, Model: d.model, Address: d.address, Running: d.srv != nil}
+	v := View{PlanID: d.planID, Account: d.account, ChatOnly: d.chatOnly, Providers: []ProviderView{}, Route: d.route, Model: d.model, Address: d.address, Running: d.srv != nil}
 	if d.stats != nil {
 		v.Usage = d.stats()
 	}
@@ -194,7 +200,7 @@ func (d *Desktop) Models(id int64) ([]string, error) {
 func (d *Desktop) refresh(id int64) error {
 	d.mu.Lock()
 	defer d.mu.Unlock()
-	if d.srv == nil || (d.route != -1 && id != 0 && d.route != id) {
+	if d.srv == nil || d.planID != "" || (d.route != -1 && id != 0 && d.route != id) {
 		return nil
 	}
 	cfg, err := accountConfig(d.route, d.model, d.account)
@@ -257,15 +263,20 @@ func forceChat(cfg config.Config) {
 func (d *Desktop) start(id int64, model string, port int, chatOnly bool, key int64) error {
 	d.mu.Lock()
 	defer d.mu.Unlock()
+	cfg, err := accountConfig(id, model, key)
+	if err != nil {
+		return err
+	}
+	return d.serve(cfg, id, model, port, chatOnly, key)
+}
+
+// Caller holds d.mu. All sources share one listener and one accounting path.
+func (d *Desktop) serve(cfg config.Config, id int64, model string, port int, chatOnly bool, key int64) error {
 	if d.srv != nil {
 		return errors.New("请先停止桌面网关")
 	}
 	if port < 1024 || port > 65535 {
 		return errors.New("端口范围 1024–65535")
-	}
-	cfg, err := accountConfig(id, model, key)
-	if err != nil {
-		return err
 	}
 	if len(cfg.Policy.Targets) == 0 {
 		return errors.New("供应商或全部 Key 已停用")
@@ -309,6 +320,7 @@ func (d *Desktop) clear() {
 	}
 	d.tracker = nil
 	d.clearClients()
+	d.planID = ""
 	d.account = 0
 	d.srv = nil
 	d.token = ""
