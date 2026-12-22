@@ -10,6 +10,7 @@ import (
 )
 
 type clientGrant struct {
+	Path  string
 	Token string
 	IDs   []string
 }

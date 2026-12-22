@@ -1,3 +1,9 @@
+export type BuddyState = {
+  IDs: string[] | null;
+  Revision: string;
+  Port: number;
+  Path: string;
+};
 import type { Snapshot } from "./LocalUsage";
 import type { Call } from "./history";
 import type { Rule } from "./routes";
@@ -64,6 +70,8 @@ declare global {
       main: {
         Desktop: {
           State(): Promise<State>;
+          WorkBuddyState(): Promise<BuddyState>;
+          SetWorkBuddy(ids: string[], port: number, revision: string): Action;
           SyncSource(provider: number, key: number, id: string): Action;
           Directory(): Promise<PublishedModel[]>;
           SetVisible(id: string, on: boolean): Action;

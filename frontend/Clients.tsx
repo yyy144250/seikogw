@@ -1,3 +1,4 @@
+import { WorkBuddy } from "./WorkBuddy";
 import { ClientAccounts } from "./ClientAccounts";
 import { available, choicesFor } from "./clientCapabilities";
 import { NativeModels } from "./NativeModels";
@@ -31,6 +32,7 @@ export function Clients(ui: DesktopUI & { picker: React.ReactNode }) {
   return (
     <>
       <article className="clientHub">
+        <WorkBuddy ui={ui} />
         {running && !state?.Active && (
           <button onClick={() => nav(3)}>转发已暂停 · 查看网关</button>
         )}
@@ -236,7 +238,7 @@ export function Clients(ui: DesktopUI & { picker: React.ReactNode }) {
             <div className="clientSection">
               <b>手动配置</b>
             </div>
-            {[false, true].map((ide) => (
+            {[true].map((ide) => (
               <BuddyClient
                 key={provider + "/" + ide}
                 ui={ui}
