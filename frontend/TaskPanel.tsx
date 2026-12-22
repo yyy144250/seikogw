@@ -1,3 +1,4 @@
+import { taskReport } from "./sessionCosts";
 import { useState } from "react";
 import type { Call } from "./history";
 const money = (v: number) => "$" + v.toFixed(6);
@@ -102,43 +103,52 @@ export function TaskPanel({
           </p>
         )
       )}
-      {[...new Set(rows.map((r) => r.Task.ID).filter(Boolean))]
-        .slice(0, 12)
-        .map((id) => {
-          const calls = rows.filter((r) => r.Task.ID === id);
-          return (
-            <div className="row key" key={id}>
-              <div className="grow">
-                <b>{calls[0].Task.Name}</b>
-                {calls[0].Project && (
-                  <small title={calls[0].Revision}>
-                    {calls[0].Project} · {calls[0].Revision.slice(0, 9)}
-                  </small>
-                )}
-              </div>
-              {calls.length} 次 ·{" "}
-              {fmt(calls.reduce((n, c) => n + c.Input + c.Output, 0))} tok ·{" "}
-              {calls.some((c) => c.Priced)
-                ? money(calls.reduce((n, c) => n + c.Cost, 0))
-                : "未计价"}
-              <button
-                title="选择 Git 仓库根目录，将当前 HEAD 关联到此任务"
-                onClick={() =>
-                  run(async () => {
-                    await window.go.main.Desktop.Project(
-                      id,
-                      !!calls[0].Revision,
-                    );
-                    await refresh();
-                  })
-                }
-              >
-                {calls[0].Revision ? "解除关联" : "关联 Git"}
-              </button>
-              <button onClick={() => search(id)}>查看明细</button>
+      {[...new Set(rows.map((r) => r.Task.ID).filter(Boolean))].map((id) => {
+        const calls = rows.filter((r) => r.Task.ID === id);
+        return (
+          <div className="row key" key={id}>
+            <div className="grow">
+              <b>{calls[0].Task.Name}</b>
+              <details>
+                <summary>费用与节省报告</summary>
+                <p style={{ whiteSpace: "pre-line" }}>{taskReport(calls)}</p>
+                <button
+                  onClick={() =>
+                    run(
+                      () => window.runtime.ClipboardSetText(taskReport(calls)),
+                      "报告已复制",
+                    )
+                  }
+                >
+                  复制报告
+                </button>
+              </details>
+              {calls[0].Project && (
+                <small title={calls[0].Revision}>
+                  {calls[0].Project} · {calls[0].Revision.slice(0, 9)}
+                </small>
+              )}
             </div>
-          );
-        })}
+            {calls.length} 次 ·{" "}
+            {fmt(calls.reduce((n, c) => n + c.Input + c.Output, 0))} tok ·{" "}
+            {calls.some((c) => c.Priced)
+              ? money(calls.reduce((n, c) => n + c.Cost, 0))
+              : "未计价"}
+            <button
+              title="选择 Git 仓库根目录，将当前 HEAD 关联到此任务"
+              onClick={() =>
+                run(async () => {
+                  await window.go.main.Desktop.Project(id, !!calls[0].Revision);
+                  await refresh();
+                })
+              }
+            >
+              {calls[0].Revision ? "解除关联" : "关联 Git"}
+            </button>
+            <button onClick={() => search(id)}>查看明细</button>
+          </div>
+        );
+      })}
     </article>
   );
 }

@@ -54,3 +54,26 @@ export function sessionCosts(rows: Call[]) {
       .slice(0, 5),
   };
 }
+
+export function taskReport(rows: Call[]) {
+  const { delta, comparable } = sessionCosts(rows);
+  const priced = rows.filter((r) => r.Priced && r.Known);
+  const cost = priced.reduce((sum, r) => sum + r.Cost, 0);
+  const money = (v: number) => "$" + v.toFixed(6);
+  return [
+    "任务 " + rows[0]?.Task.Name + " · 当前筛选范围",
+    "请求 " +
+      rows.length +
+      " 次 · 已计价 " +
+      priced.length +
+      " 次 · 估算 " +
+      (priced.length ? money(cost) : "未知"),
+    "缓存对比 " +
+      comparable +
+      " 次 · " +
+      (comparable
+        ? (delta >= 0 ? "预计节省 " : "预计增加 ") + money(Math.abs(delta))
+        : "缺少可比单价"),
+    "以相同输入全部按普通输入单价计费为基准。只计最终响应，未计价部分不参与估算。",
+  ].join("\n");
+}
