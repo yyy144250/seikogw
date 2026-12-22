@@ -3,11 +3,13 @@ set -eu
 cd "$(dirname "$0")/.."
 bundle="bin/SeikoGW.app/Contents"
 mkdir -p "$bundle/MacOS" "$bundle/Resources"
+cp assets/SeikoGW.icns "$bundle/Resources/SeikoGW.icns"
 CGO_LDFLAGS="-framework UniformTypeIdentifiers" go build -tags desktop,production -o "$bundle/MacOS/SeikoGW" ./cmd/seikogw
 cat >"$bundle/Info.plist" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>
 <plist version="1.0"><dict>
 <key>CFBundleExecutable</key><string>SeikoGW</string>
+<key>CFBundleIconFile</key><string>SeikoGW.icns</string>
 <key>CFBundleIdentifier</key><string>com.seikogw.desktop</string>
 <key>CFBundleName</key><string>SeikoGW</string>
 <key>CFBundlePackageType</key><string>APPL</string>
@@ -16,3 +18,4 @@ cat >"$bundle/Info.plist" <<'PLIST'
 </dict></plist>
 PLIST
 codesign --force --sign - bin/SeikoGW.app
+touch bin/SeikoGW.app
