@@ -48,7 +48,10 @@ func (d *Desktop) RevokePlan(id string) error {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
-	return d.plans.Revoke(ctx, id)
+	if err := d.plans.Revoke(ctx, id); err != nil {
+		return err
+	}
+	return d.refresh(0)
 }
 
 func (d *Desktop) PlanModels(id string) ([]plan.Model, error) {

@@ -206,6 +206,9 @@ func (d *Desktop) refresh(id int64) error {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	clientErr := d.refreshClients(id)
+	if d.route == unifiedRoute && d.srv != nil {
+		return errors.Join(clientErr, d.reloadUnified())
+	}
 	if d.srv == nil || d.planID != "" || (d.route != -1 && id != 0 && d.route != id) {
 		return clientErr
 	}
