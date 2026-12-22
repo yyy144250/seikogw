@@ -50,3 +50,16 @@ func TestSubscription(t *testing.T) {
 		t.Fatal("quota failure lost identity")
 	}
 }
+
+func TestNativeModels(t *testing.T) {
+	var w strings.Builder
+	s, e := read(&w, strings.NewReader(`{"id":1,"result":{}}
+{"id":2,"result":{"account":{"type":"chatgpt"}}}
+{"id":3,"error":{"message":"unavailable"}}
+{"id":4,"result":{"data":[{"model":"a","hidden":true},{"model":"b","isDefault":true}],"nextCursor":"next"}}
+{"id":5,"result":{"data":[{"model":"b"},{"model":"c"}]}}
+`))
+	if e != nil || len(s.Models) != 2 || !s.Models[0].IsDefault || s.Models[1].Model != "c" || !strings.Contains(w.String(), `"cursor":"next"`) || !strings.Contains(w.String(), `"modelProvider":"openai"`) {
+		t.Fatal("unexpected native model catalog", s.Models)
+	}
+}

@@ -27,6 +27,7 @@ type Limits struct {
 	PlanType           string
 }
 type Snapshot struct {
+	Models   []Model
 	Limits   *Limits
 	Resets   *int
 	Identity *Identity
@@ -86,12 +87,13 @@ func read(in io.Writer, out io.Reader) (Snapshot, error) {
 				s.Resets = quota.RateLimitResetCredits.AvailableCount
 			}
 		}
+		s.Models = c.models()
 	}
 	s.At = time.Now().UnixMilli()
 	return s, nil
 }
 
-func Read() (Snapshot, error) {
+func Binary() (string, error) {
 	var path string
 	for _, name := range []string{"/Applications/ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex", "/Applications/Codex.app/Contents/Resources/codex", "codex", "/opt/homebrew/bin/codex", "/usr/local/bin/codex"} {
 		if p, err := exec.LookPath(name); err == nil {
@@ -100,7 +102,14 @@ func Read() (Snapshot, error) {
 		}
 	}
 	if path == "" {
-		return Snapshot{}, errors.New("未找到 Codex，请先安装 Codex CLI")
+		return "", errors.New("未找到 Codex，请先安装 Codex CLI")
+	}
+	return path, nil
+}
+func Read() (Snapshot, error) {
+	path, err := Binary()
+	if err != nil {
+		return Snapshot{}, err
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
