@@ -29,3 +29,14 @@ func TestQuotaIsolation(t *testing.T) {
 		t.Fatal("unregistered")
 	}
 }
+func TestProfileStatus(t *testing.T) {
+	s := &Store{Path: filepath.Join(t.TempDir(), "a")}
+	p := registration{Scope: "chatgpt.tokens.use.direct", Access: "private", Refresh: "refresh"}
+	if err := s.save(state{Host: "test", Profiles: []registration{{}, p}}); err != nil {
+		t.Fatal(err)
+	}
+	v, e := s.Profiles()
+	if e != nil || len(v) != 2 || v[0].Health != "需重新授权" || v[1].Health != "下次调用时续期" {
+		t.Fatal(v, e)
+	}
+}

@@ -126,3 +126,29 @@ func (s *Store) access(ctx context.Context, id string) (string, error) {
 	delete(s.retry, id)
 	return p.Access, nil
 }
+
+// Profile carries local readiness only. No credential or remote probe is needed.
+type Profile struct {
+	Account
+	Health string
+}
+
+func (s *Store) Profiles() ([]Profile, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	v, e := s.load()
+	var out []Profile
+	for _, p := range v.Profiles {
+		health := "本地凭证有效"
+		switch {
+		case !allowed(p.Scope) || p.Access == "" || time.Until(p.Expiry) < time.Minute && p.Refresh == "":
+			health = "需重新授权"
+		case time.Now().Before(s.retry[p.ID]):
+			health = "续期失败，稍后重试"
+		case time.Until(p.Expiry) < time.Minute:
+			health = "下次调用时续期"
+		}
+		out = append(out, Profile{p.Account, health})
+	}
+	return out, e
+}

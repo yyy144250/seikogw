@@ -56,7 +56,7 @@ export function PlanGateway({
           {state?.PlanID ? "查看订阅网关" : "切换前请先停止当前网关"}
         </button>
       )}
-      {accounts.map(({ ID, Email, AccountRef }) => (
+      {accounts.map(({ ID, Email, AccountRef, Health }) => (
         <div className="agentBox" key={ID}>
           <div className="row">
             <b className="grow">
@@ -102,7 +102,8 @@ export function PlanGateway({
             </button>
           </div>
           <small>
-            授权编号 {AccountRef.slice(0, 8)} · 订阅余额以官方账号为准
+            {Health} · 授权编号 {AccountRef.slice(0, 8)} ·
+            订阅余额以官方账号为准
           </small>
           <PlanQuota id={ID} />
           {remove === ID && (

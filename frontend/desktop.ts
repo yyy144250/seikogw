@@ -20,7 +20,12 @@ type Provider = {
   Enabled: boolean;
   Keys: { ID: number; Name: string; Source: string; Enabled: boolean }[];
 };
-export type PlanAccount = { AccountRef: string; ID: string; Email: string };
+export type PlanAccount = {
+  Health: string;
+  AccountRef: string;
+  ID: string;
+  Email: string;
+};
 export type PlanModel = { Slug: string; display_name: string };
 export type PublishedModel = {
   ID: string;
