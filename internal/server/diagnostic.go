@@ -76,22 +76,36 @@ func (r *record) terminal(data []byte) {
 	}
 }
 
-// A dedicated route cannot fail over. Explain its cooldown even on a fresh request.
+// Report the earliest retry across matching targets only.
 func (p *pool) pause(model, scene string) (int, string) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	if len(p.targets) != 1 {
-		return 0, ""
+	var wait int
+	var why string
+	for _, t := range p.targets {
+		if t.Model != "" && t.Model != model || t.Scene != "" && t.Scene != scene {
+			continue
+		}
+		deadline := t.until
+		reason := fmt.Sprintf("上游冷却中（前次状态 %d）", t.lastStatus)
+		if q, ok := t.Driver.(interface{ QuotaUntil() time.Time }); ok {
+			if end := q.QuotaUntil(); end.After(deadline) {
+				deadline = end
+				reason = "订阅额度已用完"
+			}
+		}
+		seconds := int(math.Ceil(time.Until(deadline).Seconds()))
+		if seconds <= 0 && t.probing {
+			seconds = 1
+			reason = "正在检查上游是否恢复"
+		}
+		if seconds <= 0 {
+			return 0, ""
+		}
+		if wait == 0 || seconds < wait {
+			wait = seconds
+			why = fmt.Sprintf("%s，%d 秒后重试", reason, seconds)
+		}
 	}
-	t := p.targets[0]
-	if t.Model != "" && t.Model != model || t.Scene != "" && t.Scene != scene {
-		return 0, ""
-	}
-	if seconds := int(math.Ceil(time.Until(t.until).Seconds())); seconds > 0 {
-		return seconds, fmt.Sprintf("上游冷却中，%d 秒后重试（前次状态 %d）", seconds, t.lastStatus)
-	}
-	if t.probing {
-		return 1, "正在检查上游是否恢复"
-	}
-	return 0, ""
+	return wait, why
 }
