@@ -1,15 +1,17 @@
 import type { Call } from "./history";
-import { summarize, performanceSummary } from "./usageStats";
+import { summarize, performanceSummary, highlights } from "./usageStats";
 const fmt = (n: number) => n.toLocaleString();
 const money = (n: number) => "$" + n.toFixed(6);
 const pct = (n: number, d: number) =>
   d ? ((100 * n) / d).toFixed(1) + "%" : "—";
 export function Totals({
+  open,
   status,
   rows,
   names,
   local,
 }: {
+  open: (id: string) => void;
   status: (code: number) => void;
   rows: Call[];
   names: Map<number, string>;
@@ -81,6 +83,15 @@ export function Totals({
           </div>
         </>
       )}
+      {!local && (
+        <div className="row healthLinks">
+          {highlights(rows).map(({ label, value, id }) => (
+            <button key={label} onClick={() => open(id)}>
+              {label} · {value} ›
+            </button>
+          ))}
+        </div>
+      )}
       {!!s.known && (
         <>
           <div className="row">
@@ -123,44 +134,47 @@ export function Totals({
           </div>
         </>
       )}
-      <table>
-        <thead>
-          <tr>
-            {[
-              "模型 / 来源",
-              "记录",
-              "Token",
-              "占比",
-              "缓存占输入",
-              "估算费用",
-            ].map((t) => (
-              <th key={t}>{t}</th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {s.models.map((g) => (
-            <tr key={JSON.stringify([g.provider, g.model])}>
-              <td>
-                <b>{g.model}</b>
-                <small>
-                  {local
-                    ? "本地 Codex"
-                    : names.get(g.provider) ||
-                      (g.provider ? "供应商 #" + g.provider : "未选中上游")}
-                </small>
-              </td>
-              <td>{g.count}</td>
-              <td>{g.known ? fmt(g.input + g.output) : "—"}</td>
-              <td>
-                {g.known ? pct(g.input + g.output, s.input + s.output) : "—"}
-              </td>
-              <td>{pct(g.cache, g.input)}</td>
-              <td>{g.priced ? money(g.cost) : "—"}</td>
+      <details open={s.models.length <= 6}>
+        <summary>模型分布 · {s.models.length} 项</summary>
+        <table>
+          <thead>
+            <tr>
+              {[
+                "模型 / 来源",
+                "记录",
+                "Token",
+                "占比",
+                "缓存占输入",
+                "估算费用",
+              ].map((t) => (
+                <th key={t}>{t}</th>
+              ))}
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {s.models.map((g) => (
+              <tr key={JSON.stringify([g.provider, g.model])}>
+                <td>
+                  <b>{g.model}</b>
+                  <small>
+                    {local
+                      ? "本地 Codex"
+                      : names.get(g.provider) ||
+                        (g.provider ? "供应商 #" + g.provider : "未选中上游")}
+                  </small>
+                </td>
+                <td>{g.count}</td>
+                <td>{g.known ? fmt(g.input + g.output) : "—"}</td>
+                <td>
+                  {g.known ? pct(g.input + g.output, s.input + s.output) : "—"}
+                </td>
+                <td>{pct(g.cache, g.input)}</td>
+                <td>{g.priced ? money(g.cost) : "—"}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </details>
       <small>
         用量未知 {rows.length - s.known} 条 · 已计价 {s.priced}{" "}
         条。缓存与推理子项缺失按 0 计。仅按最终响应估算，未计价不代表免费。

@@ -274,6 +274,7 @@ export function History({
       {tab === "概览" && (
         <>
           <Totals
+            open={details}
             status={(code) => {
               filterStatus(code);
               show("请求");

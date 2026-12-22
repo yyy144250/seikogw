@@ -71,3 +71,21 @@ test("耗时排除失败请求和缺失首段，重试只计算额外尝试", ()
   );
   assert.equal(performanceSummary([]).p95, undefined);
 });
+import { highlights } from "./usageStats.ts";
+test("概览定位原请求，排除未知价格与用量", () => {
+  assert.deepEqual(
+    highlights([
+      { ...row, ID: "ok" },
+      {
+        ...row,
+        ID: "error",
+        Input: 999,
+        Cost: 9,
+        Known: false,
+        Priced: false,
+        Status: 502,
+      },
+    ]).map((v) => v.id),
+    ["ok", "ok", "error"],
+  );
+});

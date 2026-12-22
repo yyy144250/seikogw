@@ -136,3 +136,45 @@ export function performanceSummary(rows: Call[]) {
     failures: [...failures].sort((a, b) => b[1] - a[1]),
   };
 }
+
+// Keep each highlight linked to the original sample, including failed calls.
+export function highlights(rows: Call[]) {
+  const results: { label: string; value: string; id: string }[] = [];
+  function top(
+    label: string,
+    score: (r: Call) => number,
+    format: (n: number) => string,
+  ) {
+    let max = 0,
+      id = "";
+    for (const r of rows) {
+      const n = score(r);
+      if (n > max) {
+        max = n;
+        id = r.ID;
+      }
+    }
+    if (id) results.push({ label, value: format(max), id });
+  }
+  top(
+    "最大输入",
+    (r) => (r.Known ? r.Input : 0),
+    (n) => n.toLocaleString() + " Token",
+  );
+  top(
+    "最慢首段",
+    (r) => r.FirstMS,
+    (n) => Math.round(n) + " ms",
+  );
+  top(
+    "最高估算",
+    (r) => (r.Priced ? r.Cost : 0),
+    (n) => "$" + n.toFixed(6),
+  );
+  top(
+    "最近失败",
+    (r) => (r.Status >= 400 ? r.At : 0),
+    (n) => new Date(n).toLocaleString(),
+  );
+  return results;
+}
