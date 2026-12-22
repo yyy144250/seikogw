@@ -204,6 +204,7 @@ export function CodexApp({
           <RefreshCw />
         </button>
         <ModelPicker
+          directory={provider === -3 ? ui.directory : undefined}
           name="Codex 桌面端"
           sources={!running && provider !== -3 ? ui : undefined}
           value={

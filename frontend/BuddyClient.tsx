@@ -54,6 +54,7 @@ export function BuddyClient({
           <small>OpenAI Chat · 手动配置</small>
         </div>
         <ModelPicker
+          directory={provider === -3 ? ui.directory : undefined}
           name={name}
           value={fixed ? "待配置 · " + model : model}
           provider={

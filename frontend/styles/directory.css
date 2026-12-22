@@ -1,0 +1,66 @@
+.directoryPopup {
+  position: fixed;
+  width: min(438px, 95vw);
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 15px;
+  box-shadow: 0 14px 44px #16274626;
+  color: inherit;
+  overflow: hidden;
+}
+.directoryPopup::backdrop {
+  background: transparent;
+}
+.directoryPopup > div {
+  display: flex;
+  flex-direction: column;
+  max-height: inherit;
+  gap: 10px;
+  padding: 12px;
+}
+.directoryPopup .row {
+  flex-wrap: nowrap !important;
+}
+.directoryPopup input {
+  flex: 1;
+  min-width: 0;
+  height: 33px;
+}
+.directoryPopup button {
+  height: 30px;
+  font-size: 13px;
+  padding: 0 9px;
+}
+.directoryList {
+  overflow: auto;
+  min-height: 55px;
+  overflow-wrap: anywhere;
+}
+.directoryList summary {
+  color: var(--muted);
+  line-height: 31px;
+  margin: 0 !important;
+}
+.directoryList summary button {
+  float: right;
+  border: 0;
+  color: var(--blue);
+}
+.directoryList details > button {
+  width: 100%;
+  height: auto;
+  min-height: 35px;
+  justify-content: start;
+  border: 0;
+  margin: 2px 0;
+}
+.directoryList button span {
+  flex: 1;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.directoryList button[aria-pressed="true"] {
+  background: #eff4ff;
+  color: #184ec4;
+}

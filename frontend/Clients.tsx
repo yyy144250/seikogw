@@ -119,6 +119,7 @@ export function Clients(ui: DesktopUI & { picker: React.ReactNode }) {
                   </div>
                   {(supportsDefault || l) && (
                     <ModelPicker
+                      directory={provider === -3 ? ui.directory : undefined}
                       native={codex ? ui : undefined}
                       sources={!running && !unified ? ui : undefined}
                       name={name}

@@ -4,7 +4,9 @@ import { logo } from "./common";
 import { useRef, useState } from "react";
 import { Check, ChevronDown, Cpu, Search, RefreshCw, X } from "lucide-react";
 
+import { DirectoryPicker } from "./DirectoryPicker";
 type Props = {
+  directory?: import("./desktop").PublishedModel[];
   native?: DesktopUI;
   sources?: DesktopUI;
   name: string;
@@ -17,7 +19,20 @@ type Props = {
   refresh?: () => Promise<void>;
   change: (m: string) => void;
 };
-export function ModelPicker({
+export function ModelPicker(props: Props) {
+  if (props.directory)
+    return (
+      <DirectoryPicker
+        models={props.directory.filter((m) => props.options?.includes(m.ID))}
+        name={props.name}
+        disabled={props.locked || props.busy}
+        value={props.value ? [props.value] : []}
+        change={(ids) => props.change(ids[0])}
+      />
+    );
+  return <LegacyPicker {...props} />;
+}
+function LegacyPicker({
   native,
   sources,
   name,
