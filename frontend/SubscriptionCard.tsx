@@ -1,3 +1,4 @@
+import { QuotaHint } from "./QuotaHint";
 import { Eye, EyeOff, RefreshCw } from "lucide-react";
 import type { DesktopUI } from "./useDesktop";
 import { logo } from "./common";
@@ -39,6 +40,7 @@ export function SubscriptionCard({
           {reading ? "查询中…" : s ? "刷新" : "读取账号与额度"}
         </button>
       </div>
+      {s && <QuotaHint snapshot={s} />}
       {accountError && (
         <p role="alert" className="error">
           {accountError}

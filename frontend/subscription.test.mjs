@@ -17,3 +17,21 @@ test("额度窗口使用接口时长", () => {
   assert.equal(periodName(15), "15 分钟");
   assert.equal(periodName(0, "主窗口"), "主窗口");
 });
+import { quotaHint } from "./subscription.ts";
+test("额度提示识别双窗口、低余额、过期和未知值", () => {
+  const s = {
+    Identity: { Type: "chatgpt" },
+    At: 1000,
+    Limits: {
+      Primary: { UsedPercent: 0, WindowDurationMins: 300 },
+      Secondary: { UsedPercent: 90, WindowDurationMins: 10080, ResetsAt: 50 },
+    },
+  };
+  assert.match(quotaHint(s, 1001), /5 小时 剩余 100% · 7 天 剩余 10%.*手动/);
+  assert.match(quotaHint(s, 50000), /过期/);
+  s.Limits = null;
+  assert.match(quotaHint(s, 1001), /未知/);
+  assert.match(quotaHint(s, 901000), /过期/);
+  s.Identity.Type = "apiKey";
+  assert.equal(quotaHint(s, 1001), "");
+});

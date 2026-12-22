@@ -1,3 +1,4 @@
+import { QuotaHint } from "./QuotaHint";
 import { SquareTerminal, RefreshCw } from "lucide-react";
 import { api } from "./desktop";
 import type { DesktopUI } from "./useDesktop";
@@ -35,6 +36,7 @@ export function NativeModels({
         选择模型后选项目，在新终端启动 Codex CLI。使用本机 ChatGPT
         登录，不经过网关，不修改桌面端配置。
       </small>
+      {s && <QuotaHint snapshot={s} />}
       {ui.accountError && <p role="alert">{ui.accountError}</p>}
       {s && !logged && <p>请先在 Codex 使用 ChatGPT 登录，再刷新。</p>}
       {logged && (

@@ -104,3 +104,12 @@
 .nativeModels .results button small {
   color: var(--blue);
 }
+.subscription .quotaHint,
+.nativeModels .quotaHint {
+  display: block;
+  margin-top: 12px;
+  padding: 8px 12px;
+  background: #f1f5fd;
+  color: #36517c;
+  border-radius: 8px;
+}
