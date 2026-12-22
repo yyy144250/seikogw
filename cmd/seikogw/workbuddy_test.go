@@ -145,3 +145,18 @@ func TestBuddyCLI(t *testing.T) {
 		t.Fatal("stale command")
 	}
 }
+
+func TestBuddyDrift(t *testing.T) {
+	d, file, id := buddyFixture(t, "http://127.0.0.1:1234")
+	v, _ := d.WorkBuddyState()
+	if e := d.SetWorkBuddy([]string{id}, freeCatalogPort(t), v.Revision); e != nil {
+		t.Fatal(e)
+	}
+	if e := os.WriteFile(file, []byte("[]"), 0600); e != nil {
+		t.Fatal(e)
+	}
+	v, _ = d.WorkBuddyState()
+	if v.Warning == "" || d.RestartBuddy(buddyID, v.Revision) == nil {
+		t.Fatal("stale config accepted")
+	}
+}

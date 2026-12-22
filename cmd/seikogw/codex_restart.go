@@ -14,17 +14,26 @@ func (d *Desktop) RestartCodex(revision string) error {
 	return d.restartCodex(revision, func() error { return restartDesktopApp("Codex") })
 }
 func (d *Desktop) RestartWorkBuddy(revision string) error {
-	v, e := d.WorkBuddyState()
+	return d.RestartBuddy(buddyID, revision)
+}
+func (d *Desktop) RestartBuddy(id, revision string) error {
+	v, e := d.BuddyStatus(id)
 	if e != nil {
 		return e
 	}
+	if v.Warning != "" {
+		return errors.New(v.Warning)
+	}
 	if v.Revision != revision {
-		return errors.New("WorkBuddy 配置已变化，请重新核对")
+		return errors.New("客户端配置已变化，请重新核对")
+	}
+	if id == codeID {
+		return restartDesktopApp("CodeBuddy CN")
 	}
 	return restartDesktopApp("WorkBuddy")
 }
 func restartDesktopApp(name string) error {
-	if name != "Codex" && name != "WorkBuddy" {
+	if name != "Codex" && name != "WorkBuddy" && name != "CodeBuddy CN" {
 		return errors.New("未知应用")
 	}
 	if runtime.GOOS != "darwin" {

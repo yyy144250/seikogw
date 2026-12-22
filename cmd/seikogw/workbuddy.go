@@ -21,6 +21,7 @@ const buddyID = "workbuddy"
 const codeID = "codebuddy"
 
 type BuddyState struct {
+	Warning        string
 	IDs            []string
 	Port           int
 	Path, Revision string
@@ -69,7 +70,17 @@ func (d *Desktop) BuddyStatus(buddyID string) (BuddyState, error) {
 	}
 	d.mu.Lock()
 	defer d.mu.Unlock()
-	v, _, _, _, e := buddySnapshot(buddyID)
+	v, p, _, data, e := buddySnapshot(buddyID)
+	if e == nil && len(v.IDs) > 0 {
+		if err := checkBuddyFile(p.Clients[buddyID], data, p.Port); err != nil {
+			v.Warning = err.Error()
+		} else if d.route == unifiedRoute && d.srv != nil {
+			cfg, err := d.unified()
+			if err != nil || len(p.Clients[buddyID].scoped(cfg).Policy.Targets) != len(v.IDs) {
+				v.Warning = "部分模型不可用，请重新同步"
+			}
+		}
+	}
 	return v, e
 }
 func (d *Desktop) SetWorkBuddy(ids []string, port int, revision string) error {

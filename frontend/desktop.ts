@@ -4,6 +4,7 @@ export type UpdateResult = {
   Format: string;
 };
 export type BuddyState = {
+  Warning: string;
   IDs: string[] | null;
   Revision: string;
   Port: number;
@@ -79,6 +80,7 @@ declare global {
           CheckUpdate(): Promise<UpdateResult>;
           OpenRelease(tag: string, format: string): Action;
           State(): Promise<State>;
+          RestartBuddy(client: string, revision: string): Action;
           RestartWorkBuddy(revision: string): Action;
           CodeBuddyCommand(id: string, revision: string): Promise<string>;
           BuddyStatus(client: string): Promise<BuddyState>;

@@ -52,7 +52,7 @@ export function WorkBuddy({
     ref.current?.close();
     if (!next) {
       ui.run(
-        () => api().RestartWorkBuddy(snapshot.Revision),
+        () => api().RestartBuddy(client, snapshot.Revision),
         "已请求重开 " + name,
       );
       return;
@@ -70,6 +70,7 @@ export function WorkBuddy({
           <b>{name}</b>
           <small>
             {issue ||
+              view?.Warning ||
               (active
                 ? "已写入 " +
                   view?.IDs?.length +
@@ -144,7 +145,7 @@ export function WorkBuddy({
                 ? pending.next.length
                   ? "同步到 " + name + "？"
                   : "断开并还原 " + name + "？"
-                : "退出并重开 WorkBuddy？"}
+                : "退出并重开 " + name + "？"}
             </h2>
             {pending.next ? (
               <>
@@ -203,12 +204,12 @@ export function WorkBuddy({
           {view?.Path} ·
           仅同步所选模型，保留其他来源。订阅不支持输出上限，客户端发送该参数时会失败。
         </p>
-        {!ide && (
+        {(!ide || !view?.Warning) && (
           <button
-            disabled={ui.busy || !view || !!issue}
+            disabled={ui.busy || !view || !!issue || !!view.Warning}
             onClick={() => apply()}
           >
-            重启 WorkBuddy
+            重启 {name}
           </button>
         )}
       </details>
