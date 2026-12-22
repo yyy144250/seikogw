@@ -194,13 +194,16 @@ export function History({
           ))}
         </div>
         <div className="row filters">
-          <Search />
-          <input
-            type="search"
-            value={q}
-            placeholder="搜索模型、会话、任务、项目"
-            onChange={(e) => search(e.target.value)}
-          />
+          <label className="row usageSearch">
+            <Search aria-hidden="true" />
+            <input
+              type="search"
+              aria-label="搜索模型、会话、任务、项目"
+              value={q}
+              placeholder="搜索模型、会话、任务、项目"
+              onChange={(e) => search(e.target.value)}
+            />
+          </label>
           <div className="row switcher periods" aria-label="时间范围">
             {(
               [
@@ -223,14 +226,14 @@ export function History({
           </div>
         </div>
         {range === -2 && (
-          <div className="row">
+          <div className="row usageDates">
             <input
               type="date"
               aria-label="开始日期"
               value={start}
               onChange={(e) => begin(e.target.value)}
             />
-            至
+            <span>至</span>
             <input
               aria-label="结束日期"
               type="date"

@@ -315,3 +315,28 @@ pre {
   min-width: 0;
   width: auto;
 }
+
+.gatewayChat {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  line-height: 20px;
+  cursor: pointer;
+}
+.gatewayChat input[type="checkbox"] {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin: 2px 0;
+  accent-color: var(--blue);
+}
+.gatewayChat small {
+  display: block;
+  margin-top: 4px;
+  color: var(--muted);
+}
+.gatewayActions {
+  border-top: 1px solid var(--line);
+  padding-top: 16px;
+  justify-content: flex-end;
+}

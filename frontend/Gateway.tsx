@@ -122,35 +122,43 @@ export function Gateway({
               本机端口
               <input
                 type="number"
+                aria-label="本机端口"
                 value={port}
                 onChange={(e) => listen(e.target.value)}
               />
+              协议转换
+              <label className="gatewayChat">
+                <input
+                  type="checkbox"
+                  checked={chatID === id}
+                  onChange={(e) => only(e.target.checked ? id : undefined)}
+                />
+                <span>
+                  仅使用 Chat Completions
+                  <small>
+                    将 Responses 和 Messages 转为 Chat，仅支持文本和函数工具。
+                  </small>
+                </span>
+              </label>
             </div>
-            <label>
-              <input
-                type="checkbox"
-                style={{ width: "auto", height: "auto" }}
-                checked={chatID === id}
-                onChange={(e) => only(e.target.checked ? id : undefined)}
-              />{" "}
-              此供应商仅用 Chat（转换 Responses 和 Messages，限文本与函数工具）
-            </label>
-            <button
-              className="primary"
-              disabled={!current?.Enabled || busy}
-              onClick={() =>
-                run(
-                  () =>
-                    chatID === id
-                      ? api().StartChat(id, model, Number(port))
-                      : api().Start(id, model, Number(port)),
-                  "网关已启动",
-                )
-              }
-            >
-              <Play />
-              启动网关
-            </button>
+            <div className="row gatewayActions">
+              <button
+                className="primary"
+                disabled={!current?.Enabled || busy}
+                onClick={() =>
+                  run(
+                    () =>
+                      chatID === id
+                        ? api().StartChat(id, model, Number(port))
+                        : api().Start(id, model, Number(port)),
+                    "网关已启动",
+                  )
+                }
+              >
+                <Play />
+                启动网关
+              </button>
+            </div>
           </>
         ) : (
           empty

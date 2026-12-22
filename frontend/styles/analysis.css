@@ -324,3 +324,49 @@ details[open] > .requestHead::before {
 .spark > div:hover {
   background: #ecf2ff;
 }
+
+.analysis .controls {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  justify-items: start;
+}
+.analysis .controls .switcher {
+  margin: 0;
+  flex-wrap: wrap;
+}
+.analysis .controls .filters {
+  width: 100%;
+  gap: 12px;
+}
+.usageSearch {
+  flex: 1 1 260px;
+  position: relative;
+}
+.usageSearch svg {
+  position: absolute;
+  left: 11px;
+  color: var(--muted);
+  pointer-events: none;
+}
+.analysis .usageSearch input {
+  width: 100%;
+  padding-left: 36px;
+}
+.analysis .usageDates {
+  flex-wrap: wrap;
+  justify-self: end;
+  gap: 10px;
+  color: var(--muted);
+}
+.analysis .usageDates input {
+  flex: 0 1 158px;
+  width: 158px;
+  height: 34px;
+  padding: 0 10px;
+  color: #182943;
+  font-size: 13px;
+}
+.analysis .usageDates small {
+  color: #b43c32;
+}
