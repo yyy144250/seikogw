@@ -58,6 +58,10 @@ func forwardStream(w http.ResponseWriter, body io.Reader, messages bool, rec *re
 				}
 			} else if rec.path == responsesPath {
 				rec.readResponsesEvent(data)
+				var terminal struct{ Type string }
+				if json.Unmarshal(data, &terminal) == nil && terminal.Type == "response.completed" {
+					rec.completed = true
+				}
 			} else {
 				var c openai.ChatCompletionChunk
 				if err := json.Unmarshal(data, &c); err == nil {

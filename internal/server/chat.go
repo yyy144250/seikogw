@@ -204,7 +204,10 @@ func (g *gateway) handle(w http.ResponseWriter, r *http.Request) {
 		rec.status = status
 		// 从这里起响应属于当前上游，任何失败都不能再进入重试循环。
 		sse := strings.HasPrefix(res.Header.Get("Content-Type"), "text/event-stream")
-		if plan.kind == responsesBridge {
+		if t.RequireCompleted && !sse {
+			err = errors.New("expected stream")
+			fail(502, "expected stream")
+		} else if plan.kind == responsesBridge {
 			if sse != meta.Stream {
 				err = errors.New("unexpected stream mode")
 				fail(502, "unexpected Chat stream mode")
@@ -215,6 +218,9 @@ func (g *gateway) handle(w http.ResponseWriter, r *http.Request) {
 			}
 		} else if sse {
 			err = forwardStream(w, res.Body, messages, &rec)
+			if t.RequireCompleted && !rec.completed {
+				err = errors.New("missing completion")
+			}
 		} else {
 			err = forwardJSON(w, res.Body, messages, &rec)
 			if err != nil {
