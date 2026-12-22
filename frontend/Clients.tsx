@@ -1,3 +1,4 @@
+import { NativeModels } from "./NativeModels";
 import { BuddyClient } from "./BuddyClient";
 import { CodexApp } from "./CodexApp";
 import { ModelPicker } from "./ModelPicker";
@@ -109,6 +110,7 @@ export function Clients(ui: DesktopUI & { picker: React.ReactNode }) {
                   </small>
                 </div>
                 <ModelPicker
+                  native={codex ? ui : undefined}
                   sources={!running ? ui : undefined}
                   name={name}
                   value={model}
@@ -135,6 +137,13 @@ export function Clients(ui: DesktopUI & { picker: React.ReactNode }) {
                 )}
                 <Switch label={name + " 接入"} on={!!l} toggle={toggle} />
               </div>
+              {codex &&
+                (l || fixed || (!selected?.Enabled && provider !== -1)) && (
+                  <details>
+                    <summary>使用 ChatGPT 订阅启动</summary>
+                    <NativeModels ui={ui} />
+                  </details>
+                )}
               <details>
                 <summary>详情</summary>
                 <p>

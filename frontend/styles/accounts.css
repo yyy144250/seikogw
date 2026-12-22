@@ -75,3 +75,32 @@
 .usageHeading small {
   line-height: 1.6;
 }
+.nativeModels {
+  padding: 10px 8px;
+}
+.nativeModels > small {
+  display: block;
+  margin: 8px 0;
+  line-height: 1.6;
+  color: var(--muted);
+}
+.nativeModels .results {
+  max-height: 32vh;
+  overflow: auto;
+}
+.nativeModels .results button {
+  width: 100%;
+  justify-content: flex-start;
+  border: 0;
+  min-height: 38px;
+  height: auto;
+  padding: 8px;
+}
+.nativeModels .results button span {
+  flex: 1;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.nativeModels .results button small {
+  color: var(--blue);
+}

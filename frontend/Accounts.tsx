@@ -1,3 +1,4 @@
+import { NativeModels } from "./NativeModels";
 import { SubscriptionCard } from "./SubscriptionCard";
 import { CodeBuddyQuota } from "./CodeBuddyQuota";
 import { buddyURL } from "./common";
@@ -33,6 +34,14 @@ export function Accounts(ui: DesktopUI) {
   return (
     <>
       <SubscriptionCard {...ui} />
+      {ui.subscription?.Identity?.Type === "chatgpt" && (
+        <article>
+          <details>
+            <summary>订阅模型 · 启动 Codex CLI</summary>
+            <NativeModels ui={ui} />
+          </details>
+        </article>
+      )}
       <div className="usageHeading">
         <h2>网关用量</h2>
         <small>

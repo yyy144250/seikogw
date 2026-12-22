@@ -4,6 +4,7 @@ export type WindowUsage = {
   ResetsAt: number;
 };
 export type Subscription = {
+  Models: { Model: string; DisplayName: string; IsDefault: boolean }[] | null;
   Identity: {
     Type: string;
     Email: string;

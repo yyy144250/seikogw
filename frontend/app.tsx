@@ -1,3 +1,4 @@
+import { NativeModels } from "./NativeModels";
 import { useEffect, useState } from "react";
 import { Accounts } from "./Accounts";
 import { logo } from "./common";
@@ -183,7 +184,16 @@ function App() {
             {page === 4 && <Usage {...ui} />}
             {page === 6 && <Accounts {...ui} />}
             {page === 5 &&
-              (rows.length ? <Clients {...ui} picker={picker} /> : empty)}
+              (rows.length ? (
+                <Clients {...ui} picker={picker} />
+              ) : (
+                <>
+                  <article>
+                    <NativeModels ui={ui} />
+                  </article>
+                  {empty}
+                </>
+              ))}
           </div>
         </section>
       </main>

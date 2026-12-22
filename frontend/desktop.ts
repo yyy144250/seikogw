@@ -50,6 +50,7 @@ declare global {
           Login(setting: number): Promise<number>;
           ConnectProfile(model: string, window: number): Promise<string>;
           Connect(client: string, model: string): Promise<string>;
+          OpenNativeCodex(model: string): Promise<boolean>;
           OpenClient(client: string): Action;
           RestartCodex(revision: string): Action;
           Disconnect(client: string): Action;
