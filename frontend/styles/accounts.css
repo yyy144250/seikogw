@@ -1,0 +1,53 @@
+.subscription .row,
+.sourceUsage .row {
+  flex-wrap: wrap;
+}
+.subscription img,
+.sourceUsage img {
+  width: 24px;
+  height: 24px;
+}
+.subscription .grow,
+.sourceUsage .grow {
+  min-width: 150px;
+  overflow-wrap: anywhere;
+}
+.subscription small,
+.sourceUsage small {
+  display: block;
+  color: var(--muted);
+  line-height: 1.6;
+}
+.subscription .identity {
+  margin-top: 18px;
+  overflow-wrap: anywhere;
+}
+.identity span {
+  padding: 4px 9px;
+  border-radius: 7px;
+  background: #ecf3ff;
+  color: var(--blue);
+}
+.identity button {
+  margin-left: auto;
+}
+.windows {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 20px;
+  margin-top: 12px;
+}
+.windows > div {
+  background: #f6f8fe;
+  border-radius: 10px;
+  padding: 14px;
+}
+.windows progress {
+  width: 100%;
+  accent-color: var(--blue);
+  margin: 6px 0;
+}
+.sourceUsage .key {
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+}

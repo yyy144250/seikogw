@@ -1,8 +1,10 @@
+import { useSubscription } from "./useSubscription";
 import { readMarks, visibleModels } from "./modelPrefs";
 import { useState, useEffect } from "react";
 import { api, type State } from "./desktop";
 // 页面切换时保留网关配置和模型选择，表单中的密钥仅由弹窗持有。
 export function useDesktop() {
+  const loginInfo = useSubscription();
   const [login, setLogin] = useState(-1);
   const [agentModel, pickModel] = useState("");
   const [page, go] = useState(0),
@@ -160,6 +162,7 @@ export function useDesktop() {
   }
   const status = running ? (state.Active ? "运行中" : "转发暂停") : "未启动";
   return {
+    ...loginInfo,
     login,
     setLogin,
     agentModel,

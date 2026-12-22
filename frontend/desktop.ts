@@ -39,6 +39,7 @@ declare global {
         Desktop: {
           State(): Promise<State>;
           Task(name: string, limit: number, usd: number): Action;
+          CodexAccount(): Promise<import("./subscription").Subscription>;
           CodexSnapshot(): Promise<Snapshot | null>;
           CodeBuddyQuota(
             key: string,

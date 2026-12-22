@@ -29,12 +29,12 @@ import { Usage } from "./Usage";
 import { ProviderDialog } from "./ProviderDialog";
 const pages = [
   "概览",
-  "供应商与账号",
+  "供应商",
   "模型库",
   "本地网关",
   "任务与用量",
   "客户端接入",
-  "供应商与账号",
+  "账号与额度",
 ];
 const icons = [
   LayoutDashboard,
@@ -118,17 +118,15 @@ function App() {
           </span>
           SeikoGW
         </div>
-        {[5, 0, 1, 2, 4, 3].map((i) => {
+        {[5, 0, 6, 1, 2, 4, 3].map((i) => {
           const n = pages[i];
           const Icon = icons[i];
           return (
             <div className={i === 3 ? "bottom" : ""} key={n}>
-              {i === 1 && <label>配置</label>}
+              {i === 6 && <label>配置</label>}
               {i === 4 && <label>监控</label>}
               <button
-                className={
-                  page === i || (i === 1 && page === 6) ? "selected" : ""
-                }
+                className={page === i ? "selected" : ""}
                 onClick={() => nav(i)}
               >
                 <Icon />
@@ -171,23 +169,12 @@ function App() {
             {page === 0 && (
               <Overview {...ui} primary={primary} list={list} quick={quick} />
             )}
-            {(page === 1 || page === 6) && !picking && (
-              <div className="sources">
-                <button aria-pressed={page === 1} onClick={() => nav(1)}>
-                  供应商
-                </button>
-                <button aria-pressed={page === 6} onClick={() => nav(6)}>
-                  <Users />
-                  账号与额度
-                </button>
-              </div>
-            )}
             {page === 1 &&
               (picking ? (
                 quick
               ) : (
                 <>
-                  <p>展开管理密钥，切到账号可指定网关使用的密钥。</p>
+                  <p>展开管理密钥。可在「账号与额度」中指定网关使用的密钥。</p>
                   {list}
                 </>
               ))}
