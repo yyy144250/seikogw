@@ -14,7 +14,13 @@ export function Models(ui: DesktopUI & { empty: React.ReactNode }) {
   const [probe, set] = useState(false),
     [term, search] = useState("");
   const [closed, fold] = useState<Record<string, boolean>>({});
-  const groups = groupModels(ui.sources, ui.directory, term);
+  const [kind, setKind] = useState("全部");
+  const matching = ui.directory.filter(
+    (m) => kind === "全部" || m.Kind === kind,
+  );
+  const groups = groupModels(ui.sources, matching, term).filter(
+    (g) => kind === "全部" || g.total,
+  );
   const count = groups.reduce((n, g) => n + g.items.length, 0);
   return (
     <>
@@ -49,13 +55,31 @@ export function Models(ui: DesktopUI & { empty: React.ReactNode }) {
           {ui.planError && (
             <p role="alert">无法读取订阅账号，请检查供应商设置。</p>
           )}
-          {!groups.length && (
+          {!ui.sources.length && (
             <p>
               {term.trim()
                 ? "没有匹配的来源或模型"
                 : "在供应商中登录订阅账号或启用 API 密钥，模型会自动同步。"}
             </p>
           )}
+          <div className="sources" aria-label="按模型名推断的类别">
+            {["全部", ...new Set(ui.directory.map((m) => m.Kind))].map((k) => (
+              <button
+                key={k}
+                aria-pressed={k === kind}
+                onClick={() => setKind(k)}
+              >
+                {k}{" "}
+                {
+                  ui.directory.filter((m) => k === "全部" || m.Kind === k)
+                    .length
+                }
+              </button>
+            ))}
+          </div>
+          <small>
+            分类根据名称推断。入口标签表示网关支持，实际兼容性请查看供应商测试。
+          </small>
           {groups.map(({ source, items, total }) => {
             const key = sourceKey(source);
             const status = ui.sourceStatus[key];
@@ -114,6 +138,16 @@ export function Models(ui: DesktopUI & { empty: React.ReactNode }) {
                         <b>{m.Name}</b>
                         <small>{m.ID}</small>
                       </div>
+                      <small>
+                        {m.Kind} ·{" "}
+                        {[
+                          m.Chat && "Chat",
+                          m.Responses && "Responses",
+                          m.Messages && "Messages",
+                        ]
+                          .filter(Boolean)
+                          .join(" / ") || "不分发"}
+                      </small>
                       {!!m.Context && <small>{m.Context / 1000}K</small>}
                       <button
                         title="复制统一模型 ID"

@@ -19,3 +19,12 @@ func TestIdentities(t *testing.T) {
 		t.Fatal(b, p)
 	}
 }
+
+func TestCategory(t *testing.T) {
+	ms := Build(Source{Provider: 1, Key: 1}, []string{"text-embedding-3", "sora", "whisper-1", "codex-mini", "hy4"})
+	for i, m := range ms {
+		if m.Chat != (i >= 3) || m.Kind == "" {
+			t.Fatal(m)
+		}
+	}
+}

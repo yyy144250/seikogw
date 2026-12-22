@@ -25,6 +25,7 @@ export type PublishedModel = {
   ID: string;
   Name: string;
   Upstream: string;
+  Kind: string;
   Context: number;
   Chat: boolean;
   Responses: boolean;
@@ -141,6 +142,7 @@ declare global {
               Provider: number;
               Requested: string;
               Upstream: string;
+  Kind: string;
               Status: number;
               At: number;
             } | null;

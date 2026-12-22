@@ -24,6 +24,7 @@ func (s Source) Prefix() string {
 type Model struct {
 	ID, Name, Upstream        string
 	Source                    Source
+	Kind                      string
 	Context                   int
 	Chat, Responses, Messages bool
 }
@@ -45,10 +46,36 @@ func Build(s Source, names []string) []Model {
 		seen[n] = true
 		m := Model{ID: id, Name: n, Upstream: n, Source: s, Chat: true, Responses: true, Messages: s.Plan == ""}
 		// Entry protocols describe gateway support, not successful upstream probes.
+		m.Kind = category(n)
+		if m.Kind != "对话" && m.Kind != "编程" {
+			m.Chat = false
+			m.Responses = false
+			m.Messages = false
+		}
 		if n == "hy4" || n == "hy4-flash" {
 			m.Context = 1024000
 		}
 		out = append(out, m)
 	}
 	return out
+}
+
+var families = []struct {
+	pattern *regexp.Regexp
+	kind    string
+}{
+	{regexp.MustCompile("(?i)embed|rerank"), "向量"},
+	{regexp.MustCompile("(?i)tts|whisper|audio|transcribe|realtime"), "音频"},
+	{regexp.MustCompile("(?i)image|dall-e|sora"), "图像视频"},
+	{regexp.MustCompile("(?i)moderation"), "审核"},
+	{regexp.MustCompile("(?i)codex|coder|codebuddy"), "编程"},
+}
+
+func category(n string) string {
+	for _, f := range families {
+		if f.pattern.MatchString(n) {
+			return f.kind
+		}
+	}
+	return "对话"
 }

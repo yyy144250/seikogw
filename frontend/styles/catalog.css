@@ -301,6 +301,10 @@ select {
   padding-top: 18px;
 }
 
+.publishedGroup {
+  height: auto;
+  overflow: visible;
+}
 .publishedGroup .bare {
   gap: 10px;
   color: var(--muted);
