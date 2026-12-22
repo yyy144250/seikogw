@@ -1,4 +1,4 @@
-import { groupModels, sourceKey } from "./modelSources";
+import { groupModels, sourceKey, toggleClosed } from "./modelSources";
 import { readMarks, visibleModels, type Marks } from "./modelPrefs";
 import { Star, Eye, EyeOff } from "lucide-react";
 import { useState } from "react";
@@ -66,7 +66,7 @@ export function Models(ui: DesktopUI & { empty: React.ReactNode }) {
                   <button
                     className="bare grow"
                     aria-expanded={open}
-                    onClick={() => fold((old) => ({ ...old, [key]: !open }))}
+                    onClick={() => fold((old) => toggleClosed(old, key))}
                   >
                     <ChevronDown className={open ? "" : "folded"} />
                     {logo(source.url)}
@@ -223,7 +223,7 @@ function Discovery(ui: DesktopUI & { empty: React.ReactNode }) {
                     return;
                   }
                   if (!models) void refreshModels(p.ID);
-                  else fold((prev) => ({ ...prev, [p.ID]: !prev[p.ID] }));
+                  else fold((prev) => toggleClosed(prev, p.ID));
                 }}
               >
                 {logo(p.URL)}

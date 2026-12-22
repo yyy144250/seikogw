@@ -95,3 +95,10 @@ export function syncQueue(load: (s: ModelSource) => Promise<void>) {
   }
   return { refresh, reconcile };
 }
+
+export function toggleClosed<K extends string | number>(
+  closed: Record<K, boolean>,
+  key: K,
+) {
+  return { ...closed, [key]: !closed[key] };
+}

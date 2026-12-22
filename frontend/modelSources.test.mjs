@@ -6,6 +6,7 @@ import {
   modelSources,
   syncQueue,
   sourceKey,
+  toggleClosed,
 } from "./modelSources.ts";
 
 const provider = {
@@ -80,4 +81,20 @@ test("coalesce queued refreshes and discard pending disabled sources", async () 
   finish();
   await setImmediate();
   assert.equal(calls.length, 2);
+});
+
+test("collapse and reopen by source even when discovery replaces the rows", () => {
+  const key = sourceKey(sources[0]);
+  const other = sourceKey(sources[1]);
+  const closed = toggleClosed({}, key);
+  assert.equal(closed[key], true);
+  assert.equal(!!closed[other], false);
+  const refreshed = structuredClone(sources).reverse();
+  const same = sourceKey(refreshed.at(-1));
+  assert.equal(closed[same], true);
+  const both = toggleClosed(closed, other);
+  const reopened = toggleClosed(both, same);
+  assert.equal(reopened[key], false);
+  assert.equal(reopened[other], true);
+  assert.equal(both[key], true);
 });
