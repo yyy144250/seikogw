@@ -16,7 +16,7 @@ func (d *Desktop) ConnectProfile(model string, window int) (string, error) {
 	return d.connect("codex", model, window)
 }
 
-func writeCatalog(dir, model string, window int) (string, error) {
+func catalogEntry(model string, window int) map[string]any {
 	// 不继承其他模型的图像、搜索和高级工具声明。推理档位仅提供已观察的 low。
 	entry := map[string]any{
 		"slug": model, "display_name": model, "description": "SeikoGW · Responses",
@@ -27,7 +27,10 @@ func writeCatalog(dir, model string, window int) (string, error) {
 		"truncation_policy": map[string]any{"mode": "tokens", "limit": 10000},
 		"context_window":    window, "experimental_supported_tools": []string{}, "input_modalities": []string{"text"},
 	}
-	data, e := json.Marshal(map[string]any{"models": []any{entry}})
+	return entry
+}
+func writeCatalog(dir, model string, window int) (string, error) {
+	data, e := json.Marshal(map[string]any{"models": []any{catalogEntry(model, window)}})
 	if e != nil {
 		return "", e
 	}

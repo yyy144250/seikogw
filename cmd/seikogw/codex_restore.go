@@ -26,10 +26,14 @@ func (f appFiles) restoreConfig() ([]byte, bool) {
 	gateway, _ := providers["seikogw"].(map[string]any)
 	token, _ := gateway["experimental_bearer_token"].(string)
 	data, err := appConfig(a.Original, a.Model, a.Address, token)
+	data = f.withMenu(data, a.IDs)
 	if err != nil || sha256.Sum256(data) != a.Applied || toml.Unmarshal(data, &applied) != nil {
 		return nil, false
 	}
 	expected, _ := applied["model_providers"].(map[string]any)
+	if len(a.IDs) > 0 && current["model_catalog_json"] != f.menuPath() {
+		return nil, false
+	}
 	if current["model"] != a.Model || current["model_provider"] != "seikogw" || !reflect.DeepEqual(gateway, expected["seikogw"]) {
 		return nil, false
 	}
@@ -52,7 +56,7 @@ func (f appFiles) restoreConfig() ([]byte, bool) {
 			top = false
 			inside = name == "model_providers" && k.Next() && string(k.Node().Data) == "seikogw" && !k.Next()
 		}
-		if !inside && !(top && (name == "model" || name == "model_provider") && !k.Next()) {
+		if !inside && !(top && (name == "model" || name == "model_provider" || len(a.IDs) > 0 && name == "model_catalog_json") && !k.Next()) {
 			continue
 		}
 		start := int(first.Raw.Offset)
@@ -96,6 +100,9 @@ func (f appFiles) restoreConfig() ([]byte, bool) {
 	}
 	if len(providers) == 0 && check["model_providers"] == nil {
 		delete(current, "model_providers")
+	}
+	if len(a.IDs) > 0 {
+		delete(current, "model_catalog_json")
 	}
 	for _, key := range []string{"model", "model_provider"} {
 		delete(current, key)

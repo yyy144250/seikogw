@@ -64,6 +64,10 @@ func (g *gateway) handle(w http.ResponseWriter, r *http.Request) {
 	// 鉴权和基础校验通过后才生成追踪记录，同一次请求的重试共用 ID。
 	event = insight.Event{Session: insight.Session(r.Header), Parent: insight.Fingerprint(meta.Previous), ID: uuid.NewString(), At: rec.start.UnixMilli(), Model: meta.Model, Path: rec.path}
 	// 先保留原始请求模型用于诊断，再绑定桌面选择。别名映射仍由 adapt 完成。
+	if session != nil && session.allowed != nil && !session.allowed[meta.Model] {
+		fail(403, "model not in Codex catalog")
+		return
+	}
 	if session != nil && session.model != "" && session.model != meta.Model {
 		selected := session.model
 		var body map[string]json.RawMessage

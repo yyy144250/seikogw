@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { Monitor, RefreshCw } from "lucide-react";
 import { api } from "./desktop";
 import type { DesktopUI } from "./useDesktop";
+import { DirectoryPicker } from "./DirectoryPicker";
 import { ModelPicker } from "./ModelPicker";
 
 type Preview = Awaited<ReturnType<ReturnType<typeof api>["CodexPreview"]>>;
@@ -17,6 +18,7 @@ export function CodexApp({
   options?: string[];
 }) {
   const [preview, set] = useState<Preview>();
+  const [menu, setMenu] = useState<string[]>([]);
   const [draft, pick] = useState<{ id: number; model: string }>();
   const [confirm, ask] = useState(false);
   const [restored, markRestored] = useState(false);
@@ -122,7 +124,9 @@ export function CodexApp({
           ? api().StartUnified(Number(port))
           : api().Start(provider, "", Number(port)));
       try {
-        await api().SetCodexApp(connected ? "" : model, revision);
+        if (!connected && provider === -3 && menu.length)
+          await api().SetCodexList(menu, revision);
+        else await api().SetCodexApp(connected ? "" : model, revision);
         markRestored(connected);
         ui.say(
           connected
@@ -203,38 +207,56 @@ export function CodexApp({
         >
           <RefreshCw />
         </button>
-        <ModelPicker
-          directory={provider === -3 ? ui.directory : undefined}
-          name="Codex 桌面端"
-          sources={!running && provider !== -3 ? ui : undefined}
-          value={
-            !connected && running && state?.Model ? "接入后 · " + model : model
-          }
-          provider={
-            provider === -3
-              ? "统一目录"
-              : state?.PlanID
-                ? "ChatGPT 订阅"
-                : (selected?.Name ?? "别名路由")
-          }
-          options={options}
-          busy={busy}
-          error={ui.error}
-          locked={
-            (connected && !preview?.Current) ||
-            !!(running && state?.Model) ||
-            (!selected?.Enabled &&
-              provider !== -3 &&
-              provider !== -1 &&
-              !state?.PlanID)
-          }
-          refresh={provider > 0 ? () => ui.refreshModels(provider) : undefined}
-          change={(target) =>
-            connected
-              ? target !== model && rebind(target)
-              : pick({ id: provider, model: target })
-          }
-        />
+        {(provider === -3 && !connected) || !!preview?.IDs?.length ? (
+          <DirectoryPicker
+            multiple
+            name="Codex 桌面端"
+            models={ui.directory.filter((m) => !m.Hidden && m.Responses)}
+            value={connected ? preview?.IDs || [] : menu}
+            disabled={connected || busy}
+            change={(ids) => {
+              setMenu(ids);
+              pick({ id: provider, model: ids[0] || "" });
+            }}
+          />
+        ) : (
+          <ModelPicker
+            directory={provider === -3 ? ui.directory : undefined}
+            name="Codex 桌面端"
+            sources={!running && provider !== -3 ? ui : undefined}
+            value={
+              !connected && running && state?.Model
+                ? "接入后 · " + model
+                : model
+            }
+            provider={
+              provider === -3
+                ? "统一目录"
+                : state?.PlanID
+                  ? "ChatGPT 订阅"
+                  : (selected?.Name ?? "别名路由")
+            }
+            options={options}
+            busy={busy}
+            error={ui.error}
+            locked={
+              (connected && !preview?.Current) ||
+              !!(running && state?.Model) ||
+              (!selected?.Enabled &&
+                provider !== -3 &&
+                provider !== -1 &&
+                !state?.PlanID)
+            }
+            refresh={
+              provider > 0 ? () => ui.refreshModels(provider) : undefined
+            }
+            change={(target) =>
+              connected
+                ? target !== model && rebind(target)
+                : pick({ id: provider, model: target })
+            }
+          />
+        )}
         {connected &&
           !preview?.Conflict &&
           !preview?.Current &&
@@ -359,6 +381,15 @@ export function CodexApp({
                 </div>
               ))}
             </div>
+            {!!(connected
+              ? preview.IDs?.length
+              : provider === -3 && menu.length) && (
+              <p>
+                模型目录 seikogw-models.json · 首项为默认，重开后在 Codex
+                切换。未知上下文暂用 8192。
+                {(connected ? preview.IDs || [] : menu).join("、")}
+              </p>
+            )}
             {preview.Conflict && (
               <p className="bad">
                 接入字段已被外部修改，请先检查冲突。未覆盖配置。

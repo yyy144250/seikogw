@@ -9,6 +9,9 @@ import (
 	"github.com/google/uuid"
 	"github.com/pelletier/go-toml/v2"
 	"github.com/pelletier/go-toml/v2/unstable"
+	"github.com/yyy144250/seikogw/internal/agent"
+	models "github.com/yyy144250/seikogw/internal/catalog"
+	"github.com/yyy144250/seikogw/internal/distribution"
 	"github.com/yyy144250/seikogw/internal/server"
 	"os"
 	"path/filepath"
@@ -16,12 +19,15 @@ import (
 )
 
 type AppPreview struct {
+	IDs                             []string
 	OriginalModel, OriginalProvider string
 	Last                            *server.CodexResult
 	Path, Model, Address, Revision  string
 	Connected, Conflict, Current    bool
 }
 type appBackup struct {
+	IDs            []string `json:",omitempty"`
+	CatalogHash    [32]byte
 	Original       []byte
 	Existed        bool
 	Applied        [32]byte
@@ -175,6 +181,7 @@ func (f appFiles) preview(addr, token string) AppPreview {
 		v.OriginalProvider = fields.Provider
 	}
 	if a := f.saved; a != nil {
+		v.IDs = a.IDs
 		v.Model, v.Address = a.Model, a.Address
 		if a.Override != "" {
 			v.Model = a.Override
@@ -198,7 +205,23 @@ func (d *Desktop) CodexPreview() (AppPreview, error) {
 	}
 	return v, nil
 }
-func (d *Desktop) SetCodexApp(model, revision string) error {
+func (d *Desktop) SetCodexApp(model, revision string) error { return d.setApp(model, revision, nil) }
+func (d *Desktop) SetCodexList(ids []string, revision string) error {
+	if len(ids) == 0 {
+		return errors.New("请选择模型")
+	}
+	return d.setApp(ids[0], revision, ids)
+}
+func (f appFiles) menuPath() string {
+	return filepath.Join(filepath.Dir(f.path), "seikogw-models.json")
+}
+func (f appFiles) withMenu(data []byte, ids []string) []byte {
+	if len(ids) == 0 {
+		return data
+	}
+	return append([]byte(fmt.Sprintf("model_catalog_json = %q\n", f.menuPath())), data...)
+}
+func (d *Desktop) setApp(model, revision string, ids []string) error {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	f, e := appLoad()
@@ -236,6 +259,13 @@ func (d *Desktop) SetCodexApp(model, revision string) error {
 			}
 		}
 		d.codexBinding.Bind("", "")
+		if len(a.IDs) > 0 {
+			if raw, ok, err := appRead(f.menuPath()); err == nil && ok && sha256.Sum256(raw) == a.CatalogHash {
+				if err = os.Remove(f.menuPath()); err != nil {
+					return err
+				}
+			}
+		}
 		return os.Remove(f.backup)
 	}
 	if v.Connected {
@@ -249,7 +279,58 @@ func (d *Desktop) SetCodexApp(model, revision string) error {
 	if e != nil {
 		return e
 	}
-	b, e := json.Marshal(appBackup{Original: f.data, Existed: f.exists, Applied: sha256.Sum256(data), Model: model, Address: d.address})
+	var digest [32]byte
+	if len(ids) > 0 {
+		if d.route != unifiedRoute {
+			return errors.New("多模型需要统一网关")
+		}
+		var original map[string]any
+		if toml.Unmarshal(f.data, &original) != nil || original["model_catalog_json"] != nil {
+			return errors.New("已有自定义目录，未覆盖")
+		}
+		idx, ms, _, err := d.directory()
+		if err != nil {
+			return err
+		}
+		var visible []models.Model
+		for _, m := range ms {
+			if !idx.Hidden[m.ID] {
+				visible = append(visible, m)
+			}
+		}
+		chosen, err := distribution.Select(agent.Spec{Protocol: "responses", Multiple: true}, visible, ids)
+		if err != nil {
+			return err
+		}
+		entries := []map[string]any{}
+		for n, m := range chosen {
+			window := m.Context
+			if window == 0 {
+				window = 8192
+			}
+			entry := catalogEntry(m.ID, window)
+			entry["display_name"] = m.Name + " · " + m.Source.Label
+			entry["priority"] = n + 1
+			entries = append(entries, entry)
+		}
+		raw, err := json.Marshal(map[string]any{"models": entries})
+		if err != nil {
+			return err
+		}
+		if err = appWrite(f.menuPath(), raw, true); err != nil {
+			return err
+		}
+		digest = sha256.Sum256(raw)
+		data = f.withMenu(data, ids)
+		defer func() {
+			if d.codexBinding.Token() != token {
+				if buf, ok, _ := appRead(f.menuPath()); ok && sha256.Sum256(buf) == digest {
+					os.Remove(f.menuPath())
+				}
+			}
+		}()
+	}
+	b, e := json.Marshal(appBackup{IDs: ids, CatalogHash: digest, Original: f.data, Existed: f.exists, Applied: sha256.Sum256(data), Model: model, Address: d.address})
 	if e != nil {
 		return e
 	}
@@ -263,7 +344,7 @@ func (d *Desktop) SetCodexApp(model, revision string) error {
 	if e = appWrite(f.path, data, !f.exists); e != nil {
 		return e
 	}
-	d.codexBinding.Bind(token, model)
+	d.codexBinding.BindList(token, model, ids)
 	return nil
 }
 
@@ -300,6 +381,9 @@ func (d *Desktop) RebindCodex(model, revision string, route, account int64) erro
 	if !safeModel.MatchString(model) || strings.HasPrefix(model, "-") {
 		return errors.New("请选择有效模型")
 	}
+	if len(v.IDs) > 0 && (d.route != unifiedRoute || model != v.Model) {
+		return errors.New("请使用统一网关并在 Codex 菜单切换模型")
+	}
 	if model != v.Model {
 		a := *f.saved
 		a.Override = model
@@ -318,6 +402,6 @@ func (d *Desktop) RebindCodex(model, revision string, route, account int64) erro
 			return err
 		}
 	}
-	d.codexBinding.Bind(token, model)
+	d.codexBinding.BindList(token, model, v.IDs)
 	return nil
 }

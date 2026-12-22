@@ -130,6 +130,7 @@ declare global {
           Models(id: number): Promise<string[] | null>;
           Reload(): Action;
           CodexPreview(): Promise<{
+            IDs?: string[];
             OriginalModel: string;
             OriginalProvider: string;
             Path: string;
@@ -142,7 +143,6 @@ declare global {
               Provider: number;
               Requested: string;
               Upstream: string;
-  Kind: string;
               Status: number;
               At: number;
             } | null;
@@ -154,6 +154,7 @@ declare global {
             route: number,
             account: number,
           ): Action;
+          SetCodexList(ids: string[], revision: string): Action;
           SetCodexApp(model: string, revision: string): Action;
           AccountModels(id: number, key: number): Promise<string[]>;
           StartAccount(id: number, key: number, port: number): Action;

@@ -112,3 +112,37 @@ func TestPreviewOriginalFields(t *testing.T) {
 		t.Fatal("missing restore preview")
 	}
 }
+
+func TestCodexListRestore(t *testing.T) {
+	t.Setenv("CODEX_HOME", t.TempDir())
+	d, _, id := buddyFixture(t, "http://127.0.0.1:12345")
+	if e := d.StartUnified(freeCatalogPort(t)); e != nil {
+		t.Fatal(e)
+	}
+	v, _ := d.CodexPreview()
+	if e := d.SetCodexList([]string{id, "api/1/1/other"}, v.Revision); e != nil {
+		t.Fatal(e)
+	}
+	f, e := appLoad()
+	if e != nil || len(f.saved.IDs) != 2 || !bytes.Contains(f.data, []byte("model_catalog_json")) {
+		t.Fatal(e)
+	}
+	raw, e := os.ReadFile(f.menuPath())
+	if e != nil || !bytes.Contains(raw, []byte("api/1/1/other")) {
+		t.Fatal(e)
+	}
+	if e = os.WriteFile(f.path, append(f.data, []byte("\n[projects.demo]\ntrust_level='trusted'\n")...), 0600); e != nil {
+		t.Fatal(e)
+	}
+	v, _ = d.CodexPreview()
+	if e = d.SetCodexApp("", v.Revision); e != nil {
+		t.Fatal(e)
+	}
+	if _, e = os.Stat(f.menuPath()); !os.IsNotExist(e) {
+		t.Fatal("stale menu")
+	}
+	raw, _ = os.ReadFile(f.path)
+	if !bytes.Contains(raw, []byte("projects.demo")) {
+		t.Fatal("lost project")
+	}
+}

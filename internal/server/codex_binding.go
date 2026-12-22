@@ -10,6 +10,7 @@ import (
 type CodexBinding struct{ active atomic.Pointer[codexSession] }
 type codexSession struct {
 	token, model string
+	allowed      map[string]bool
 	last         atomic.Pointer[CodexResult]
 }
 type CodexResult struct {
@@ -34,6 +35,17 @@ func (b *CodexBinding) Bind(token, model string) {
 		return
 	}
 	b.active.Store(&codexSession{token: token, model: model})
+}
+func (b *CodexBinding) BindList(token, model string, ids []string) {
+	if len(ids) == 0 {
+		b.Bind(token, model)
+		return
+	}
+	allowed := map[string]bool{}
+	for _, id := range ids {
+		allowed[id] = true
+	}
+	b.active.Store(&codexSession{token: token, allowed: allowed})
 }
 func (b *CodexBinding) Token() string {
 	if a := b.active.Load(); a != nil {
