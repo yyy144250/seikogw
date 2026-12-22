@@ -35,7 +35,22 @@ export function useDesktop() {
       .Login(-1)
       .then(setLogin)
       .catch(() => setLogin(-1));
-    sync().catch((e) => fail(String(e)));
+    api()
+      .State()
+      .then((snapshot) => {
+        set(snapshot);
+        const first =
+          snapshot.Providers.find(
+            (p) =>
+              p.Enabled &&
+              p.Keys.some((k) => k.Enabled && k.Source !== "pending"),
+          ) || snapshot.Providers.find((p) => p.Enabled);
+        if (first) {
+          select(first.ID);
+          go(5);
+        }
+      })
+      .catch((e) => fail(String(e)));
   }, []);
   useEffect(() => {
     if (!running) return;

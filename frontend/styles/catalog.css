@@ -234,3 +234,44 @@ select {
 .restartDialog::backdrop {
   background: #18294355;
 }
+.clientHub {
+  padding: 0 18px 8px;
+}
+.clientHeader {
+  flex-wrap: wrap;
+  margin: 0 -18px;
+  padding: 14px 18px;
+  background: #f5f8ff;
+  border-radius: 14px 14px 0 0;
+  border-bottom: 1px solid var(--line);
+}
+.clientHeader .grow {
+  min-width: 180px;
+  overflow-wrap: anywhere;
+}
+.clientHeader small {
+  display: block;
+  margin-top: 5px;
+}
+.clientSection {
+  font-size: 12px;
+  color: var(--muted);
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+}
+.clientHub .agentBox > .row {
+  flex-wrap: wrap;
+}
+.clientHub .agentBox > .row > .grow {
+  min-width: 156px;
+}
+.pickerSources {
+  padding: 10px 6px 6px;
+}
+.pickerSources button small {
+  font-size: 11px;
+}
+.modelMenu .pickerSources button[aria-pressed="true"] {
+  background: #e6eeff;
+  color: #2457cd;
+}

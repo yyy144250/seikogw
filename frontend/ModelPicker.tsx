@@ -1,7 +1,10 @@
+import type { DesktopUI } from "./useDesktop";
+import { logo } from "./common";
 import { useRef, useState } from "react";
 import { Check, ChevronDown, Cpu, Search, RefreshCw, X } from "lucide-react";
 
 type Props = {
+  sources?: DesktopUI;
   name: string;
   value: string;
   provider: string;
@@ -13,6 +16,7 @@ type Props = {
   change: (m: string) => void;
 };
 export function ModelPicker({
+  sources,
   name,
   value,
   provider,
@@ -30,6 +34,7 @@ export function ModelPicker({
     m.toLowerCase().includes(term.toLowerCase()),
   );
   function select(m: string) {
+    if (busy) return;
     change(m);
     dialog.current?.close();
   }
@@ -78,6 +83,31 @@ export function ModelPicker({
               <X />
             </button>
           </div>
+          {sources && (
+            <div
+              className="sources pickerSources"
+              aria-label="切换当前待接入供应商"
+            >
+              {sources.rows.map((p) => (
+                <button
+                  key={p.ID}
+                  disabled={busy || !p.Enabled}
+                  aria-pressed={p.ID === sources.id}
+                  onClick={() => {
+                    sources.choose(p.ID);
+                    search("");
+                    if (!sources.catalog(p.ID))
+                      void sources.refreshModels(p.ID);
+                    dialog.current?.querySelector("input")?.focus();
+                  }}
+                >
+                  {logo(p.URL)}
+                  {p.Name}
+                  <small>{sources.catalog(p.ID)?.length ?? ""}</small>
+                </button>
+              ))}
+            </div>
+          )}
           <div className="row">
             <small className="grow">
               {name} · {provider} ·{" "}
@@ -95,6 +125,7 @@ export function ModelPicker({
             {hits?.map((m) => (
               <button
                 key={m}
+                disabled={busy}
                 aria-pressed={m === value}
                 onClick={() => select(m)}
               >
@@ -107,7 +138,7 @@ export function ModelPicker({
               <p>{term ? "没有匹配结果" : "暂无可选模型"}</p>
             )}
             {refresh && term && !options?.includes(term) && (
-              <button onClick={() => select(term)}>
+              <button disabled={busy} onClick={() => select(term)}>
                 使用自定义 ID · {term}
               </button>
             )}

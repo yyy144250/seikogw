@@ -8,7 +8,7 @@ import type { DesktopUI } from "./useDesktop";
 import { SquareTerminal, Code, Monitor } from "lucide-react";
 
 export function Clients(ui: DesktopUI & { picker: React.ReactNode }) {
-  const { state, running, run, copy, nav, busy, id, port, picker } = ui;
+  const { state, running, run, copy, nav, busy, id, port } = ui;
   const [values, set] = useState<Record<string, string>>({});
 
   const [launch, autoLaunch] = useState(true);
@@ -24,37 +24,45 @@ export function Clients(ui: DesktopUI & { picker: React.ReactNode }) {
   const fixed = running ? state?.Model : "";
   return (
     <>
-      <article>
-        <div className="row">
-          <h2 className="grow">{running ? "网关运行中" : "选择供应商"}</h2>
-          {running ? (
+      <article className="clientHub">
+        <div className="row clientHeader">
+          <div className="grow">
+            <b>
+              {running
+                ? state?.Active
+                  ? "网关运行中"
+                  : "转发暂停"
+                : "选择模型，接入时自动启动网关"}
+            </b>
             <small>
-              {selected?.Name ?? "别名路由"}{" "}
-              {state?.Account ? " · 账号 #" + state.Account : ""} ·{" "}
-              {state?.Address}
+              {selected?.Name ?? "别名路由"} ·{" "}
+              {state?.Account
+                ? selected?.Keys.find((k) => k.ID === state.Account)?.Name ||
+                  "#" + state.Account
+                : selected?.Keys.filter(
+                    (k) => k.Enabled && k.Source !== "pending",
+                  )
+                    .map((k) => k.Name || "#" + k.ID)
+                    .join("、") || "未指定账号"}{" "}
+              · {running ? state?.Address : "127.0.0.1:" + port}
+              {fixed && " · 网关已限定模型 " + fixed}
             </small>
-          ) : (
-            picker
-          )}
+          </div>
+          {!running && ui.picker}
           <button onClick={() => nav(3)}>网关设置</button>
         </div>
-        <p>
-          {running
-            ? "已有终端会话不受影响。"
-            : "开启任一客户端会同时启动本机网关，端口 " + port + "。"}{" "}
-          厂商密钥保留在网关。
-        </p>
-        <label className="launchOption">
-          <input
-            type="checkbox"
-            checked={launch}
-            onChange={(e) => autoLaunch(e.target.checked)}
-          />
-          接入后立即选择项目并打开新终端（取消选目录仍保留接入）
-        </label>
-      </article>
-      <article>
         <CodexApp ui={ui} provider={provider} options={choices} />
+        <div className="row clientSection">
+          <b className="grow">终端启动器</b>
+          <label className="launchOption">
+            <input
+              type="checkbox"
+              checked={launch}
+              onChange={(e) => autoLaunch(e.target.checked)}
+            />
+            接入后选择项目并打开终端
+          </label>
+        </div>
         {["codex", "claude"].map((client) => {
           const l = state?.Clients?.[client],
             codex = client === "codex",
@@ -101,7 +109,7 @@ export function Clients(ui: DesktopUI & { picker: React.ReactNode }) {
                   </small>
                 </div>
                 <ModelPicker
-                  key={key}
+                  sources={!running ? ui : undefined}
                   name={name}
                   value={model}
                   provider={selected?.Name ?? "别名路由"}
@@ -174,6 +182,9 @@ export function Clients(ui: DesktopUI & { picker: React.ReactNode }) {
             </div>
           );
         })}
+        <div className="clientSection">
+          <b>手动配置</b>
+        </div>
         {[false, true].map((ide) => (
           <BuddyClient
             key={provider + "/" + ide}

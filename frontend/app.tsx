@@ -11,7 +11,7 @@ import {
   RefreshCw,
   ChevronRight,
   Check,
-  CircleHelp,
+  Monitor,
   Users,
 } from "lucide-react";
 import { api } from "./desktop";
@@ -42,7 +42,7 @@ const icons = [
   Layers,
   Server,
   Activity,
-  CircleHelp,
+  Monitor,
   Users,
 ];
 function App() {
@@ -104,7 +104,7 @@ function App() {
   const quick = <QuickAdd {...ui} back={() => browse(false)} />;
   const empty = (
     <article>
-      <p>先添加一家供应商，再选择模型和启动网关。</p>
+      <p>先添加一家供应商，再在客户端行选择模型并接入。</p>
       {primary}
     </article>
   );
@@ -118,11 +118,11 @@ function App() {
           </span>
           SeikoGW
         </div>
-        {[0, 1, 2, 3, 4, 5].map((i) => {
+        {[5, 0, 1, 2, 4, 3].map((i) => {
           const n = pages[i];
           const Icon = icons[i];
           return (
-            <div className={i === 5 ? "bottom" : ""} key={n}>
+            <div className={i === 3 ? "bottom" : ""} key={n}>
               {i === 1 && <label>配置</label>}
               {i === 4 && <label>监控</label>}
               <button
@@ -195,7 +195,8 @@ function App() {
             {page === 3 && <Gateway {...ui} picker={picker} empty={empty} />}
             {page === 4 && <Usage {...ui} />}
             {page === 6 && <Accounts {...ui} />}
-            {page === 5 && <Clients {...ui} picker={picker} />}
+            {page === 5 &&
+              (rows.length ? <Clients {...ui} picker={picker} /> : empty)}
           </div>
         </section>
       </main>

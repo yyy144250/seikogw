@@ -189,6 +189,7 @@ export function CodexApp({
         </button>
         <ModelPicker
           name="Codex 桌面端"
+          sources={!running ? ui : undefined}
           value={model}
           provider={selected?.Name ?? "别名路由"}
           options={options}
@@ -292,6 +293,7 @@ export function CodexApp({
                 : "先保存同目录备份 seikogw-backup.json，再设置默认模型和供应商。使用独立令牌，该配置发出的 Responses 请求统一按所选模型路由。"}{" "}
             </p>
             <b>
+              {!connected && (selected?.Name || "别名路由") + " · "}
               {model} ·{" "}
               {connected
                 ? preview.Address
