@@ -1,3 +1,4 @@
+import { ClientAccounts } from "./ClientAccounts";
 import { available } from "./clientCapabilities";
 import { NativeModels } from "./NativeModels";
 import { BuddyClient } from "./BuddyClient";
@@ -72,50 +73,67 @@ export function Clients(ui: DesktopUI & { picker: React.ReactNode }) {
             接入后选择项目并打开终端
           </label>
         </div>
-        {available(state?.Launchers ?? [], protocols).map(
-          ({ ID: client, Name: name, Protocol }) => {
-            const l = state?.Clients?.[client],
-              codex = client === "codex";
-            const key = provider + "/" + client;
-            const model =
-              l?.Model ||
-              fixed ||
-              (values[key] ?? (provider === id && ui.model ? ui.model : ""));
-            const hy =
-              codex &&
-              ["hy4", "hy4-flash"].includes(model) &&
-              selected?.URL.replace(/\/+$/, "") ===
-                "https://tokenlink.woa.com/openapi/v1";
-            function toggle() {
-              if (busy) return;
-              if (l) {
-                confirm(client);
-                return;
-              }
-              run(async () => {
-                if (!model.trim()) throw new Error("请先选择模型");
-                if (!running) await api().Start(provider, "", Number(port));
-                try {
-                  if (hy && profile)
-                    await api().ConnectProfile(model, Number(size));
-                  else await api().Connect(client, model);
-                } catch (e) {
-                  if (!running) await api().Stop();
-                  throw e;
-                }
-                if (launch) await api().OpenClient(client);
-              }, name + " 已接入");
+        {available(
+          state?.Launchers ?? [],
+          ui.rows.length ? [...protocols, "messages"] : protocols,
+        ).map(({ ID: client, Name: name, Protocol }) => {
+          const l = state?.Clients?.[client],
+            codex = client === "codex";
+          const pinned = ui.rows.find((p) => p.ID === l?.Provider);
+          const supportsDefault = protocols.includes(Protocol);
+          const key = provider + "/" + client;
+          const model =
+            l?.Model ||
+            fixed ||
+            (values[key] ?? (provider === id && ui.model ? ui.model : ""));
+          const hy =
+            codex &&
+            ["hy4", "hy4-flash"].includes(model) &&
+            selected?.URL.replace(/\/+$/, "") ===
+              "https://tokenlink.woa.com/openapi/v1";
+          function toggle() {
+            if (busy) return;
+            if (l) {
+              confirm(client);
+              return;
             }
-            return (
-              <div key={client} className="agentBox">
-                <div className="row">
-                  {codex ? <SquareTerminal /> : <Code />}
-                  <div className="grow">
-                    <b>{name}</b>
-                    <small>
-                      {l ? "已接入 · 可启动" : "未接入"} · {Protocol}
-                    </small>
-                  </div>
+            run(async () => {
+              if (!model.trim()) throw new Error("请先选择模型");
+              if (!running) await api().Start(provider, "", Number(port));
+              try {
+                if (hy && profile)
+                  await api().ConnectProfile(model, Number(size));
+                else await api().Connect(client, model);
+              } catch (e) {
+                if (!running) await api().Stop();
+                throw e;
+              }
+              if (launch) await api().OpenClient(client);
+            }, name + " 已接入");
+          }
+          return (
+            <div key={client} className="agentBox">
+              <div className="row">
+                {codex ? <SquareTerminal /> : <Code />}
+                <div className="grow">
+                  <b>{name}</b>
+                  <small>
+                    {l?.Account
+                      ? l.Paused
+                        ? "账号停用 · 已暂停"
+                        : (pinned?.Name ?? "独立线路") +
+                          " · " +
+                          (pinned?.Keys.find((k) => k.ID === l.Account)?.Name ||
+                            "#" + l.Account)
+                      : l
+                        ? "已接入 · 可启动"
+                        : supportsDefault
+                          ? "未接入"
+                          : "请单独指定 API 账号"}{" "}
+                    · {Protocol}
+                  </small>
+                </div>
+                {(supportsDefault || l) && (
                   <ModelPicker
                     native={codex ? ui : undefined}
                     sources={!running ? ui : undefined}
@@ -139,74 +157,77 @@ export function Clients(ui: DesktopUI & { picker: React.ReactNode }) {
                     }
                     change={(m) => set({ ...values, [key]: m })}
                   />
-                  {l && (
-                    <button
-                      className="primary"
-                      disabled={busy || !state?.Active}
-                      onClick={() => run(() => api().OpenClient(client))}
-                    >
-                      选择项目启动
-                    </button>
-                  )}
+                )}
+                {l && (
+                  <button
+                    className="primary"
+                    disabled={busy || (l.Account ? l.Paused : !state?.Active)}
+                    onClick={() => run(() => api().OpenClient(client))}
+                  >
+                    选择项目启动
+                  </button>
+                )}
+                {(supportsDefault || l) && (
                   <Switch label={name + " 接入"} on={!!l} toggle={toggle} />
-                </div>
-                {codex &&
-                  !state?.PlanID &&
-                  (l || fixed || (!selected?.Enabled && provider !== -1)) && (
-                    <details>
-                      <summary>使用 ChatGPT 订阅启动</summary>
-                      <NativeModels ui={ui} />
-                    </details>
-                  )}
-                <details>
-                  <summary>详情</summary>
-                  <p>
-                    {Protocol} · 独立启动器只影响从这里新开的终端会话。转换为
-                    Chat 时仅支持文本和函数工具。
-                  </p>
-                  {l && (
-                    <button
-                      onClick={() =>
-                        run(() => copy(l.Command), "已复制启动命令")
-                      }
-                    >
-                      复制命令
-                    </button>
-                  )}
-                  {hy && !state?.Clients?.codex && (
-                    <div className="profile">
-                      <label>
-                        <input
-                          type="checkbox"
-                          checked={profile}
-                          onChange={(e) => enable(e.target.checked)}
-                        />{" "}
-                        使用混元独立模型目录（可选）
-                      </label>
-                      <p>
-                        用于解决 Codex
-                        缺少模型元数据的警告。仅影响这次独立启动，会替换模型基础指令，限定文本输入和
-                        low 档推理。
-                      </p>
-                      {profile && (
-                        <label>
-                          上下文窗口（Token）{" "}
-                          <input
-                            type="number"
-                            min={4096}
-                            max={4000000}
-                            value={size}
-                            onChange={(e) => resize(e.target.value)}
-                          />
-                        </label>
-                      )}
-                    </div>
-                  )}
-                </details>
+                )}
               </div>
-            );
-          },
-        )}
+              {!l && ui.rows.length > 0 && (
+                <ClientAccounts ui={ui} client={client} launch={launch} />
+              )}
+              {codex &&
+                !state?.PlanID &&
+                (l || fixed || (!selected?.Enabled && provider !== -1)) && (
+                  <details>
+                    <summary>使用 ChatGPT 订阅启动</summary>
+                    <NativeModels ui={ui} />
+                  </details>
+                )}
+              <details>
+                <summary>详情</summary>
+                <p>
+                  {Protocol} · 独立启动器只影响从这里新开的终端会话。转换为 Chat
+                  时仅支持文本和函数工具。
+                </p>
+                {l && (
+                  <button
+                    onClick={() => run(() => copy(l.Command), "已复制启动命令")}
+                  >
+                    复制命令
+                  </button>
+                )}
+                {hy && !state?.Clients?.codex && (
+                  <div className="profile">
+                    <label>
+                      <input
+                        type="checkbox"
+                        checked={profile}
+                        onChange={(e) => enable(e.target.checked)}
+                      />{" "}
+                      使用混元独立模型目录（可选）
+                    </label>
+                    <p>
+                      用于解决 Codex
+                      缺少模型元数据的警告。仅影响这次独立启动，会替换模型基础指令，限定文本输入和
+                      low 档推理。
+                    </p>
+                    {profile && (
+                      <label>
+                        上下文窗口（Token）{" "}
+                        <input
+                          type="number"
+                          min={4096}
+                          max={4000000}
+                          value={size}
+                          onChange={(e) => resize(e.target.value)}
+                        />
+                      </label>
+                    )}
+                  </div>
+                )}
+              </details>
+            </div>
+          );
+        })}
         {protocols.includes("chat") ? (
           <>
             <div className="clientSection">
@@ -256,8 +277,10 @@ export function Clients(ui: DesktopUI & { picker: React.ReactNode }) {
             <h2>断开 {off === "codex" ? "Codex CLI" : "Claude Code"}？</h2>
             <p>移除本次启动器及其临时模型目录。之前复制的命令将失效。</p>
             <p>
-              保留个人配置、MCP
-              和登录信息。网关继续运行，已打开的终端仍可访问网关。
+              保留个人配置、MCP 和登录信息。
+              {state?.Clients[off]?.Account
+                ? "独立访问密钥会立即失效，已打开的终端也会断开。"
+                : "网关继续运行，已打开的终端仍可访问网关。"}
             </p>
             <div className="row end">
               <button type="button" autoFocus onClick={() => confirm("")}>

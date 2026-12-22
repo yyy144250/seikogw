@@ -23,7 +23,16 @@ export type State = {
     USD: number;
     Uncertain: boolean;
   };
-  Clients: Record<string, { Command: string; Model: string }>;
+  Clients: Record<
+    string,
+    {
+      Provider: number;
+      Account: number;
+      Paused: boolean;
+      Command: string;
+      Model: string;
+    }
+  >;
   Routes: Rule[];
   Providers: Provider[];
   ChatOnly: boolean;
@@ -59,6 +68,12 @@ declare global {
           Project(id: string, unlink: boolean): Action;
           Login(setting: number): Promise<number>;
           ConnectProfile(model: string, window: number): Promise<string>;
+          ConnectAccount(
+            client: string,
+            model: string,
+            provider: number,
+            key: number,
+          ): Promise<string>;
           Connect(client: string, model: string): Promise<string>;
           OpenNativeCodex(model: string): Promise<boolean>;
           OpenClient(client: string): Action;
