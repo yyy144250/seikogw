@@ -147,6 +147,12 @@ func (d *Desktop) reloadUnified() error {
 		return nil
 	}
 	cfg, e := d.unified()
+	p, _, err := loadService()
+	if err != nil {
+		p = serviceProfile{}
+	}
+	d.applyGrants(p, cfg)
+	e = errors.Join(e, err)
 	d.replace(cfg)
 	d.active = len(cfg.Policy.Targets)
 	return e
@@ -164,5 +170,16 @@ func (d *Desktop) StartUnified(port int) error {
 	if len(cfg.Policy.Targets) == 0 {
 		return errors.New("请先在供应商同步模型并检查模型可见性")
 	}
-	return d.serve(cfg, unifiedRoute, "", port, false, 0)
+	p, _, e := loadService()
+	if e != nil {
+		return e
+	}
+	if e = checkServicePort(p, port); e != nil {
+		return e
+	}
+	if e = d.serve(cfg, unifiedRoute, "", port, false, 0); e != nil {
+		return e
+	}
+	d.applyGrants(p, cfg)
+	return nil
 }

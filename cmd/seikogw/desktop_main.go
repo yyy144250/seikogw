@@ -34,6 +34,9 @@ func main() {
 		AssetServer: &assetserver.Options{Assets: assets},
 		Bind:        []interface{}{app},
 		OnStartup: func(ctx context.Context) {
+			if err := app.resumeService(); err != nil {
+				log.Print("未恢复统一网关：", err)
+			}
 			app.browser = func(link string) error { runtime.BrowserOpenURL(ctx, link); return nil }
 			app.chooseRollout = func() ([]string, error) {
 				home, _ := os.UserHomeDir()

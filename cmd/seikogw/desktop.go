@@ -21,6 +21,7 @@ import (
 
 // Desktop 的公开方法可由 WebView 调用。只返回展示字段，不把密钥和引用序列化到页面。
 type Desktop struct {
+	grants                map[string]func(config.Config)
 	strategy              string
 	clients               clientRoutes
 	planChange            sync.Mutex
@@ -330,6 +331,7 @@ func (d *Desktop) clear() {
 		d.journal = nil
 	}
 	d.tracker = nil
+	d.applyGrants(serviceProfile{}, config.Config{})
 	d.clearClients()
 	d.strategy = ""
 	d.planID = ""
