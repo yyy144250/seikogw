@@ -33,11 +33,13 @@ export function Accounts(ui: DesktopUI) {
   return (
     <>
       <SubscriptionCard {...ui} />
-      <h2>网关用量</h2>
-      <small>
-        按供应商汇总最近 1,000
-        条网关记录。密钥名称是本地备注，统计不代表订阅余额。
-      </small>
+      <div className="usageHeading">
+        <h2>网关用量</h2>
+        <small>
+          按供应商汇总最近 1,000
+          条网关记录。密钥名称是本地备注，统计不代表订阅余额。
+        </small>
+      </div>
       {!rows.length && <p>添加供应商后即可查看 API 和企业网关用量。</p>}
       {rows.map((p) => {
         const buddy = p.URL.replace(/\/+$/, "") === buddyURL;
