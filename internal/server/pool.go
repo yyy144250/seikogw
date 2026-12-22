@@ -12,9 +12,9 @@ import (
 // until 是冷却截止时间，probing 表示已有请求在验证这个上游是否恢复。
 type target struct {
 	config.Target
-	score, failures int
-	until           time.Time
-	probing         bool
+	score, failures, lastStatus int
+	until                       time.Time
+	probing                     bool
 }
 
 // pool 保护多个请求共享的选取状态。锁只覆盖选择和结果更新，不跨网络调用。
@@ -83,6 +83,9 @@ func (p *pool) finish(t *target, status int, retry string) {
 		return
 	}
 	now := time.Now()
+	if status == 429 || status >= 500 {
+		t.lastStatus = status
+	}
 	if status == 429 {
 		// Retry-After 可以是等待秒数或 HTTP 日期。缺失或无法解析时默认冷却 30 秒。
 		delay := 30 * time.Second

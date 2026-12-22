@@ -10,6 +10,7 @@ import (
 	"github.com/yyy144250/seikogw/internal/protocol"
 	"io"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -78,6 +79,7 @@ func (g *gateway) handle(w http.ResponseWriter, r *http.Request) {
 	if g.sink != nil {
 		event.Tools = insight.Tools(data)
 		defer func() {
+			event.Failure = rec.failure
 			event.Status, event.Attempts = rec.status, rec.attempts
 			event.Input, event.Output = rec.input, rec.output
 			event.Response = insight.Fingerprint(rec.responseID)
@@ -112,11 +114,24 @@ func (g *gateway) handle(w http.ResponseWriter, r *http.Request) {
 	status := 503
 	for {
 		if r.Context().Err() != nil {
+			rec.failure = ""
 			rec.status = 499
 			return
 		}
 		t := routes.pick(meta.Model, r.Header.Get("X-Seiko-Scene"), tried)
 		if t == nil {
+			if len(tried) == 0 {
+				if sec, reason := routes.pause(meta.Model, r.Header.Get("X-Seiko-Scene")); sec > 0 {
+					w.Header().Set("Retry-After", strconv.Itoa(sec))
+					rec.failure = reason
+					fail(status, reason)
+					return
+				}
+			}
+			if rec.failure != "" {
+				fail(status, rec.failure)
+				return
+			}
 			fail(status, "no available upstream")
 			return
 		}
@@ -125,6 +140,7 @@ func (g *gateway) handle(w http.ResponseWriter, r *http.Request) {
 			fail(429, "task budget requires configured prices")
 			return
 		}
+		rec.failure = ""
 		tried[t] = true
 		rec.attempts++
 		event.Provider, event.Upstream = t.ProviderID, t.UpstreamModel
@@ -170,8 +186,10 @@ func (g *gateway) handle(w http.ResponseWriter, r *http.Request) {
 		}
 		if err != nil {
 			status = 502
+			rec.failure = transportFailure(err)
 			if r.Context().Err() != nil {
 				routes.finish(t, 0, "")
+				rec.failure = ""
 				rec.status = 499
 				return
 			}
@@ -187,6 +205,7 @@ func (g *gateway) handle(w http.ResponseWriter, r *http.Request) {
 		status = res.StatusCode
 		// 这些状态尚未转发给客户端，可以关闭旧响应并尝试下一个候选。
 		if status == 429 || status >= 500 {
+			rec.failure = "上游返回 HTTP " + strconv.Itoa(status)
 			routes.finish(t, status, res.Header.Get("Retry-After"))
 			res.Body.Close()
 			continue
@@ -197,6 +216,7 @@ func (g *gateway) handle(w http.ResponseWriter, r *http.Request) {
 			if status < 400 {
 				status = 502
 			}
+			rec.failure = "上游拒绝请求 HTTP " + strconv.Itoa(res.StatusCode)
 			fail(status, "upstream rejected request")
 			return
 		}
@@ -205,6 +225,7 @@ func (g *gateway) handle(w http.ResponseWriter, r *http.Request) {
 		// 从这里起响应属于当前上游，任何失败都不能再进入重试循环。
 		sse := strings.HasPrefix(res.Header.Get("Content-Type"), "text/event-stream")
 		if t.RequireCompleted && !sse {
+			rec.failure = "上游未返回事件流"
 			err = errors.New("expected stream")
 			fail(502, "expected stream")
 		} else if plan.kind == responsesBridge {
@@ -219,6 +240,9 @@ func (g *gateway) handle(w http.ResponseWriter, r *http.Request) {
 		} else if sse {
 			err = forwardStream(w, res.Body, messages, &rec)
 			if t.RequireCompleted && !rec.completed {
+				if rec.failure == "" {
+					rec.failure = "事件流中断，未收到 response.completed"
+				}
 				err = errors.New("missing completion")
 			}
 		} else {
@@ -229,7 +253,11 @@ func (g *gateway) handle(w http.ResponseWriter, r *http.Request) {
 		}
 		if err != nil {
 			rec.status = 502
+			if t.RequireCompleted && rec.failureStatus != 0 {
+				rec.status = rec.failureStatus
+			}
 			if r.Context().Err() != nil {
+				rec.failure = ""
 				rec.status = 499
 				routes.finish(t, 0, "")
 				return

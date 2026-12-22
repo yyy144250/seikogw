@@ -45,6 +45,7 @@ export type Call = {
   Priced: boolean;
   Cost: number;
   Status: number;
+  Failure?: string;
   Attempts: number;
   DurationMS: number;
   FirstMS: number;

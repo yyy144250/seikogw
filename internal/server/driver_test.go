@@ -34,3 +34,38 @@ func TestDriverTerminal(t *testing.T) {
 		}
 	}
 }
+
+func TestDedicatedRouteRecovery(t *testing.T) {
+	for _, tc := range []struct {
+		data   string
+		status int
+		cool   bool
+	}{
+		{`{"type":"response.failed","response":{"error":{"code":"invalid_request_error","message":"private"}}}`, 400, false},
+		{`{"type":"response.incomplete"}`, 422, false},
+		{`{"type":"error","code":"subscription_sharing_usage_limit_exceeded"}`, 429, true},
+		{`{"type":"response.created"}`, 502, true},
+	} {
+		up := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Content-Type", "text/event-stream")
+			w.Write([]byte("data: " + tc.data + "\n\n"))
+		}))
+		c := new(capture)
+		h, _, _ := NewTracked(config.Config{Policy: config.Policy{Targets: []config.Target{{Model: "x", Driver: demoDriver(up.URL), RequireCompleted: true}}}}, c)
+		for i := 0; i < 4; i++ {
+			w := httptest.NewRecorder()
+			h.ServeHTTP(w, httptest.NewRequest("POST", responsesPath, strings.NewReader(`{"model":"x","stream":true,"input":"hi"}`)))
+			if c.event.Failure == "" || strings.Contains(c.event.Failure, "private") {
+				t.Fatal(c.event)
+			}
+			if tc.cool && (i >= 3 || tc.status == 429 && i > 0) {
+				if w.Code != 503 || w.Header().Get("Retry-After") == "" || c.event.Attempts != 0 || !strings.Contains(c.event.Failure, "冷却") {
+					t.Fatal(c.event)
+				}
+			} else if c.event.Status != tc.status || c.event.Attempts != 1 {
+				t.Fatal(c.event)
+			}
+		}
+		up.Close()
+	}
+}

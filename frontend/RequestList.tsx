@@ -68,10 +68,16 @@ export function RequestList({
             <p>
               {r.Path}
               {r.Protocol && r.Protocol !== r.Path ? " → " + r.Protocol : ""} ·
-              上游 #{r.Provider} {r.Upstream} · 尝试 {r.Attempts} 次 · 首段{" "}
+              {r.Provider === -2
+                ? "ChatGPT 订阅"
+                : r.Attempts
+                  ? "上游 #" + r.Provider
+                  : "未调用上游"}{" "}
+              {r.Upstream} · 尝试 {r.Attempts} 次 · 首段{" "}
               {r.FirstMS ? r.FirstMS.toFixed(1) + " ms" : "—"}
             </p>
           )}
+          {r.Failure && <p className="bad">{r.Failure}</p>}
           <p>
             {r.Known
               ? "缓存计入输入，推理计入输出。未上报的子项按 0 展示。"
