@@ -8,7 +8,7 @@ type Provider = {
   Enabled: boolean;
   Keys: { ID: number; Name: string; Source: string; Enabled: boolean }[];
 };
-export type PlanAccount = { ID: string; Email: string };
+export type PlanAccount = { AccountRef: string; ID: string; Email: string };
 export type PlanModel = { Slug: string; display_name: string };
 export type State = {
   Protocols: string[];

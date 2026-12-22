@@ -41,3 +41,20 @@ test("趋势只保留最近 24 个有用量的日期，汇总保留全部", () =
   assert.equal(s.input, 3000);
   assert.deepEqual(summarize([]).series, []);
 });
+import { accountUsage } from "./usageStats.ts";
+test("只统计同一来源和账号，旧记录不推断归属", () => {
+  const a = {
+    ...row,
+    SourceKind: "subscription",
+    AccountRef: "a",
+    Status: 200,
+  };
+  assert.match(
+    accountUsage(
+      [row, a, { ...a, SourceKind: "api" }, { ...a, AccountRef: "b" }],
+      "subscription",
+      "a",
+    ),
+    /1 条 · 0 次失败 · 130/,
+  );
+});

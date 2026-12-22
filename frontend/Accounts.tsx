@@ -3,7 +3,7 @@ import { NativeModels } from "./NativeModels";
 import { SubscriptionCard } from "./SubscriptionCard";
 import { CodeBuddyQuota } from "./CodeBuddyQuota";
 import { buddyURL } from "./common";
-import { summarize } from "./usageStats";
+import { summarize, accountUsage } from "./usageStats";
 import type { Call } from "./history";
 import { useEffect } from "react";
 import { useState } from "react";
@@ -34,7 +34,7 @@ export function Accounts(ui: DesktopUI) {
   const [lists, set] = useState<Record<number, string[]>>({});
   return (
     <>
-      <PlanGateway {...ui} />
+      <PlanGateway {...ui} calls={calls} />
       <SubscriptionCard {...ui} />
       {ui.subscription?.Identity?.Type === "chatgpt" && (
         <article>
@@ -105,6 +105,7 @@ export function Accounts(ui: DesktopUI) {
                           : k.Source === "env"
                             ? "环境变量"
                             : "待补填"}{" "}
+                        {accountUsage(calls, "api", p.ID + "/" + k.ID)}
                         {state?.Account === k.ID &&
                           (state.Active ? " · 正在使用" : " · 已暂停")}
                       </small>

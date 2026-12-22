@@ -11,11 +11,18 @@ import (
 
 const planRoute = config.PlanProvider
 
-func (d *Desktop) PlanAccounts() ([]plan.Account, error) {
+type PlanAccountView struct{ ID, Email, AccountRef string }
+
+func (d *Desktop) PlanAccounts() ([]PlanAccountView, error) {
 	if d.plans == nil {
 		return nil, errors.New("桌面订阅服务未初始化")
 	}
-	return d.plans.Accounts()
+	a, err := d.plans.Accounts()
+	out := make([]PlanAccountView, 0, len(a))
+	for _, v := range a {
+		out = append(out, PlanAccountView{v.ID, v.Email, config.PlanSource(v.ID).Account})
+	}
+	return out, err
 }
 
 func (d *Desktop) AuthorizePlan(previous string) error {

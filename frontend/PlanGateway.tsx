@@ -1,15 +1,18 @@
+import { accountUsage } from "./usageStats";
+import type { Call } from "./history";
 import { useEffect, useState } from "react";
 import { api, type PlanAccount, type PlanModel } from "./desktop";
 import type { DesktopUI } from "./useDesktop";
 
 export function PlanGateway({
+  calls,
   state,
   run,
   busy,
   running,
   port,
   nav,
-}: DesktopUI) {
+}: DesktopUI & { calls?: Call[] }) {
   const [accounts, setAccounts] = useState<PlanAccount[]>([]);
   const [failed, error] = useState(false);
   const [catalog, show] = useState<{ id: string; models: PlanModel[] }>();
@@ -67,7 +70,7 @@ export function PlanGateway({
           {state?.PlanID ? "查看订阅网关" : "切换前请先停止当前网关"}
         </button>
       )}
-      {accounts.map(({ ID, Email }) => (
+      {accounts.map(({ ID, Email, AccountRef }) => (
         <div className="agentBox" key={ID}>
           <div className="row">
             <b className="grow">
@@ -103,6 +106,10 @@ export function PlanGateway({
               获取模型
             </button>
           </div>
+          <small>
+            网关统计{accountUsage(calls, "subscription", AccountRef)} ·
+            订阅余额以官方账号为准
+          </small>
           {remove === ID && (
             <div className="row">
               <span className="grow">撤销此授权并移除本机记录？</span>

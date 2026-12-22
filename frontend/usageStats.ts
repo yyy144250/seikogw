@@ -84,3 +84,26 @@ export function summarize(rows: Call[]) {
     ),
   };
 }
+
+export function accountUsage(
+  rows: Call[] | undefined,
+  kind: string,
+  ref: string,
+) {
+  if (!rows) return " · 统计暂不可用";
+  const group = rows.filter(
+    (r) => r.SourceKind === kind && r.AccountRef === ref,
+  );
+  if (!group.length) return " · 暂无可归属记录";
+  const s = summarize(group);
+  return (
+    " · " +
+    group.length +
+    " 条 · " +
+    group.filter((r) => r.Status >= 400).length +
+    " 次失败 · " +
+    (s.known
+      ? (s.input + s.output).toLocaleString() + " 已报告 Token"
+      : "用量未知")
+  );
+}
