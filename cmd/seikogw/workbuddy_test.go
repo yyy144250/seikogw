@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-func buddyFixture(t *testing.T) (*Desktop, string, string) {
+func buddyFixture(t *testing.T, url string) (*Desktop, string, string) {
 	t.Helper()
 	tempDB(t)
 	dir := t.TempDir()
@@ -16,7 +16,7 @@ func buddyFixture(t *testing.T) (*Desktop, string, string) {
 	t.Setenv("SEIKOGW_PROVIDER_WB", "fake")
 	d := new(Desktop)
 	t.Cleanup(d.Stop)
-	if e := d.Add("demo", "http://127.0.0.1:12345"); e != nil {
+	if e := d.Add("demo", url); e != nil {
 		t.Fatal(e)
 	}
 	if e := d.AddKey(1, "one", "SEIKOGW_PROVIDER_WB", true); e != nil {
@@ -30,7 +30,7 @@ func buddyFixture(t *testing.T) (*Desktop, string, string) {
 	return d, filepath.Join(dir, "models.json"), "api/1/1/demo"
 }
 func TestBuddyRestore(t *testing.T) {
-	d, path, id := buddyFixture(t)
+	d, path, id := buddyFixture(t, "http://127.0.0.1:12345")
 	port := freeCatalogPort(t)
 	const original = `[ {"id":"user"} ]`
 	apply := func(ids []string) {
