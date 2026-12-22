@@ -12,7 +12,7 @@ var launcherSpecs = []LauncherSpec{
 
 func (d *Desktop) protocols() []string {
 	if d.planID != "" {
-		return []string{"responses"}
+		return []string{"responses", "chat"}
 	}
 	return []string{"responses", "messages", "chat"}
 }

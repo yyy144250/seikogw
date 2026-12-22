@@ -58,8 +58,8 @@ export function PlanGateway({
         登录与此授权相互独立。
       </p>
       <small>
-        仅支持流式 Responses。请求会使用所选账号的订阅额度，失败时不会转用 API
-        密钥。
+        支持流式 Responses 和 Chat 文本、函数工具。Chat
+        不接受输出上限。请求会使用所选账号的订阅额度，失败时不会转用 API 密钥。
       </small>
       {failed && <p role="alert">无法加载授权记录，请检查 plans.json。</p>}
       {running && (

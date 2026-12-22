@@ -65,7 +65,7 @@ func (d *Desktop) StartPlan(id, model string, port int) error {
 			continue
 		}
 		cfg := config.Config{Policy: config.Policy{Targets: []config.Target{{
-			ProviderID: planRoute, Model: model, RequireCompleted: true, Driver: plan.Driver{Store: d.plans, ID: id},
+			ProviderID: planRoute, Model: model, ResponsesOnly: true, RequireCompleted: true, Driver: plan.Driver{Store: d.plans, ID: id},
 		}}}}
 		d.mu.Lock()
 		defer d.mu.Unlock()

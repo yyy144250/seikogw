@@ -156,7 +156,8 @@ func (g *gateway) handle(w http.ResponseWriter, r *http.Request) {
 		}
 		path := plan.path
 		messages := plan.kind == messagesBridge
-		req, err := outbound(t, r, plan, meta.Stream)
+		reverse := plan.kind == chatFromResponses
+		req, err := outbound(t, r, plan, meta.Stream || reverse)
 		if err != nil {
 			routes.finish(t, 400, "")
 			fail(400, err.Error())
@@ -227,10 +228,10 @@ func (g *gateway) handle(w http.ResponseWriter, r *http.Request) {
 		contentType := res.Header.Get("Content-Type")
 		sse := eventStreamType(contentType)
 		var streamBody io.Reader = res.Body
-		if t.RequireCompleted && !sse {
+		if (t.RequireCompleted || reverse) && !sse {
 			streamBody, sse = rec.probeStream(res.Body, contentType, 60*time.Second)
 		}
-		if t.RequireCompleted && !sse {
+		if (t.RequireCompleted || reverse) && !sse {
 			rec.failure = "HTTP " + strconv.Itoa(status) + " · " + rec.failure
 			if r.Context().Err() != nil {
 				rec.status, rec.failure = 499, ""
@@ -244,6 +245,8 @@ func (g *gateway) handle(w http.ResponseWriter, r *http.Request) {
 			fail(code, rec.failure)
 			routes.finish(t, code, res.Header.Get("Retry-After"))
 			return
+		} else if reverse {
+			err = fromResponses(w, streamBody, &rec, meta.Model, meta.Stream)
 		} else if plan.kind == responsesBridge {
 			if sse != meta.Stream {
 				err = errors.New("unexpected stream mode")
@@ -269,7 +272,7 @@ func (g *gateway) handle(w http.ResponseWriter, r *http.Request) {
 		}
 		if err != nil {
 			rec.status = 502
-			if t.RequireCompleted && rec.failureStatus != 0 {
+			if (t.RequireCompleted || reverse) && rec.failureStatus != 0 {
 				rec.status = rec.failureStatus
 			}
 			if r.Context().Err() != nil {

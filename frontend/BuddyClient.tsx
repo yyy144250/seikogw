@@ -23,7 +23,7 @@ export function BuddyClient({
   const [open, show] = useState(false);
   const fixed = running ? state?.Model : "";
   const model = fixed || draft || (provider === ui.id ? ui.model : "");
-  const locked = provider !== -1 && !selected?.Enabled;
+  const locked = !state?.PlanID && provider !== -1 && !selected?.Enabled;
   const url = base + "/chat/completions";
   async function copyAccess(config: boolean) {
     const apiKey = await api().AccessKey();
@@ -55,7 +55,9 @@ export function BuddyClient({
         <ModelPicker
           name={name}
           value={model}
-          provider={selected?.Name ?? "别名路由"}
+          provider={
+            state?.PlanID ? "ChatGPT 订阅" : (selected?.Name ?? "别名路由")
+          }
           options={options}
           busy={busy}
           error={ui.error}

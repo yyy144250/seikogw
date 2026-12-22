@@ -14,6 +14,7 @@ const (
 	native bridge = iota
 	messagesBridge
 	responsesBridge
+	chatFromResponses
 )
 
 type plan struct {
@@ -32,6 +33,10 @@ func adapt(t *target, path string, data []byte, _ bool) (plan, error) {
 		}
 		raw["model"], _ = json.Marshal(t.UpstreamModel)
 		p.body, _ = json.Marshal(raw)
+	}
+	if t.ResponsesOnly && path == chatCompletionsPath {
+		b, err := protocol.ChatToResponses(p.body, t.Driver != nil)
+		return plan{responsesPath, b, chatFromResponses}, err
 	}
 	if t.Driver != nil {
 		return p, nil
