@@ -1,0 +1,60 @@
+name: macOS release
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: read
+concurrency: release-${{ github.ref }}
+
+jobs:
+  package:
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - name: Validate release tag and architecture
+        shell: bash
+        run: |
+          [[ "$GITHUB_REF_NAME" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-(alpha|beta|rc)\.(0|[1-9][0-9]*))?$ ]]
+          test "$(uname -m)" = arm64
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v6
+        with:
+          go-version: '1.27.x'
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22.22.2'
+      - run: sh scripts/package-macos.sh "$GITHUB_REF_NAME"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos-arm64
+          path: dist/
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    needs: package
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v5
+        with:
+          name: macos-arm64
+      - name: Verify and publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          sha256sum -c SHA256SUMS.txt
+          tag="$GITHUB_REF_NAME"
+          base="SeikoGW-$tag-macOS-arm64"
+          options=()
+          if [[ "$tag" == *-* ]]; then
+            options+=(--prerelease --latest=false)
+          fi
+          gh release create "$tag" --repo "$GITHUB_REPOSITORY" --verify-tag \
+            --title "SeikoGW $tag · macOS Apple 芯片版" \
+            --notes "下载 $base.zip，解压并拖入「应用程序」。仅本地签名，未经 Apple 公证。安装与凭证存储说明见仓库 README。" \
+            --generate-notes "${options[@]}" "$base.zip" SHA256SUMS.txt
