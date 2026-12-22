@@ -28,6 +28,7 @@ export function CodexApp({
         : provider === ui.id
           ? ui.model
           : "");
+  const last = preview?.Last;
   const connected = !!preview?.Connected;
   // 异步预览可能晚于接入完成才返回，旧结果不能覆盖新状态。
   const sequence = useRef(0);
@@ -95,6 +96,17 @@ export function CodexApp({
         );
       } catch (e) {
         if (!connected && !running) await api().Stop();
+        const current = await refresh();
+        if (
+          current &&
+          current.Revision !== revision &&
+          current.Connected === connected &&
+          !current.Conflict
+        ) {
+          ui.say("配置变更，已刷新预览，请核对后确认");
+          ask(true);
+          return;
+        }
         throw e;
       } finally {
         await refresh();
@@ -116,9 +128,25 @@ export function CodexApp({
                   : preview.Conflict
                     ? "检测到外部更改 · 已保护配置"
                     : preview.Current
-                      ? "配置匹配 · 实际上游见请求记录"
-                      : "网关已变更 · 请断开后重新接入")}
+                      ? last
+                        ? (last.Status >= 200 && last.Status < 300
+                            ? "请求成功"
+                            : "请求异常") +
+                          " · HTTP " +
+                          last.Status +
+                          " · " +
+                          new Date(last.At).toLocaleTimeString()
+                        : "等待请求 · 重开 Codex 后新建会话"
+                      : !running
+                        ? "已保留配置 · 网关未启动"
+                        : "网关已变更 · 请断开后重新接入")}
           </small>
+          {last && (
+            <small style={{ overflowWrap: "anywhere" }}>
+              请求 {last.Requested || "未知"} → 上游 {last.Upstream || "未选定"}
+            </small>
+          )}
+          {last && <button onClick={() => ui.nav(4)}>查看用量</button>}
         </div>
         <button
           aria-label="重新检查配置"

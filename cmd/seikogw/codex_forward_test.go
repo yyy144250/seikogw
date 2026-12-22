@@ -63,6 +63,14 @@ func TestCodexAppForward(t *testing.T) {
 	send(200)
 	v, e = d.CodexPreview()
 	check(e)
+	if v.Last == nil || v.Last.Status != 200 || v.Last.Requested != "gpt-6.3-astra" || v.Last.Upstream != "hy4-flash" {
+		t.Fatalf("unexpected result %+v", v.Last)
+	}
 	check(d.SetCodexApp("", v.Revision))
+	v, e = d.CodexPreview()
+	check(e)
+	if v.Last != nil {
+		t.Fatal("stale session result")
+	}
 	send(401)
 }

@@ -74,6 +74,12 @@ declare global {
             Connected: boolean;
             Conflict: boolean;
             Current: boolean;
+            Last: {
+              Requested: string;
+              Upstream: string;
+              Status: number;
+              At: number;
+            } | null;
             Revision: string;
           }>;
           SetCodexApp(model: string, revision: string): Action;

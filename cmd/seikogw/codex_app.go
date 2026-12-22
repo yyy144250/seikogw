@@ -9,12 +9,14 @@ import (
 	"github.com/google/uuid"
 	"github.com/pelletier/go-toml/v2"
 	"github.com/pelletier/go-toml/v2/unstable"
+	"github.com/yyy144250/seikogw/internal/server"
 	"os"
 	"path/filepath"
 	"strings"
 )
 
 type AppPreview struct {
+	Last                           *server.CodexResult
 	Path, Model, Address, Revision string
 	Connected, Conflict, Current   bool
 }
@@ -173,7 +175,11 @@ func (d *Desktop) CodexPreview() (AppPreview, error) {
 	if e != nil {
 		return AppPreview{}, e
 	}
-	return f.preview(d.address, d.codexBinding.Token()), nil
+	v := f.preview(d.address, d.codexBinding.Token())
+	if v.Current {
+		v.Last = d.codexBinding.Last()
+	}
+	return v, nil
 }
 func (d *Desktop) SetCodexApp(model, revision string) error {
 	d.mu.Lock()

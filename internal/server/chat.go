@@ -20,6 +20,13 @@ func (g *gateway) handle(w http.ResponseWriter, r *http.Request) {
 	rec := record{start: time.Now(), path: r.URL.Path}
 	// defer 会在函数返回时执行。传指针让统计代码能看到最终状态，包括提前返回的错误。
 	defer g.stats.add(&rec)
+	session, _ := r.Context().Value(codexModelKey{}).(*codexSession)
+	var event insight.Event
+	if session != nil {
+		defer func() {
+			session.last.Store(&CodexResult{Requested: event.Model, Upstream: event.Upstream, Status: rec.status, At: time.Now().UnixMilli()})
+		}()
+	}
 	messages := r.URL.Path == messagesPath
 	// 只向客户端返回网关定义的错误信息，避免原样暴露上游错误中的凭证。
 	fail := func(code int, msg string) {
@@ -55,9 +62,10 @@ func (g *gateway) handle(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// 鉴权和基础校验通过后才生成追踪记录，同一次请求的重试共用 ID。
-	event := insight.Event{Session: insight.Session(r.Header), Parent: insight.Fingerprint(meta.Previous), ID: uuid.NewString(), At: rec.start.UnixMilli(), Model: meta.Model, Path: rec.path}
+	event = insight.Event{Session: insight.Session(r.Header), Parent: insight.Fingerprint(meta.Previous), ID: uuid.NewString(), At: rec.start.UnixMilli(), Model: meta.Model, Path: rec.path}
 	// 先保留原始请求模型用于诊断，再绑定桌面选择。别名映射仍由 adapt 完成。
-	if selected, ok := r.Context().Value(codexModelKey{}).(string); ok && selected != "" && selected != meta.Model {
+	if session != nil && session.model != "" && session.model != meta.Model {
+		selected := session.model
 		var body map[string]json.RawMessage
 		if json.Unmarshal(data, &body) != nil || body == nil {
 			fail(400, "invalid model request")

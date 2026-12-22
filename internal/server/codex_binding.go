@@ -8,7 +8,23 @@ import (
 
 // 每次桌面接入独立发放令牌。普通网关请求仍按客户端提交的模型选路。
 type CodexBinding struct{ active atomic.Pointer[codexSession] }
-type codexSession struct{ token, model string }
+type codexSession struct {
+	token, model string
+	last         atomic.Pointer[CodexResult]
+}
+type CodexResult struct {
+	Requested, Upstream string
+	Status              int
+	At                  int64
+}
+
+func (b *CodexBinding) Last() *CodexResult {
+	if a := b.active.Load(); a != nil {
+		return a.last.Load()
+	}
+	return nil
+}
+
 type codexModelKey struct{}
 
 func (b *CodexBinding) Bind(token, model string) {
@@ -16,7 +32,7 @@ func (b *CodexBinding) Bind(token, model string) {
 		b.active.Store(nil)
 		return
 	}
-	b.active.Store(&codexSession{token, model})
+	b.active.Store(&codexSession{token: token, model: model})
 }
 func (b *CodexBinding) Token() string {
 	if a := b.active.Load(); a != nil {
@@ -27,7 +43,7 @@ func (b *CodexBinding) Token() string {
 func (b *CodexBinding) Handler(next http.Handler, gatewayKey string) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if a := b.active.Load(); a != nil && r.Method == "POST" && r.URL.Path == responsesPath && r.Header.Get("Authorization") == "Bearer "+a.token {
-			r = r.Clone(context.WithValue(r.Context(), codexModelKey{}, a.model))
+			r = r.Clone(context.WithValue(r.Context(), codexModelKey{}, a))
 			r.Header.Set("Authorization", "Bearer "+gatewayKey)
 		}
 		next.ServeHTTP(w, r)
