@@ -379,3 +379,9 @@ details[open] > .requestHead::before {
 .insights .healthMetrics b { font-size: 15px; font-variant-numeric: tabular-nums; }
 .healthLinks { flex-wrap: wrap; gap: 6px; }
 .healthLinks button { color: #a53927; background: #fff3ed; border: 0; padding: 5px 9px; }
+.toolRank { margin: 12px 0 18px; }
+.toolRank small { display: block; margin: 4px 0 8px; }
+.toolRank b { overflow-wrap: anywhere; }
+.toolBar { display: flex; height: 5px; background: #eef2f8; border-radius: 4px; overflow: hidden; }
+.toolBar i { background: #476fe4; }
+.toolBar i + i { background: #e99e34; }

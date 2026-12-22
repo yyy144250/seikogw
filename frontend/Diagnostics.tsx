@@ -1,3 +1,4 @@
+import { toolStats } from "./toolStats";
 import type { Call } from "./history";
 const fmt = (n: number) => n.toLocaleString();
 export function Diagnostics({
@@ -15,6 +16,7 @@ export function Diagnostics({
   const peak = Math.max(1, ...series.map((r) => r.Input));
   const inputs = sum((r) => (r.Known ? r.Input : 0));
   const latest = series.at(-1);
+  const tools = toolStats(rows);
   return (
     <>
       {" "}
@@ -69,9 +71,49 @@ export function Diagnostics({
           Token。未上报缓存时占比可能偏低。
         </small>
       </article>
-      {latest?.Path !== "local" && (
+      {rows.length > 0 && rows[0].Path !== "local" && (
         <article>
           <h2>工具诊断</h2>
+          {tools.length > 0 && (
+            <div className="toolRank">
+              <small>
+                按结果与历史携带的总字节数排序。模型提出调用不代表已执行，字节数也不等于
+                Token。
+              </small>
+              {tools.slice(0, 10).map((t) => (
+                <div className="row key" key={t.name}>
+                  <div className="grow">
+                    <b>{t.name}</b>
+                    <small>
+                      {t.requests} 次请求调用 · {t.results} 个唯一结果 ·{" "}
+                      {fmt(t.bytes)} B · 再次携带 {fmt(t.carried)} B
+                    </small>
+                    <div className="toolBar">
+                      <i
+                        style={{
+                          width:
+                            (100 * t.bytes) /
+                              Math.max(1, tools[0].bytes + tools[0].carried) +
+                            "%",
+                        }}
+                      />
+                      <i
+                        style={{
+                          width:
+                            (100 * t.carried) /
+                              Math.max(1, tools[0].bytes + tools[0].carried) +
+                            "%",
+                        }}
+                      />
+                    </div>
+                  </div>
+                  <button onClick={() => search(t.example)}>
+                    {t.peak ? "查看最大结果所在请求" : "查看调用请求"}
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
           {rows.some((r) => r.Alert) && (
             <div className="error">
               <b>建议检查 · {rows.filter((r) => r.Alert).length} 条异常信号</b>
