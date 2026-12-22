@@ -1,3 +1,4 @@
+import { Updates, useUpdates } from "./Updates";
 import { NativeModels } from "./NativeModels";
 import { useEffect, useState } from "react";
 import { PlanGateway } from "./PlanGateway";
@@ -52,6 +53,7 @@ const icons = [
 ];
 function App() {
   const ui = useDesktop();
+  const updates = useUpdates();
   const {
     page,
     state,
@@ -154,6 +156,11 @@ function App() {
           <ChevronRight />
           {pages[page]}
           <div className="grow" />
+          {updates.result?.Available && (
+            <button className="updateLink" onClick={() => nav(7)}>
+              发现新版本 {updates.result.Latest}
+            </button>
+          )}
           <button
             title="从 SQLite 重新加载；运行中将刷新上游池"
             disabled={busy}
@@ -203,7 +210,12 @@ function App() {
                 <Usage {...ui} />
               </>
             )}
-            {page === 7 && <Settings {...ui} />}
+            {page === 7 && (
+              <>
+                <Updates updates={updates} />
+                <Settings {...ui} />
+              </>
+            )}
 
             {page === 5 &&
               (rows.length || running || ui.directory.length ? (

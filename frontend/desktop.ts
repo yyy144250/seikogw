@@ -1,3 +1,8 @@
+export type UpdateResult = {
+  Latest: string;
+  Available: boolean;
+  Format: string;
+};
 export type BuddyState = {
   IDs: string[] | null;
   Revision: string;
@@ -69,6 +74,9 @@ declare global {
     go: {
       main: {
         Desktop: {
+          AppVersion(): Promise<string>;
+          CheckUpdate(): Promise<UpdateResult>;
+          OpenRelease(tag: string, format: string): Action;
           State(): Promise<State>;
           RestartWorkBuddy(revision: string): Action;
           WorkBuddyState(): Promise<BuddyState>;

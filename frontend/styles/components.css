@@ -352,3 +352,20 @@ h2 + .gatewayActions {
   cursor: pointer;
   color: var(--muted);
 }
+
+header button.updateLink {
+  background: #e7efff;
+  color: var(--blue);
+  --wails-draggable: no-drag;
+}
+.updatePanel > .row + .row,
+.updatePanel > small {
+  margin-top: 16px;
+}
+.updatePanel > .row + .row {
+  border-top: 1px solid var(--line);
+  padding-top: 16px;
+}
+.updatePanel [role="alert"] {
+  color: #b54523;
+}

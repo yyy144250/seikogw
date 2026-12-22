@@ -8,6 +8,7 @@ require (
 	github.com/openai/openai-go/v4 v4.12.0
 	github.com/spf13/cobra v1.9.1
 	github.com/wailsapp/wails/v2 v2.17.4
+	golang.org/x/mod v0.42.0
 	modernc.org/sqlite v1.38.2
 )
 
