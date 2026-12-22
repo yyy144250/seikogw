@@ -223,11 +223,26 @@ func (g *gateway) handle(w http.ResponseWriter, r *http.Request) {
 		rec.target = t
 		rec.status = status
 		// 从这里起响应属于当前上游，任何失败都不能再进入重试循环。
-		sse := strings.HasPrefix(res.Header.Get("Content-Type"), "text/event-stream")
+		contentType := res.Header.Get("Content-Type")
+		sse := eventStreamType(contentType)
+		var streamBody io.Reader = res.Body
 		if t.RequireCompleted && !sse {
-			rec.failure = "上游未返回事件流"
-			err = errors.New("expected stream")
-			fail(502, "expected stream")
+			streamBody, sse = rec.probeStream(res.Body, contentType, 60*time.Second)
+		}
+		if t.RequireCompleted && !sse {
+			rec.failure = "HTTP " + strconv.Itoa(status) + " · " + rec.failure
+			if r.Context().Err() != nil {
+				rec.status, rec.failure = 499, ""
+				routes.finish(t, 0, "")
+				return
+			}
+			code := rec.failureStatus
+			if code == 0 {
+				code = 502
+			}
+			fail(code, rec.failure)
+			routes.finish(t, code, res.Header.Get("Retry-After"))
+			return
 		} else if plan.kind == responsesBridge {
 			if sse != meta.Stream {
 				err = errors.New("unexpected stream mode")
@@ -238,7 +253,7 @@ func (g *gateway) handle(w http.ResponseWriter, r *http.Request) {
 				fail(502, "invalid or incomplete Chat reply")
 			}
 		} else if sse {
-			err = forwardStream(w, res.Body, messages, &rec)
+			err = forwardStream(w, streamBody, messages, &rec)
 			if t.RequireCompleted && !rec.completed {
 				if rec.failure == "" {
 					rec.failure = "事件流中断，未收到 response.completed"
