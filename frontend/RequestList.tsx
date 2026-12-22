@@ -93,6 +93,9 @@ export function RequestList({
                 [r.Price.Input, r.Price.Cache, r.Price.Output].join(" / ")
               : "未计价"}
           </p>
+          {!!r.Requested?.length && (
+            <p>模型请求调用 · {r.Requested.map((t) => t.Name).join("、")}</p>
+          )}
           {!!r.Tools?.length && (
             <p>
               上下文中的工具结果 {r.Tools.length} 条 ·{" "}

@@ -3,6 +3,7 @@ package server
 import (
 	"crypto/subtle"
 	"fmt"
+	"github.com/yyy144250/seikogw/internal/insight"
 	"log/slog"
 	"net/http"
 	"os"
@@ -12,6 +13,7 @@ import (
 
 // record 只属于一次客户端请求。attempts 包含首次调用和所有重试。
 type record struct {
+	requested         []insight.Tool
 	completed         bool
 	failureStatus     int
 	failure           string

@@ -14,12 +14,12 @@ type Tool struct {
 var toolName = regexp.MustCompile(`^[a-zA-Z0-9_.:-]{1,96}$`)
 
 type block struct {
-	ID, Name, Role, Type              string
-	Call                              string `json:"call_id"`
-	Use                               string `json:"tool_use_id"`
-	ToolCall                          string `json:"tool_call_id"`
-	Content, Input, Output, Arguments json.RawMessage
-	Function                          struct {
+	ID, Name, Role, Type                      string
+	Call                                      string `json:"call_id"`
+	Use                                       string `json:"tool_use_id"`
+	ToolCall                                  string `json:"tool_call_id"`
+	Action, Content, Input, Output, Arguments json.RawMessage
+	Function                                  struct {
 		Name      string
 		Arguments json.RawMessage
 	}
@@ -64,7 +64,11 @@ func Tools(data []byte) []Tool {
 		switch b.Type {
 		case "function_call":
 			add(b.Call, b.Name, b.Arguments)
-		case "function_call_output":
+		case "custom_tool_call":
+			add(b.Call, b.Name, b.Input)
+		case "local_shell_call", "shell_call", "apply_patch_call":
+			add(b.Call, strings.TrimSuffix(b.Type, "_call"), b.Action)
+		case "function_call_output", "custom_tool_call_output", "local_shell_call_output", "shell_call_output", "apply_patch_call_output":
 			finish(b.Call, b.Output)
 		case "tool_use":
 			add(b.ID, b.Name, b.Input)
@@ -93,4 +97,56 @@ func Tools(data []byte) []Tool {
 		return out[len(out)-128:]
 	}
 	return out
+}
+
+// Requested records intent separately from completed tool results. A final
+// response can repeat items already reported individually.
+func Requested(previous []Tool, data []byte) []Tool {
+	var e struct {
+		Type     string
+		Item     block
+		Response struct{ Output []block }
+	}
+	if len(previous) >= 128 || json.Unmarshal(data, &e) != nil {
+		return previous
+	}
+	items := e.Response.Output
+	switch e.Type {
+	case "response.output_item.done":
+		items = []block{e.Item}
+	case "response.completed":
+	default:
+		return previous
+	}
+	for _, b := range items {
+		name := b.Name
+		switch b.Type {
+		case "function_call", "custom_tool_call":
+		case "shell_call", "local_shell_call", "apply_patch_call":
+			name = strings.TrimSuffix(b.Type, "_call")
+		default:
+			continue
+		}
+		if b.Call == "" {
+			continue
+		}
+		if !toolName.MatchString(name) {
+			name = "other"
+		}
+		id := Fingerprint(b.Call)
+		seen := false
+		for _, old := range previous {
+			if old.ID == id {
+				seen = true
+				break
+			}
+		}
+		if !seen {
+			previous = append(previous, Tool{ID: id, Name: name})
+		}
+		if len(previous) >= 128 {
+			break
+		}
+	}
+	return previous
 }

@@ -20,6 +20,7 @@ export type Call = {
   Carried: number;
   NewTools: number;
   RepeatedBytes: number;
+  Requested?: { ID: string; Name: string }[];
   Tools:
     | {
         ID: string;

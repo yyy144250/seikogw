@@ -2,6 +2,7 @@ package server
 
 import (
 	"encoding/json"
+	"github.com/yyy144250/seikogw/internal/insight"
 	"time"
 
 	"github.com/openai/openai-go/v4"
@@ -47,6 +48,7 @@ func (r *record) readResponsesEvent(data []byte) {
 	if r.path != responsesPath {
 		return
 	}
+	r.requested = insight.Requested(r.requested, data)
 	var event responses.ResponseStreamEventUnion
 	if json.Unmarshal(data, &event) != nil {
 		return

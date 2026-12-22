@@ -79,6 +79,7 @@ func (g *gateway) handle(w http.ResponseWriter, r *http.Request) {
 	if g.sink != nil {
 		event.Tools = insight.Tools(data)
 		defer func() {
+			event.Requested = rec.requested
 			event.Failure = rec.failure
 			event.Status, event.Attempts = rec.status, rec.attempts
 			event.Input, event.Output = rec.input, rec.output

@@ -9,6 +9,7 @@ type Event struct {
 	Alert                                     string
 	Growth                                    int64
 	Repeats, NewTools, RepeatedBytes, Carried int
+	Requested                                 []Tool
 	Tools                                     []Tool
 	Task                                      Task
 	Session, Response, Parent                 string
