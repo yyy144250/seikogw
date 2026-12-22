@@ -1,3 +1,4 @@
+import { RestartCodex } from "./RestartCodex";
 import { useEffect, useRef, useState } from "react";
 import { Monitor, RefreshCw } from "lucide-react";
 import { api } from "./desktop";
@@ -17,6 +18,7 @@ export function CodexApp({
   const [preview, set] = useState<Preview>();
   const [draft, pick] = useState<{ id: number; model: string }>();
   const [confirm, ask] = useState(false);
+  const [restored, markRestored] = useState(false);
   const [resume, reconnect] = useState(false);
   const [issue, fail] = useState("");
   const { state, run, busy, running, port } = ui;
@@ -112,6 +114,7 @@ export function CodexApp({
       if (!connected && !running) await api().Start(provider, "", Number(port));
       try {
         await api().SetCodexApp(connected ? "" : model, revision);
+        markRestored(connected);
         ui.say(
           connected
             ? "已还原配置，请重开 Codex"
@@ -171,7 +174,6 @@ export function CodexApp({
               请求 {last.Requested || "未知"} → 上游 {last.Upstream || "未选定"}
             </small>
           )}
-          {last && <button onClick={() => ui.nav(4)}>查看用量</button>}
         </div>
         <button
           aria-label="重新检查配置"
@@ -223,11 +225,19 @@ export function CodexApp({
           {connected ? "断开并还原" : "接入"}
         </button>
       </div>
-      {preview?.Current && (
-        <small>
-          切换后，使用此配置的桌面端和 CLI 从下一次请求起转发到新模型。Codex
-          内显示的名称可能不变。
-        </small>
+      {preview && (preview.Current || (restored && !connected)) && (
+        <div className="row bindingActions">
+          <RestartCodex ui={ui} revision={preview.Revision} />
+          {last && <button onClick={() => ui.nav(4)}>查看用量</button>}
+          {preview.Current ? (
+            <small>
+              切换后，使用此配置的桌面端和 CLI 从下一次请求起转发到新模型。Codex
+              内显示的名称可能不变。
+            </small>
+          ) : (
+            <small>已还原，重启后使用原配置。</small>
+          )}
+        </div>
       )}
       {resume && preview && (
         <div className="shade">

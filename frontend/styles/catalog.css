@@ -207,3 +207,30 @@ select {
   color: var(--blue);
   cursor: pointer;
 }
+.bindingActions {
+  margin: 10px 0 0 26px;
+  flex-wrap: wrap;
+}
+.bindingActions small {
+  flex: 1;
+  min-width: 180px;
+}
+.bindingActions button {
+  height: 30px;
+  font-size: 13px;
+  color: var(--blue);
+}
+.restartDialog {
+  width: min(430px, 90vw);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 24px;
+  color: inherit;
+}
+.restartDialog p {
+  margin: 16px 0;
+  line-height: 1.6;
+}
+.restartDialog::backdrop {
+  background: #18294355;
+}

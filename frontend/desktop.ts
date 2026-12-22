@@ -50,6 +50,7 @@ declare global {
           ConnectProfile(model: string, window: number): Promise<string>;
           Connect(client: string, model: string): Promise<string>;
           OpenClient(client: string): Action;
+          RestartCodex(revision: string): Action;
           Disconnect(client: string): Action;
           SaveRoute(rule: Rule): Action;
           DeleteRoute(id: number): Action;
