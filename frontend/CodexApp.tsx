@@ -240,7 +240,7 @@ export function CodexApp({
         </button>
       </div>
       <div className="row codexIdentity">
-        <button onClick={() => ui.nav(6)} title="查看登录身份和额度">
+        <button onClick={() => ui.nav(4)} title="查看登录身份和额度">
           {account ? identityLabel(account, ui.masked) : "查看 Codex 登录账号"}
           {account?.Identity?.Type === "chatgpt" &&
             account.Identity.PlanType &&

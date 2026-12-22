@@ -45,7 +45,7 @@ export function PlanGateway({
   return (
     <article className="sourceUsage">
       <div className="row">
-        <h2 className="grow">ChatGPT 订阅网关 · 实验中</h2>
+        <h2 className="grow">ChatGPT 订阅</h2>
         {accounts.length > 0 && (
           <button onClick={() => reveal(!visible)}>
             {visible ? "隐藏邮箱" : "显示邮箱"}
@@ -57,7 +57,7 @@ export function PlanGateway({
       </div>
       <p>
         在浏览器单独授权给 SeikoGW，3
-        分钟内完成。授权凭证明文保存在本机用户目录。下方 Codex
+        分钟内完成。授权凭证明文保存在本机用户目录。本机 Codex
         登录与此授权相互独立。
       </p>
       <small>
@@ -95,6 +95,17 @@ export function PlanGateway({
               撤销
             </button>
             <button
+              disabled={busy}
+              onClick={() =>
+                run(async () => {
+                  await api().SyncSource(0, 0, ID);
+                  nav(2);
+                }, "订阅模型已同步")
+              }
+            >
+              同步模型
+            </button>
+            <button
               disabled={busy || running}
               onClick={() =>
                 run(async () => {
@@ -103,12 +114,11 @@ export function PlanGateway({
                 })
               }
             >
-              获取模型
+              单模型启动…
             </button>
           </div>
           <small>
-            网关统计{accountUsage(calls, "subscription", AccountRef)} ·
-            订阅余额以官方账号为准
+            授权编号 {AccountRef.slice(0, 8)} · 订阅余额以官方账号为准
           </small>
           {remove === ID && (
             <div className="row">

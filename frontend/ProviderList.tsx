@@ -89,6 +89,19 @@ export function ProviderList({
                       {k.Source === "local" ? "更新" : "补填密钥"}
                     </button>
                   )}
+                  <button
+                    disabled={
+                      busy || !p.Enabled || !k.Enabled || k.Source === "pending"
+                    }
+                    onClick={() =>
+                      run(async () => {
+                        await api().SyncSource(p.ID, k.ID, "");
+                        nav(2);
+                      }, "已同步此账号的模型")
+                    }
+                  >
+                    同步模型
+                  </button>
                   <Switch
                     label={"启停 " + k.Name}
                     on={k.Enabled}

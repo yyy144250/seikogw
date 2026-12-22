@@ -56,7 +56,7 @@ export function Clients(ui: DesktopUI & { picker: React.ReactNode }) {
             </small>
           </div>
           {!running && ui.picker}
-          <button onClick={() => nav(6)}>订阅账号</button>
+          <button onClick={() => nav(1)}>订阅账号</button>
           <button onClick={() => nav(3)}>网关设置</button>
         </div>
         {protocols.includes("responses") && (

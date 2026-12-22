@@ -53,6 +53,8 @@ declare global {
       main: {
         Desktop: {
           State(): Promise<State>;
+          SyncSource(provider: number, key: number, id: string): Action;
+          StartUnified(port: number): Action;
           PlanAccounts(): Promise<PlanAccount[]>;
           AuthorizePlan(previous: string): Action;
           RevokePlan(id: string): Action;

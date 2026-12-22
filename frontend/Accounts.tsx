@@ -34,7 +34,6 @@ export function Accounts(ui: DesktopUI) {
   const [lists, set] = useState<Record<number, string[]>>({});
   return (
     <>
-      <PlanGateway {...ui} calls={calls} />
       <SubscriptionCard {...ui} />
       {ui.subscription?.Identity?.Type === "chatgpt" && (
         <article>
@@ -111,44 +110,14 @@ export function Accounts(ui: DesktopUI) {
                       </small>
                     </div>
                     <button
-                      disabled={busy || !ready}
-                      onClick={() =>
-                        run(async () => {
-                          const list = await api().AccountModels(p.ID, k.ID);
-                          set((prev) => ({ ...prev, [k.ID]: list ?? [] }));
-                        })
-                      }
-                    >
-                      查询模型
-                    </button>
-                    <button
-                      disabled={busy || !ready || running}
-                      onClick={() =>
-                        run(
-                          () => api().StartAccount(p.ID, k.ID, Number(port)),
-                          "已锁定密钥并启动网关",
-                        )
-                      }
-                    >
-                      仅用此密钥启动
-                    </button>
-                    <Switch
-                      label={"启停 " + k.Name}
-                      on={k.Enabled}
-                      toggle={() => {
-                        if (!busy)
-                          run(() => api().Toggle(p.ID, k.ID, !k.Enabled));
+                      onClick={() => {
+                        choose(p.ID);
+                        ui.nav(1);
                       }}
-                    />
+                    >
+                      管理账号
+                    </button>
                   </div>
-                  {lists[k.ID] && (
-                    <details>
-                      <summary>上次查询 · {lists[k.ID].length} 个模型</summary>
-                      <p style={{ overflowWrap: "anywhere" }}>
-                        {lists[k.ID].join(" · ")}
-                      </p>
-                    </details>
-                  )}
                 </div>
               );
             })}

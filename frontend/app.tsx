@@ -1,5 +1,6 @@
 import { NativeModels } from "./NativeModels";
 import { useEffect, useState } from "react";
+import { PlanGateway } from "./PlanGateway";
 import { Accounts } from "./Accounts";
 import { logo } from "./common";
 import {
@@ -91,7 +92,7 @@ function App() {
   useEffect(() => {
     browse(false);
   }, [rows.length]);
-  const picking = page === 1 && (catalog || !rows.length);
+  const picking = page === 1 && catalog;
   const primary = (
     <button
       className="primary"
@@ -167,7 +168,7 @@ function App() {
             {
               <div className="section title">
                 <h1>{pages[page]}</h1>
-                {(page === 1 || page === 6) && !picking && primary}
+                {page === 1 && !picking && primary}
               </div>
             }
             {page === 0 && (
@@ -186,22 +187,31 @@ function App() {
                 quick
               ) : (
                 <>
-                  <button onClick={() => nav(6)}>账号与额度</button>
+                  <PlanGateway {...ui} />
+                  <h2>API 供应商</h2>
                   {list}
                 </>
               ))}
             {page === 2 && <Models {...ui} empty={empty} />}
             {page === 3 && <Gateway {...ui} picker={picker} empty={empty} />}
-            {page === 4 && <Usage {...ui} />}
+            {page === 4 && (
+              <>
+                <details>
+                  <summary>账号额度与网关用量</summary>
+                  <Accounts {...ui} />
+                </details>
+                <Usage {...ui} />
+              </>
+            )}
             {page === 7 && <Settings {...ui} />}
-            {page === 6 && <Accounts {...ui} />}
+
             {page === 5 &&
               (rows.length || running ? (
                 <Clients {...ui} picker={picker} />
               ) : (
                 <>
                   <article>
-                    <button onClick={() => nav(6)}>
+                    <button onClick={() => nav(1)}>
                       授权 ChatGPT 订阅网关
                     </button>
                     <NativeModels ui={ui} />
