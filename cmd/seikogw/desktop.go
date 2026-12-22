@@ -21,6 +21,7 @@ import (
 
 // Desktop 的公开方法可由 WebView 调用。只返回展示字段，不把密钥和引用序列化到页面。
 type Desktop struct {
+	strategy              string
 	clients               clientRoutes
 	planChange            sync.Mutex
 	plans                 *plan.Store
@@ -55,6 +56,7 @@ type ProviderView struct {
 	Keys      []KeyView
 }
 type View struct {
+	Strategy       string
 	Protocols      []string
 	Launchers      []LauncherSpec
 	PlanID         string
@@ -87,7 +89,7 @@ func (d *Desktop) State() (View, error) {
 	if err != nil {
 		return View{}, err
 	}
-	v := View{Protocols: d.protocols(), Launchers: launcherSpecs, PlanID: d.planID, Account: d.account, ChatOnly: d.chatOnly, Providers: []ProviderView{}, Route: d.route, Model: d.model, Address: d.address, Running: d.srv != nil}
+	v := View{Strategy: d.strategy, Protocols: d.protocols(), Launchers: launcherSpecs, PlanID: d.planID, Account: d.account, ChatOnly: d.chatOnly, Providers: []ProviderView{}, Route: d.route, Model: d.model, Address: d.address, Running: d.srv != nil}
 	if d.stats != nil {
 		v.Usage = d.stats()
 	}
@@ -216,6 +218,7 @@ func (d *Desktop) refresh(id int64) error {
 	if d.chatOnly {
 		forceChat(cfg)
 	}
+	cfg.Strategy = d.strategy
 	d.replace(cfg)
 	d.active = len(cfg.Policy.Targets)
 	return clientErr
@@ -296,6 +299,7 @@ func (d *Desktop) serve(cfg config.Config, id int64, model string, port int, cha
 		return e
 	}
 	d.account = key
+	d.strategy = cfg.Strategy
 	d.chatOnly = chatOnly
 	if chatOnly {
 		forceChat(cfg)
@@ -324,6 +328,7 @@ func (d *Desktop) clear() {
 	}
 	d.tracker = nil
 	d.clearClients()
+	d.strategy = ""
 	d.planID = ""
 	d.account = 0
 	d.srv = nil
@@ -391,4 +396,18 @@ func (d *Desktop) DeleteRoute(id int64) error {
 
 func (d *Desktop) CodeBuddyQuota(token string) (codebuddy.Quota, error) {
 	return codebuddy.Balance(context.Background(), strings.TrimSpace(token))
+}
+
+func (d *Desktop) StartRoutes(port int, strategy string) error {
+	if strategy != "" && strategy != "cost" && strategy != "speed" {
+		return errors.New("未知路由策略")
+	}
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	cfg, e := routeConfig(-1, "")
+	if e != nil {
+		return e
+	}
+	cfg.Strategy = strategy
+	return d.serve(cfg, -1, "", port, false, 0)
 }

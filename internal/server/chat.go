@@ -142,6 +142,7 @@ func (g *gateway) handle(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		rec.failure = ""
+		attemptStart := time.Now()
 		tried[t] = true
 		rec.attempts++
 		event.SourceKind, event.AccountRef = t.Source.Kind, t.Source.Account
@@ -282,6 +283,13 @@ func (g *gateway) handle(w http.ResponseWriter, r *http.Request) {
 				routes.finish(t, 0, "")
 				return
 			}
+		}
+		if rec.status >= 200 && rec.status < 300 {
+			elapsed := rec.first - attemptStart.Sub(rec.start)
+			if elapsed <= 0 {
+				elapsed = time.Since(attemptStart)
+			}
+			routes.observeFirst(t, elapsed)
 		}
 		routes.finish(t, rec.status, "")
 		return

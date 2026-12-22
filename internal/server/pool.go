@@ -12,6 +12,8 @@ import (
 // until 是冷却截止时间，probing 表示已有请求在验证这个上游是否恢复。
 type target struct {
 	config.Target
+	first                       time.Duration
+	sampled                     time.Time
 	score, failures, lastStatus int
 	until                       time.Time
 	probing                     bool
@@ -19,13 +21,14 @@ type target struct {
 
 // pool 保护多个请求共享的选取状态。锁只覆盖选择和结果更新，不跨网络调用。
 type pool struct {
-	mu      sync.Mutex
-	targets []*target
+	strategy string
+	mu       sync.Mutex
+	targets  []*target
 }
 
 // newPool 把旧版单上游配置视为一个权重为 1 的候选。
 func newPool(cfg config.Config) *pool {
-	p := new(pool)
+	p := &pool{strategy: cfg.Strategy}
 	for _, t := range cfg.Policy.Targets {
 		t.Weight = max(1, t.Weight)
 		p.targets = append(p.targets, &target{Target: t})
@@ -57,6 +60,7 @@ func (p *pool) pick(model, scene string, tried map[*target]bool) *target {
 	}
 	// 例如权重 2 和 1，每轮分别加 2 和 1，胜者减去总权重 3。
 	// 从零开始前三轮依次选出 A、B、A，长期流量比接近 2 比 1。
+	candidates = p.prefer(candidates, now)
 	var best *target
 	total := 0
 	for _, t := range candidates {

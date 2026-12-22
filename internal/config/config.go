@@ -12,6 +12,7 @@ import (
 
 // Config 是网关的运行时配置，由环境变量和本地服务商记录组装。
 type Config struct {
+	Strategy    string
 	Policy      Policy
 	Listen      string // 网关 HTTP 服务的监听地址，如 127.0.0.1:8080
 	GatewayKey  string // 网关密钥，用于校验调用方请求（客户端 Bearer Token）

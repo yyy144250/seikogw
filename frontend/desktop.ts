@@ -13,6 +13,7 @@ export type PlanModel = { Slug: string; display_name: string };
 export type State = {
   Protocols: string[];
   Launchers: import("./clientCapabilities").LauncherSpec[];
+  Strategy: string;
   PlanID: string;
   Task: {
     ID: string;
@@ -122,6 +123,7 @@ declare global {
           SetCodexApp(model: string, revision: string): Action;
           AccountModels(id: number, key: number): Promise<string[]>;
           StartAccount(id: number, key: number, port: number): Action;
+          StartRoutes(port: number, strategy: string): Action;
           StartChat(id: number, model: string, port: number): Action;
           Start(id: number, model: string, port: number): Action;
           Stop(): Action;

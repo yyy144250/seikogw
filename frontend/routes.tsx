@@ -32,6 +32,7 @@ export function Routes({
   port: number;
   run: (fn: () => Promise<unknown>, msg?: string) => unknown;
 }) {
+  const [strategy, mode] = useState("");
   const [draft, set] = useState<Rule>({
       ID: 0,
       Provider: id,
@@ -66,8 +67,36 @@ export function Routes({
   return (
     <article>
       <h2>别名路由</h2>
+      {!running && (
+        <>
+          <div className="sources">
+            {[
+              ["", "加权轮询"],
+              ["cost", "低价优先"],
+              ["speed", "速度优先"],
+            ].map(([key, label]) => (
+              <button
+                key={key}
+                aria-pressed={key === strategy}
+                onClick={() => mode(key)}
+              >
+                {key === strategy ? "✓ " : ""}
+                {label}
+              </button>
+            ))}
+          </div>
+          <small>
+            {strategy === "cost"
+              ? "同级按 4 份输入、1 份输出估价，缺价线路后选。"
+              : strategy === "speed"
+                ? "同级先采样，再按首段延迟的移动平均值选择。样本 5 分钟后过期。"
+                : "同级按权重分配。"}{" "}
+            策略只在本次启动生效。
+          </small>
+        </>
+      )}
       <p>
-        用同一个别名添加多条线路即可故障切换。优先级数字小的先用，同级按每把密钥的权重轮询。请只组合协议兼容、允许共享请求内容的供应商。
+        用同一个别名添加多条线路即可故障切换。优先级数字小的先用，同级再按所选策略分配。请只组合协议兼容、允许共享请求内容的供应商。
       </p>
       <div className="row">
         <h2 className="grow">
@@ -251,7 +280,7 @@ export function Routes({
               className="primary"
               disabled={running || !rules.length}
               onClick={() =>
-                run(() => api.Start(-1, "", port), "别名路由已启用")
+                run(() => api.StartRoutes(port, strategy), "别名路由已启用")
               }
             >
               按别名启动 · {port}

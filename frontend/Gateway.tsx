@@ -67,7 +67,12 @@ export function Gateway({
               {state.PlanID
                 ? "ChatGPT 订阅 · " + state.PlanID.slice(0, 8)
                 : state.Route === -1
-                  ? "别名路由"
+                  ? "别名路由 · " +
+                    (state.Strategy === "cost"
+                      ? "低价优先"
+                      : state.Strategy === "speed"
+                        ? "速度优先"
+                        : "加权轮询")
                   : selected?.Name || "已移除"}
               　/　
               {state.Account > 0 && "密钥 #" + state.Account + " · "}
