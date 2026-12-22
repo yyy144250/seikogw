@@ -3,15 +3,24 @@ import { api, type BuddyState } from "./desktop";
 import type { DesktopUI } from "./useDesktop";
 import { DirectoryPicker } from "./DirectoryPicker";
 import { Switch } from "./common";
+import code from "@lobehub/icons-static-svg/icons/codebuddy-color.svg";
 import work from "@lobehub/icons-static-svg/icons/workbuddy-color.svg";
-export function WorkBuddy({ ui }: { ui: DesktopUI }) {
+export function WorkBuddy({
+  ui,
+  ide = false,
+}: {
+  ui: DesktopUI;
+  ide?: boolean;
+}) {
+  const client = ide ? "codebuddy" : "workbuddy",
+    name = ide ? "CodeBuddy IDE" : "WorkBuddy";
   const [view, set] = useState<BuddyState>(),
     [draft, pick] = useState<string[]>(),
     [issue, error] = useState("");
   useEffect(() => {
     let live = true;
     api()
-      .WorkBuddyState()
+      .BuddyStatus(client)
       .then((v) => {
         if (live) {
           set(v);
@@ -44,21 +53,21 @@ export function WorkBuddy({ ui }: { ui: DesktopUI }) {
     if (!next) {
       ui.run(
         () => api().RestartWorkBuddy(snapshot.Revision),
-        "已请求重开 WorkBuddy",
+        "已请求重开 " + name,
       );
       return;
     }
     ui.run(async () => {
-      await api().SetWorkBuddy(next, Number(ui.port), snapshot.Revision);
+      await api().SetBuddy(client, next, Number(ui.port), snapshot.Revision);
       pick(undefined);
-    }, "已更新，请退出并重开 WorkBuddy");
+    }, "已更新，请退出并重开 " + name);
   }
   return (
     <div className="agentBox">
       <div className="row">
-        <img src={work} width="24" alt="" />
+        <img src={ide ? code : work} width="24" alt="" />
         <div className="grow">
-          <b>WorkBuddy</b>
+          <b>{name}</b>
           <small>
             {issue ||
               (active
@@ -74,7 +83,7 @@ export function WorkBuddy({ ui }: { ui: DesktopUI }) {
         <DirectoryPicker
           multiple
           models={ui.directory.filter((m) => !m.Hidden && m.Chat)}
-          name="WorkBuddy"
+          name={name}
           value={ids}
           change={pick}
           disabled={ui.busy}
@@ -85,7 +94,7 @@ export function WorkBuddy({ ui }: { ui: DesktopUI }) {
           </button>
         )}
         <Switch
-          label="WorkBuddy 接入"
+          label={name + " 接入"}
           on={active}
           toggle={() => {
             if (!ui.busy && view && !issue) {
@@ -98,15 +107,15 @@ export function WorkBuddy({ ui }: { ui: DesktopUI }) {
       <dialog
         className="restartDialog"
         ref={ref}
-        aria-label="WorkBuddy 配置确认"
+        aria-label={name + " 配置确认"}
       >
         {pending && (
           <>
             <h2>
               {pending.next
                 ? pending.next.length
-                  ? "同步到 WorkBuddy？"
-                  : "断开并还原 WorkBuddy？"
+                  ? "同步到 " + name + "？"
+                  : "断开并还原 " + name + "？"
                 : "退出并重开 WorkBuddy？"}
             </h2>
             {pending.next ? (
@@ -139,7 +148,7 @@ export function WorkBuddy({ ui }: { ui: DesktopUI }) {
                   {pending.next.length
                     ? "将写入本机网关地址和专属密钥，首次接入时在本机备份原配置。使用模型会消耗所选账号的额度。"
                     : "撤销专属密钥。若文件已有其他变更，仅移除托管条目。"}{" "}
-                  保留其他来源的模型。重开 WorkBuddy 后生效。
+                  保留其他来源的模型。重开 {name} 后生效。
                 </p>
               </>
             ) : (
@@ -166,9 +175,14 @@ export function WorkBuddy({ ui }: { ui: DesktopUI }) {
           {view?.Path} ·
           仅同步所选模型，保留其他来源。订阅不支持输出上限，客户端发送该参数时会失败。
         </p>
-        <button disabled={ui.busy || !view || !!issue} onClick={() => apply()}>
-          重启 WorkBuddy
-        </button>
+        {!ide && (
+          <button
+            disabled={ui.busy || !view || !!issue}
+            onClick={() => apply()}
+          >
+            重启 WorkBuddy
+          </button>
+        )}
       </details>
     </div>
   );

@@ -2,6 +2,7 @@ package main
 
 import (
 	"crypto/sha256"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"github.com/yyy144250/seikogw/internal/agent"
@@ -13,9 +14,11 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
+	"strings"
 )
 
 const buddyID = "workbuddy"
+const codeID = "codebuddy"
 
 type BuddyState struct {
 	IDs            []string
@@ -23,17 +26,17 @@ type BuddyState struct {
 	Path, Revision string
 }
 
-func buddyFile() (string, []byte, error) {
-	dir := os.Getenv("WORKBUDDY_CONFIG_DIR")
+func buddyFile(client string) (string, []byte, error) {
+	dir := os.Getenv(strings.ToUpper(client) + "_CONFIG_DIR")
 	if dir == "" {
 		home, e := os.UserHomeDir()
 		if e != nil {
 			return "", nil, e
 		}
-		dir = filepath.Join(home, ".workbuddy")
+		dir = filepath.Join(home, "."+client)
 	}
 	if !filepath.IsAbs(dir) {
-		return "", nil, errors.New("WorkBuddy 配置目录需要绝对路径")
+		return "", nil, errors.New("客户端配置目录需要绝对路径")
 	}
 	path := filepath.Join(dir, "models.json")
 	st, e := os.Lstat(path)
@@ -41,39 +44,49 @@ func buddyFile() (string, []byte, error) {
 		return path, nil, nil
 	}
 	if e != nil || !st.Mode().IsRegular() {
-		return path, nil, errors.New("无法安全读取 WorkBuddy 配置")
+		return path, nil, errors.New("无法安全读取 客户端配置")
 	}
 	data, e := os.ReadFile(path)
 	return path, data, e
 }
-func buddySnapshot() (BuddyState, serviceProfile, string, []byte, error) {
+func buddySnapshot(buddyID string) (BuddyState, serviceProfile, string, []byte, error) {
 	p, file, e := loadService()
 	if e != nil {
 		return BuddyState{}, p, file, nil, e
 	}
-	path, data, e := buddyFile()
+	path, data, e := buddyFile(buddyID)
 	g := p.Clients[buddyID]
 	if g.Path != "" && path != g.Path {
-		e = errors.New("WorkBuddy 配置目录已变化，请先恢复原目录")
+		e = errors.New("客户端配置目录已变化，请先恢复原目录")
 	}
 	v := BuddyState{IDs: g.IDs, Port: p.Port, Path: path, Revision: fmt.Sprintf("%x", sha256.Sum256([]byte(fmt.Sprintf("%q/%t/%x/%d/%v/%s", path, data != nil, sha256.Sum256(data), p.Port, g.IDs, g.Token))))}
 	return v, p, file, data, e
 }
-func (d *Desktop) WorkBuddyState() (BuddyState, error) {
+func (d *Desktop) WorkBuddyState() (BuddyState, error) { return d.BuddyStatus(buddyID) }
+func (d *Desktop) BuddyStatus(buddyID string) (BuddyState, error) {
+	if buddyID != codeID && buddyID != "workbuddy" {
+		return BuddyState{}, errors.New("未知客户端")
+	}
 	d.mu.Lock()
 	defer d.mu.Unlock()
-	v, _, _, _, e := buddySnapshot()
+	v, _, _, _, e := buddySnapshot(buddyID)
 	return v, e
 }
 func (d *Desktop) SetWorkBuddy(ids []string, port int, revision string) error {
+	return d.SetBuddy(buddyID, ids, port, revision)
+}
+func (d *Desktop) SetBuddy(buddyID string, ids []string, port int, revision string) error {
+	if buddyID != codeID && buddyID != "workbuddy" {
+		return errors.New("未知客户端")
+	}
 	d.mu.Lock()
 	defer d.mu.Unlock()
-	v, p, file, data, e := buddySnapshot()
+	v, p, file, data, e := buddySnapshot(buddyID)
 	if e != nil {
 		return e
 	}
 	if revision != v.Revision {
-		return errors.New("WorkBuddy 配置已变化，请重新预览")
+		return errors.New("客户端配置已变化，请重新预览")
 	}
 	prev := agent.Binding{URL: fmt.Sprintf("http://127.0.0.1:%d/v1/chat/completions", p.Port)}
 	for _, id := range v.IDs {
@@ -85,7 +98,7 @@ func (d *Desktop) SetWorkBuddy(ids []string, port int, revision string) error {
 	if len(ids) > 0 {
 		if d.srv != nil {
 			if d.route != unifiedRoute {
-				return errors.New("当前为独立网关，请先停止再接入 WorkBuddy")
+				return errors.New("当前为独立网关，请先停止再接入客户端")
 			}
 			_, s, _ := net.SplitHostPort(d.address)
 			port, _ = strconv.Atoi(s)
@@ -115,9 +128,22 @@ func (d *Desktop) SetWorkBuddy(ids []string, port int, revision string) error {
 		next.Token = g.Token
 	} else {
 		if len(before.IDs) == 0 {
-			return errors.New("尚未接入 WorkBuddy")
+			return errors.New("尚未接入客户端")
 		}
 		delete(p.Clients, buddyID)
+	}
+	original := data
+	if buddyID == codeID && len(ids) > 0 {
+		if data == nil {
+			data = []byte(`{"models":[]}`)
+		}
+		var root map[string]json.RawMessage
+		if json.Unmarshal(data, &root) != nil || root == nil {
+			return errors.New("CodeBuddy 配置需要 JSON 对象")
+		}
+		if _, restricted := root["availableModels"]; restricted {
+			return errors.New("CodeBuddy 已限制 availableModels，请先核对原有白名单")
+		}
 	}
 	updated, e := adapter.Render(data, prev, next)
 	if e != nil {
@@ -127,7 +153,7 @@ func (d *Desktop) SetWorkBuddy(ids []string, port int, revision string) error {
 	if len(ids) > 0 {
 		g := p.Clients[buddyID]
 		if len(before.IDs) == 0 {
-			g.Original = data
+			g.Original = original
 			g.Exact = true
 		} else if before.Applied != sha256.Sum256(data) {
 			g.Exact = false
@@ -151,7 +177,7 @@ func (d *Desktop) SetWorkBuddy(ids []string, port int, revision string) error {
 			return e
 		}
 	}
-	if e = saveBuddy(v, p, file, updated); e != nil {
+	if e = saveBuddy(buddyID, v, p, file, updated); e != nil {
 		if started {
 			d.srv.Close()
 			d.clear()
@@ -163,8 +189,8 @@ func (d *Desktop) SetWorkBuddy(ids []string, port int, revision string) error {
 	}
 	return nil
 }
-func saveBuddy(v BuddyState, p serviceProfile, file string, updated []byte) error {
-	check, old, _, _, e := buddySnapshot()
+func saveBuddy(buddyID string, v BuddyState, p serviceProfile, file string, updated []byte) error {
+	check, old, _, _, e := buddySnapshot(buddyID)
 	if e != nil {
 		return e
 	}

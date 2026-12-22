@@ -80,6 +80,13 @@ declare global {
           OpenRelease(tag: string, format: string): Action;
           State(): Promise<State>;
           RestartWorkBuddy(revision: string): Action;
+          BuddyStatus(client: string): Promise<BuddyState>;
+          SetBuddy(
+            client: string,
+            ids: string[],
+            port: number,
+            revision: string,
+          ): Action;
           WorkBuddyState(): Promise<BuddyState>;
           SetWorkBuddy(ids: string[], port: number, revision: string): Action;
           SyncSource(provider: number, key: number, id: string): Action;

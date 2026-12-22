@@ -33,6 +33,7 @@ export function Clients(ui: DesktopUI & { picker: React.ReactNode }) {
     <>
       <article className="clientHub">
         <WorkBuddy ui={ui} />
+        <WorkBuddy ui={ui} ide />
         {running && !state?.Active && (
           <button onClick={() => nav(3)}>转发已暂停 · 查看网关</button>
         )}

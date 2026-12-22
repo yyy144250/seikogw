@@ -98,3 +98,31 @@ func TestWorkBuddyMulti(t *testing.T) {
 		}
 	}
 }
+
+func TestCodeBuddyIsolation(t *testing.T) {
+	d, wb, id := buddyFixture(t, "http://127.0.0.1:1234")
+	dir := t.TempDir()
+	t.Setenv("CODEBUDDY_CONFIG_DIR", dir)
+	port := freeCatalogPort(t)
+	v, _ := d.BuddyStatus(codeID)
+	if e := d.SetBuddy(codeID, []string{id}, port, v.Revision); e != nil {
+		t.Fatal(e)
+	}
+	var b struct{ Models []struct{ ID string } }
+	if e := localfile.Read(v.Path, &b); e != nil || len(b.Models) != 1 || b.Models[0].ID != id {
+		t.Fatal(e)
+	}
+	if _, e := os.Stat(wb); !os.IsNotExist(e) {
+		t.Fatal("wrong target")
+	}
+	v, _ = d.BuddyStatus(codeID)
+	if e := d.SetBuddy(codeID, nil, port, v.Revision); e != nil {
+		t.Fatal(e)
+	}
+	if _, e := os.Stat(v.Path); !os.IsNotExist(e) {
+		t.Fatal("not restored")
+	}
+	if _, e := d.BuddyStatus("../other"); e == nil {
+		t.Fatal("unknown client")
+	}
+}
