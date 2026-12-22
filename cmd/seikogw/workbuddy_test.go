@@ -69,3 +69,32 @@ func TestBuddyRestore(t *testing.T) {
 		t.Fatal("merge failed")
 	}
 }
+
+func TestWorkBuddyMulti(t *testing.T) {
+	d, file, id := buddyFixture(t, "http://127.0.0.1:12345")
+	port := freeCatalogPort(t)
+	for _, ids := range [][]string{{id, "api/1/1/other"}, {"api/1/1/other", id}, {id}, nil} {
+		v, e := d.WorkBuddyState()
+		if e != nil {
+			t.Fatal(e)
+		}
+		if e = d.SetWorkBuddy(ids, port, v.Revision); e != nil {
+			t.Fatal(e)
+		}
+		if len(ids) == 0 {
+			if _, err := os.Stat(file); !os.IsNotExist(err) {
+				t.Fatal("catalog leaked")
+			}
+			continue
+		}
+		var rows []struct{ ID string }
+		if err := localfile.Read(file, &rows); err != nil || len(rows) != len(ids) {
+			t.Fatal(err)
+		}
+		for i, s := range ids {
+			if rows[i].ID != s {
+				t.Fatal("wrong model order")
+			}
+		}
+	}
+}
