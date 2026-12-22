@@ -80,6 +80,7 @@ declare global {
           OpenRelease(tag: string, format: string): Action;
           State(): Promise<State>;
           RestartWorkBuddy(revision: string): Action;
+          CodeBuddyCommand(id: string, revision: string): Promise<string>;
           BuddyStatus(client: string): Promise<BuddyState>;
           SetBuddy(
             client: string,

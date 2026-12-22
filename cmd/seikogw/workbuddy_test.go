@@ -126,3 +126,22 @@ func TestCodeBuddyIsolation(t *testing.T) {
 		t.Fatal("unknown client")
 	}
 }
+
+func TestBuddyCLI(t *testing.T) {
+	d, _, id := buddyFixture(t, "http://127.0.0.1:1234")
+	t.Setenv("CODEBUDDY_CONFIG_DIR", t.TempDir())
+	v, _ := d.BuddyStatus(codeID)
+	if e := d.SetBuddy(codeID, []string{id}, freeCatalogPort(t), v.Revision); e != nil {
+		t.Fatal(e)
+	}
+	v, _ = d.BuddyStatus(codeID)
+	if cmd, e := d.CodeBuddyCommand(id, v.Revision); e != nil || cmd != "codebuddy --model 'api/1/1/demo'" {
+		t.Fatal(cmd, e)
+	}
+	if _, e := d.CodeBuddyCommand("bad", v.Revision); e == nil {
+		t.Fatal("outside list")
+	}
+	if _, e := d.CodeBuddyCommand(id, "stale"); e == nil {
+		t.Fatal("stale command")
+	}
+}

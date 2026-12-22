@@ -210,3 +210,29 @@ func saveBuddy(buddyID string, v BuddyState, p serviceProfile, file string, upda
 	}
 	return nil
 }
+
+func checkBuddyFile(g clientGrant, data []byte, port int) error {
+	var root struct{ Models json.RawMessage }
+	if json.Unmarshal(data, &root) == nil {
+		data = root.Models
+	}
+	var rows []struct{ ID, URL, Vendor string }
+	if json.Unmarshal(data, &rows) != nil {
+		return errors.New("模型文件格式异常")
+	}
+	for _, id := range g.IDs {
+		n := 0
+		for _, m := range rows {
+			if m.ID == id {
+				if m.URL != fmt.Sprintf("http://127.0.0.1:%d/v1/chat/completions", port) || m.Vendor != "SeikoGW" {
+					return errors.New("模型来源已变更")
+				}
+				n++
+			}
+		}
+		if n != 1 {
+			return errors.New("已同步模型缺失或重复")
+		}
+	}
+	return nil
+}

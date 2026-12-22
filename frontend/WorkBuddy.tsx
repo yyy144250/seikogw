@@ -104,6 +104,34 @@ export function WorkBuddy({
           }}
         />
       </div>
+      {ide && (
+        <details className="clientAccounts">
+          <summary>
+            CodeBuddy CLI · {active ? "复制启动命令" : "请先同步上方模型"}
+          </summary>
+          <small>
+            与 IDE 共享用户目录。请在已安装 codebuddy
+            的终端执行，项目级模型设置可能覆盖全局配置。
+          </small>
+          {view?.IDs?.map((id) => (
+            <div key={id} className="row">
+              <code className="grow">{id}</code>
+              <button
+                disabled={!ui.running || ui.busy}
+                onClick={() =>
+                  ui.run(
+                    async () =>
+                      ui.copy(await api().CodeBuddyCommand(id, view.Revision)),
+                    "已复制启动命令",
+                  )
+                }
+              >
+                复制启动命令
+              </button>
+            </div>
+          ))}
+        </details>
+      )}
       <dialog
         className="restartDialog"
         ref={ref}
