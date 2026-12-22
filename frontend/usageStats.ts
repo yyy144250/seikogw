@@ -107,3 +107,32 @@ export function accountUsage(
       : "用量未知")
   );
 }
+
+// Nearest-rank quantiles. Zero means no first output was observed.
+export function performanceSummary(rows: Call[]) {
+  const ok = rows.filter((r) => r.Status >= 200 && r.Status < 300);
+  function percentile(values: number[], p: number) {
+    const samples = values
+      .filter((n) => Number.isFinite(n) && n > 0)
+      .sort((a, b) => a - b);
+    return samples[Math.ceil(samples.length * p) - 1];
+  }
+  const failures = new Map<number, number>();
+  for (const r of rows)
+    if (r.Status >= 400)
+      failures.set(r.Status, (failures.get(r.Status) ?? 0) + 1);
+  return {
+    success: ok.length,
+    first: percentile(
+      ok.map((r) => r.FirstMS),
+      0.5,
+    ),
+    p95: percentile(
+      ok.map((r) => r.DurationMS),
+      0.95,
+    ),
+    retries: rows.reduce((n, r) => n + Math.max(0, (r.Attempts || 0) - 1), 0),
+    sessions: new Set(rows.map((r) => r.Session).filter(Boolean)).size,
+    failures: [...failures].sort((a, b) => b[1] - a[1]),
+  };
+}

@@ -84,11 +84,13 @@ export function History({
     [snap, store] = useState<Snapshot | null>(null);
   const [start, begin] = useState(""),
     [end, finish] = useState("");
+  const [status, filterStatus] = useState<number>();
   const [focus, select] = useState<{
     field: "Session" | "Project";
     key: string;
   }>();
   function reset() {
+    filterStatus(undefined);
     days(0);
     begin("");
     finish("");
@@ -123,6 +125,7 @@ export function History({
   const data = local ? (snap?.Rows ?? []) : events;
   const rows = data.filter(
     (r) =>
+      (status === undefined || r.Status === status) &&
       r.At >= from &&
       r.At < until &&
       (!focus || r[focus.field] === focus.key) &&
@@ -136,6 +139,8 @@ export function History({
         r.Model,
         r.Path,
         r.Upstream,
+        r.Failure ?? "",
+        names.get(r.Provider) ?? "",
         String(r.Status),
       ].some((x) => x.toLowerCase().includes(q.trim().toLowerCase())),
   );
@@ -247,13 +252,26 @@ export function History({
             {from >= until && <small>日期范围无效</small>}
           </div>
         )}
+        {status !== undefined && (
+          <button onClick={() => filterStatus(undefined)}>
+            状态 {status} ×
+          </button>
+        )}
         {focus && (
           <button onClick={() => select(undefined)}>{focus.key} ×</button>
         )}
       </article>
       {tab === "概览" && (
         <>
-          <Totals rows={rows} names={names} local={local} />
+          <Totals
+            status={(code) => {
+              filterStatus(code);
+              show("请求");
+            }}
+            rows={rows}
+            names={names}
+            local={local}
+          />
           {!local && (
             <SessionCosts rows={rows} open={(key) => drill(key, "上下文")} />
           )}

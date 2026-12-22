@@ -370,3 +370,12 @@ details[open] > .requestHead::before {
 .analysis .usageDates small {
   color: #b43c32;
 }
+
+.insights .numbers.healthMetrics {
+  margin: 12px 0 0;
+  padding: 12px 0;
+  border-top: 1px solid #e2e8f1;
+}
+.insights .healthMetrics b { font-size: 15px; font-variant-numeric: tabular-nums; }
+.healthLinks { flex-wrap: wrap; gap: 6px; }
+.healthLinks button { color: #a53927; background: #fff3ed; border: 0; padding: 5px 9px; }

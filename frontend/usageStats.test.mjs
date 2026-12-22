@@ -58,3 +58,16 @@ test("只统计同一来源和账号，旧记录不推断归属", () => {
     /1 条 · 0 次失败 · 130/,
   );
 });
+import { performanceSummary } from "./usageStats.ts";
+test("耗时排除失败请求和缺失首段，重试只计算额外尝试", () => {
+  const r = performanceSummary([
+    { Status: 200, Attempts: 2, FirstMS: 0, DurationMS: 700 },
+    { Status: 200, Attempts: 1, FirstMS: 30, DurationMS: 900 },
+    { Status: 503, Attempts: 0, DurationMS: 5000 },
+  ]);
+  assert.deepEqual(
+    [r.success, r.first, r.p95, r.retries, r.failures],
+    [2, 30, 900, 1, [[503, 1]]],
+  );
+  assert.equal(performanceSummary([]).p95, undefined);
+});

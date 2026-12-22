@@ -1,14 +1,16 @@
 import type { Call } from "./history";
-import { summarize } from "./usageStats";
+import { summarize, performanceSummary } from "./usageStats";
 const fmt = (n: number) => n.toLocaleString();
 const money = (n: number) => "$" + n.toFixed(6);
 const pct = (n: number, d: number) =>
   d ? ((100 * n) / d).toFixed(1) + "%" : "—";
 export function Totals({
+  status,
   rows,
   names,
   local,
 }: {
+  status: (code: number) => void;
   rows: Call[];
   names: Map<number, string>;
   local: boolean;
@@ -25,6 +27,13 @@ export function Totals({
       </article>
     );
   const s = summarize(rows);
+  const perf = performanceSummary(rows);
+  const duration = (n?: number) =>
+    n == null
+      ? "—"
+      : n < 1000
+        ? Math.round(n) + " ms"
+        : (n / 1000).toFixed(2) + " s";
   const max = Math.max(1, ...s.series.map(([, b]) => b.input + b.output));
   const metrics = [
     ["记录", fmt(rows.length)],
@@ -43,6 +52,35 @@ export function Totals({
           </div>
         ))}
       </div>
+      {!local && (
+        <>
+          <div className="numbers healthMetrics">
+            <div>
+              请求成功率<b>{pct(perf.success, rows.length)}</b>
+            </div>
+            <div>
+              首段中位数<b>{duration(perf.first)}</b>
+            </div>
+            <div>
+              总耗时 P95<b>{duration(perf.p95)}</b>
+            </div>
+            <div>
+              额外尝试<b>{fmt(perf.retries)}</b>
+            </div>
+            <div>
+              会话<b>{fmt(perf.sessions)}</b>
+            </div>
+          </div>
+          <div className="row healthLinks">
+            <small className="grow">耗时统计仅含成功且有测量值的请求</small>
+            {perf.failures.map(([code, n]) => (
+              <button key={code} onClick={() => status(code)}>
+                {code} · {n} 条 ›
+              </button>
+            ))}
+          </div>
+        </>
+      )}
       {!!s.known && (
         <>
           <div className="row">
@@ -108,7 +146,8 @@ export function Totals({
                 <small>
                   {local
                     ? "本地 Codex"
-                    : names.get(g.provider) || "供应商 #" + g.provider}
+                    : names.get(g.provider) ||
+                      (g.provider ? "供应商 #" + g.provider : "未选中上游")}
                 </small>
               </td>
               <td>{g.count}</td>
