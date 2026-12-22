@@ -33,3 +33,14 @@ func TestPaidOptIn(t *testing.T) {
 		t.Fatal(v)
 	}
 }
+func TestTemplate(t *testing.T) {
+	g := Group{Name: "x", IDs: []string{"a", "b"}, Template: "ordered"}
+	base := []config.Target{{Model: "a"}, {Model: "b"}}
+	if g.Targets(base)[1].Priority != 1 {
+		t.Fatal("order")
+	}
+	g.Template = "primary"
+	if g.Targets(base)[0].Weight != 3 {
+		t.Fatal("weight")
+	}
+}

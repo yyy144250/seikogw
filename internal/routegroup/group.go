@@ -9,6 +9,7 @@ import (
 )
 
 type Group struct {
+	Template  string
 	AllowPaid bool
 	Name      string
 	IDs       []string
@@ -19,6 +20,9 @@ var valid = regexp.MustCompile("^[a-zA-Z0-9_-]{1,48}$")
 func (g Group) ID() string { return "group/" + g.Name }
 func (g Group) Model(ms []catalog.Model, hidden map[string]bool) (catalog.Model, error) {
 	m := catalog.Model{ID: g.ID(), Name: g.Name, Source: catalog.Source{Label: "路由组"}, Kind: "对话", Chat: true, Responses: true, Messages: true}
+	if g.Template != "" && g.Template != "ordered" && g.Template != "primary" {
+		return m, errors.New("未知模板")
+	}
 	if !valid.MatchString(g.Name) || len(g.IDs) < 2 || len(g.IDs) > 32 {
 		return m, errors.New("组名限 1–48 位字母、数字、下划线或短横线，请选 2–32 项")
 	}
@@ -34,7 +38,7 @@ func (g Group) Model(ms []catalog.Model, hidden map[string]bool) (catalog.Model,
 		if !ok || hidden[id] || !v.Chat {
 			return m, errors.New("成员不可用或重复")
 		}
-		if i > 0 && v.Upstream != m.Upstream {
+		if g.Template == "" && i > 0 && v.Upstream != m.Upstream {
 			return m, errors.New("请选择相同模型")
 		}
 		m.Upstream = v.Upstream
@@ -54,7 +58,7 @@ func (g Group) Targets(base []config.Target) []config.Target {
 		byID[t.Model] = t
 	}
 	var out []config.Target
-	for _, id := range g.IDs {
+	for i, id := range g.IDs {
 		t, ok := byID[id]
 		if !ok {
 			return nil
@@ -67,6 +71,14 @@ func (g Group) Targets(base []config.Target) []config.Target {
 				return nil
 			}
 			t.Priority = 100
+		}
+		switch g.Template {
+		case "ordered":
+			t.Priority += i
+		case "primary":
+			if i == 0 {
+				t.Weight = 3
+			}
 		}
 		out = append(out, t)
 	}

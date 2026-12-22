@@ -2,8 +2,13 @@ import { useState, useEffect } from "react";
 import { api } from "./desktop";
 import type { DesktopUI } from "./useDesktop";
 import { DirectoryPicker } from "./DirectoryPicker";
-export type Group = { Name: string; IDs: string[]; AllowPaid: boolean };
-const empty: Group = { Name: "", IDs: [], AllowPaid: false };
+export type Group = {
+  Template: string;
+  Name: string;
+  IDs: string[];
+  AllowPaid: boolean;
+};
+const empty: Group = { Template: "", Name: "", IDs: [], AllowPaid: false };
 export function UnifiedGroups({
   directory,
   run,
@@ -39,7 +44,8 @@ export function UnifiedGroups({
     <article>
       <h2>统一网关 · 路由组</h2>
       <p>
-        勾选同名模型的多个账号。请求可能转发到所选的任一账号，客户端只需选择组名。
+        订阅优先于
+        API。顺序备用允许跨模型，其余模板要求同名模型。请求可能转发到所选的任一账号，客户端只需选择组名。
       </p>
       {error && <small role="alert">无法读取组配置</small>}
       {groups.map((g) => (
@@ -48,6 +54,9 @@ export function UnifiedGroups({
             group/{g.Name} · {g.IDs.length} 条线路{" "}
             {g.AllowPaid ? "· 允许付费" : ""}
           </b>
+          <button onClick={() => edit({ ...g, Name: "", AllowPaid: false })}>
+            套用
+          </button>
           <button
             disabled={busy}
             onClick={() => {
@@ -58,6 +67,21 @@ export function UnifiedGroups({
           </button>
         </div>
       ))}
+      <div className="sources">
+        {[
+          ["", "均匀轮询"],
+          ["primary", "首项 3 倍权重"],
+          ["ordered", "按顺序备用"],
+        ].map(([id, name]) => (
+          <button
+            key={id}
+            aria-pressed={draft.Template === id}
+            onClick={() => edit({ ...draft, Template: id })}
+          >
+            {name}
+          </button>
+        ))}
+      </div>
       <div className="row">
         <input
           className="grow"
