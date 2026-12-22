@@ -20,7 +20,7 @@ select {
 .sources button,
 .modelChoice,
 .modelMenu button,
-.library button:not(.primary) {
+.library button:not(.primary, [role="switch"]) {
   height: auto;
   min-height: 32px;
   border-color: transparent;
@@ -281,3 +281,22 @@ select {
 .clientHub .agentBox summary {font-size:12px;margin-top:7px;color:var(--muted)}
 .clientHub .clientHeader { flex-wrap:wrap; }
 .clientHub .launchOption {margin:10px 0}
+
+.providerHeading,
+.routeEditorHeading {
+  margin-top: 22px;
+}
+.providerHeading + .stack {
+  margin-top: 12px;
+}
+.strategyHeading + .sources,
+.sources + .library {
+  margin-top: 14px;
+}
+.strategyHeading + .sources + small {
+  margin-top: 8px;
+}
+.routeEditorHeading {
+  border-top: 1px solid var(--line);
+  padding-top: 18px;
+}

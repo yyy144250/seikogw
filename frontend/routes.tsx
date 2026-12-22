@@ -66,7 +66,7 @@ export function Routes({
   const api = window.go.main.Desktop;
   return (
     <article>
-      <h2>别名路由</h2>
+      <h2 className="strategyHeading">别名路由</h2>
       {!running && (
         <>
           <div className="sources">
@@ -173,7 +173,7 @@ export function Routes({
       })}
       {providers.length > 0 && (
         <>
-          <h2>{draft.ID ? "编辑线路 #" + draft.ID : "添加线路"}</h2>
+          <h2 className="routeEditorHeading">{draft.ID ? "编辑线路 #" + draft.ID : "添加线路"}</h2>
           <div className="fields">
             客户端别名
             <input

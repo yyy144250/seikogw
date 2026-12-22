@@ -188,7 +188,7 @@ function App() {
               ) : (
                 <>
                   <PlanGateway {...ui} />
-                  <h2>API 供应商</h2>
+                  <h2 className="providerHeading">API 供应商</h2>
                   {list}
                 </>
               ))}
