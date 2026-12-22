@@ -1,3 +1,4 @@
+import { PlanQuota } from "./PlanQuota";
 import { accountUsage } from "./usageStats";
 import type { Call } from "./history";
 import { useState } from "react";
@@ -103,6 +104,7 @@ export function PlanGateway({
           <small>
             授权编号 {AccountRef.slice(0, 8)} · 订阅余额以官方账号为准
           </small>
+          <PlanQuota id={ID} />
           {remove === ID && (
             <div className="row">
               <span className="grow">撤销此授权并移除本机记录？</span>

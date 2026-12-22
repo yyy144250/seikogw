@@ -97,6 +97,10 @@ declare global {
           SetVisible(id: string, on: boolean): Action;
           StartUnified(port: number): Action;
           PlanAccounts(): Promise<PlanAccount[]>;
+          PlanQuota(
+            id: string,
+            refresh: boolean,
+          ): Promise<import("./PlanQuota").Sample[]>;
           AuthorizePlan(previous: string): Action;
           RevokePlan(id: string): Action;
           PlanModels(id: string): Promise<PlanModel[]>;
