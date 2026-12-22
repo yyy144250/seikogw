@@ -36,3 +36,17 @@ func TestIsolatedCLI(t *testing.T) {
 		t.Fatal("isolated login state", e)
 	}
 }
+func TestSubscription(t *testing.T) {
+	const login = `{"id":1,"result":{}}
+{"id":2,"result":{"account":{"type":"chatgpt","email":"test@example.org","planType":"plus","workspaceName":"Demo"}}}
+`
+	var w strings.Builder
+	s, e := read(&w, strings.NewReader(login+`{"id":3,"result":{"rateLimits":{"primary":{"usedPercent":0,"windowDurationMins":300,"resetsAt":500},"secondary":{"usedPercent":58,"windowDurationMins":10080}},"rateLimitResetCredits":{"availableCount":1}}}`))
+	if e != nil || s.Identity.Email != "test@example.org" || s.Identity.PlanType != "plus" || s.Limits == nil || *s.Limits.Primary.UsedPercent != 0 || *s.Limits.Secondary.UsedPercent != 58 || *s.Resets != 1 || !strings.Contains(w.String(), "account/rateLimits/read") {
+		t.Fatal("subscription")
+	}
+	s, e = read(&w, strings.NewReader(login+`{"id":3,"error":{"message":"private"}}`))
+	if e != nil || s.Identity.WorkspaceName != "Demo" || s.Limits != nil || s.Resets != nil {
+		t.Fatal("quota failure lost identity")
+	}
+}

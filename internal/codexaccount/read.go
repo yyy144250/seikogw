@@ -17,7 +17,18 @@ type Identity struct {
 	PlanType      string
 	WorkspaceName string
 }
+type Window struct {
+	UsedPercent        *float64
+	WindowDurationMins int
+	ResetsAt           int64
+}
+type Limits struct {
+	Primary, Secondary *Window
+	PlanType           string
+}
 type Snapshot struct {
+	Limits   *Limits
+	Resets   *int
 	Identity *Identity
 	At       int64
 }
@@ -64,6 +75,18 @@ func read(in io.Writer, out io.Reader) (Snapshot, error) {
 		return s, err
 	}
 	s.Identity = res.Account
+	if res.Account != nil && res.Account.Type == "chatgpt" {
+		var quota struct {
+			RateLimits            *Limits
+			RateLimitResetCredits *struct{ AvailableCount *int }
+		}
+		if c.call(3, "account/rateLimits/read", map[string]any{}, &quota) == nil {
+			s.Limits = quota.RateLimits
+			if quota.RateLimitResetCredits != nil {
+				s.Resets = quota.RateLimitResetCredits.AvailableCount
+			}
+		}
+	}
 	s.At = time.Now().UnixMilli()
 	return s, nil
 }
