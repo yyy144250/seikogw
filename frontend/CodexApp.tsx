@@ -318,6 +318,27 @@ export function CodexApp({
           >
             <h2>{connected ? "还原 Codex 配置？" : "接入 Codex 桌面端？"}</h2>
             <p style={{ overflowWrap: "anywhere" }}>{preview.Path}</p>
+            <div className="bindingChanges">
+              {[
+                ["model", preview.OriginalModel || "默认", model],
+                [
+                  "model_provider",
+                  preview.OriginalProvider || "默认",
+                  "seikogw",
+                ],
+                ["model_providers.seikogw", "无", "本机地址 · 访问令牌已隐藏"],
+              ].map(([k, a, b]) => (
+                <div key={k}>
+                  <code>{k}</code>
+                  <span>{connected ? b : a}</span> → <b>{connected ? a : b}</b>
+                </div>
+              ))}
+            </div>
+            {preview.Conflict && (
+              <p className="bad">
+                接入字段已被外部修改，请先检查冲突。未覆盖配置。
+              </p>
+            )}
             <p>
               {connected
                 ? "只还原默认模型和供应商，移除 SeikoGW 配置。保留其他改动，遇到接入字段冲突时停止并保留备份。"
@@ -344,7 +365,7 @@ export function CodexApp({
               <button type="button" autoFocus onClick={() => ask(false)}>
                 取消
               </button>
-              <button className="primary" disabled={busy}>
+              <button className="primary" disabled={busy || preview.Conflict}>
                 {connected
                   ? "确认还原"
                   : running

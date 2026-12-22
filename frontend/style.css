@@ -9,3 +9,6 @@
 .clientAccounts .row { padding: 6px 0; border-bottom: 1px solid #e2e8f1; }
 .clientModels { max-height: 240px; overflow: auto; }
 .clientModels code { overflow-wrap: anywhere; }
+.bindingChanges { padding: 8px 12px; border-radius: 10px; background: #f4f7fc; }
+.bindingChanges > div { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 8px; padding: 7px 0; font-size: 12px; overflow-wrap: anywhere; }
+.bindingChanges b { color: #2255ba; }

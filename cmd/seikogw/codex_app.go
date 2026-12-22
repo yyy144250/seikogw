@@ -16,9 +16,10 @@ import (
 )
 
 type AppPreview struct {
-	Last                           *server.CodexResult
-	Path, Model, Address, Revision string
-	Connected, Conflict, Current   bool
+	OriginalModel, OriginalProvider string
+	Last                            *server.CodexResult
+	Path, Model, Address, Revision  string
+	Connected, Conflict, Current    bool
 }
 type appBackup struct {
 	Original       []byte
@@ -161,6 +162,18 @@ func appWrite(path string, data []byte, exclusive bool) error {
 func (f appFiles) preview(addr, token string) AppPreview {
 	b, _ := json.Marshal(f.saved)
 	v := AppPreview{Path: f.path, Connected: f.saved != nil, Revision: fmt.Sprintf("%x:%t:%x", sha256.Sum256(f.data), f.exists, sha256.Sum256(b))}
+	original := f.data
+	if f.saved != nil {
+		original = f.saved.Original
+	}
+	var fields struct {
+		Model    string `toml:"model"`
+		Provider string `toml:"model_provider"`
+	}
+	if toml.Unmarshal(original, &fields) == nil {
+		v.OriginalModel = fields.Model
+		v.OriginalProvider = fields.Provider
+	}
 	if a := f.saved; a != nil {
 		v.Model, v.Address = a.Model, a.Address
 		if a.Override != "" {

@@ -96,6 +96,8 @@ declare global {
           Models(id: number): Promise<string[] | null>;
           Reload(): Action;
           CodexPreview(): Promise<{
+            OriginalModel: string;
+            OriginalProvider: string;
             Path: string;
             Model: string;
             Address: string;

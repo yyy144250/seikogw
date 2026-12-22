@@ -98,3 +98,17 @@ func TestCodexAppMerge(t *testing.T) {
 		}
 	}
 }
+
+func TestPreviewOriginalFields(t *testing.T) {
+	src := []byte("model='old'\nmodel_provider='demo'\n[mcp_servers.sample]\ncommand='private'\n")
+	f := appFiles{data: src}
+	v := f.preview("", "")
+	if v.OriginalModel != "old" || v.OriginalProvider != "demo" {
+		t.Fatal(v)
+	}
+	f.saved = &appBackup{Original: src, Model: "new"}
+	f.data = nil
+	if f.preview("", "").OriginalModel != "old" {
+		t.Fatal("missing restore preview")
+	}
+}
