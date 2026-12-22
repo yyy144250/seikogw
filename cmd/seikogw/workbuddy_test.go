@@ -1,0 +1,71 @@
+package main
+
+import (
+	"github.com/yyy144250/seikogw/internal/localfile"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+func buddyFixture(t *testing.T) (*Desktop, string, string) {
+	t.Helper()
+	tempDB(t)
+	dir := t.TempDir()
+	t.Setenv("WORKBUDDY_CONFIG_DIR", dir)
+	t.Setenv("SEIKOGW_PROVIDER_WB", "fake")
+	d := new(Desktop)
+	t.Cleanup(d.Stop)
+	if e := d.Add("demo", "http://127.0.0.1:12345"); e != nil {
+		t.Fatal(e)
+	}
+	if e := d.AddKey(1, "one", "SEIKOGW_PROVIDER_WB", true); e != nil {
+		t.Fatal(e)
+	}
+	i, path, _ := readIndex()
+	i.Names["api/1/1"] = []string{"demo", "other"}
+	if e := localfile.Write(path, i); e != nil {
+		t.Fatal(e)
+	}
+	return d, filepath.Join(dir, "models.json"), "api/1/1/demo"
+}
+func TestBuddyRestore(t *testing.T) {
+	d, path, id := buddyFixture(t)
+	port := freeCatalogPort(t)
+	const original = `[ {"id":"user"} ]`
+	apply := func(ids []string) {
+		v, e := d.WorkBuddyState()
+		if e != nil {
+			t.Fatal(e)
+		}
+		if e = d.SetWorkBuddy(ids, port, v.Revision); e != nil {
+			t.Fatal(e)
+		}
+	}
+	apply([]string{id})
+	apply(nil)
+	if _, e := os.Stat(path); !os.IsNotExist(e) {
+		t.Fatal("new file not removed")
+	}
+	if e := os.WriteFile(path, []byte(original), 0600); e != nil {
+		t.Fatal(e)
+	}
+	apply([]string{id})
+	apply(nil)
+	if b, _ := os.ReadFile(path); string(b) != original {
+		t.Fatal("original bytes not restored")
+	}
+	apply([]string{id})
+	v, _ := d.WorkBuddyState()
+	b, _ := os.ReadFile(path)
+	if e := os.WriteFile(path, []byte(strings.Replace(string(b), "user", "external", 1)), 0600); e != nil {
+		t.Fatal(e)
+	}
+	if d.SetWorkBuddy(nil, port, v.Revision) == nil || d.RestartWorkBuddy(v.Revision) == nil {
+		t.Fatal("stale preview")
+	}
+	apply(nil)
+	if b, _ := os.ReadFile(path); !strings.Contains(string(b), "external") || strings.Contains(string(b), "SeikoGW") {
+		t.Fatal("merge failed")
+	}
+}

@@ -123,6 +123,21 @@ func (d *Desktop) SetWorkBuddy(ids []string, port int, revision string) error {
 	if e != nil {
 		return e
 	}
+	// Restore byte for byte only while every revision remains ours.
+	if len(ids) > 0 {
+		g := p.Clients[buddyID]
+		if len(before.IDs) == 0 {
+			g.Original = data
+			g.Exact = true
+		} else if before.Applied != sha256.Sum256(data) {
+			g.Exact = false
+			g.Original = nil
+		}
+		g.Applied = sha256.Sum256(updated)
+		p.Clients[buddyID] = g
+	} else if before.Exact && before.Applied == sha256.Sum256(data) {
+		updated = before.Original
+	}
 	cfg, e := d.unified()
 	if e != nil && len(ids) > 0 {
 		return e
@@ -159,7 +174,12 @@ func saveBuddy(v BuddyState, p serviceProfile, file string, updated []byte) erro
 	if e = localfile.Write(file, p); e != nil {
 		return e
 	}
-	if e = localfile.Replace(v.Path, updated); e != nil {
+	if updated == nil {
+		e = os.Remove(v.Path)
+	} else {
+		e = localfile.Replace(v.Path, updated)
+	}
+	if e != nil {
 		return errors.Join(e, localfile.Write(file, old))
 	}
 	return nil

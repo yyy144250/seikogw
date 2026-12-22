@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useRef, useState, useEffect } from "react";
 import { api, type BuddyState } from "./desktop";
 import type { DesktopUI } from "./useDesktop";
 import { DirectoryPicker } from "./DirectoryPicker";
@@ -27,15 +27,29 @@ export function WorkBuddy({ ui }: { ui: DesktopUI }) {
   }, [ui.state]);
   const active = !!view?.IDs?.length,
     ids = draft ?? view?.IDs ?? [];
-  function apply(next: string[]) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const [pending, stage] = useState<{
+    snapshot: BuddyState;
+    next?: string[];
+  }>();
+  function apply(next?: string[]) {
     if (!view) return;
-    if (
-      !next.length &&
-      !window.confirm("从 WorkBuddy 移除 SeikoGW 添加的模型？")
-    )
+    stage({ snapshot: view, next });
+    ref.current?.showModal();
+  }
+  function accept() {
+    if (!pending) return;
+    const { snapshot, next } = pending;
+    ref.current?.close();
+    if (!next) {
+      ui.run(
+        () => api().RestartWorkBuddy(snapshot.Revision),
+        "已请求重开 WorkBuddy",
+      );
       return;
+    }
     ui.run(async () => {
-      await api().SetWorkBuddy(next, Number(ui.port), view.Revision);
+      await api().SetWorkBuddy(next, Number(ui.port), snapshot.Revision);
       pick(undefined);
     }, "已更新，请退出并重开 WorkBuddy");
   }
@@ -81,12 +95,80 @@ export function WorkBuddy({ ui }: { ui: DesktopUI }) {
           }}
         />
       </div>
+      <dialog
+        className="restartDialog"
+        ref={ref}
+        aria-label="WorkBuddy 配置确认"
+      >
+        {pending && (
+          <>
+            <h2>
+              {pending.next
+                ? pending.next.length
+                  ? "同步到 WorkBuddy？"
+                  : "断开并还原 WorkBuddy？"
+                : "退出并重开 WorkBuddy？"}
+            </h2>
+            {pending.next ? (
+              <>
+                <small style={{ overflowWrap: "anywhere" }}>
+                  {pending.snapshot.Path}
+                </small>
+                <div
+                  style={{
+                    maxHeight: "36vh",
+                    overflow: "auto",
+                    overflowWrap: "anywhere",
+                  }}
+                >
+                  {(pending.snapshot.IDs ?? [])
+                    .filter((id) => !pending.next?.includes(id))
+                    .map((id) => (
+                      <p key={id} style={{ color: "#b33132" }}>
+                        − {id}
+                      </p>
+                    ))}
+                  {pending.next.map((id, i) => (
+                    <p key={id}>
+                      {pending.snapshot.IDs?.includes(id) ? "保留" : "新增"} ·{" "}
+                      {i + 1}　{id}
+                    </p>
+                  ))}
+                </div>
+                <p>
+                  {pending.next.length
+                    ? "将写入本机网关地址和专属密钥，首次接入时在本机备份原配置。使用模型会消耗所选账号的额度。"
+                    : "撤销专属密钥。若文件已有其他变更，仅移除托管条目。"}{" "}
+                  保留其他来源的模型。重开 WorkBuddy 后生效。
+                </p>
+              </>
+            ) : (
+              <p>任务可能中断，请先保存工作。退出超时不会强制结束进程。</p>
+            )}
+            <div className="row end">
+              <button autoFocus onClick={() => ref.current?.close()}>
+                取消
+              </button>
+              <button disabled={ui.busy} className="primary" onClick={accept}>
+                {pending.next
+                  ? pending.next.length
+                    ? "确认同步"
+                    : "断开并还原"
+                  : "退出并重开"}
+              </button>
+            </div>
+          </>
+        )}
+      </dialog>
       <details>
         <summary>详情</summary>
         <p>
           {view?.Path} ·
           仅同步所选模型，保留其他来源。订阅不支持输出上限，客户端发送该参数时会失败。
         </p>
+        <button disabled={ui.busy || !view || !!issue} onClick={() => apply()}>
+          重启 WorkBuddy
+        </button>
       </details>
     </div>
   );

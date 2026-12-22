@@ -70,6 +70,7 @@ declare global {
       main: {
         Desktop: {
           State(): Promise<State>;
+          RestartWorkBuddy(revision: string): Action;
           WorkBuddyState(): Promise<BuddyState>;
           SetWorkBuddy(ids: string[], port: number, revision: string): Action;
           SyncSource(provider: number, key: number, id: string): Action;

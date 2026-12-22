@@ -10,9 +10,12 @@ import (
 )
 
 type clientGrant struct {
-	Path  string
-	Token string
-	IDs   []string
+	Original []byte
+	Applied  [32]byte
+	Exact    bool
+	Path     string
+	Token    string
+	IDs      []string
 }
 type serviceProfile struct {
 	Port    int
