@@ -1,3 +1,4 @@
+import { OptimizationPanel } from "./OptimizationPanel";
 import { SessionCosts } from "./CostBreakdown";
 import { LocalUsage, type Snapshot } from "./LocalUsage";
 import { Groups, Advice } from "./Reports";
@@ -272,6 +273,7 @@ export function History({
             names={names}
             local={local}
           />
+          {!local && <OptimizationPanel rows={rows} open={details} />}
           {!local && (
             <SessionCosts rows={rows} open={(key) => drill(key, "上下文")} />
           )}

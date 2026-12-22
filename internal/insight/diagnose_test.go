@@ -29,3 +29,11 @@ func TestLoops(t *testing.T) {
 		t.Fatal(r)
 	}
 }
+func TestNoCrossAccountAdvice(t *testing.T) {
+	tool := Tool{ID: "x", Action: "same", Result: "same", Bytes: 100}
+	r := []Event{{AccountRef: "a", Session: "s", Known: true, Input: 8000, Tools: []Tool{tool}}, {AccountRef: "b", Session: "s", Known: true, Input: 200, Tools: []Tool{tool}}}
+	Diagnose(r)
+	if r[0].Growth != 0 || r[0].Carried != 0 || r[0].Repeats != 0 {
+		t.Fatal("cross-account attribution")
+	}
+}

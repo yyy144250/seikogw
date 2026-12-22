@@ -10,17 +10,22 @@ type scope struct {
 }
 
 func Diagnose(rows []Event) {
-	scopes := map[string]*scope{}
+	type source struct {
+		group, account string
+		provider       int64
+	}
+	scopes := map[source]*scope{}
 	for i := len(rows) - 1; i >= 0; i-- {
 		r := &rows[i]
 		key := r.Session + "|" + r.Task.ID
 		if key == "|" {
 			key = r.ID
 		}
-		s := scopes[key]
+		slot := source{key, r.AccountRef, r.Provider}
+		s := scopes[slot]
 		if s == nil {
 			s = &scope{recent: map[string][]int64{}, ids: map[string]bool{}, actions: map[string]bool{}}
-			scopes[key] = s
+			scopes[slot] = s
 		}
 		if r.Status >= 500 {
 			s.failures = window(s.failures, r.At)
