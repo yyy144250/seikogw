@@ -33,6 +33,9 @@ func adapt(t *target, path string, data []byte, _ bool) (plan, error) {
 		raw["model"], _ = json.Marshal(t.UpstreamModel)
 		p.body, _ = json.Marshal(raw)
 	}
+	if t.Driver != nil {
+		return p, nil
+	}
 	if path == responsesPath && (t.ChatOnly || codebuddy.Match(t.URL)) {
 		p.kind, p.path = responsesBridge, chatCompletionsPath
 		var err error

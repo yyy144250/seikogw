@@ -1,12 +1,11 @@
 package server
 
 import (
-	"bytes"
 	"encoding/json"
 	"errors"
 	"github.com/google/uuid"
 	"github.com/openai/openai-go/v4"
-	"github.com/yyy144250/seikogw/internal/codebuddy"
+
 	"github.com/yyy144250/seikogw/internal/insight"
 	"github.com/yyy144250/seikogw/internal/protocol"
 	"io"
@@ -138,56 +137,19 @@ func (g *gateway) handle(w http.ResponseWriter, r *http.Request) {
 			fail(400, err.Error())
 			return
 		}
-		path, payload := plan.path, plan.body
+		path := plan.path
 		messages := plan.kind == messagesBridge
-		// 路由常量已含 /v1，先去掉配置中可选的同名后缀。
-		base := strings.TrimSuffix(strings.TrimRight(t.URL, "/"), "/v1")
-		// 沿用入站请求的上下文，客户端断开时，Go 会取消对应的上游请求。
-		endpoint := base + path
-		if codebuddy.Match(t.URL) {
-			if path != chatCompletionsPath || !codebuddy.ChatKey(t.UpstreamKey()) {
-				routes.finish(t, 400, "")
-				fail(400, "copilotTencent requires Chat Completions and a ck_ API key")
-				return
-			}
-			endpoint = codebuddy.Base + "/chat/completions"
-		}
-		req, err := http.NewRequestWithContext(r.Context(), "POST", endpoint, bytes.NewReader(payload))
+		req, err := outbound(t, r, plan, meta.Stream)
 		if err != nil {
-			routes.finish(t, 502, "")
-			status = 502
-			continue
-		}
-		// 重新构造请求头，避免把客户端的 Bearer 或 X-Api-Key 泄露给上游。
-		if codebuddy.Match(t.URL) {
-			codebuddy.Identify(req)
-		}
-		req.Header.Set("Content-Type", "application/json")
-		if key := t.UpstreamKey(); key != "" {
-			req.Header.Set("Authorization", "Bearer "+key)
-		}
-		if path == messagesPath {
-			version := r.Header.Get("Anthropic-Version")
-			if version == "" {
-				version = "2023-06-01"
-			}
-			req.Header.Set("Anthropic-Version", version)
-			if beta := r.Header.Get("Anthropic-Beta"); beta != "" {
-				req.Header.Set("Anthropic-Beta", beta)
-			}
-			if strings.HasPrefix(endpoint, "https://api.anthropic.com/") {
-				req.Header.Del("Authorization")
-				req.Header.Set("X-Api-Key", t.UpstreamKey())
-			}
-		}
-		if meta.Stream {
-			req.Header.Set("Accept", "text/event-stream")
+			routes.finish(t, 400, "")
+			fail(400, err.Error())
+			return
 		}
 		event.Protocol = path
 		event.OmittedTools = 0
 		res, err := g.client.Do(req)
 		// 只有明确拒绝原生协议，且尚未输出时，才在同一个目标上转换一次。
-		if err == nil && plan.kind == native && (path == responsesPath || path == messagesPath) && (res.StatusCode == 405 || res.StatusCode == 501) && base != "https://api.anthropic.com" && event.Task.USD == 0 {
+		if err == nil && plan.kind == native && (path == responsesPath || path == messagesPath) && (res.StatusCode == 405 || res.StatusCode == 501) && t.Driver == nil && !strings.HasPrefix(req.URL.String(), "https://api.anthropic.com/") && event.Task.USD == 0 {
 			fallback := target{Target: t.Target}
 			fallback.ChatOnly = true
 			next, convertErr := adapt(&fallback, rec.path, data, meta.Stream)
@@ -196,15 +158,12 @@ func (g *gateway) handle(w http.ResponseWriter, r *http.Request) {
 				rec.attempts++
 				messages = next.kind == messagesBridge
 				plan = next
-				retry, e := http.NewRequestWithContext(r.Context(), "POST", base+next.path, bytes.NewReader(next.body))
+				retry, e := outbound(t, r, next, meta.Stream)
 				if e != nil {
 					routes.finish(t, 502, "")
 					fail(502, "invalid Chat endpoint")
 					return
 				}
-				retry.Header = req.Header.Clone()
-				retry.Header.Del("Anthropic-Version")
-				retry.Header.Del("Anthropic-Beta")
 				event.Protocol = next.path
 				res, err = g.client.Do(retry)
 			}

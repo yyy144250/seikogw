@@ -1,9 +1,11 @@
 package config
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"io"
+	"net/http"
 	"os"
 	"strings"
 )
@@ -62,7 +64,8 @@ type Policy struct {
 // Model 和 Scene 为空时匹配任意值。
 // Priority 越小越优先，同一优先级按 Weight 分配流量。价格按每百万输入或输出 token 填写。
 type Target struct {
-	ChatOnly                          bool // 显式声明仅支持 Chat 的兼容上游。
+	Driver                            RequestDriver `json:"-"`
+	ChatOnly                          bool          // 显式声明仅支持 Chat 的兼容上游。
 	ProviderID                        int64
 	CachePerMillion                   float64
 	UpstreamModel                     string
@@ -111,4 +114,10 @@ func parsePolicy(raw string, saved []SavedProvider) (Policy, error) {
 		return Policy{}, err
 	}
 	return p, nil
+}
+
+// RequestDriver builds a request for an upstream with its own transport contract.
+// Runtime only. It never receives client credentials or a user-specified URL.
+type RequestDriver interface {
+	Build(context.Context, string, []byte, bool) (*http.Request, error)
 }
