@@ -87,3 +87,15 @@ func (d *Desktop) StartPlan(id, model string, port int) error {
 	}
 	return errors.New("请刷新该账号的订阅模型目录")
 }
+
+func (d *Desktop) PlanQuota(id string, refresh bool) ([]plan.Sample, error) {
+	if id == "" || d.plans == nil {
+		return nil, errors.New("请选择已授权账号")
+	}
+	if !refresh {
+		return d.plans.History(id)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	return (plan.Driver{Store: d.plans, ID: id}).Quota(ctx)
+}

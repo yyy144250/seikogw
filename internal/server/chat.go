@@ -211,6 +211,9 @@ func (g *gateway) handle(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		status = res.StatusCode
+		if observer, ok := t.Driver.(interface{ ObserveResponse(http.Header) }); ok {
+			observer.ObserveResponse(res.Header)
+		}
 		// 这些状态尚未转发给客户端，可以关闭旧响应并尝试下一个候选。
 		if status == 429 || status >= 500 {
 			rec.failure = "上游返回 HTTP " + strconv.Itoa(status)

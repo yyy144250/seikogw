@@ -32,6 +32,7 @@ func (d Driver) Models(ctx context.Context) ([]Model, error) {
 		return nil, errors.New("无法连接订阅模型目录")
 	}
 	defer res.Body.Close()
+	d.ObserveResponse(res.Header)
 	if res.StatusCode != 200 {
 		return nil, errors.New("订阅模型目录请求失败，请检查授权")
 	}
