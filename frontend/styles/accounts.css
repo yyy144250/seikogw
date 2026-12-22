@@ -51,3 +51,18 @@
   border-top: 1px solid var(--line);
   padding-top: 12px;
 }
+.codexIdentity {
+  margin: 10px 0 0 26px;
+  flex-wrap: wrap;
+}
+.codexIdentity button {
+  height: auto;
+  min-height: 30px;
+  font-size: 13px;
+  background: #f1f4fa;
+  overflow-wrap: anywhere;
+}
+.codexIdentity small {
+  flex: 1 1 200px;
+  margin: 0;
+}

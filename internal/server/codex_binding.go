@@ -14,6 +14,7 @@ type codexSession struct {
 }
 type CodexResult struct {
 	Requested, Upstream string
+	Provider            int64
 	Status              int
 	At                  int64
 }

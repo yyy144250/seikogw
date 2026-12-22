@@ -1,3 +1,4 @@
+import { identityLabel } from "./subscription";
 import { RestartCodex } from "./RestartCodex";
 import { useEffect, useRef, useState } from "react";
 import { Monitor, RefreshCw } from "lucide-react";
@@ -32,6 +33,8 @@ export function CodexApp({
           ? ui.model
           : "");
   const last = preview?.Last;
+  const source = ui.rows.find((p) => p.ID === last?.Provider);
+  const account = ui.subscription;
   const connected = !!preview?.Connected;
   // 异步预览可能晚于接入完成才返回，旧结果不能覆盖新状态。
   const sequence = useRef(0);
@@ -171,7 +174,12 @@ export function CodexApp({
           </small>
           {last && (
             <small style={{ overflowWrap: "anywhere" }}>
-              请求 {last.Requested || "未知"} → 上游 {last.Upstream || "未选定"}
+              请求 {last.Requested || "未知"} →{" "}
+              {source?.Name ||
+                (last.Provider
+                  ? "供应商 #" + last.Provider
+                  : "未选定供应商")}{" "}
+              · {last.Upstream || "未选定模型"}
             </small>
           )}
         </div>
@@ -226,6 +234,21 @@ export function CodexApp({
           {connected ? "断开并还原" : "接入"}
         </button>
       </div>
+      <div className="row codexIdentity">
+        <button onClick={() => ui.nav(6)} title="查看登录身份和额度">
+          {account ? identityLabel(account, ui.masked) : "查看 Codex 登录账号"}
+          {account?.Identity?.Type === "chatgpt" &&
+            account.Identity.PlanType &&
+            " · " + account.Identity.PlanType}
+        </button>
+        <small>
+          {account &&
+            "身份查询于 " + new Date(account.At).toLocaleString() + " · "}
+          {preview?.Current
+            ? "模型请求使用网关供应商的凭证，登录身份不决定计费。"
+            : "登录身份取自本机 Codex，切换账号后请刷新。"}
+        </small>
+      </div>
       {preview && (preview.Current || (restored && !connected)) && (
         <div className="row bindingActions">
           <RestartCodex ui={ui} revision={preview.Revision} />
@@ -257,12 +280,12 @@ export function CodexApp({
             <p>
               {preview.Address} ·{" "}
               {running && state?.Account
-                ? "账号 #" + state.Account
+                ? "密钥 #" + state.Account
                 : "使用当前路由的可用密钥"}
             </p>
             <p>
               共享这份配置的桌面端和 CLI
-              请求将发往上述供应商，请确认账号和数据去向。
+              请求将发往上述供应商，请确认密钥和数据去向。
             </p>
             <div className="row end">
               <button type="button" autoFocus onClick={() => reconnect(false)}>

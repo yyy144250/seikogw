@@ -43,7 +43,7 @@ export function Clients(ui: DesktopUI & { picker: React.ReactNode }) {
                     (k) => k.Enabled && k.Source !== "pending",
                   )
                     .map((k) => k.Name || "#" + k.ID)
-                    .join("、") || "未指定账号"}{" "}
+                    .join("、") || "未指定密钥"}{" "}
               · {running ? state?.Address : "127.0.0.1:" + port}
               {fixed && " · 网关已限定模型 " + fixed}
             </small>

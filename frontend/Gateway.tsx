@@ -66,7 +66,7 @@ export function Gateway({
             <p>
               {state.Route === -1 ? "别名路由" : selected?.Name || "已移除"}
               　/　
-              {state.Account > 0 && "账号 #" + state.Account + " · "}
+              {state.Account > 0 && "密钥 #" + state.Account + " · "}
               {state.Model || "全部模型"}　/　{state.Active} 个可用上游
             </p>
             <div className="row">

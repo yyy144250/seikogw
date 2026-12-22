@@ -63,7 +63,7 @@ func TestCodexAppForward(t *testing.T) {
 	send(200)
 	v, e = d.CodexPreview()
 	check(e)
-	if v.Last == nil || v.Last.Status != 200 || v.Last.Requested != "gpt-6.3-astra" || v.Last.Upstream != "hy4-flash" {
+	if v.Last == nil || v.Last.Provider != 1 || v.Last.Status != 200 || v.Last.Requested != "gpt-6.3-astra" || v.Last.Upstream != "hy4-flash" {
 		t.Fatalf("unexpected result %+v", v.Last)
 	}
 	old := v.Revision

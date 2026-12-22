@@ -24,7 +24,7 @@ func (g *gateway) handle(w http.ResponseWriter, r *http.Request) {
 	var event insight.Event
 	if session != nil {
 		defer func() {
-			session.last.Store(&CodexResult{Requested: event.Model, Upstream: event.Upstream, Status: rec.status, At: time.Now().UnixMilli()})
+			session.last.Store(&CodexResult{Provider: event.Provider, Requested: event.Model, Upstream: event.Upstream, Status: rec.status, At: time.Now().UnixMilli()})
 		}()
 	}
 	messages := r.URL.Path == messagesPath

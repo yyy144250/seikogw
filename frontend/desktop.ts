@@ -77,6 +77,7 @@ declare global {
             Conflict: boolean;
             Current: boolean;
             Last: {
+              Provider: number;
               Requested: string;
               Upstream: string;
               Status: number;
