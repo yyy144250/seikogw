@@ -67,6 +67,9 @@ func (d *Desktop) connect(client, model string, window int) (string, error) {
 		return "", errors.New("该网关只允许 " + d.model)
 	}
 	body, err := launchBody(client, model, d.address)
+	if d.planID != "" && client == "codex" {
+		body = strings.Replace(body, `wire_api="responses"`, `wire_api="responses",request_max_retries=0,stream_max_retries=0`, 1)
+	}
 	if err != nil {
 		return "", err
 	}

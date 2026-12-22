@@ -105,7 +105,7 @@ func (d Driver) Build(ctx context.Context, path string, data []byte, stream bool
 	}
 	token, e := d.Store.access(ctx, d.ID)
 	if e != nil {
-		return nil, denied
+		return nil, e
 	}
 	req, _ := http.NewRequestWithContext(ctx, "POST", resource+"/responses", bytes.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")

@@ -28,6 +28,7 @@ type Store struct {
 	Path  string
 	mu    sync.Mutex
 	login sync.Mutex
+	retry map[string]time.Time
 }
 
 func (s *Store) load() (state, error) {
@@ -99,6 +100,14 @@ func (s *Store) access(ctx context.Context, id string) (string, error) {
 		return "", denied
 	}
 	if time.Until(p.Expiry) < time.Minute {
+		if time.Now().Before(s.retry[id]) {
+			return "", errors.New("订阅续期暂缓，请稍后重试或重新授权")
+		}
+		if s.retry == nil {
+			s.retry = make(map[string]time.Time)
+		}
+		// 同一账号并发请求只允许一次续期，失败后避免排队请求反复刷新。
+		s.retry[id] = time.Now().Add(30 * time.Second)
 		tok, e := exchange(ctx, p.Client, map[string]string{"grant_type": "refresh_token", "refresh_token": p.Refresh})
 		if e != nil {
 			return "", e
@@ -114,5 +123,6 @@ func (s *Store) access(ctx context.Context, id string) (string, error) {
 			return "", errors.New("无法保存续期凭证，请重新授权")
 		}
 	}
+	delete(s.retry, id)
 	return p.Access, nil
 }

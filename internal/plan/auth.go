@@ -51,6 +51,9 @@ func exchange(ctx context.Context, id string, fields map[string]string) (token, 
 		return t, errors.New("无法连接 OpenAI 授权服务")
 	}
 	defer res.Body.Close()
+	if res.StatusCode == 429 || res.StatusCode >= 500 {
+		return token{}, errors.New("授权服务繁忙，请稍后重试")
+	}
 	if res.StatusCode != 200 || json.NewDecoder(io.LimitReader(res.Body, 1<<20)).Decode(&t) != nil || t.Access == "" || !strings.EqualFold(t.Type, "Bearer") || t.Seconds <= 0 {
 		return token{}, denied
 	}
