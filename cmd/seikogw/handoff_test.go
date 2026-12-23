@@ -1,0 +1,57 @@
+package main
+
+import (
+	"os/exec"
+	"path/filepath"
+	"testing"
+)
+
+func TestHandoff(t *testing.T) {
+	d, _, model := buddyFixture(t, "http://127.0.0.1:12345")
+	check := func(e error) {
+		t.Helper()
+		if e != nil {
+			t.Fatal(e)
+		}
+	}
+	repo := t.TempDir()
+	git := func(args ...string) {
+		cmd := exec.Command("git", append([]string{"-C", repo, "-c", "user.name=test", "-c", "user.email=test@example.org", "-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null"}, args...)...)
+		check(cmd.Run())
+	}
+	git("init", "-q")
+	git("commit", "--allow-empty", "-m", "first")
+	d.chooseRepo = func() (string, error) { return filepath.Abs(repo) }
+	check(d.StartUnified(freeCatalogPort(t)))
+	a, e := d.CreateRun("test", "codex", model, 5, 0)
+	check(e)
+	b, e := d.CreateRun("review", "claude", model, 10, 0)
+	check(e)
+	if d.StartHandoff(a, a) == nil {
+		t.Fatal("same worker")
+	}
+	check(d.StartHandoff(a, b))
+	h := d.runs[a].handoff
+	if h == nil || h != d.runs[b].handoff || h.Revision == "" {
+		t.Fatal(h)
+	}
+	snap := d.runViews()[0]
+	check(d.ReportCheck(h.ID, a, "pass", "unit tests"))
+	if snap.Handoff.Test.Result != "" || d.ReportCheck(h.ID, a, "fail", "duplicate") == nil {
+		t.Fatal("mutable snapshot or duplicate")
+	}
+	git("commit", "--allow-empty", "-m", "second")
+	if d.ReportCheck(h.ID, b, "pass", "wrong revision") == nil {
+		t.Fatal("accepted wrong version")
+	}
+	git("checkout", "--detach", h.Revision)
+	check(d.ReportCheck(h.ID, b, "fail", "needs changes"))
+	if h.Test.Result != "pass" || h.Review.Result != "fail" {
+		t.Fatal(h)
+	}
+	d.ClearHandoff(h.ID)
+	check(d.StartHandoff(a, b))
+	if d.ReportCheck(h.ID, b, "pass", "stale") == nil {
+		t.Fatal("stale report")
+	}
+}

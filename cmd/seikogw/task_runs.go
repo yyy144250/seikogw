@@ -16,6 +16,7 @@ import (
 
 // One grant per run, independent of the default launcher and its client name.
 type taskRun struct {
+	handoff *Handoff
 	card    *taskCard
 	launch  launcher
 	tracker *insight.Tracker
@@ -23,6 +24,7 @@ type taskRun struct {
 	started int64
 }
 type RunView struct {
+	Handoff                 *Handoff
 	CardActive, CardApplied bool
 	Process                 ProcessView
 	Task                    insight.Task
@@ -36,7 +38,16 @@ func (d *Desktop) runViews() []RunView {
 	out := make([]RunView, 0, len(d.runs))
 	for _, r := range d.runs {
 		l := r.launch
-		out = append(out, RunView{r.card != nil, r.card != nil && r.card.applied, processView(filepath.Dir(l.path)), r.tracker.Current(), l.Name, l.Model, l.Command, l.Paused, r.started, r.stats()})
+		v := RunView{Process: processView(filepath.Dir(l.path)), Task: r.tracker.Current(), Client: l.Name, Model: l.Model, Command: l.Command, Paused: l.Paused, Started: r.started, Usage: r.stats()}
+		if r.card != nil {
+			v.CardActive = true
+			v.CardApplied = r.card.applied
+		}
+		if r.handoff != nil {
+			snapshot := *r.handoff
+			v.Handoff = &snapshot
+		}
+		out = append(out, v)
 	}
 	sort.Slice(out, func(i, j int) bool {
 		if out[i].Started == out[j].Started {

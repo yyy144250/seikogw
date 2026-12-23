@@ -79,6 +79,7 @@ export type State = {
   Strategy: string; // 当前选路策略
   PlanID: string; // 当前订阅账号。非订阅模式为空
   Runs: {
+    Handoff: import("./Handoffs").Handoff | null;
     CardActive: boolean;
     CardApplied: boolean;
     Process: import("./runBudget").ProcessView;
@@ -128,6 +129,14 @@ declare global {
       main: {
         Desktop: {
           SyncUsage(day: string): Promise<import("./DeviceUsage").DeviceReport>;
+          StartHandoff(test: string, review: string): Action;
+          ClearHandoff(id: string): Action;
+          ReportCheck(
+            id: string,
+            run: string,
+            result: string,
+            note: string,
+          ): Action;
           TaskCard(id: string): Promise<string>;
           CloseTaskCard(id: string): Action;
           Devices(): Promise<import("./Devices").DeviceView>;

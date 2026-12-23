@@ -16,25 +16,11 @@ import (
 func (d *Desktop) Project(task string, unlink bool) error {
 	var name, revision string
 	if !unlink {
-		if d.chooseRepo == nil {
-			return errors.New("请在桌面窗口选择项目")
-		}
-		root, e := d.chooseRepo()
-		if e != nil || root == "" {
+		var e error
+		name, revision, e = d.selectedRevision()
+		if e != nil || revision == "" {
 			return e
 		}
-		if _, e = os.Stat(filepath.Join(root, ".git")); e != nil {
-			return errors.New("请选择含 .git 的仓库根目录")
-		}
-		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-		defer cancel()
-		cmd := exec.CommandContext(ctx, "git", "-C", root, "rev-parse", "--verify", "HEAD")
-		cmd.Env = []string{"PATH=" + os.Getenv("PATH"), "GIT_OPTIONAL_LOCKS=0"}
-		out, e := cmd.Output()
-		if e != nil {
-			return errors.New("未能读取 HEAD，请确认已有提交")
-		}
-		name, revision = filepath.Base(root), strings.TrimSpace(string(out))
 	}
 	db, e := openStore()
 	if e != nil {
@@ -42,4 +28,26 @@ func (d *Desktop) Project(task string, unlink bool) error {
 	}
 	defer db.Close()
 	return db.LinkProject(task, name, revision)
+}
+
+func (d *Desktop) selectedRevision() (string, string, error) {
+	if d.chooseRepo == nil {
+		return "", "", errors.New("请在桌面窗口选择项目")
+	}
+	root, e := d.chooseRepo()
+	if e != nil || root == "" {
+		return "", "", e
+	}
+	if _, e = os.Stat(filepath.Join(root, ".git")); e != nil {
+		return "", "", errors.New("请选择含 .git 的仓库根目录")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, "git", "-C", root, "rev-parse", "--verify", "HEAD")
+	cmd.Env = []string{"PATH=" + os.Getenv("PATH"), "GIT_OPTIONAL_LOCKS=0"}
+	out, e := cmd.Output()
+	if e != nil {
+		return "", "", errors.New("未能读取 HEAD，请确认已有提交")
+	}
+	return filepath.Base(root), strings.TrimSpace(string(out)), nil
 }

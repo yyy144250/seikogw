@@ -1,3 +1,4 @@
+import { Handoffs } from "./Handoffs";
 import { useState } from "react";
 import { SquareTerminal } from "lucide-react";
 import { api } from "./desktop";
@@ -127,6 +128,7 @@ export function RunCenter(ui: DesktopUI) {
           </>
         )}
       </article>
+      <Handoffs ui={ui} />
       <div className="section">
         <h2>任务入口 · {runs.length}</h2>
         <button onClick={() => nav(4)}>用量分析</button>
