@@ -78,6 +78,15 @@ export type State = {
   Launchers: import("./clientCapabilities").LauncherSpec[]; // 可自动启动的客户端
   Strategy: string; // 当前选路策略
   PlanID: string; // 当前订阅账号。非订阅模式为空
+  Runs: {
+    Task: State["Task"];
+    Client: string;
+    Model: string;
+    Command: string;
+    Paused: boolean;
+    Started: number;
+    Usage: State["Usage"];
+  }[];
   Task: {
     ID: string; // 任务 ID
     Name: string; // 任务名称
@@ -155,6 +164,15 @@ declare global {
           RevokePlan(id: string): Action;
           PlanModels(id: string): Promise<PlanModel[]>;
           StartPlan(id: string, model: string, port: number): Action;
+          CreateRun(
+            name: string,
+            client: string,
+            model: string,
+            limit: number,
+            usd: number,
+          ): Promise<string>;
+          EndRun(id: string): Action;
+          ExtendRun(id: string, expected: number, delta: number): Action;
           Task(name: string, limit: number, usd: number): Action;
           CodexAccount(): Promise<import("./subscription").Subscription>;
           CodexSnapshot(): Promise<Snapshot | null>;

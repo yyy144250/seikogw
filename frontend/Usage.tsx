@@ -32,10 +32,10 @@ export function Usage({
       >
         <Disclosure
           icon={Activity}
-          title="本次网关运行统计"
+          title="本次共享入口统计"
           meta="不受筛选影响"
         >
-          <p>桌面网关本次启动以来的汇总。重启后清零，不保存对话正文。</p>
+          <p>不含独立任务和专用客户端入口。重启后清零，不保存对话正文。</p>
           {metrics([
             [Activity, "请求次数", usage.Requests ?? 0],
             [ArrowDownLeft, "输入 Token", usage.Input ?? 0],

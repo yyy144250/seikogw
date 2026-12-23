@@ -1,0 +1,54 @@
+.runPanel {
+  display: grid;
+  gap: 14px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.runPanel .row {
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.runPanel label {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.runPanel input[type="number"] {
+  width: 110px;
+}
+.runPanel input.grow {
+  flex-basis: 180px;
+}
+.runPanel .primary,
+.runPanel .endRun {
+  margin-left: auto;
+}
+.runPanel > small,
+.runHint {
+  margin: 0;
+}
+.runHint {
+  margin-bottom: 14px;
+}
+.runNumbers {
+  font-size: 13px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.runNumbers progress {
+  margin-left: auto;
+  accent-color: var(--blue);
+}
+.runReady,
+.runBlocked {
+  border-radius: 6px;
+  padding: 4px 9px;
+  font-size: 12px;
+}
+.runReady {
+  background: #e2f7ef;
+  color: #176b53;
+}
+.runBlocked {
+  background: #fff3dc;
+  color: #904813;
+}
