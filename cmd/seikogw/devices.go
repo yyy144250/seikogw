@@ -1,0 +1,161 @@
+package main
+
+import (
+	"context"
+	"errors"
+	"io"
+	"net"
+	"net/http"
+	"sort"
+	"sync"
+	"time"
+
+	"github.com/yyy144250/seikogw/internal/peer"
+)
+
+// The device listener and the inference gateway have independent lifetimes.
+type deviceHub struct {
+	expiry *time.Timer
+	mu     sync.Mutex
+	host   *peer.Host
+	links  map[string]*peer.Link
+}
+type DeviceView struct {
+	Address      string
+	IPs, Granted []string
+	Sources      map[string]string
+}
+
+func (d *Desktop) Devices() DeviceView {
+	v := DeviceView{IPs: []string{}, Granted: []string{}, Sources: map[string]string{}}
+	addresses, _ := net.InterfaceAddrs()
+	for _, a := range addresses {
+		if p, ok := a.(*net.IPNet); ok && p.IP.To4() != nil && p.IP.IsPrivate() {
+			v.IPs = append(v.IPs, p.IP.String())
+		}
+	}
+	sort.Strings(v.IPs)
+	h := &d.devices
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if h.host != nil {
+		v.Address = h.host.Address()
+		for _, g := range h.host.Grants() {
+			v.Granted = append(v.Granted, g.ID)
+		}
+		sort.Strings(v.Granted)
+	}
+	for id, l := range h.links {
+		v.Sources[id] = l.Address()
+	}
+	return v
+}
+
+func (d *Desktop) StartSharing(ip string) error {
+	h := &d.devices
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if h.host != nil {
+		return errors.New("本机已开启共享")
+	}
+	// Bound simultaneous reads independently of the gateway.
+	slot := make(chan struct{}, 1)
+	host, e := peer.Listen(net.JoinHostPort(ip, "0"), func(g peer.Grant, w http.ResponseWriter, r *http.Request) {
+		if !g.Scope.Usage || r.URL.Path != "/usage" {
+			w.WriteHeader(403)
+			return
+		}
+		select {
+		case slot <- struct{}{}:
+			defer func() { <-slot }()
+		case <-r.Context().Done():
+			return
+		case <-time.After(2 * time.Second):
+			w.WriteHeader(429)
+			return
+		}
+		report, e := d.OfflineUsage(r.URL.Query().Get("day"), nil)
+		if e != nil {
+			w.WriteHeader(400)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		io.WriteString(w, report.Export)
+	})
+	if e != nil {
+		return e
+	}
+	h.host = host
+	h.expiry = time.AfterFunc(24*time.Hour, func() {
+		h.mu.Lock()
+		defer h.mu.Unlock()
+		if h.host == host {
+			host.Close()
+			h.host = nil
+		}
+	})
+	return nil
+}
+func (d *Desktop) StopSharing() {
+	h := &d.devices
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if h.host != nil {
+		h.expiry.Stop()
+		h.host.Close()
+		h.host = nil
+	}
+}
+func (d *Desktop) UsageInvitation() (string, error) {
+	h := &d.devices
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if h.host == nil {
+		return "", errors.New("请先开启共享")
+	}
+	return h.host.Invite(peer.Scope{Usage: true})
+}
+func (d *Desktop) RevokeDevice(id string) {
+	h := &d.devices
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if h.host != nil {
+		h.host.Revoke(id)
+	}
+}
+func (d *Desktop) PairUsage(raw string) error {
+	h := &d.devices
+	h.mu.Lock()
+	full := len(h.links) >= 32
+	h.mu.Unlock()
+	if full {
+		return errors.New("最多连接 32 个来源")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
+	defer cancel()
+	l, e := peer.Pair(ctx, raw)
+	if e != nil {
+		return e
+	}
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if len(h.links) >= 32 || !l.Grant.Scope.Usage || len(l.Grant.Scope.Models) > 0 || h.links[l.Grant.ID] != nil ||
+		(h.host != nil && h.host.Address() == l.Address()) {
+		l.Close()
+		return errors.New("请使用其他设备的只读统计邀请，检查连接数量和重复授权")
+	}
+	if h.links == nil {
+		h.links = map[string]*peer.Link{}
+	}
+	h.links[l.Grant.ID] = l
+	return nil
+}
+func (d *Desktop) ForgetDevice(id string) {
+	h := &d.devices
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if l := h.links[id]; l != nil {
+		l.Close()
+		delete(h.links, id)
+	}
+}

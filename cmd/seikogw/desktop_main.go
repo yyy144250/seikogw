@@ -52,7 +52,7 @@ func main() {
 			}
 		},
 		OnDomReady: tray, HideWindowOnClose: true,
-		OnShutdown: func(context.Context) { app.Stop() },
+		OnShutdown: func(context.Context) { app.StopSharing(); app.Stop() },
 	})
 	if err != nil {
 		log.Fatal(err)

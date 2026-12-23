@@ -40,6 +40,7 @@ type invitation struct {
 type Host struct {
 	mu       sync.Mutex
 	server   *http.Server
+	expires  time.Time
 	addr     string
 	cert     []byte
 	pending  map[string]offer
@@ -72,7 +73,7 @@ func Listen(addr string, dispatch func(Grant, http.ResponseWriter, *http.Request
 	if e != nil {
 		return nil, e
 	}
-	h := &Host{addr: l.Addr().String(), cert: der, pending: map[string]offer{}, active: map[string]Grant{}, dispatch: dispatch}
+	h := &Host{expires: leaf.NotAfter, addr: l.Addr().String(), cert: der, pending: map[string]offer{}, active: map[string]Grant{}, dispatch: dispatch}
 	h.server = &http.Server{Handler: h, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 45 * time.Second, IdleTimeout: 60 * time.Second, MaxHeaderBytes: 16 << 10}
 	go h.server.Serve(l)
 	return h, nil
@@ -82,6 +83,9 @@ func (h *Host) Close() error    { return h.server.Close() }
 func (h *Host) Invite(s Scope) (string, error) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
+	if time.Until(h.expires) < 5*time.Minute {
+		return "", errors.New("请关闭后重新开启共享")
+	}
 	if !s.Usage && len(s.Models) == 0 {
 		return "", errors.New("请选择授权范围")
 	}
@@ -117,7 +121,7 @@ type ticket struct {
 
 func (h *Host) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	key, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
-	if !ok || key == "" {
+	if !time.Now().Before(h.expires) || !ok || key == "" {
 		w.WriteHeader(401)
 		return
 	}
@@ -195,7 +199,8 @@ func Pair(ctx context.Context, raw string) (*Link, error) {
 	l.token, l.Grant = t.Token, t.Grant
 	return l, nil
 }
-func (l *Link) Close() { l.client.CloseIdleConnections() }
+func (l *Link) Address() string { return l.address }
+func (l *Link) Close()          { l.client.CloseIdleConnections() }
 func (l *Link) Do(ctx context.Context, method, path string, data []byte) (*http.Response, error) {
 	r, e := http.NewRequestWithContext(ctx, method, "https://"+l.address+path, bytes.NewReader(data))
 	if e != nil {

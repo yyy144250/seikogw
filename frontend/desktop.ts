@@ -124,6 +124,13 @@ declare global {
     go: {
       main: {
         Desktop: {
+          Devices(): Promise<import("./Devices").DeviceView>;
+          StartSharing(ip: string): Action;
+          StopSharing(): Action;
+          UsageInvitation(): Promise<string>;
+          RevokeDevice(id: string): Action;
+          PairUsage(raw: string): Action;
+          ForgetDevice(id: string): Action;
           OfflineUsage(
             day: string,
             others: string[],

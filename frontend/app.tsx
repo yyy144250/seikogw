@@ -1,3 +1,4 @@
+import { Devices } from "./Devices";
 import { RunCenter } from "./RunCenter";
 import { Disclosure } from "./Disclosure";
 import { UnifiedGroups } from "./UnifiedGroups";
@@ -8,6 +9,7 @@ import { PlanGateway } from "./PlanGateway";
 import { Accounts } from "./Accounts";
 import { logo } from "./common";
 import {
+  Network,
   ListChecks,
   GitBranch,
   Boxes,
@@ -47,6 +49,7 @@ const pages = [
   "账号与额度",
   "设置",
   "任务中心",
+  "设备共享",
 ];
 const icons = [
   GitBranch,
@@ -58,6 +61,7 @@ const icons = [
   Users,
   Settings2,
   ListChecks,
+  Network,
 ];
 function App() {
   const ui = useDesktop();
@@ -133,7 +137,7 @@ function App() {
           </span>
           SeikoGW
         </div>
-        {[5, 8, 1, 6, 2, 0, 3, 4, 7].map((i) => {
+        {[5, 8, 1, 6, 2, 0, 3, 4, 9, 7].map((i) => {
           const n = pages[i];
           const Icon = icons[i];
           return (
@@ -198,6 +202,7 @@ function App() {
                 )}
               </div>
             }
+            {page === 9 && <Devices copy={ui.copy} />}
             {page === 8 && <RunCenter {...ui} />}
             {page === 0 && (
               <>
