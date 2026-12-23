@@ -139,6 +139,9 @@ declare global {
           ): Action;
           TaskCard(id: string): Promise<string>;
           CloseTaskCard(id: string): Action;
+          CheckRemoteModel(
+            id: string,
+          ): Promise<import("./remoteTask").PeerState>;
           Devices(): Promise<import("./Devices").DeviceView>;
           StartSharing(ip: string): Action;
           StopSharing(): Action;

@@ -52,3 +52,30 @@
   background: #fff3dc;
   color: #904813;
 }
+.deviceLink {
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #f8faff;
+  overflow-wrap: anywhere;
+}
+.deviceLink.focused {
+  border-color: #94b7ff;
+  box-shadow: 0 0 0 3px #e7efff;
+}
+.deviceLink .row + .row {
+  margin-top: 12px;
+}
+.deviceLink small {
+  display: block;
+  margin: 4px 0 0;
+}
+.deviceLink .grow {
+  min-width: 0;
+  flex-basis: 180px;
+}
+.runPanel select.grow {
+  max-width: 100%;
+  min-width: 0;
+  flex-basis: 230px;
+}

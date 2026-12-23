@@ -1,3 +1,5 @@
+import { peerInfo, peerGrant } from "./remoteTask";
+import { Network, RefreshCw } from "lucide-react";
 import { DeviceUsage } from "./DeviceUsage";
 import { useEffect, useState } from "react";
 import { api } from "./desktop";
@@ -10,7 +12,17 @@ export type DeviceView = {
   Models: Record<string, string>;
   Sources: Record<string, string>;
 };
-export function Devices({ copy, directory, state, sync }: DesktopUI) {
+export function Devices({
+  copy,
+  directory,
+  state,
+  sync,
+  taskLink,
+  openLinked,
+  remote,
+  nav,
+  port,
+}: DesktopUI) {
   const [model, pick] = useState(""),
     [purpose, choosePurpose] = useState("usage");
   const candidates = directory.filter(
@@ -23,6 +35,13 @@ export function Devices({ copy, directory, state, sync }: DesktopUI) {
     [raw, paste] = useState(""),
     [busy, lock] = useState(false),
     [note, notify] = useState("");
+  const focus = peerGrant(taskLink.model);
+  useEffect(() => {
+    if (focus && view?.Sources[focus])
+      document
+        .getElementById("grant-" + focus)
+        ?.scrollIntoView({ block: "center" });
+  }, [focus, !!view?.Sources[focus]]);
   useEffect(() => {
     if (busy) return;
     let live = true;
@@ -99,6 +118,28 @@ export function Devices({ copy, directory, state, sync }: DesktopUI) {
                 复制只读邀请
               </button>
             </div>
+            {!unified && (
+              <div className="row">
+                <small className="grow">
+                  分享模型需要统一网关，只读统计不受影响。
+                </small>
+                {state?.Running ? (
+                  <button onClick={() => nav(3)}>网关设置</button>
+                ) : (
+                  <button
+                    disabled={busy || !candidates.length}
+                    onClick={() =>
+                      run(async () => {
+                        await api().StartUnified(Number(port));
+                        await sync();
+                      })
+                    }
+                  >
+                    启动统一网关
+                  </button>
+                )}
+              </div>
+            )}
             <div className="row">
               <select
                 className="grow"
@@ -216,24 +257,84 @@ export function Devices({ copy, directory, state, sync }: DesktopUI) {
             配对
           </button>
         </div>
-        {Object.entries(view?.Sources || {}).map(([id, address]) => (
-          <div key={id} className="row">
-            <span className="grow">
-              {address} · {id.slice(0, 8)} · {view?.Models[id] || "只读统计"}
-            </span>
-            <button
-              disabled={busy}
-              onClick={() =>
-                run(async () => {
-                  await api().ForgetDevice(id);
-                  await sync();
-                })
-              }
+        {Object.entries(view?.Sources || {}).map(([id, address]) => {
+          const mid = view?.Models[id];
+          const entry = mid
+            ? directory.find((m) => peerGrant(m.ID) === id)
+            : undefined;
+          const info = entry && peerInfo(entry.ID, directory, remote.statuses);
+          const n = entry
+            ? state?.Runs?.filter((r) => r.Model === entry.ID).length || 0
+            : 0;
+          return (
+            <div
+              className={"deviceLink" + (focus === id ? " focused" : "")}
+              key={id}
+              id={"grant-" + id}
             >
-              移除连接
-            </button>
-          </div>
-        ))}
+              <div className="row">
+                <Network size={17} />
+                <div className="grow">
+                  <b>{entry?.Name || mid || "只读统计"}</b>
+                  <small>
+                    {address} · 授权 {id.slice(0, 8)}
+                  </small>
+                </div>
+                {info && (
+                  <span className={info.ready ? "runReady" : "runBlocked"}>
+                    {entry?.Hidden ? "模型库已隐藏" : info.text}
+                  </span>
+                )}
+                {info && (
+                  <button
+                    className="bare"
+                    aria-label="重新检查远端网关"
+                    onClick={remote.recheck}
+                  >
+                    <RefreshCw size={15} />
+                  </button>
+                )}
+              </div>
+              <div className="row">
+                <small className="grow">
+                  {mid
+                    ? "模型调用由共享端计费 · 检查连接不调用模型"
+                    : "仅同步计量摘要"}
+                </small>
+                {n > 0 && entry && (
+                  <button onClick={() => openLinked(8, entry.ID, true)}>
+                    查看任务 · {n}
+                  </button>
+                )}
+                {entry?.Hidden ? (
+                  <button onClick={() => nav(2)}>前往模型库</button>
+                ) : (
+                  mid && (
+                    <button
+                      disabled={busy || !info?.ready}
+                      className="primary"
+                      onClick={() => entry && openLinked(8, entry.ID)}
+                    >
+                      新建任务
+                    </button>
+                  )
+                )}
+                <button
+                  disabled={busy || n > 0}
+                  title={n ? "请先结束使用该连接的任务" : undefined}
+                  onClick={() =>
+                    run(async () => {
+                      await api().ForgetDevice(id);
+                      await sync();
+                    })
+                  }
+                >
+                  移除连接
+                </button>
+              </div>
+            </div>
+          );
+        })}
       </article>
       {ids.length > 0 && <DeviceUsage key={ids.join()} />}
     </>

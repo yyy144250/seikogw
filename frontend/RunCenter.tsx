@@ -1,3 +1,4 @@
+import { peerInfo, peerLabels, peerGrant } from "./remoteTask";
 import { Handoffs } from "./Handoffs";
 import { useState } from "react";
 import { SquareTerminal } from "lucide-react";
@@ -11,18 +12,24 @@ export function RunCenter(ui: DesktopUI) {
   const { state, busy, run, running, directory, nav } = ui;
   const [name, setName] = useState(""),
     [client, select] = useState("codex"),
-    [model, pick] = useState("");
+    [model, pick] = useState(ui.taskLink.filter ? "" : ui.taskLink.model);
+  const [filter, filterBy] = useState(
+    ui.taskLink.filter ? ui.taskLink.model : "",
+  );
+  const chosen = peerInfo(model, directory, ui.remote.statuses);
   const [count, limit] = useState(""),
     [money, budget] = useState(""),
     [closing, confirm] = useState("");
   const launchers = state?.Launchers || [],
     runs = state?.Runs || [];
+  const visible = filter ? runs.filter((r) => r.Model === filter) : runs;
   const protocol = launchers.find((l) => l.ID === client)?.Protocol;
   const allowed = new Set(choicesFor(directory, protocol || ""));
   const blocked = running && state?.Route !== -3;
   const valid =
     name.trim() &&
     allowed.has(model) &&
+    (!chosen || chosen.ready) &&
     Number.isSafeInteger(+count) &&
     +count >= 0 &&
     +count <= 1000000000 &&
@@ -30,9 +37,23 @@ export function RunCenter(ui: DesktopUI) {
     +money >= 0;
   function create() {
     run(async () => {
+      if (chosen) {
+        const status = await api().CheckRemoteModel(model);
+        if (status !== "ready") {
+          ui.remote.recheck();
+          throw new Error(peerLabels[status]);
+        }
+      }
       if (!running) await api().StartUnified(Number(ui.port));
-      await api().CreateRun(name.trim(), client, model, +count, +money);
+      await api().CreateRun(
+        name.trim(),
+        client,
+        model,
+        +count,
+        chosen ? 0 : +money,
+      );
       setName("");
+      filterBy("");
     }, "任务入口已创建，请打开终端或复制命令");
   }
   return (
@@ -88,6 +109,22 @@ export function RunCenter(ui: DesktopUI) {
                 change={(ids) => pick(ids[0] || "")}
               />
             </div>
+            {chosen && (
+              <div className="row deviceLink">
+                <div className="grow">
+                  <b>{chosen.source}</b>
+                  <small>
+                    工具在本机执行，模型请求发送到共享端并使用对方的 API 额度。
+                  </small>
+                </div>
+                <span className={chosen.ready ? "runReady" : "runBlocked"}>
+                  {chosen.text}
+                </span>
+                <button onClick={() => ui.openLinked(9, model)}>
+                  管理连接
+                </button>
+              </div>
+            )}
             <div className="row">
               <label>
                 请求上限
@@ -101,18 +138,20 @@ export function RunCenter(ui: DesktopUI) {
                   placeholder="不限"
                 />
               </label>
-              <label>
-                费用阈值 $
-                <input
-                  type="number"
-                  min={0}
-                  step="any"
-                  disabled={busy}
-                  value={money}
-                  onChange={(e) => budget(e.target.value)}
-                  placeholder="不限"
-                />
-              </label>
+              {!chosen && (
+                <label>
+                  费用阈值 $
+                  <input
+                    type="number"
+                    min={0}
+                    step="any"
+                    disabled={busy}
+                    value={money}
+                    onChange={(e) => budget(e.target.value)}
+                    placeholder="不限"
+                  />
+                </label>
+              )}
               <button
                 className="primary"
                 disabled={busy || !valid}
@@ -121,16 +160,27 @@ export function RunCenter(ui: DesktopUI) {
                 {running ? "创建入口" : "启动网关并创建"}
               </button>
             </div>
-            <small>
-              留空或 0
-              表示不限。费用按次结算，单次可能超出阈值。启用费用阈值后，同一任务串行放行，无法计价或发生重试时暂停。
-            </small>
+            {chosen ? (
+              <small>
+                远端任务仅支持请求上限，留空或 0 表示不限。首次验收建议填写 3。
+              </small>
+            ) : (
+              <small>
+                留空或 0
+                表示不限。费用按次结算，单次可能超出阈值。启用费用阈值后，同一任务串行放行，无法计价或发生重试时暂停。
+              </small>
+            )}
           </>
         )}
       </article>
       <Handoffs ui={ui} />
       <div className="section">
-        <h2>任务入口 · {runs.length}</h2>
+        <h2>任务入口 · {visible.length}</h2>
+        {filter && (
+          <button onClick={() => filterBy("")}>
+            清除设备筛选 · {peerGrant(filter).slice(0, 8)} ×
+          </button>
+        )}
         <button onClick={() => nav(4)}>用量分析</button>
       </div>
       <small className="runHint">
@@ -138,7 +188,7 @@ export function RunCenter(ui: DesktopUI) {
         5 分钟内追加一次 5
         次请求。停止网关会关闭所有入口，已记录的请求仍可在用量分析中查看。
       </small>
-      {runs.map(
+      {visible.map(
         ({
           Process,
           CardActive,
@@ -152,6 +202,7 @@ export function RunCenter(ui: DesktopUI) {
           Started,
         }) => {
           const status = budgetStatus(t, Paused);
+          const info = peerInfo(Model, directory, ui.remote.statuses);
           return (
             <article key={t.ID} className="runPanel">
               <div className="row">
@@ -159,7 +210,7 @@ export function RunCenter(ui: DesktopUI) {
                 <div className="grow">
                   <b>{t.Name}</b>
                   <small>
-                    {Client} · {Model} ·{" "}
+                    {Client} · {info?.name || Model} ·{" "}
                     {new Date(Started).toLocaleTimeString()} ·{" "}
                     {t.ID.slice(0, 8)}
                   </small>
@@ -169,6 +220,19 @@ export function RunCenter(ui: DesktopUI) {
                 </span>
               </div>
               <div className="row runNumbers">
+                {info && (
+                  <>
+                    <button
+                      className="bare"
+                      onClick={() => ui.openLinked(9, Model)}
+                    >
+                      {info.source} ↗
+                    </button>
+                    <span className={info.ready ? "runReady" : "runBlocked"}>
+                      {info.text}
+                    </span>
+                  </>
+                )}
                 <strong>终端 · {processStatus(Process)}</strong>
               </div>
               <div className="row runNumbers">
@@ -179,7 +243,7 @@ export function RunCenter(ui: DesktopUI) {
                   已报告 {(Usage.Input + Usage.Output).toLocaleString()} Token
                 </span>
                 <span>
-                  已计价 ${t.Spent.toFixed(5)}
+                  {info ? "由共享端计费" : "已计价 $" + t.Spent.toFixed(5)}
                   {t.USD > 0 ? " / $" + t.USD : ""}
                 </span>
                 {t.Limit > 0 && (
@@ -207,7 +271,9 @@ export function RunCenter(ui: DesktopUI) {
                 ) : (
                   <>
                     <button
-                      disabled={busy || !status.ready}
+                      disabled={
+                        busy || !status.ready || (!!info && !info.ready)
+                      }
                       onClick={() => run(() => api().OpenClient(t.ID))}
                     >
                       打开终端

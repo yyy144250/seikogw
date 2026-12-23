@@ -188,6 +188,8 @@ function App() {
               <div className="section title">
                 <h1>{pages[page]}</h1>
                 {page === 1 && !picking && primary}
+                {page===8&&<button onClick={()=>nav(9)}><Network/>设备共享</button>}
+                {page===9&&<button onClick={()=>nav(8)}><ListChecks/>任务中心</button>}
                 {page === 4 && (
                   <button onClick={() => nav(6)}>查看账号额度</button>
                 )}

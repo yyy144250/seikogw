@@ -1,3 +1,4 @@
+import { useRemoteChecks } from "./useRemoteChecks";
 // useDesktop.ts：汇总桌面页共用状态，例如当前页、网关是否运行、供应商列表和刷新动作。
 import { useDirectory } from "./useDirectory";
 import { useSubscription } from "./useSubscription";
@@ -14,6 +15,12 @@ export function useDesktop() {
     [error, fail] = useState(""),
     [busy, wait] = useState(false);
   const models = useDirectory(state);
+  const remote = useRemoteChecks(models.directory, page === 8 || page === 9);
+  const [taskLink, linkTask] = useState({ model: "", filter: false });
+  function openLinked(page: 8 | 9, model: string, filter = false) {
+    nav(page);
+    linkTask({ model, filter });
+  }
   const [modal, show] = useState<{
     kind: string;
     name: string;
@@ -154,6 +161,7 @@ export function useDesktop() {
     search("");
   }
   function nav(i: number) {
+    linkTask({ model: "", filter: false });
     go(i);
     fail("");
     if (!current && rows.length)
@@ -171,6 +179,9 @@ export function useDesktop() {
   }
   const status = running ? (state.Active ? "运行中" : "转发暂停") : "未启动";
   return {
+    remote,
+    taskLink,
+    openLinked,
     ...loginInfo,
     ...models,
     login,
