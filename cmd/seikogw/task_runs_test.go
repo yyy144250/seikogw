@@ -3,13 +3,16 @@ package main
 import (
 	"encoding/json"
 	"fmt"
+	models "github.com/yyy144250/seikogw/internal/catalog"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
+	"time"
 )
 
 func TestParallelTaskRuns(t *testing.T) {
@@ -103,4 +106,91 @@ func TestParallelTaskRuns(t *testing.T) {
 	if count[a] != 25 || count[b] != 2 || count[""] != 1 {
 		t.Fatal(count)
 	}
+}
+
+func TestConcurrentTaskSettlement(t *testing.T) {
+	entered := make(chan struct{})
+	release := make(chan struct{})
+	var requests atomic.Int32
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if requests.Add(1) == 1 {
+			close(entered)
+			select {
+			case <-release:
+			case <-r.Context().Done():
+				return
+			}
+		}
+		w.Header().Set("Content-Type", "application/json")
+		fmt.Fprint(w, `{"choices":[{"message":{"content":"ok","role":"assistant"}}],"usage":{"prompt_tokens":4,"completion_tokens":1}}`)
+	}))
+	defer upstream.Close()
+	d, _, model := buddyFixture(t, upstream.URL)
+	if e := d.StartUnified(freeCatalogPort(t)); e != nil {
+		t.Fatal(e)
+	}
+	if _, err := d.CreateRun("unpriced", "codex", model, 3, 1); err == nil {
+		t.Fatal("accepted missing price")
+	}
+	if err := d.SetModelPrice(model, models.Price{Input: 2, Output: 4}, false); err != nil {
+		t.Fatal(err)
+	}
+	start := func() string {
+		id, e := d.CreateRun("parallel", "codex", model, 3, 1)
+		if e != nil {
+			t.Fatal(e)
+		}
+		return id
+	}
+	a, b := start(), start()
+	address := d.address
+	keyA, keyB := d.runs[a].launch.token, d.runs[b].launch.token
+	send := func(key string) int {
+		c := http.Client{Timeout: 5 * time.Second}
+		req, err := http.NewRequest("POST", "http://"+address+"/v1/chat/completions", strings.NewReader(`{"model":"`+model+`","messages":[]}`))
+		if err != nil {
+			return -1
+		}
+		req.Header.Set("Authorization", "Bearer "+key)
+		res, err := c.Do(req)
+		if err != nil {
+			return -1
+		}
+		defer res.Body.Close()
+		io.Copy(io.Discard, res.Body)
+		return res.StatusCode
+	}
+	pending := make(chan int, 1)
+	unlock := sync.OnceFunc(func() { close(release) })
+	defer unlock()
+	go func() { pending <- send(keyA) }()
+	select {
+	case <-entered:
+	case <-time.After(3 * time.Second):
+		t.Fatal("first request not admitted")
+	}
+	if send(keyA) != 429 || send(keyB) != 200 {
+		t.Fatal("budget reservation leaked across runners")
+	}
+	if d.runs[b].tracker.Current().Spent <= 0 || d.runs[a].tracker.Current().Spent != 0 {
+		t.Fatal("charge attribution")
+	}
+	if e := d.EndRun(a); e != nil {
+		t.Fatal(e)
+	}
+	unlock()
+	if <-pending != 200 {
+		t.Fatal("ending the task interrupted an accepted request")
+	}
+	d.Stop()
+	rows, e := d.History()
+	if e != nil {
+		t.Fatal(e)
+	}
+	for _, v := range rows {
+		if v.Task.ID == a && v.Status == 200 {
+			return
+		}
+	}
+	t.Fatal("late settlement lost")
 }

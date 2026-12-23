@@ -88,6 +88,13 @@ func (d *Desktop) CreateRun(name, client, model string, limit int, usd float64) 
 	if len(cfg.Policy.Targets) == 0 {
 		return "", errors.New("该模型没有可用线路")
 	}
+	if usd > 0 {
+		for _, target := range cfg.Policy.Targets {
+			if target.InputPerMillion <= 0 || target.OutputPerMillion <= 0 {
+				return "", errors.New("费用阈值需要所有线路均已计价。请先设置单价，或只使用请求上限")
+			}
+		}
+	}
 	dir, err := os.MkdirTemp("", "SeikoGW-task-")
 	if err != nil {
 		return "", err
