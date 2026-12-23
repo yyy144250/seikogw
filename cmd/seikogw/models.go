@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	meta "github.com/yyy144250/seikogw/internal/catalog"
 	"github.com/yyy144250/seikogw/internal/codebuddy"
 	"io"
 	"net/http"
@@ -48,6 +49,9 @@ func modelsCommand() *cobra.Command {
 
 // 只做发现，不改路由。禁止重定向，避免把授权头带往另一个地址。
 func discover(ctx context.Context, p config.SavedProvider) ([]string, error) {
+	return discoverInto(ctx, p, nil)
+}
+func discoverInto(ctx context.Context, p config.SavedProvider, details map[string]meta.Metadata) ([]string, error) {
 	key, err := p.DiscoveryKey()
 	if err != nil {
 		return nil, err
@@ -75,15 +79,22 @@ func discover(ctx context.Context, p config.SavedProvider) ([]string, error) {
 	// 限制响应大小，避免错误地址返回大文件或把上游错误正文打印到终端。
 	const limit = 4 << 20
 	data, err := io.ReadAll(io.LimitReader(res.Body, limit+1))
-	var result struct{ Data []struct{ ID string } }
+	var result struct{ Data []json.RawMessage }
 	if err != nil || len(data) > limit || json.Unmarshal(data, &result) != nil || result.Data == nil {
 		return nil, errors.New("invalid or oversized model list")
 	}
 	seen := map[string]bool{}
 	var names []string
-	for _, m := range result.Data {
+	for _, raw := range result.Data {
+		var m struct{ ID string }
+		if json.Unmarshal(raw, &m) != nil {
+			continue
+		}
 		if strings.TrimSpace(m.ID) != "" && !seen[m.ID] {
 			seen[m.ID] = true
+			if details != nil {
+				details[m.ID] = meta.Decode(raw)
+			}
 			names = append(names, m.ID)
 		}
 	}

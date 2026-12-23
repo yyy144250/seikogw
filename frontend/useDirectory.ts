@@ -56,6 +56,15 @@ export function useDirectory(state?: State) {
   useEffect(() => {
     queue.reconcile(sources);
   }, [state, plans, queue]);
+  const latest = useRef(sources);
+  latest.current = sources;
+  useEffect(() => {
+    const timer = setInterval(
+      () => latest.current.forEach((s) => queue.refresh(s)),
+      6 * 3600_000,
+    );
+    return () => clearInterval(timer);
+  }, [queue]);
   function refreshSource(provider: number, key: number, plan: string) {
     const s = sources.find(
       (x) => x.Provider === provider && x.Key === key && x.Plan === plan,

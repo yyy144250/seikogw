@@ -7,15 +7,17 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"github.com/yyy144250/seikogw/internal/catalog"
 	"io"
 	"net/http"
 	"strings"
 )
 
 type Model struct {
-	Slug       string // 订阅侧模型 ID
-	Name       string `json:"display_name"` // 展示名
-	Visibility string // 为 list 时才对用户可见
+	Meta       catalog.Metadata `json:"-"`
+	Slug       string           // 订阅侧模型 ID
+	Name       string           `json:"display_name"` // 展示名
+	Visibility string           // 为 list 时才对用户可见
 }
 type Driver struct {
 	Store *Store // 订阅凭证存储
@@ -40,6 +42,14 @@ func (d Driver) Models(ctx context.Context) ([]Model, error) {
 		return nil, errors.New("订阅模型目录请求失败，请检查授权")
 	}
 	return models(res.Body)
+}
+func (m *Model) UnmarshalJSON(data []byte) error {
+	type wire Model
+	if e := json.Unmarshal(data, (*wire)(m)); e != nil {
+		return e
+	}
+	m.Meta = catalog.Decode(data)
+	return nil
 }
 func models(r io.Reader) ([]Model, error) {
 	var catalog struct{ Models []Model }

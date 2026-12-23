@@ -1,4 +1,5 @@
 // Models.tsx：模型库。按来源同步目录，控制显示隐藏，并可对单个模型做能力测试。
+import { ModelInfo } from "./ModelInfo";
 import { groupModels, sourceKey, toggleClosed } from "./modelSources";
 import { readMarks, visibleModels, type Marks } from "./modelPrefs";
 import { Star, Eye, EyeOff } from "lucide-react";
@@ -79,7 +80,8 @@ export function Models(ui: DesktopUI & { empty: React.ReactNode }) {
             ))}
           </div>
           <small>
-            分类根据名称推断。入口标签表示网关支持，实际兼容性请查看供应商测试。
+            启动时及每 6
+            小时刷新，失败保留旧目录。分类根据名称推断。入口标签表示网关支持，实际兼容性请查看供应商测试。
           </small>
           {groups.map(({ source, items, total }) => {
             const key = sourceKey(source);
@@ -143,7 +145,7 @@ export function Models(ui: DesktopUI & { empty: React.ReactNode }) {
                         style={{ overflowWrap: "anywhere" }}
                       >
                         <b>{m.Name}</b>
-                        <small>{m.ID}</small>
+                        <ModelInfo m={m} ui={ui} />
                       </div>
                       <small>
                         {m.Kind} ·{" "}

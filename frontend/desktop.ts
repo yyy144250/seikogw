@@ -32,7 +32,7 @@ type Provider = {
   }[]; // 密钥清单，不含原文
 };
 export type PlanAccount = {
-  Health:string;
+  Health: string;
   AccountRef: string; // 脱敏账号引用
   ID: string; // 本地注册 ID
   Email: string; // 登录邮箱
@@ -41,7 +41,19 @@ export type PlanModel = {
   Slug: string; // 订阅侧模型 ID
   display_name: string; // 展示名
 };
+export type Price = { Input: number; Cache: number; Output: number };
 export type PublishedModel = {
+  Meta: {
+    Display: string;
+    Owner: string;
+    Version: string;
+    Capabilities: string[] | null;
+    MaxOutput: number;
+    Window: number;
+    Updated: number;
+    Price: Price | null;
+    Local: boolean;
+  };
   ID: string;
   Name: string;
   Upstream: string;
@@ -140,6 +152,7 @@ declare global {
             key: string,
           ): Promise<import("./CodeBuddyQuota").Quota>;
           Probe(id: number, model: string, kind: string): Promise<string>;
+          SetModelPrice(id: string, p: Price, clear: boolean): Action;
           History(): Promise<Call[]>;
           Project(id: string, unlink: boolean): Action;
           Login(setting: number): Promise<number>;

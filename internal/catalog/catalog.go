@@ -27,6 +27,7 @@ func (s Source) Prefix() string {
 }
 
 type Model struct {
+	Meta                      Metadata
 	ID, Name, Upstream        string
 	Source                    Source
 	Kind                      string

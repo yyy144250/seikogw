@@ -19,9 +19,11 @@ const unifiedRoute int64 = -3
 
 // index 是模型目录的本地索引，保存在数据库旁的 JSON 文件中。
 type index struct {
-	Groups []routegroup.Group
-	Names  map[string][]string
-	Hidden map[string]bool
+	Details map[string]map[string]models.Metadata
+	Prices  map[string]models.Price
+	Groups  []routegroup.Group
+	Names   map[string][]string
+	Hidden  map[string]bool
 }
 
 func readIndex() (index, string, error) {
@@ -30,6 +32,12 @@ func readIndex() (index, string, error) {
 	path += ".models.json"
 	if e == nil {
 		e = localfile.Read(path, &i)
+	}
+	if i.Details == nil {
+		i.Details = map[string]map[string]models.Metadata{}
+	}
+	if i.Prices == nil {
+		i.Prices = map[string]models.Price{}
 	}
 	if i.Names == nil {
 		i.Names = map[string][]string{}
@@ -69,6 +77,7 @@ func (d *Desktop) sources() ([]models.Source, []config.SavedProvider, error) {
 // SyncSource 向远端拉取模型名并写入本地索引。网络请求在锁外进行，失败时保留上次目录。
 func (d *Desktop) SyncSource(provider, key int64, id string) error {
 	var names []string
+	details := map[string]models.Metadata{}
 	if id != "" {
 		ms, e := d.PlanModels(id)
 		if e != nil {
@@ -76,6 +85,7 @@ func (d *Desktop) SyncSource(provider, key int64, id string) error {
 		}
 		for _, m := range ms {
 			names = append(names, m.Slug)
+			details[m.Slug] = m.Meta
 		}
 	} else {
 		rows, e := catalog()
@@ -88,7 +98,7 @@ func (d *Desktop) SyncSource(provider, key int64, id string) error {
 		}
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancel()
-		names, e = discover(ctx, p)
+		names, e = discoverInto(ctx, p, details)
 		if e != nil {
 			return e
 		}
@@ -101,6 +111,7 @@ func (d *Desktop) SyncSource(provider, key int64, id string) error {
 		return e
 	}
 	i.Names[s.Prefix()] = names
+	i.Details[s.Prefix()] = details
 	if e = localfile.Write(path, i); e != nil {
 		return e
 	}
@@ -114,7 +125,20 @@ func (d *Desktop) directory() (index, []models.Model, []config.SavedProvider, er
 	ss, rows, e := d.sources()
 	ms := []models.Model{}
 	for _, s := range ss {
-		ms = append(ms, models.Build(s, i.Names[s.Prefix()])...)
+		for _, m := range models.Build(s, i.Names[s.Prefix()]) {
+			m.Meta = i.Details[s.Prefix()][m.Upstream]
+			if m.Meta.Window > 0 {
+				m.Context = m.Meta.Window
+			}
+			if v, ok := i.Prices[m.ID]; ok {
+				m.Meta.Price = &v
+				m.Meta.Local = true
+			}
+			if s.Plan != "" {
+				m.Meta.Price = nil
+			}
+			ms = append(ms, m)
+		}
 	}
 	for _, g := range i.Groups {
 		if m, err := g.Model(ms, i.Hidden); err == nil {
@@ -136,6 +160,11 @@ func (d *Desktop) unified() (config.Config, error) {
 		s := m.Source
 		t := config.Target{ProviderID: s.Provider, AccountID: s.Key, Model: m.ID, UpstreamModel: m.Upstream}
 		if s.Plan == "" {
+			if v := m.Meta.Price; v != nil && v.Valid() {
+				t.InputPerMillion = v.Input
+				t.OutputPerMillion = v.Output
+				t.CachePerMillion = v.Cache
+			}
 			api = append(api, t)
 			continue
 		}
@@ -249,6 +278,33 @@ func (d *Desktop) SetVisible(id string, on bool) error {
 		i.Hidden[id] = true
 	} else {
 		delete(i.Hidden, id)
+	}
+	if e = localfile.Write(path, i); e != nil {
+		return e
+	}
+	return d.reloadUnified()
+}
+
+func (d *Desktop) SetModelPrice(id string, price models.Price, clear bool) error {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	i, path, e := readIndex()
+	if e != nil {
+		return e
+	}
+	_, ms, _, e := d.directory()
+	if e != nil {
+		return e
+	}
+	if !slices.ContainsFunc(ms, func(m models.Model) bool { return m.ID == id && m.Source.Provider > 0 }) {
+		return errors.New("请刷新 API 目录")
+	}
+	if clear {
+		delete(i.Prices, id)
+	} else if price.Valid() {
+		i.Prices[id] = price
+	} else {
+		return errors.New("输入和输出单价须为正，缓存单价不能为负")
 	}
 	if e = localfile.Write(path, i); e != nil {
 		return e

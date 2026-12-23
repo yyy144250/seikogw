@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	models "github.com/yyy144250/seikogw/internal/catalog"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -18,6 +19,7 @@ import (
 
 // Snapshot references existing local slots. Never include grants, credentials or request history.
 type catalogBackup struct {
+	Prices  map[string]models.Price
 	Version int
 	At      int64
 	Hidden  map[string]bool
@@ -28,7 +30,9 @@ type BackupView struct {
 	Paid                    int
 }
 
-func snapshot(i index) catalogBackup { return catalogBackup{1, time.Now().Unix(), i.Hidden, i.Groups} }
+func snapshot(i index) catalogBackup {
+	return catalogBackup{i.Prices, 1, time.Now().Unix(), i.Hidden, i.Groups}
+}
 func (d *Desktop) BackupCatalog() (BackupView, error) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
@@ -129,6 +133,9 @@ func (d *Desktop) RestoreCatalog(stamp, revision string) (BackupView, error) {
 	}
 	if e = localfile.Write(fmt.Sprintf("%s.%d.backup.json", path, time.Now().UnixNano()), snapshot(i)); e != nil {
 		return view, e
+	}
+	if b.Prices != nil {
+		i.Prices = b.Prices
 	}
 	i.Hidden, i.Groups = b.Hidden, b.Groups
 	return view, localfile.Write(path, i)
