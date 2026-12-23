@@ -348,10 +348,6 @@ h2 + .gatewayActions {
   flex: 0 1 140px;
   margin-right: auto;
 }
-.gatewayActions + details > summary {
-  cursor: pointer;
-  color: var(--muted);
-}
 
 header button.updateLink {
   background: #e7efff;

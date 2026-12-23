@@ -4,6 +4,7 @@
 @import "./styles/analysis.css";
 @import "./styles/catalog.css";
 @import "./styles/accounts.css";
+@import "./styles/disclosure.css";
 
 .clientAccounts[open] { padding: 10px 14px; background: #f6f8fc; border-radius: 10px; }
 .clientAccounts .row { padding: 6px 0; border-bottom: 1px solid #e2e8f1; }
@@ -25,8 +26,7 @@
 .body summary { cursor: pointer; overflow-wrap: anywhere; }
 .body :is(.grow, .row > input) { min-width: 0; }
 .body > .sources + article,
-.body > article + h2,
-.body .gatewayActions + details { margin-top: 16px; }
+.body > article + h2 { margin-top: 16px; }
 .body :is(.routeEditor, .quotaHistory) {
   display: grid;
   grid-template-columns: minmax(0, 1fr);

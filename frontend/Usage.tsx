@@ -1,4 +1,5 @@
 // Usage.tsx：用量分析页入口。上方是本次进程统计，下方是可筛选的历史记录。
+import { Disclosure } from "./Disclosure";
 import {
   Activity,
   Unplug,
@@ -29,8 +30,11 @@ export function Usage({
         running={!!running}
         run={run}
       >
-        <details>
-          <summary>本次网关运行统计 · 不受筛选影响</summary>
+        <Disclosure
+          icon={Activity}
+          title="本次网关运行统计"
+          meta="不受筛选影响"
+        >
           <p>桌面网关本次启动以来的汇总。重启后清零，不保存对话正文。</p>
           {metrics([
             [Activity, "请求次数", usage.Requests ?? 0],
@@ -60,7 +64,7 @@ export function Usage({
             </div>
             <p>蓝色为输入，青色为输出。仅汇总上游已报告的用量。</p>
           </article>
-        </details>
+        </Disclosure>
       </History>
     </>
   );

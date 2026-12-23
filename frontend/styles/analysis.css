@@ -175,16 +175,6 @@
   align-items: center;
   font-variant-numeric: tabular-nums;
 }
-.requestHead::-webkit-details-marker {
-  display: none;
-}
-.requestHead::before {
-  content: "▸";
-  color: #627997;
-}
-details[open] > .requestHead::before {
-  content: "▾";
-}
 .analysis .requestHead b {
   margin: 0;
   white-space: nowrap;

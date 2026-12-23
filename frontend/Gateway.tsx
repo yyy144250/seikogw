@@ -1,7 +1,8 @@
 // Gateway.tsx：本地网关页。选择供应商或统一目录后启动、停止，并复制本次访问地址和密钥。
+import { Disclosure } from "./Disclosure";
 import { ModelPicker } from "./ModelPicker";
 import { useState } from "react";
-import { KeyRound, ArrowRight, Copy, Play, Square } from "lucide-react";
+import { Server, KeyRound, ArrowRight, Copy, Play, Square } from "lucide-react";
 import { api } from "./desktop";
 import { Switch } from "./common";
 
@@ -133,8 +134,7 @@ export function Gateway({
                 启动统一网关
               </button>
             </div>
-            <details>
-              <summary>单供应商模式</summary>
+            <Disclosure icon={Server} title="单供应商模式">
               {rows.length ? (
                 <>
                   <p>
@@ -210,7 +210,7 @@ export function Gateway({
               ) : (
                 empty
               )}
-            </details>
+            </Disclosure>
           </>
         )}
       </article>

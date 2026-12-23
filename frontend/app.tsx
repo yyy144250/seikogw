@@ -1,3 +1,4 @@
+import { Disclosure } from "./Disclosure";
 import { UnifiedGroups } from "./UnifiedGroups";
 import { Updates, useUpdates } from "./Updates";
 import { NativeModels } from "./NativeModels";
@@ -196,10 +197,12 @@ function App() {
             {page === 0 && (
               <>
                 <UnifiedGroups {...ui} />
-                <details open={state?.Route === -1}>
-                  <summary>
-                    独立别名路由 · {state?.Routes?.length ?? 0} 条线路
-                  </summary>
+                <Disclosure
+                  icon={GitBranch}
+                  title="独立别名路由"
+                  open={state?.Route === -1}
+                  meta={String(state?.Routes?.length ?? 0) + " 条线路"}
+                >
                   <p>
                     单独启动后按别名转发。要让客户端在统一模型库中选用路由，请使用上方的路由组。
                   </p>
@@ -212,7 +215,7 @@ function App() {
                     port={Number(port)}
                     run={run}
                   />
-                </details>
+                </Disclosure>
               </>
             )}
             {page === 1 &&

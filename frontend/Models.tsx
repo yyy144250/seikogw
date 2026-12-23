@@ -1,8 +1,9 @@
 // Models.tsx：模型库。按来源同步目录，控制显示隐藏，并可对单个模型做能力测试。
+import { Disclosure } from "./Disclosure";
 import { ModelInfo } from "./ModelInfo";
 import { groupModels, sourceKey, toggleClosed } from "./modelSources";
 import { readMarks, visibleModels, type Marks } from "./modelPrefs";
-import { Star, Eye, EyeOff } from "lucide-react";
+import { BookOpen, Star, Eye, EyeOff } from "lucide-react";
 import { useState } from "react";
 import { ChevronDown, RefreshCw, Search, Copy } from "lucide-react";
 import { logo } from "./common";
@@ -54,11 +55,15 @@ export function Models(ui: DesktopUI & { empty: React.ReactNode }) {
             {groups.length} 个来源 · {count} 个模型 ·
             关闭后统一网关不再转发，独立线路不受影响。
           </p>
-          <details>
-            <summary>
-              公开模型参考库 ·{" "}
-              {ui.directory.filter((m) => m.Meta.ReferenceAt > 0).length} 项匹配
-            </summary>
+          <Disclosure
+            icon={BookOpen}
+            title="公开模型参考库"
+            meta={
+              String(
+                ui.directory.filter((m) => m.Meta.ReferenceAt > 0).length,
+              ) + " 项匹配"
+            }
+          >
             <p>
               从 models.dev 下载公开目录，不上传账号或模型清单。仅为
               OpenAI、DeepSeek、Mistral、xAI、Groq 官方 API
@@ -82,7 +87,7 @@ export function Models(ui: DesktopUI & { empty: React.ReactNode }) {
                 移除参考库
               </button>
             </div>
-          </details>
+          </Disclosure>
           {ui.planError && (
             <p role="alert">无法读取订阅账号，请检查供应商设置。</p>
           )}
@@ -108,7 +113,7 @@ export function Models(ui: DesktopUI & { empty: React.ReactNode }) {
               </button>
             ))}
           </div>
-          <small>
+          <small className="catalogHint">
             启动时及每 6
             小时刷新，失败保留旧目录。分类根据名称推断。入口标签表示网关支持，实际兼容性请查看供应商测试。
           </small>

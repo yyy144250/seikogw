@@ -1,0 +1,139 @@
+/* Block disclosures share the same hit area inside cards and between sections. */
+.body .disclosure {
+  margin-block: 14px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #f7f9fc;
+}
+.body > .disclosure:last-child,
+.body article > .disclosure:last-child {
+  margin-bottom: 0;
+}
+.body > .disclosure {
+  background: white;
+  border-radius: 14px;
+}
+.body summary {
+  list-style: none;
+}
+.body summary::-webkit-details-marker {
+  display: none;
+}
+.body .disclosure > summary {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 42px;
+  padding: 9px 13px;
+  color: #304360;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.5;
+  border-radius: inherit;
+}
+.body > .disclosure > summary {
+  min-height: 54px;
+  padding-inline: 20px;
+  font-size: 15px;
+}
+.disclosure > summary svg {
+  color: var(--muted);
+}
+.disclosure > summary svg:last-child {
+  margin-left: auto;
+}
+.disclosureMeta {
+  color: #60718b;
+  background: #eaf0f8;
+  font-size: 12px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  padding: 2px 8px;
+  border-radius: 6px;
+  white-space: nowrap;
+}
+.body .disclosure > summary:hover,
+.body .disclosure[open] > summary {
+  background: #edf3ff;
+  color: var(--blue);
+}
+.disclosure > summary:hover svg,
+.disclosure[open] > summary svg {
+  color: inherit;
+}
+.disclosure[open] > summary {
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+}
+.disclosure[open] > summary svg:last-child {
+  transform: rotate(180deg);
+}
+.disclosureBody {
+  padding: 14px;
+  background: white;
+  border-radius: 0 0 10px 10px;
+}
+.body > .disclosure > .disclosureBody {
+  padding: 16px 20px 20px;
+  border-radius: 0 0 14px 14px;
+}
+.disclosureBody > p:first-child {
+  margin-top: 0;
+  margin-bottom: 12px;
+}
+.disclosureBody > article {
+  border: 0;
+  box-shadow: none;
+  padding: 0;
+}
+.disclosureBody > .row {
+  flex-wrap: wrap;
+}
+.library > .catalogHint {
+  margin: 12px 0 16px;
+  line-height: 1.65;
+}
+
+/* Keep inline controls compact and leave the request table grid intact. */
+.body details:not(.disclosure) > summary:not(.requestHead, .directoryList summary) {
+  min-height: 24px;
+  line-height: 1.65;
+  padding-block: 2px;
+}
+.body details:not(.disclosure) > summary::before {
+  content: "";
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin: 0 9px 2px 2px;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(-45deg);
+  opacity: 0.8;
+}
+.body details:not(.disclosure)[open] > summary::before {
+  transform: translateY(-1px) rotate(45deg);
+}
+.body details:not(.disclosure)[open] > summary:not(.requestHead) {
+  margin-bottom: 8px;
+}
+.body details:not(.disclosure) > summary:not(.requestHead):hover {
+  color: var(--blue);
+}
+.modelLine .grow > details {
+  margin-top: 3px;
+}
+.modelLine .grow > details > summary {
+  color: #61738f;
+  font-size: 12px;
+}
+.modelLine .grow > details[open] > summary {
+  color: var(--blue);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .disclosure > summary svg:last-child,
+  .body summary::before {
+    transition: transform 140ms ease;
+  }
+}

@@ -1,4 +1,6 @@
 // CodeBuddyQuota.tsx：用用户当场输入的令牌查询企业额度，在本机记录每把查询密钥的月消费趋势。
+import { Disclosure } from "./Disclosure";
+import { Gauge } from "lucide-react";
 import { useState } from "react";
 import { api } from "./desktop";
 export type Point = { At: number; Used: number; Total: number | null };
@@ -41,8 +43,7 @@ export function CodeBuddyQuota() {
       <p>
         CodeBuddy · Chat Completions。模型密钥用 ck_，Codex 请求经 Chat 转换。
       </p>
-      <details>
-        <summary>查询企业额度（可选）</summary>
+      <Disclosure icon={Gauge} title="查询企业额度" meta="可选">
         <p>
           仅查询 tai
           密钥对应账号，与模型密钥独立。查询后清空输入，本机按查询密钥指纹保存最近
@@ -115,7 +116,7 @@ export function CodeBuddyQuota() {
             </p>
           </>
         )}
-      </details>
+      </Disclosure>
     </div>
   );
 }
