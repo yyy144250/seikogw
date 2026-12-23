@@ -205,3 +205,76 @@ func TestWorkBuddyLocalRoundTrip(t *testing.T) {
 		t.Fatal("unrelated client data changed")
 	}
 }
+
+func TestConcurrentBuddyClients(t *testing.T) {
+	arrived := make(chan string, 2)
+	release := make(chan struct{})
+	up := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var body struct{ Model string }
+		if json.NewDecoder(r.Body).Decode(&body) != nil {
+			w.WriteHeader(400)
+			return
+		}
+		select {
+		case arrived <- body.Model:
+		case <-r.Context().Done():
+			return
+		}
+		select {
+		case <-release:
+		case <-time.After(4 * time.Second):
+			w.WriteHeader(504)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		fmt.Fprint(w, `{"choices":[{"message":{"role":"assistant","content":"ok"}}]}`)
+	}))
+	defer up.Close()
+	d, _, id := buddyFixture(t, up.URL)
+	t.Setenv("CODEBUDDY_CONFIG_DIR", t.TempDir())
+	port := freeCatalogPort(t)
+	ids := map[string]string{buddyID: id, codeID: "api/1/1/other"}
+	for name, model := range ids {
+		v, e := d.BuddyStatus(name)
+		if e != nil {
+			t.Fatal(e)
+		}
+		if e = d.SetBuddy(name, []string{model}, port, v.Revision); e != nil {
+			t.Fatal(e)
+		}
+	}
+	p, _, e := loadService()
+	if e != nil {
+		t.Fatal(e)
+	}
+	send := func(name, model string) int {
+		req, _ := http.NewRequest("POST", fmt.Sprintf("http://127.0.0.1:%d/v1/chat/completions", port), strings.NewReader(fmt.Sprintf(`{"model":%q,"messages":[{"role":"user","content":"demo"}]}`, model)))
+		req.Header.Set("Authorization", "Bearer "+p.Clients[name].Token)
+		r, e := http.DefaultClient.Do(req)
+		if e != nil {
+			return 0
+		}
+		defer r.Body.Close()
+		return r.StatusCode
+	}
+	results := make(chan int, 2)
+	for name, model := range ids {
+		go func() { results <- send(name, model) }()
+	}
+	seen := map[string]bool{}
+	for range 2 {
+		select {
+		case m := <-arrived:
+			seen[m] = true
+		case <-time.After(3 * time.Second):
+			t.Fatal("requests not concurrent")
+		}
+	}
+	close(release)
+	if !seen["demo"] || !seen["other"] || <-results != 200 || <-results != 200 {
+		t.Fatal(seen)
+	}
+	if send(codeID, id) != 503 || send(buddyID, ids[codeID]) != 503 {
+		t.Fatal("cross-client model leak")
+	}
+}
