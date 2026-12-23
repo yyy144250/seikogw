@@ -16,6 +16,7 @@ import (
 
 // The device listener and the inference gateway have independent lifetimes.
 type deviceHub struct {
+	names  map[string]string // local aliases per active sharing address
 	pull   sync.Mutex
 	cache  map[string]cachedUsage
 	expiry *time.Timer
@@ -24,6 +25,7 @@ type deviceHub struct {
 	links  map[string]*peer.Link
 }
 type DeviceView struct {
+	Names        map[string]string
 	Address      string
 	IPs, Granted []string
 	Sources      map[string]string
@@ -31,7 +33,7 @@ type DeviceView struct {
 }
 
 func (d *Desktop) Devices() DeviceView {
-	v := DeviceView{Models: map[string]string{}, IPs: []string{}, Granted: []string{}, Sources: map[string]string{}}
+	v := DeviceView{Names: map[string]string{}, Models: map[string]string{}, IPs: []string{}, Granted: []string{}, Sources: map[string]string{}}
 	addresses, _ := net.InterfaceAddrs()
 	for _, a := range addresses {
 		if p, ok := a.(*net.IPNet); ok && p.IP.To4() != nil && p.IP.IsPrivate() {
@@ -54,6 +56,7 @@ func (d *Desktop) Devices() DeviceView {
 	}
 	for id, l := range h.links {
 		v.Sources[id] = l.Address()
+		v.Names[id] = h.names[l.Address()]
 		if len(l.Grant.Scope.Models) > 0 {
 			v.Models[id] = l.Grant.Scope.Models[0]
 		}
@@ -192,10 +195,41 @@ func (d *Desktop) ForgetDevice(id string) error {
 		l.Close()
 		delete(h.links, id)
 		delete(h.cache, id)
+		remaining := false
+		for _, link := range h.links {
+			if link.Address() == l.Address() {
+				remaining = true
+				break
+			}
+		}
+		if !remaining {
+			delete(h.names, l.Address())
+		}
 	}
 	h.mu.Unlock()
 	if l != nil && len(l.Grant.Scope.Models) > 0 {
 		return d.reloadUnified()
 	}
+	return nil
+}
+
+// NameDevice changes only the presentation of existing grants. Do not reuse
+// a friendly name as a routing key or write it into an invitation.
+func (d *Desktop) NameDevice(id, name string) error {
+	name = strings.TrimSpace(name)
+	if len([]rune(name)) > 32 || strings.ContainsAny(name, "\r\n\t") {
+		return errors.New("设备备注最多 32 个字符，请使用单行文本")
+	}
+	h := &d.devices
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	l := h.links[id]
+	if l == nil {
+		return errors.New("连接已移除")
+	}
+	if h.names == nil {
+		h.names = map[string]string{}
+	}
+	h.names[l.Address()] = name
 	return nil
 }

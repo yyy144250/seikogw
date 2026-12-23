@@ -10,6 +10,7 @@ export type DeviceView = {
   IPs: string[];
   Granted: string[];
   Models: Record<string, string>;
+  Names: Record<string, string>;
   Sources: Record<string, string>;
 };
 export function Devices({
@@ -35,6 +36,8 @@ export function Devices({
     [raw, paste] = useState(""),
     [busy, lock] = useState(false),
     [note, notify] = useState("");
+  const [editing, edit] = useState(""),
+    [alias, rename] = useState("");
   const focus = peerGrant(taskLink.model);
   useEffect(() => {
     if (focus && view?.Sources[focus])
@@ -294,11 +297,24 @@ export function Devices({
               <div className="row">
                 <Network size={17} />
                 <div className="grow">
-                  <b>{entry?.Name || mid || "只读统计"}</b>
+                  <b>
+                    {view?.Names[id] || "远端设备"} ·{" "}
+                    {info?.demo ? "模拟验收" : entry?.Name || mid || "只读统计"}
+                  </b>
                   <small>
                     {address} · 授权 {id.slice(0, 8)}
                   </small>
                 </div>
+                <button
+                  className="bare"
+                  disabled={busy}
+                  onClick={() => {
+                    edit(id);
+                    rename(view?.Names[id] || "");
+                  }}
+                >
+                  设备备注
+                </button>
                 {info && (
                   <span className={info.ready ? "runReady" : "runBlocked"}>
                     {entry?.Hidden ? "模型库已隐藏" : info.text}
@@ -314,6 +330,43 @@ export function Devices({
                   </button>
                 )}
               </div>
+              {editing === id && (
+                <form
+                  className="row"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    run(async () => {
+                      await api().NameDevice(id, alias);
+                      await sync();
+                      edit("");
+                    });
+                  }}
+                >
+                  <input
+                    autoFocus
+                    className="grow"
+                    aria-label="本机设备备注"
+                    maxLength={32}
+                    placeholder="例如 家里的 Mac mini"
+                    value={alias}
+                    disabled={busy}
+                    onChange={(e) => rename(e.target.value)}
+                  />
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => edit("")}
+                  >
+                    取消
+                  </button>
+                  <button type="submit" disabled={busy}>
+                    {alias.trim() ? "保存备注" : "清除备注"}
+                  </button>
+                  <small>
+                    仅在本机显示，同一共享地址的连接共用。移除全部连接或退出应用后清除。
+                  </small>
+                </form>
+              )}
               <div className="row">
                 <small className="grow">
                   {info?.demo
@@ -357,7 +410,9 @@ export function Devices({
           );
         })}
       </article>
-      {ids.length > 0 && <DeviceUsage key={ids.join()} />}
+      {ids.length > 0 && (
+        <DeviceUsage key={ids.join()} names={view?.Names || {}} />
+      )}
     </>
   );
 }

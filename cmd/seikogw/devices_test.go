@@ -116,3 +116,42 @@ func TestSyncUsage(t *testing.T) {
 		t.Fatal(v, e)
 	}
 }
+
+func TestDeviceName(t *testing.T) {
+	tempDB(t)
+	a, b := new(Desktop), new(Desktop)
+	check := func(e error) {
+		t.Helper()
+		if e != nil {
+			t.Fatal(e)
+		}
+	}
+	check(a.StartSharing("127.0.0.1"))
+	defer a.StopSharing()
+	raw, e := a.DemoInvitation()
+	check(e)
+	check(b.PairModel(raw))
+	m := b.remoteModels()[0]
+	id := a.Devices().Granted[0]
+	check(b.NameDevice(id, " 家里的 Mac mini "))
+	raw, e = a.UsageInvitation()
+	check(e)
+	check(b.PairUsage(raw))
+	if b.remoteModels()[0].ID != m.ID || !strings.Contains(b.remoteModels()[0].Source.Label, "家里的 Mac mini") {
+		t.Fatal("renaming changed model identity")
+	}
+	for _, g := range a.Devices().Granted {
+		if b.Devices().Names[g] != "家里的 Mac mini" || a.Devices().Names[g] != "" {
+			t.Fatal("invalid alias scope")
+		}
+	}
+	if b.NameDevice(id, strings.Repeat("x", 33)) == nil {
+		t.Fatal("long name")
+	}
+	for g := range b.Devices().Sources {
+		check(b.ForgetDevice(g))
+	}
+	if len(b.devices.names) != 0 || b.NameDevice(id, "old") == nil {
+		t.Fatal("stale name")
+	}
+}

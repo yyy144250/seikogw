@@ -119,7 +119,9 @@ export function OfflineUsage({ copy }: Pick<DesktopUI, "copy">) {
 export function UsageTable({
   report,
   filter,
+  labels = {},
 }: {
+  labels?: Record<string, string>;
   report: Report;
   filter?: string;
 }) {
@@ -149,7 +151,7 @@ export function UsageTable({
             <tr key={id}>
               <td title={id}>
                 {id === report.Local ? "本机 · " : ""}
-                {id.slice(0, 8)}
+                {labels[id] || id.slice(0, 8)}
               </td>
               <td>{t.Requests}</td>
               <td>{t.Attempts}</td>

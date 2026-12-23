@@ -7,7 +7,7 @@ export type DeviceReport = {
   Sources: Record<string, { Updated: number; Problem: string; Exit: string }>;
 };
 
-export function DeviceUsage() {
+export function DeviceUsage({ names }: { names: Record<string, string> }) {
   const [day, date] = useState(() => new Date().toISOString().slice(0, 10));
   const [revision, refresh] = useState(0);
   const [busy, setBusy] = useState(false);
@@ -42,6 +42,9 @@ export function DeviceUsage() {
     };
   }, [day, revision]);
   const rows = Object.entries(data?.Sources || {});
+  const labels: Record<string, string> = {};
+  for (const [id, s] of rows)
+    if (s.Exit && names[id]) labels[s.Exit] = names[id];
   const current = rows.filter(([, s]) => !s.Problem).length;
   const exits = data?.Report.Exits || {};
   return (
@@ -85,7 +88,7 @@ export function DeviceUsage() {
               {Object.keys(exits).map((id) => (
                 <option key={id} value={id}>
                   {id === data.Report.Local ? "本机 · " : ""}
-                  {id.slice(0, 8)}
+                  {labels[id] || id.slice(0, 8)}
                 </option>
               ))}
             </select>
@@ -93,7 +96,7 @@ export function DeviceUsage() {
           {rows.map(([id, s]) => (
             <div key={id} className="row runNumbers">
               <span className="grow">
-                授权 {id.slice(0, 8)}
+                {names[id] && names[id] + " · "}授权 {id.slice(0, 8)}
                 {s.Exit && " · 出口 " + s.Exit.slice(0, 8)}
               </span>
               {s.Updated > 0 && (
@@ -106,7 +109,7 @@ export function DeviceUsage() {
               </span>
             </div>
           ))}
-          <UsageTable report={data.Report} filter={filter} />
+          <UsageTable labels={labels} report={data.Report} filter={filter} />
         </>
       )}
     </article>

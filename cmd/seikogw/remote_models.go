@@ -55,7 +55,11 @@ func (d *Desktop) remoteModels() []models.Model {
 		}
 		mid := l.Grant.Scope.Models[0]
 		name := strings.SplitN(mid, "/", 4)[3]
-		ms = append(ms, models.Model{ID: "peer/" + id + "/" + mid, Name: name, Upstream: mid, Kind: "对话", Source: models.Source{Label: "远端 · " + l.Address() + " · " + id[:8]}, Responses: true})
+		label := h.names[l.Address()]
+		if label == "" {
+			label = l.Address()
+		}
+		ms = append(ms, models.Model{ID: "peer/" + id + "/" + mid, Name: name, Upstream: mid, Kind: "对话", Source: models.Source{Label: "远端 · " + label + " · " + id[:8]}, Responses: true})
 	}
 	sort.Slice(ms, func(i, j int) bool { return ms[i].ID < ms[j].ID })
 	return ms
