@@ -237,18 +237,18 @@ export function Clients(ui: DesktopUI & { picker: React.ReactNode }) {
           })}
         {protocols.includes("chat") ? (
           <>
-            <div className="clientSection">
-              <b>手动配置</b>
-            </div>
-            {[true].map((ide) => (
+            <details>
+              <summary className="clientSection">
+                手动配置 CodeBuddy IDE
+              </summary>
               <BuddyClient
-                key={provider + "/" + ide}
+                key={provider}
                 ui={ui}
                 provider={provider}
-                options={choices}
-                ide={ide}
+                options={unified ? choicesFor(ui.directory, "chat") : choices}
+                ide
               />
-            ))}
+            </details>
             <div className="row agentBox">
               <Monitor />
               <div className="grow">

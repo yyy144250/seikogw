@@ -16,6 +16,7 @@ import {
   ChevronRight,
   Check,
   Monitor,
+  Users,
   Settings2,
 } from "lucide-react";
 import { api } from "./desktop";
@@ -50,7 +51,7 @@ const icons = [
   Server,
   Activity,
   Monitor,
-  Settings2,
+  Users,
   Settings2,
 ];
 function App() {
@@ -127,7 +128,7 @@ function App() {
           </span>
           SeikoGW
         </div>
-        {[5, 1, 2, 0, 3, 4, 7].map((i) => {
+        {[5, 1, 6, 2, 0, 3, 4, 7].map((i) => {
           const n = pages[i];
           const Icon = icons[i];
           return (
@@ -178,20 +179,40 @@ function App() {
               <div className="section title">
                 <h1>{pages[page]}</h1>
                 {page === 1 && !picking && primary}
+                {page === 4 && (
+                  <button onClick={() => nav(6)}>查看账号额度</button>
+                )}
+                {page === 6 && (
+                  <button onClick={() => nav(1)}>管理供应商与授权</button>
+                )}
+                {page === 5 && (
+                  <button onClick={() => nav(2)}>管理可用模型</button>
+                )}
+                {page === 2 && (
+                  <button onClick={() => nav(5)}>分配给客户端</button>
+                )}
               </div>
             }
             {page === 0 && (
               <>
                 <UnifiedGroups {...ui} />
-                <Routes
-                  rules={state?.Routes ?? []}
-                  providers={rows}
-                  running={!!running}
-                  model={ui.model}
-                  id={id}
-                  port={Number(port)}
-                  run={run}
-                />
+                <details open={state?.Route === -1}>
+                  <summary>
+                    独立别名路由 · {state?.Routes?.length ?? 0} 条线路
+                  </summary>
+                  <p>
+                    单独启动后按别名转发。要让客户端在统一模型库中选用路由，请使用上方的路由组。
+                  </p>
+                  <Routes
+                    rules={state?.Routes ?? []}
+                    providers={rows}
+                    running={!!running}
+                    model={ui.model}
+                    id={id}
+                    port={Number(port)}
+                    run={run}
+                  />
+                </details>
               </>
             )}
             {page === 1 &&
@@ -206,15 +227,8 @@ function App() {
               ))}
             {page === 2 && <Models {...ui} empty={empty} />}
             {page === 3 && <Gateway {...ui} picker={picker} empty={empty} />}
-            {page === 4 && (
-              <>
-                <details>
-                  <summary>账号额度与网关用量</summary>
-                  <Accounts {...ui} />
-                </details>
-                <Usage {...ui} />
-              </>
-            )}
+            {page === 4 && <Usage {...ui} />}
+            {page === 6 && <Accounts {...ui} />}
             {page === 7 && (
               <>
                 <Updates updates={updates} />

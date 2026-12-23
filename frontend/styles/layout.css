@@ -88,6 +88,7 @@ svg {
   display: flex;
 }
 aside {
+  overflow-y: auto;
   width: 210px;
   background: #f2f5fa;
   border-right: 1px solid var(--line);

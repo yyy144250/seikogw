@@ -46,6 +46,8 @@ export function useDesktop() {
       .State()
       .then((snapshot) => {
         set(snapshot);
+        if (snapshot.Running && snapshot.Address)
+          listen(snapshot.Address.split(":").pop() || "8080");
         const first =
           snapshot.Providers.find(
             (p) =>
