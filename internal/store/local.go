@@ -49,7 +49,7 @@ func (s *Store) SaveLocalKey(id, key int64, name, value string) error {
  SELECT id,?,'local',?,?,url FROM providers WHERE id=?`, name, uuid.NewString(), value, id)
 	} else {
 		result, err = s.db.Exec(`UPDATE api_keys SET source='local',ref=?,local_value=?,local_url=(SELECT url FROM providers WHERE id=?)
- WHERE provider_id=? AND id=? AND source IN ('keychain','local')`, uuid.NewString(), value, id, id, key)
+ WHERE provider_id=? AND id=? AND source IN ('pending','local')`, uuid.NewString(), value, id, id, key)
 	}
 	if err != nil {
 		return err

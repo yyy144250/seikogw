@@ -1,3 +1,8 @@
+export type AccountBundle = {
+  Version: number;
+  Providers: { Name: string; URL: string; Labels: string[] }[];
+  ChatGPT: number;
+};
 export type BackupView = {
   Summary: string;
   Path: string;
@@ -107,6 +112,8 @@ declare global {
     go: {
       main: {
         Desktop: {
+          ExportAccounts(): Promise<string>;
+          ImportAccounts(raw: string, apply: boolean): Promise<AccountBundle>;
           BackupCatalog(): Promise<BackupView>;
           CatalogBackups(): Promise<string[]>;
           RestoreCatalog(stamp: string, revision: string): Promise<BackupView>;

@@ -25,6 +25,7 @@ import "./style.css";
 import { useDesktop } from "./useDesktop";
 import { ProviderList } from "./ProviderList";
 import { QuickAdd } from "./QuickAdd";
+import { AccountTransfer } from "./AccountTransfer";
 import { Settings } from "./Settings";
 import { Routes } from "./routes";
 import { Models } from "./Models";
@@ -218,6 +219,7 @@ function App() {
               <>
                 <Updates updates={updates} />
                 <Settings {...ui} />
+                <AccountTransfer {...ui} />
               </>
             )}
 
