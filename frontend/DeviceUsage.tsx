@@ -1,0 +1,114 @@
+import { useEffect, useState } from "react";
+import { api } from "./desktop";
+import { UsageTable, type Report } from "./OfflineUsage";
+
+export type DeviceReport = {
+  Report: Report;
+  Sources: Record<string, { Updated: number; Problem: string; Exit: string }>;
+};
+
+export function DeviceUsage() {
+  const [day, date] = useState(() => new Date().toISOString().slice(0, 10));
+  const [revision, refresh] = useState(0);
+  const [busy, setBusy] = useState(false);
+  const [data, show] = useState<DeviceReport>();
+  const [error, warn] = useState("");
+  const [filter, select] = useState("");
+  useEffect(() => {
+    if (!day) return;
+    let live = true;
+    let timer: number;
+    async function read() {
+      setBusy(true);
+      try {
+        const next = await api().SyncUsage(day);
+        if (live) {
+          show(next);
+          warn("");
+        }
+      } catch (e) {
+        if (live) warn(String(e));
+      } finally {
+        if (live) {
+          setBusy(false);
+          timer = window.setTimeout(read, 60000);
+        }
+      }
+    }
+    read();
+    return () => {
+      live = false;
+      clearTimeout(timer);
+    };
+  }, [day, revision]);
+  const rows = Object.entries(data?.Sources || {});
+  const current = rows.filter(([, s]) => !s.Problem).length;
+  const exits = data?.Report.Exits || {};
+  return (
+    <article className="runPanel">
+      <div className="row">
+        <h2 className="grow">跨设备用量</h2>
+        <label>
+          日期（UTC）
+          <input
+            type="date"
+            value={day}
+            disabled={busy}
+            onChange={(e) => {
+              date(e.target.value);
+              show(undefined);
+              select("");
+              warn("");
+            }}
+          />
+        </label>
+        <button disabled={busy || !day} onClick={() => refresh((x) => x + 1)}>
+          {busy ? "同步中…" : "立即同步"}
+        </button>
+      </div>
+      <small>
+        本页每分钟读取所选日期的摘要。相同出口只计一次。每条连接仅缓存最近成功读取的一天，移除连接后清除。
+      </small>
+      {error && <span role="alert">同步失败，当前结果可能已过期。{error}</span>}
+      {data && (
+        <>
+          <div className="row">
+            <strong className="grow">
+              本次成功读取 {current} / {rows.length} 条连接
+            </strong>
+            <select
+              aria-label="按出口设备筛选"
+              value={filter in exits ? filter : ""}
+              onChange={(e) => select(e.target.value)}
+            >
+              <option value="">全部出口</option>
+              {Object.keys(exits).map((id) => (
+                <option key={id} value={id}>
+                  {id === data.Report.Local ? "本机 · " : ""}
+                  {id.slice(0, 8)}
+                </option>
+              ))}
+            </select>
+          </div>
+          {rows.map(([id, s]) => (
+            <div key={id} className="row runNumbers">
+              <span className="grow">
+                授权 {id.slice(0, 8)}
+                {s.Exit && " · 出口 " + s.Exit.slice(0, 8)}
+              </span>
+              {s.Updated > 0 && (
+                <span>{new Date(s.Updated).toLocaleString()}</span>
+              )}
+              <span className={s.Problem ? "runBlocked" : "runReady"}>
+                {s.Problem
+                  ? s.Problem + (s.Updated ? " · 已计入缓存" : " · 未计入")
+                  : "已同步"}
+              </span>
+            </div>
+          ))}
+          <UsageTable report={data.Report} filter={filter} />
+        </>
+      )}
+    </article>
+  );
+}

@@ -15,6 +15,8 @@ import (
 
 // The device listener and the inference gateway have independent lifetimes.
 type deviceHub struct {
+	pull   sync.Mutex
+	cache  map[string]cachedUsage
 	expiry *time.Timer
 	mu     sync.Mutex
 	host   *peer.Host
@@ -157,5 +159,6 @@ func (d *Desktop) ForgetDevice(id string) {
 	if l := h.links[id]; l != nil {
 		l.Close()
 		delete(h.links, id)
+		delete(h.cache, id)
 	}
 }

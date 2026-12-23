@@ -2,8 +2,12 @@ package main
 
 import (
 	"encoding/json"
+	"github.com/google/uuid"
 	"github.com/yyy144250/seikogw/internal/deviceusage"
+	"github.com/yyy144250/seikogw/internal/peer"
 	"net/http"
+	"strings"
+	"sync/atomic"
 	"testing"
 )
 
@@ -54,5 +58,61 @@ func TestDesktopPair(t *testing.T) {
 	a.StopSharing()
 	if len(b.Devices().Sources) != 0 || a.Devices().Address != "" {
 		t.Fatal("not cleared")
+	}
+}
+
+func TestSyncUsage(t *testing.T) {
+	tempDB(t)
+	d := new(Desktop)
+	const day = "2026-12-23"
+	var revision atomic.Int64
+	exit := uuid.NewString()
+	h, e := peer.Listen("127.0.0.1:0", func(g peer.Grant, w http.ResponseWriter, r *http.Request) {
+		n := revision.Load()
+		if n == 0 {
+			w.WriteHeader(503)
+			return
+		}
+		json.NewEncoder(w).Encode(deviceusage.Snapshot{Day: day, Version: 1, Revision: n, Exit: exit, Buckets: []deviceusage.Bucket{{Origin: exit, Totals: deviceusage.Totals{Requests: n}}}})
+	})
+	if e != nil {
+		t.Fatal(e)
+	}
+	defer h.Close()
+	for range 2 {
+		raw, _ := h.Invite(peer.Scope{Usage: true})
+		if e = d.PairUsage(raw); e != nil {
+			t.Fatal(e)
+		}
+	}
+	check := func(date string, n, want int64, failed bool) {
+		t.Helper()
+		revision.Store(n)
+		v, e := d.SyncUsage(date)
+		if e != nil || v.Report.Total.Requests != want || len(v.Sources) != 2 || strings.Contains(v.Report.Export, exit) {
+			t.Fatal(v, e)
+		}
+		for _, s := range v.Sources {
+			if (s.Problem != "") != failed || (s.Updated > 0) != (want > 0) {
+				t.Fatal(s)
+			}
+		}
+	}
+	check(day, 0, 0, true)
+	check(day, 5, 5, false)
+	check(day, 0, 5, true)
+	check("2026-12-24", 0, 0, true)
+	check(day, 2, 5, true)
+	check(day, 9, 9, false)
+	for id := range d.Devices().Sources {
+		h.Revoke(id)
+	}
+	check(day, 10, 9, true)
+	for id := range d.Devices().Sources {
+		d.ForgetDevice(id)
+	}
+	v, e := d.SyncUsage(day)
+	if e != nil || v.Report.Total.Requests != 0 || len(d.devices.cache) > 0 {
+		t.Fatal(v, e)
 	}
 }

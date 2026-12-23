@@ -1,0 +1,130 @@
+package main
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"io"
+	"maps"
+	"net/http"
+	"time"
+
+	"github.com/yyy144250/seikogw/internal/deviceusage"
+	"github.com/yyy144250/seikogw/internal/peer"
+)
+
+type cachedUsage struct {
+	snapshot deviceusage.Snapshot
+	at       int64
+}
+type SourceStatus struct {
+	Exit, Problem string
+	Updated       int64
+}
+type DeviceReport struct {
+	Report  OfflineReport
+	Sources map[string]SourceStatus
+}
+
+func fetchDay(ctx context.Context, l *peer.Link, day string) (deviceusage.Snapshot, string) {
+	var s deviceusage.Snapshot
+	r, e := l.Do(ctx, http.MethodGet, "/usage?day="+day, nil)
+	if e != nil {
+		return s, "无法连接"
+	}
+	defer r.Body.Close()
+	if r.StatusCode == 401 || r.StatusCode == 403 {
+		return s, "授权已失效"
+	}
+	if r.StatusCode != 200 {
+		return s, "对方暂时无法提供数据"
+	}
+	data, e := io.ReadAll(io.LimitReader(r.Body, (1<<20)+1))
+	dec := json.NewDecoder(bytes.NewReader(data))
+	dec.DisallowUnknownFields()
+	if e != nil || len(data) > 1<<20 || !json.Valid(data) || dec.Decode(&s) != nil {
+		return s, "摘要格式错误"
+	}
+	if _, e = (deviceusage.Day{}).Merge(day, s); e != nil {
+		return s, "摘要校验失败"
+	}
+	return s, ""
+}
+
+// SyncUsage fetches only the selected UTC day. Do not hold the hub lock
+// during I/O, so forgetting a peer also discards its in-flight response.
+func (d *Desktop) SyncUsage(day string) (DeviceReport, error) {
+	h := &d.devices
+	var out DeviceReport
+	if !h.pull.TryLock() {
+		return out, errors.New("上次同步尚未完成，请稍后刷新")
+	}
+	defer h.pull.Unlock()
+	local, e := d.OfflineUsage(day, nil)
+	if e != nil {
+		return out, e
+	}
+	out.Report = local
+	out.Sources = map[string]SourceStatus{}
+	h.mu.Lock()
+	links := maps.Clone(h.links)
+	h.mu.Unlock()
+	type result struct {
+		id      string
+		data    deviceusage.Snapshot
+		problem string
+	}
+	results := make(chan result, len(links))
+	ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
+	defer cancel()
+	for id, l := range links {
+		go func() {
+			s, p := fetchDay(ctx, l, day)
+			results <- result{id, s, p}
+		}()
+	}
+	fetched := make([]result, 0, len(links))
+	for range links {
+		fetched = append(fetched, <-results)
+	}
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if h.cache == nil {
+		h.cache = map[string]cachedUsage{}
+	}
+	merged := deviceusage.Day{}
+	for _, r := range fetched {
+		if h.links[r.id] != links[r.id] {
+			continue
+		}
+		old := h.cache[r.id]
+		if r.problem == "" {
+			switch {
+			case r.data.Exit == local.Local:
+				r.problem = "本机摘要已计入"
+			case old.snapshot.Exit != "" && old.snapshot.Exit != r.data.Exit:
+				r.problem = "设备编号已变化，请重新配对"
+			case old.snapshot.Day == day && r.data.Revision < old.snapshot.Revision:
+				r.problem = "收到旧版本"
+			default:
+				old = cachedUsage{r.data, time.Now().UnixMilli()}
+				h.cache[r.id] = old
+			}
+		}
+		status := SourceStatus{Problem: r.problem}
+		if old.snapshot.Day == day {
+			status.Exit = old.snapshot.Exit
+			status.Updated = old.at
+			if _, e = merged.Merge(day, old.snapshot); e != nil {
+				return DeviceReport{}, e
+			}
+		}
+		out.Sources[r.id] = status
+	}
+	for id, v := range merged.Report(false) {
+		out.Report.Exits[id] = v
+		out.Report.Total.Add(v)
+	}
+	return out, nil
+}

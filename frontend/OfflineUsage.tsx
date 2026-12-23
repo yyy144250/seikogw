@@ -108,48 +108,60 @@ export function OfflineUsage({ copy }: Pick<DesktopUI, "copy">) {
         }}
       />
       {note && <small role="status">{note}</small>}
-      {report && (
-        <div className="offlineTable">
-          <table>
-            <thead>
-              <tr>
-                {[
-                  "出口设备",
-                  "请求",
-                  "上游尝试",
-                  "已报告 Token",
-                  "已计价请求",
-                  "估算费用",
-                ].map((k) => (
-                  <th key={k}>{k}</th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {Object.entries({ ...report.Exits, 合计: report.Total }).map(
-                ([id, t]) => (
-                  <tr key={id}>
-                    <td title={id}>
-                      {id === report.Local ? "本机 · " : ""}
-                      {id.slice(0, 8)}
-                    </td>
-                    <td>{t.Requests}</td>
-                    <td>{t.Attempts}</td>
-                    <td>{t.Known ? t.Tokens.toLocaleString() : "—"}</td>
-                    <td>
-                      {t.Priced} / {t.Requests}
-                    </td>
-                    <td>{t.Priced ? "$" + t.Cost.toFixed(5) : "—"}</td>
-                  </tr>
-                ),
-              )}
-            </tbody>
-          </table>
-        </div>
-      )}
+      {report && <UsageTable report={report} />}
       <small>
         只统计已落库的网关请求。每台设备取最新版本。未标记的第三方代理链可能重复计数。外部摘要只用于本页核对，不写入历史。
       </small>
     </Disclosure>
+  );
+}
+
+export function UsageTable({
+  report,
+  filter,
+}: {
+  report: Report;
+  filter?: string;
+}) {
+  return (
+    <div className="offlineTable">
+      <table>
+        <thead>
+          <tr>
+            {[
+              "出口设备",
+              "请求",
+              "上游尝试",
+              "已报告 Token",
+              "已计价请求",
+              "估算费用",
+            ].map((k) => (
+              <th key={k}>{k}</th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {Object.entries(
+            filter && report.Exits[filter]
+              ? { [filter]: report.Exits[filter] }
+              : { ...report.Exits, 合计: report.Total },
+          ).map(([id, t]) => (
+            <tr key={id}>
+              <td title={id}>
+                {id === report.Local ? "本机 · " : ""}
+                {id.slice(0, 8)}
+              </td>
+              <td>{t.Requests}</td>
+              <td>{t.Attempts}</td>
+              <td>{t.Known ? t.Tokens.toLocaleString() : "—"}</td>
+              <td>
+                {t.Priced} / {t.Requests}
+              </td>
+              <td>{t.Priced ? "$" + t.Cost.toFixed(5) : "—"}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }

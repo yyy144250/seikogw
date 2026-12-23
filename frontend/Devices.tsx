@@ -1,3 +1,4 @@
+import { DeviceUsage } from "./DeviceUsage";
 import { useEffect, useState } from "react";
 import { api } from "./desktop";
 import type { DesktopUI } from "./useDesktop";
@@ -45,6 +46,7 @@ export function Devices({ copy }: Pick<DesktopUI, "copy">) {
     }
   }
   const addr = view?.Address;
+  const ids = Object.keys(view?.Sources || {}).sort();
   return (
     <>
       {note && <p role="status">{note}</p>}
@@ -173,6 +175,7 @@ export function Devices({ copy }: Pick<DesktopUI, "copy">) {
           </div>
         ))}
       </article>
+      {ids.length > 0 && <DeviceUsage key={ids.join()} />}
     </>
   );
 }

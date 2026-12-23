@@ -124,6 +124,7 @@ declare global {
     go: {
       main: {
         Desktop: {
+          SyncUsage(day: string): Promise<import("./DeviceUsage").DeviceReport>;
           Devices(): Promise<import("./Devices").DeviceView>;
           StartSharing(ip: string): Action;
           StopSharing(): Action;
