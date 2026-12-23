@@ -79,6 +79,7 @@ export type State = {
   Strategy: string; // 当前选路策略
   PlanID: string; // 当前订阅账号。非订阅模式为空
   Runs: {
+    Process: import("./runBudget").ProcessView;
     Task: State["Task"];
     Client: string;
     Model: string;

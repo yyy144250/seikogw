@@ -4,7 +4,7 @@ import { api } from "./desktop";
 import type { DesktopUI } from "./useDesktop";
 import { choicesFor } from "./clientCapabilities";
 import { DirectoryPicker } from "./DirectoryPicker";
-import { budgetStatus } from "./runBudget";
+import { budgetStatus, processStatus } from "./runBudget";
 
 export function RunCenter(ui: DesktopUI) {
   const { state, busy, run, running, directory, nav } = ui;
@@ -132,10 +132,19 @@ export function RunCenter(ui: DesktopUI) {
         <button onClick={() => nav(4)}>用量分析</button>
       </div>
       <small className="runHint">
-        仅统计从专属命令发起的请求。入口状态不代表进程状态。停止网关会关闭所有入口，已记录的请求仍可在用量分析中查看。
+        仅统计从专属命令发起的请求。进程状态来自专属启动器。等待审批需要执行端主动报告。停止网关会关闭所有入口，已记录的请求仍可在用量分析中查看。
       </small>
       {runs.map(
-        ({ Task: t, Client, Model, Usage, Command, Paused, Started }) => {
+        ({
+          Process,
+          Task: t,
+          Client,
+          Model,
+          Usage,
+          Command,
+          Paused,
+          Started,
+        }) => {
           const status = budgetStatus(t, Paused);
           return (
             <article key={t.ID} className="runPanel">
@@ -150,8 +159,11 @@ export function RunCenter(ui: DesktopUI) {
                   </small>
                 </div>
                 <span className={status.ready ? "runReady" : "runBlocked"}>
-                  {status.text}
+                  网关 · {status.text}
                 </span>
+              </div>
+              <div className="row runNumbers">
+                <strong>终端 · {processStatus(Process)}</strong>
               </div>
               <div className="row runNumbers">
                 <span>

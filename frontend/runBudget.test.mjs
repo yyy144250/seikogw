@@ -10,3 +10,13 @@ test("Extending a cap does not unblock other limits", () => {
   assert.equal(budgetStatus({ ...t, Spent: 1 }, false).ready, false);
   assert.equal(budgetStatus({ ...t, Uncertain: true }, false).ready, false);
 });
+
+import { processStatus } from "./runBudget.ts";
+test("process reports do not infer approval from a blocked gateway", () => {
+  const empty = { Running: 0, Approval: 0, Exited: 0, Failed: 0, Unknown: 0 };
+  assert.equal(processStatus(empty), "尚未启动");
+  assert.equal(
+    processStatus({ ...empty, Running: 1, Unknown: 1, Approval: 2 }),
+    "运行中 1 · 等待审批 2 · 状态未知 1",
+  );
+});

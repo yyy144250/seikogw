@@ -22,6 +22,7 @@ type taskRun struct {
 	started int64
 }
 type RunView struct {
+	Process                ProcessView
 	Task                   insight.Task
 	Client, Model, Command string
 	Paused                 bool
@@ -33,7 +34,7 @@ func (d *Desktop) runViews() []RunView {
 	out := make([]RunView, 0, len(d.runs))
 	for _, r := range d.runs {
 		l := r.launch
-		out = append(out, RunView{r.tracker.Current(), l.Name, l.Model, l.Command, l.Paused, r.started, r.stats()})
+		out = append(out, RunView{processView(filepath.Dir(l.path)), r.tracker.Current(), l.Name, l.Model, l.Command, l.Paused, r.started, r.stats()})
 	}
 	sort.Slice(out, func(i, j int) bool {
 		if out[i].Started == out[j].Started {
@@ -102,7 +103,7 @@ func (d *Desktop) CreateRun(name, client, model string, limit int, usd float64) 
 	l.path = filepath.Join(dir, client)
 	l.Command = quote(l.path)
 	l.access = filepath.Join(dir, "access")
-	l.content = []byte("#!/bin/sh\nset -eu\nkey=$(cat " + quote(l.access) + ")\n" + body)
+	l.content = monitoredScript(dir, l.access, body)
 	if err = os.WriteFile(l.access, []byte(l.token), 0600); err == nil {
 		err = atomicWrite(l.path, l.content)
 	}
@@ -146,5 +147,5 @@ func (d *Desktop) dropRun(id string) error {
 	l := r.launch
 	d.clients.entries.Delete(l.token)
 	delete(d.runs, id)
-	return errors.Join(os.Remove(l.access), os.Remove(l.path), os.Remove(filepath.Dir(l.path)))
+	return os.RemoveAll(filepath.Dir(l.path))
 }

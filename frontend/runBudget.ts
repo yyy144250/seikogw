@@ -14,3 +14,26 @@ export function budgetStatus(
           : "可用";
   return { ready: text === "可用", text };
 }
+
+export type ProcessView = {
+  Running: number;
+  Approval: number;
+  Exited: number;
+  Failed: number;
+  Unknown: number;
+};
+export function processStatus(v: ProcessView) {
+  const states = [
+    ["运行中", v.Running],
+    ["等待审批", v.Approval],
+    ["正常退出", v.Exited],
+    ["异常退出", v.Failed],
+    ["状态未知", v.Unknown],
+  ] as const;
+  return (
+    states
+      .filter(([, count]) => count > 0)
+      .map(([label, count]) => label + " " + count)
+      .join(" · ") || "尚未启动"
+  );
+}
