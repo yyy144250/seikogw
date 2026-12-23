@@ -36,15 +36,19 @@ type record struct {
 
 // totals 记录本进程启动以来的累计值，重启后清零。
 type totals struct {
-	requests int64   // 已结束的请求数
-	failures int64   // 状态码大于等于 400 的请求数
-	retries  int64   // 额外尝试次数，不含首次调用
-	input    int64   // 累计输入 Token
-	output   int64   // 累计输出 Token
-	samples  int64   // 观察到首段输出的请求数
-	cost     float64 // 累计估算费用
-	ttft     float64 // 首段耗时总和，秒
-	duration float64 // 请求总耗时，秒
+	// Only calls dispatched upstream. Local admission failures do not change the last call.
+	calls, successes int64
+	lastStatus       int
+	lastMS           float64
+	requests         int64   // 已结束的请求数
+	failures         int64   // 状态码大于等于 400 的请求数
+	retries          int64   // 额外尝试次数，不含首次调用
+	input            int64   // 累计输入 Token
+	output           int64   // 累计输出 Token
+	samples          int64   // 观察到首段输出的请求数
+	cost             float64 // 累计估算费用
+	ttft             float64 // 首段耗时总和，秒
+	duration         float64 // 请求总耗时，秒
 }
 
 // metrics 用互斥锁保证读到的所有计数来自同一个时间点。
@@ -65,6 +69,14 @@ func (m *metrics) add(r *record) {
 	}
 	m.mu.Lock()
 	m.requests++
+	if r.attempts > 0 {
+		m.calls++
+		if r.status >= 200 && r.status < 300 {
+			m.successes++
+		}
+		m.lastStatus = r.status
+		m.lastMS = elapsed * 1000
+	}
 	m.duration += elapsed
 	m.cost += cost
 	m.input += r.input
@@ -112,16 +124,23 @@ seikogw_request_seconds_sum %f
 
 // Summary 是一次加锁复制的数字快照，不含请求内容和凭证。
 type Summary struct {
-	Requests int64   // 请求次数
-	Failures int64   // 失败次数
-	Retries  int64   // 重试次数
-	Input    int64   // 输入 Token
-	Output   int64   // 输出 Token
-	FirstMS  float64 // 平均首段耗时，毫秒
+	Calls, Successes int64
+	LastStatus       int
+	LastMS           float64
+	Requests         int64   // 请求次数
+	Failures         int64   // 失败次数
+	Retries          int64   // 重试次数
+	Input            int64   // 输入 Token
+	Output           int64   // 输出 Token
+	FirstMS          float64 // 平均首段耗时，毫秒
 }
 
 func (m *metrics) snapshot() Summary {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	return Summary{m.requests, m.failures, m.retries, m.input, m.output, 1000 * m.ttft / float64(max(1, m.samples))}
+	return Summary{
+		Requests: m.requests, Failures: m.failures, Retries: m.retries, Input: m.input, Output: m.output,
+		FirstMS: 1000 * m.ttft / float64(max(1, m.samples)),
+		Calls:   m.calls, Successes: m.successes, LastStatus: m.lastStatus, LastMS: m.lastMS,
+	}
 }

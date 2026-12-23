@@ -1,3 +1,4 @@
+import { isDemo } from "./remoteTask";
 import { useState } from "react";
 import { GitPullRequest } from "lucide-react";
 import { Disclosure } from "./Disclosure";
@@ -15,7 +16,7 @@ export type Handoff = {
 
 export function Handoffs({ ui }: { ui: DesktopUI }) {
   const runs = ui.state?.Runs || [];
-  const free = runs.filter((r) => !r.Handoff);
+  const free = runs.filter((r) => !r.Handoff && !isDemo(r.Model));
   const groups = new Map<string, Handoff>();
   for (const r of runs) if (r.Handoff) groups.set(r.Handoff.ID, r.Handoff);
   const [test, chooseTest] = useState(""),

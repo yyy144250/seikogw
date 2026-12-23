@@ -184,11 +184,17 @@ func TestDemoDeviceTask(t *testing.T) {
 	if b.runs[id].tracker.Current().Used != 1 || b.SendDemo(id) == nil {
 		t.Fatal("budget not enforced")
 	}
+	if s := b.runs[id].stats(); s.Calls != 1 || s.Successes != 1 || s.LastStatus != 200 || s.LastMS <= 0 {
+		t.Fatal("local rejection replaced remote result", s)
+	}
 	check(b.ExtendRun(id, 1, 5))
 	check(b.SendDemo(id))
 	a.RevokeDevice(a.Devices().Granted[0])
 	if b.CheckRemoteModel(m.ID) != "revoked" || b.SendDemo(id) == nil {
 		t.Fatal("revocation failed")
+	}
+	if s := b.runs[id].stats(); s.Calls != 3 || s.Successes != 2 || s.LastStatus < 400 {
+		t.Fatal("missing failed call", s)
 	}
 	check(b.EndRun(id))
 	if b.SendDemo(id) == nil {

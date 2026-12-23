@@ -20,3 +20,23 @@ test("process reports do not infer approval from a blocked gateway", () => {
     "运行中 1 · 等待审批 2 · 状态未知 1",
   );
 });
+
+import { callResult } from "./runBudget.ts";
+test("last call and success rate are distinct from local request limits", () => {
+  assert.equal(callResult({ Calls: 0 }), null);
+  const r = callResult({
+    Calls: 3,
+    Successes: 2,
+    LastStatus: 502,
+    LastMS: 1280,
+    Requests: 4,
+  });
+  assert.equal(r.success, false);
+  assert.equal(r.rate, "66.7%");
+  assert.equal(r.elapsed, "1.28 秒");
+  assert.equal(
+    callResult({ Calls: 1, Successes: 1, LastStatus: 200, LastMS: 0.5 })
+      .elapsed,
+    "<1 毫秒",
+  );
+});

@@ -79,3 +79,32 @@
   min-width: 0;
   flex-basis: 230px;
 }
+.runHead {
+  gap: 10px;
+  margin-bottom: 16px;
+}
+.runActions .primary {
+  margin-left: 0;
+}
+.callResult {
+  background: #f5f8fd;
+  border-radius: 10px;
+  padding: 12px 14px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  color: #536480;
+}
+.callResult strong {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.callResult strong ~ span:last-child {
+  margin-left: auto;
+}
+.callOk {
+  color: #137356;
+}
+.callError {
+  color: #b54335;
+}

@@ -37,3 +37,24 @@ export function processStatus(v: ProcessView) {
       .join(" · ") || "尚未启动"
   );
 }
+
+export function callResult(u: State["Usage"]) {
+  if (!u.Calls) return null;
+  const ms = u.LastMS;
+  const elapsed =
+    ms >= 1000
+      ? (ms / 1000).toFixed(2) + " 秒"
+      : ms < 1
+        ? "<1 毫秒"
+        : Math.round(ms) + " 毫秒";
+  const success = u.LastStatus >= 200 && u.LastStatus < 300;
+  return {
+    success,
+    elapsed,
+    label: success ? "最近一次成功" : "最近一次失败 · " + u.LastStatus,
+    rate:
+      ((100 * u.Successes) / u.Calls).toLocaleString("zh-CN", {
+        maximumFractionDigits: 1,
+      }) + "%",
+  };
+}
