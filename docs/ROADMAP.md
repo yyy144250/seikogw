@@ -39,10 +39,14 @@
 | 124 | `2ddab1c`、`7264e07` | TestParallelTaskRuns、TestConcurrentTaskSettlement |
 | 125 | `1091ff8` | runBudget.test.mjs、任务中心 |
 | 126 | `ff7b607`、`c64ce61` | TestOfflineDevices、TestOfflineReport、用量分析 → 跨设备用量核对 |
-| 127 | `1f9d9e3`、`c9d8061` | TestPairing、TestDesktopPair，桌面目前只签发统计邀请 |
-| 128 | `053ef5a` | TestSyncUsage、TestUsageAcrossProcesses，设备共享 → 跨设备用量 |
+| 127 | `1f9d9e3`、`c9d8061` | TestPairing、TestDesktopPair，一次性只读统计邀请 |
+| 128 | `053ef5a`、`d739684` | TestSyncUsage、TestUsageAcrossProcesses，设备共享 → 跨设备用量 |
+| 129 | `1cca9fa` | TestRemoteModel，单个 API 模型的 Responses 流、撤销、转发去重 |
+| 130 | `2442638` | TestMonitoredLauncher，两个模拟终端、审批标记、进程退出 |
+| 131 | `ce41bef` | TestTaskCard，单任务限时链接、并发去重、过期和旧版本拒绝 |
+| 132 | `adfb782` | TestHandoff，两个任务分别人工回报，校验工作区 HEAD |
 
-123–128 已通过本机自动化验证。双进程各用独立临时数据库，经回环 TLS 连续同步，3 + 7 次请求合计 10 次，本机导出仍为 3 次。真实双机与桌面交互待验收。按选定 UTC 日期拉取，尚无后台历史补报。模型调用授权随 129 接入。
+123–132 的上述场景已通过本机自动化验证。双进程各用独立临时数据库，经回环 TLS 连续同步，3 + 7 次请求合计 10 次，本机导出仍为 3 次。真实双机与桌面交互待验收。按选定 UTC 日期拉取，尚无后台历史补报。远端调用仅接受单个本机 API 模型授权。手机端需已有私有端口转发，尚未实测手机。Orca 工作树、T3 线程与 CLI 审批事件自动接入仍待实测，当前采用显式标记与手动交接。
 
 ## 已有能力与历史验收
 
