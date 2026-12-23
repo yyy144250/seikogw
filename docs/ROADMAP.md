@@ -39,8 +39,10 @@
 | 124 | `2ddab1c`、`7264e07` | TestParallelTaskRuns、TestConcurrentTaskSettlement |
 | 125 | `1091ff8` | runBudget.test.mjs、任务中心 |
 | 126 | `ff7b607`、`c64ce61` | TestOfflineDevices、TestOfflineReport、用量分析 → 跨设备用量核对 |
+| 127 | `1f9d9e3`、`c9d8061` | TestPairing、TestDesktopPair，桌面目前只签发统计邀请 |
+| 128 | `053ef5a` | TestSyncUsage、TestUsageAcrossProcesses，设备共享 → 跨设备用量 |
 
-前四项通过本机自动化验证。真实双机和桌面交互待验收。
+123–128 已通过本机自动化验证。双进程各用独立临时数据库，经回环 TLS 连续同步，3 + 7 次请求合计 10 次，本机导出仍为 3 次。真实双机与桌面交互待验收。按选定 UTC 日期拉取，尚无后台历史补报。模型调用授权随 129 接入。
 
 ## 已有能力与历史验收
 
