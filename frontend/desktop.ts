@@ -124,6 +124,10 @@ declare global {
     go: {
       main: {
         Desktop: {
+          OfflineUsage(
+            day: string,
+            others: string[],
+          ): Promise<import("./OfflineUsage").Report>;
           ExportAccounts(): Promise<string>;
           ImportAccounts(raw: string, apply: boolean): Promise<AccountBundle>;
           BackupCatalog(): Promise<BackupView>;

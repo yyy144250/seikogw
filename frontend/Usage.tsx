@@ -1,4 +1,5 @@
 // Usage.tsx：用量分析页入口。上方是本次进程统计，下方是可筛选的历史记录。
+import { OfflineUsage } from "./OfflineUsage";
 import { Disclosure } from "./Disclosure";
 import {
   Activity,
@@ -16,10 +17,12 @@ export function Usage({
   state,
   running,
   usage,
+  copy,
   run,
-}: Pick<DesktopUI, "state" | "running" | "usage" | "run">) {
+}: Pick<DesktopUI, "state" | "running" | "usage" | "run" | "copy">) {
   return (
     <>
+      <OfflineUsage copy={copy} />
       <History
         names={new Map(state?.Providers.map((p) => [p.ID, p.Name])).set(
           -2,

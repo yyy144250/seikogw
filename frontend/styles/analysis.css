@@ -375,3 +375,35 @@
 .toolBar { display: flex; height: 5px; background: #eef2f8; border-radius: 4px; overflow: hidden; }
 .toolBar i { background: #476fe4; }
 .toolBar i + i { background: #e99e34; }
+
+.usageImport {
+  display: block;
+  width: 100%;
+  margin: 12px 0;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 10px;
+  resize: vertical;
+  font: inherit;
+}
+.offlineTable {
+  overflow-x: auto;
+  margin-bottom: 12px;
+}
+.offlineTable table {
+  width: 100%;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  border-collapse: collapse;
+}
+.offlineTable :is(th,td) {
+  text-align: right;
+  padding: 9px;
+  border-bottom: 1px solid var(--line);
+}
+.offlineTable :is(th,td):first-child {text-align:left;}
+.offlineTable th,.offlineTable tbody tr:last-child {
+  background: #f4f7fc;
+  font-weight: 600;
+}
