@@ -132,11 +132,15 @@ export function RunCenter(ui: DesktopUI) {
         <button onClick={() => nav(4)}>用量分析</button>
       </div>
       <small className="runHint">
-        仅统计从专属命令发起的请求。进程状态来自专属启动器。等待审批需要执行端主动报告。停止网关会关闭所有入口，已记录的请求仍可在用量分析中查看。
+        仅统计从专属命令发起的请求。进程状态来自专属启动器。等待审批需要执行端主动报告。手机链接仅支持本机或已有私有隧道，持有者可在
+        5 分钟内追加一次 5
+        次请求。停止网关会关闭所有入口，已记录的请求仍可在用量分析中查看。
       </small>
       {runs.map(
         ({
           Process,
+          CardActive,
+          CardApplied,
           Task: t,
           Client,
           Model,
@@ -225,6 +229,37 @@ export function RunCenter(ui: DesktopUI) {
                         }
                       >
                         追加 5 次
+                      </button>
+                    )}
+                    {t.Limit > 0 && (
+                      <button
+                        disabled={busy}
+                        onClick={() =>
+                          run(
+                            async () => {
+                              if (CardActive) {
+                                await api().CloseTaskCard(t.ID);
+                                return;
+                              }
+                              const link = await api().TaskCard(t.ID);
+                              try {
+                                await ui.copy(link);
+                              } catch (e) {
+                                await api().CloseTaskCard(t.ID);
+                                throw e;
+                              }
+                            },
+                            CardActive
+                              ? "已关闭链接"
+                              : "已复制 5 分钟链接，仅限本机或私有端口转发，可追加一次 5 次请求",
+                          )
+                        }
+                      >
+                        {CardActive
+                          ? CardApplied
+                            ? "已追加 · 关闭链接"
+                            : "撤销手机链接"
+                          : "复制手机链接"}
                       </button>
                     )}
                     <button

@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>SeikoGW · 任务额度</title>
+  <style>
+    body {
+      font: 16px/1.6 system-ui;
+      background: #f3f6fc;
+      color: #172945;
+      margin: 0;
+      padding: 24px;
+    }
+    main {
+      max-width: 420px;
+      margin: 8vh auto;
+      padding: 24px;
+      border-radius: 20px;
+      background: white;
+      box-shadow: 0 8px 30px #1c356210;
+    }
+    small {
+      color: #516683;
+    }
+    h1 {
+      font-size: 22px;
+      overflow-wrap: anywhere;
+    }
+    progress,
+    button {
+      width: 100%;
+      accent-color: #255ce1;
+    }
+    button {
+      font: inherit;
+      border: 0;
+      border-radius: 12px;
+      padding: 12px;
+      background: #255ce1;
+      color: white;
+      margin-top: 12px;
+    }
+    button:disabled {
+      opacity: 0.45;
+    }
+    #read {
+      color: #255ce1;
+      background: #edf3ff;
+    }
+  </style>
+  <main>
+    <small>SeikoGW · 任务额度</small>
+    <h1 id="name">正在连接…</h1>
+    <progress id="meter" max="1" value="0"></progress>
+    <p id="usage"></p>
+    <p id="note" role="status"></p>
+    <small
+      >仅调整此任务的请求上限。新增请求可能产生费用，已退出的终端不会自动重启。</small
+    >
+    <button disabled id="add">追加 5 次请求</button>
+    <button id="read">刷新状态</button>
+  </main>
+  <script>
+    const el = (id) => document.getElementById(id),
+      token = location.hash.slice(1);
+    history.replaceState(null, "", "/");
+    let expiry;
+    async function update(method) {
+      el("add").disabled = el("read").disabled = true;
+      clearTimeout(expiry);
+      try {
+        const res = await fetch("/task", {
+          method,
+          headers: { Authorization: "Bearer " + token },
+          cache: "no-store",
+          redirect: "error",
+          signal: AbortSignal.timeout(8000),
+        });
+        if (!res.ok) throw Error();
+        const t = await res.json();
+        el("name").textContent = t.Name;
+        el("usage").textContent = "已受理 " + t.Used + " / " + t.Limit + " 次";
+        el("meter").max = t.Limit;
+        el("meter").value = t.Used;
+        el("note").textContent = t.Applied
+          ? "已追加 5 次，本链接已使用"
+          : t.Available
+            ? "有效至 " + new Date(t.Expires).toLocaleTimeString()
+            : "状态已变化，请回到电脑查看";
+        el("add").disabled = !t.Available;
+        expiry = setTimeout(
+          () => {
+            el("add").disabled = true;
+            el("note").textContent = "链接已过期";
+          },
+          Math.max(0, t.Expires - Date.now()),
+        );
+      } catch {
+        el("name").textContent = "无法确认最新状态";
+        el("note").textContent =
+          "请检查连接和有效期，再刷新确认。未安排自动重试。";
+      } finally {
+        el("read").disabled = false;
+      }
+    }
+    el("read").onclick = () => update("GET");
+    el("add").onclick = () => {
+      if (confirm("确认将此任务的请求上限增加 5 次？")) update("POST");
+    };
+    addEventListener("offline", () => {
+      el("add").disabled = true;
+      el("note").textContent = "已离线，请恢复连接后刷新";
+    });
+    update("GET");
+  </script>
+</html>

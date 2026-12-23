@@ -16,25 +16,27 @@ import (
 
 // One grant per run, independent of the default launcher and its client name.
 type taskRun struct {
+	card    *taskCard
 	launch  launcher
 	tracker *insight.Tracker
 	stats   func() server.Summary
 	started int64
 }
 type RunView struct {
-	Process                ProcessView
-	Task                   insight.Task
-	Client, Model, Command string
-	Paused                 bool
-	Started                int64
-	Usage                  server.Summary
+	CardActive, CardApplied bool
+	Process                 ProcessView
+	Task                    insight.Task
+	Client, Model, Command  string
+	Paused                  bool
+	Started                 int64
+	Usage                   server.Summary
 }
 
 func (d *Desktop) runViews() []RunView {
 	out := make([]RunView, 0, len(d.runs))
 	for _, r := range d.runs {
 		l := r.launch
-		out = append(out, RunView{processView(filepath.Dir(l.path)), r.tracker.Current(), l.Name, l.Model, l.Command, l.Paused, r.started, r.stats()})
+		out = append(out, RunView{r.card != nil, r.card != nil && r.card.applied, processView(filepath.Dir(l.path)), r.tracker.Current(), l.Name, l.Model, l.Command, l.Paused, r.started, r.stats()})
 	}
 	sort.Slice(out, func(i, j int) bool {
 		if out[i].Started == out[j].Started {
@@ -117,7 +119,7 @@ func (d *Desktop) CreateRun(name, client, model string, limit int, usd float64) 
 	if d.runs == nil {
 		d.runs = map[string]*taskRun{}
 	}
-	d.runs[id] = &taskRun{l, tr, stats, time.Now().UnixMilli()}
+	d.runs[id] = &taskRun{launch: l, tracker: tr, stats: stats, started: time.Now().UnixMilli()}
 	d.clients.entries.Store(l.token, h)
 	return id, nil
 }
@@ -145,6 +147,7 @@ func (d *Desktop) dropRun(id string) error {
 		return nil
 	}
 	l := r.launch
+	r.closeCard()
 	d.clients.entries.Delete(l.token)
 	delete(d.runs, id)
 	return os.RemoveAll(filepath.Dir(l.path))

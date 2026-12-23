@@ -79,6 +79,8 @@ export type State = {
   Strategy: string; // 当前选路策略
   PlanID: string; // 当前订阅账号。非订阅模式为空
   Runs: {
+    CardActive: boolean;
+    CardApplied: boolean;
     Process: import("./runBudget").ProcessView;
     Task: State["Task"];
     Client: string;
@@ -126,6 +128,8 @@ declare global {
       main: {
         Desktop: {
           SyncUsage(day: string): Promise<import("./DeviceUsage").DeviceReport>;
+          TaskCard(id: string): Promise<string>;
+          CloseTaskCard(id: string): Action;
           Devices(): Promise<import("./Devices").DeviceView>;
           StartSharing(ip: string): Action;
           StopSharing(): Action;
