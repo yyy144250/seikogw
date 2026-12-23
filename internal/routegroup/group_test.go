@@ -39,7 +39,16 @@ func TestTemplate(t *testing.T) {
 	if g.Targets(base)[1].Priority != 1 {
 		t.Fatal("order")
 	}
+	ms := []catalog.Model{catalog.Build(catalog.Source{Plan: "a"}, []string{"x"})[0], catalog.Build(catalog.Source{Plan: "b"}, []string{"y"})[0]}
+	g.IDs = []string{ms[0].ID, ms[1].ID}
+	if _, err := g.Model(ms, nil); err != nil {
+		t.Fatal(err)
+	}
 	g.Template = "primary"
+	if _, err := g.Model(ms, nil); err == nil {
+		t.Fatal("cross-model weighting")
+	}
+	g.IDs = []string{"a", "b"}
 	if g.Targets(base)[0].Weight != 3 {
 		t.Fatal("weight")
 	}

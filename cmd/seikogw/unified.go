@@ -212,6 +212,9 @@ func (d *Desktop) StartUnified(port int) error {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	if d.srv != nil && d.route == unifiedRoute {
+		if d.address != fmt.Sprintf("127.0.0.1:%d", port) {
+			return fmt.Errorf("统一网关已在 %s 运行，切换端口请先停止网关", d.address)
+		}
 		return nil
 	}
 	cfg, e := d.unified()
@@ -265,13 +268,20 @@ func (d *Desktop) SetVisible(id string, on bool) error {
 		if e != nil {
 			return e
 		}
+		// A hidden member makes the whole group unavailable.
+		affected := map[string]bool{id: true}
+		for _, group := range i.Groups {
+			if slices.Contains(group.IDs, id) {
+				affected[group.ID()] = true
+			}
+		}
 		for name, g := range p.Clients {
-			if slices.Contains(g.IDs, id) {
-				return fmt.Errorf("请先在 %s 的模型列表移除此模型", name)
+			if n := slices.IndexFunc(g.IDs, func(key string) bool { return affected[key] }); n >= 0 {
+				return fmt.Errorf("请先在 %s 的模型列表移除 %s", name, g.IDs[n])
 			}
 		}
 		for _, l := range d.launch {
-			if l.Model == id {
+			if affected[l.Model] {
 				return errors.New("请先断开正在使用此模型的启动器")
 			}
 		}

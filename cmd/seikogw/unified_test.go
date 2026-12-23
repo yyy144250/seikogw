@@ -8,6 +8,8 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+
+	"github.com/yyy144250/seikogw/internal/routegroup"
 )
 
 func freeCatalogPort(t *testing.T) int {
@@ -48,6 +50,28 @@ func TestUnified(t *testing.T) {
 	}
 	if e := d.StartUnified(freeCatalogPort(t)); e != nil {
 		t.Fatal(e)
+	}
+	if err := d.StartUnified(freeCatalogPort(t)); err == nil {
+		t.Fatal("accepted a different port")
+	}
+	if _, err := d.Connect("codex", "missing"); err == nil {
+		t.Fatal("accepted missing model")
+	}
+	group := routegroup.Group{Name: "both", AllowPaid: true, IDs: []string{"api/1/1/demo", "api/2/2/demo"}}
+	if err := d.ChangeGroup(group, false); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := d.Connect("codex", group.ID()); err != nil {
+		t.Fatal(err)
+	}
+	if err := d.SetVisible(group.IDs[0], false); err == nil {
+		t.Fatal("hid active group member")
+	}
+	if err := d.Disconnect("codex"); err != nil {
+		t.Fatal(err)
+	}
+	if err := d.ChangeGroup(group, true); err != nil {
+		t.Fatal(err)
 	}
 	send := func(id string, want int) {
 		r, _ := http.NewRequest("POST", "http://"+d.address+"/v1/chat/completions", strings.NewReader(`{"model":"`+id+`","messages":[]}`))

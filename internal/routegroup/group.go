@@ -40,7 +40,7 @@ func (g Group) Model(ms []catalog.Model, hidden map[string]bool) (catalog.Model,
 		if !ok || hidden[id] || !v.Chat {
 			return m, errors.New("成员不可用或重复")
 		}
-		if g.Template == "" && i > 0 && v.Upstream != m.Upstream {
+		if g.Template != "ordered" && i > 0 && v.Upstream != m.Upstream {
 			return m, errors.New("请选择相同模型")
 		}
 		if price, ok := g.Prices[id]; ok && (v.Source.Plan != "" || price.Input <= 0 || price.Output <= 0 || price.Cache < 0) {

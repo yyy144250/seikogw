@@ -81,6 +81,26 @@ func (d *Desktop) connect(client, model string, window int) (string, error) {
 	if d.model != "" && model != d.model {
 		return "", errors.New("该网关只允许 " + d.model)
 	}
+	if d.route == unifiedRoute {
+		idx, ms, _, err := d.directory()
+		if err != nil {
+			return "", err
+		}
+		supported := false
+		for _, m := range ms {
+			if m.ID == model && !idx.Hidden[model] {
+				for _, spec := range launcherSpecs {
+					if spec.ID == client {
+						supported = spec.Protocol == "responses" && m.Responses || spec.Protocol == "messages" && m.Messages
+					}
+				}
+				break
+			}
+		}
+		if !supported {
+			return "", errors.New("模型已不可用或协议不兼容，请从模型库重新选择")
+		}
+	}
 	if d.launch[client].token != "" {
 		return "", errors.New("请先断开独立线路")
 	}
@@ -88,7 +108,7 @@ func (d *Desktop) connect(client, model string, window int) (string, error) {
 }
 func (d *Desktop) installLauncher(client, model string, window int, token string) (string, error) {
 	body, err := launchBody(client, model, d.address)
-	if token == "" && (d.planID != "" || d.route == unifiedRoute && strings.HasPrefix(model, "chatgpt/")) && client == "codex" {
+	if token == "" && (d.planID != "" || d.route == unifiedRoute && (strings.HasPrefix(model, "chatgpt/") || strings.HasPrefix(model, "group/"))) && client == "codex" {
 		body = strings.Replace(body, `wire_api="responses"`, `wire_api="responses",request_max_retries=0,stream_max_retries=0`, 1)
 	}
 	if err != nil {
