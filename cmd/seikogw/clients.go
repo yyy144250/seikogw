@@ -82,29 +82,35 @@ func (d *Desktop) connect(client, model string, window int) (string, error) {
 		return "", errors.New("该网关只允许 " + d.model)
 	}
 	if d.route == unifiedRoute {
-		idx, ms, _, err := d.directory()
-		if err != nil {
+		if err := d.validateLaunch(client, model); err != nil {
 			return "", err
-		}
-		supported := false
-		for _, m := range ms {
-			if m.ID == model && !idx.Hidden[model] {
-				for _, spec := range launcherSpecs {
-					if spec.ID == client {
-						supported = spec.Protocol == "responses" && m.Responses || spec.Protocol == "messages" && m.Messages
-					}
-				}
-				break
-			}
-		}
-		if !supported {
-			return "", errors.New("模型已不可用或协议不兼容，请从模型库重新选择")
 		}
 	}
 	if d.launch[client].token != "" {
 		return "", errors.New("请先断开独立线路")
 	}
 	return d.installLauncher(client, model, window, "")
+}
+func (d *Desktop) validateLaunch(client, model string) error {
+	idx, ms, _, err := d.directory()
+	if err != nil {
+		return err
+	}
+	supported := false
+	for _, m := range ms {
+		if m.ID == model && !idx.Hidden[model] {
+			for _, spec := range launcherSpecs {
+				if spec.ID == client {
+					supported = spec.Protocol == "responses" && m.Responses || spec.Protocol == "messages" && m.Messages
+				}
+			}
+			break
+		}
+	}
+	if !supported {
+		return errors.New("模型已不可用或协议不兼容，请从模型库重新选择")
+	}
+	return nil
 }
 func (d *Desktop) installLauncher(client, model string, window int, token string) (string, error) {
 	body, err := launchBody(client, model, d.address)

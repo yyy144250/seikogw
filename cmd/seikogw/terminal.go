@@ -21,6 +21,9 @@ func (d *Desktop) OpenClient(client string) error {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	l, ok := d.launch[client]
+	if run := d.runs[client]; run != nil {
+		l, ok = run.launch, true
+	}
 	if !ok || d.srv == nil || l.Paused || (l.token == "" && d.active == 0) {
 		return errors.New("请先接入并启动网关")
 	}

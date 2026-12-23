@@ -23,6 +23,7 @@ import (
 
 // Desktop 的公开方法可由 WebView 调用。只返回展示字段，不把密钥和引用序列化到页面。
 type Desktop struct {
+	runs          map[string]*taskRun
 	grants        map[string]func(config.Config) // 统一网关下各客户端令牌对应的热更新函数
 	strategy      string                         // 当前桌面选路策略
 	clients       clientRoutes                   // 按客户端令牌分发到独立处理器
@@ -64,6 +65,7 @@ type ProviderView struct {
 	Keys    []KeyView // 该供应商下的密钥清单，不含密钥原文
 }
 type View struct {
+	Runs      []RunView
 	Strategy  string              // 当前选路策略
 	Protocols []string            // 当前网关开放的协议
 	Launchers []LauncherSpec      // 可自动启动的客户端
@@ -126,6 +128,7 @@ func (d *Desktop) State() (View, error) {
 	if d.tracker != nil {
 		v.Task = d.tracker.Current()
 	}
+	v.Runs = d.runViews()
 	v.Active = d.active
 	return v, nil
 }
@@ -353,6 +356,9 @@ func (d *Desktop) clear() {
 	if d.journal != nil {
 		d.journal.Close()
 		d.journal = nil
+	}
+	for id := range d.runs {
+		d.dropRun(id)
 	}
 	d.tracker = nil
 	d.applyGrants(serviceProfile{}, config.Config{})

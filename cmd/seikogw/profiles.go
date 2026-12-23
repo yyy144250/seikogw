@@ -60,6 +60,7 @@ func (g clientGrant) scoped(cfg config.Config) config.Config {
 // applyGrants 按客户端授权重建分流表。调用方必须持有 Desktop.mu。
 // 已有处理器只热更新配置，避免刷新目录时把该客户端的计数清零。
 func (d *Desktop) applyGrants(p serviceProfile, cfg config.Config) {
+	d.refreshRuns(cfg)
 	keep := map[string]func(config.Config){}
 	for name, g := range p.Clients {
 		if g.Token == "" {

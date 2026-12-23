@@ -290,6 +290,11 @@ func (d *Desktop) SetVisible(id string, on bool) error {
 				return fmt.Errorf("请先在 %s 的模型列表移除 %s", name, g.IDs[n])
 			}
 		}
+		for _, r := range d.runs {
+			if affected[r.launch.Model] {
+				return errors.New("请先结束使用此模型的任务入口")
+			}
+		}
 		for _, l := range d.launch {
 			if affected[l.Model] {
 				return errors.New("请先断开正在使用此模型的启动器")

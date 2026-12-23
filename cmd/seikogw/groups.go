@@ -32,6 +32,11 @@ func (d *Desktop) ChangeGroup(g routegroup.Group, remove bool) error {
 				return errors.New("请先从客户端移除该组")
 			}
 		}
+		for _, r := range d.runs {
+			if r.launch.Model == g.ID() {
+				return errors.New("请先结束使用此路由组的任务入口")
+			}
+		}
 		for _, l := range d.launch {
 			if l.Model == g.ID() {
 				return errors.New("请先断开启动器")
