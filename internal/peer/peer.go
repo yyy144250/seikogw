@@ -167,6 +167,7 @@ func (h *Host) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	switch {
 	case r.Method == "GET" && r.URL.Path == "/usage" && g.Scope.Usage:
+	case r.Method == "GET" && r.URL.Path == "/model/status" && len(g.Scope.Models) > 0:
 	case r.Method == "POST" && r.URL.Path == "/v1/responses" && len(g.Scope.Models) > 0:
 	default:
 		w.WriteHeader(403)

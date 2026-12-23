@@ -58,6 +58,23 @@ func TestRemoteModel(t *testing.T) {
 	}
 	id := a.Devices().Granted[0]
 	l := b.remoteLink(ms[0].ID)
+	status := func(want string) {
+		t.Helper()
+		if got := b.CheckRemoteModel(ms[0].ID); got != want {
+			t.Fatalf("status %s want %s", got, want)
+		}
+	}
+	status("ready")
+	if b.CheckRemoteModel(ms[0].ID+"-other") != "removed" {
+		t.Fatal("wrong model")
+	}
+	a.Stop()
+	status("paused")
+	check(a.StartUnified(freeCatalogPort(t)))
+	status("ready")
+	if calls.Load() != 0 {
+		t.Fatal("check hit upstream")
+	}
 	for _, url := range []string{"/usage", "/metrics"} {
 		r, e := l.Do(t.Context(), "GET", url, nil)
 		check(e)
@@ -73,6 +90,12 @@ func TestRemoteModel(t *testing.T) {
 		t.Fatal("unlisted model accepted")
 	}
 	check(b.StartUnified(freeCatalogPort(t)))
+	run, e := b.CreateRun("remote", "codex", ms[0].ID, 3, 0)
+	check(e)
+	if b.ForgetDevice(id) == nil {
+		t.Fatal("removed active task link")
+	}
+	check(b.EndRun(run))
 	defer b.Stop()
 	if _, e = b.ModelInvitation(ms[0].ID); e == nil {
 		t.Fatal("second hop")
@@ -108,6 +131,7 @@ func TestRemoteModel(t *testing.T) {
 		t.Fatal("missing stream")
 	}
 	a.RevokeDevice(id)
+	status("revoked")
 	select {
 	case <-ended:
 	case <-ctx.Done():
@@ -121,6 +145,7 @@ func TestRemoteModel(t *testing.T) {
 		t.Fatal(r.StatusCode)
 	}
 	check(b.ForgetDevice(id))
+	status("removed")
 	if len(b.remoteModels()) != 0 {
 		t.Fatal("remote still visible")
 	}

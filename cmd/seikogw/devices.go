@@ -7,6 +7,7 @@ import (
 	"net"
 	"net/http"
 	"sort"
+	"strings"
 	"sync"
 	"time"
 
@@ -70,7 +71,7 @@ func (d *Desktop) StartSharing(ip string) error {
 	// Bound simultaneous reads independently of the gateway.
 	slot := make(chan struct{}, 1)
 	host, e := peer.Listen(net.JoinHostPort(ip, "0"), func(g peer.Grant, w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path == "/v1/responses" {
+		if r.URL.Path == "/v1/responses" || r.URL.Path == "/model/status" {
 			d.serveSharedModel(g, w, r)
 			return
 		}
@@ -179,6 +180,11 @@ func (d *Desktop) pairDevice(raw string, model bool) error {
 func (d *Desktop) ForgetDevice(id string) error {
 	d.mu.Lock()
 	defer d.mu.Unlock()
+	for _, r := range d.runs {
+		if strings.HasPrefix(r.launch.Model, "peer/"+id+"/") {
+			return errors.New("请先在任务中心结束使用此连接的任务入口")
+		}
+	}
 	h := &d.devices
 	h.mu.Lock()
 	l := h.links[id]

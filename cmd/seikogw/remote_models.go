@@ -1,11 +1,13 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"net/http"
 	"regexp"
 	"sort"
 	"strings"
+	"time"
 
 	"github.com/google/uuid"
 	models "github.com/yyy144250/seikogw/internal/catalog"
@@ -65,7 +67,10 @@ func (d *Desktop) remoteLink(id string) *peer.Link {
 	defer h.mu.Unlock()
 	parts := strings.SplitN(id, "/", 3)
 	if len(parts) == 3 && parts[0] == "peer" {
-		return h.links[parts[1]]
+		l := h.links[parts[1]]
+		if l != nil && len(l.Grant.Scope.Models) == 1 && l.Grant.Scope.Models[0] == parts[2] {
+			return l
+		}
 	}
 	return nil
 }
@@ -96,8 +101,43 @@ func (d *Desktop) serveSharedModel(g peer.Grant, w http.ResponseWriter, r *http.
 		w.WriteHeader(403)
 		return
 	}
+	if r.URL.Path == "/model/status" {
+		w.WriteHeader(http.StatusNoContent)
+		return
+	}
 	handler, _, _ := server.NewTrackedFor(cfg, journal, "peer/"+g.ID)
 	r.Header.Set("Authorization", "Bearer "+grant.Token)
 	r.Header.Set("Content-Type", "application/json")
 	handler.ServeHTTP(w, r)
+}
+
+// CheckRemoteModel checks the grant and current route without sending a prompt
+// or contacting the provider. Network I/O happens outside both desktop locks.
+func (d *Desktop) CheckRemoteModel(model string) string {
+	l := d.remoteLink(model)
+	if l == nil {
+		return "removed"
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 4*time.Second)
+	defer cancel()
+	res, e := l.Do(ctx, http.MethodGet, "/model/status", nil)
+	if e != nil {
+		return "offline"
+	}
+	defer res.Body.Close()
+	if d.remoteLink(model) != l {
+		return "removed"
+	}
+	switch res.StatusCode {
+	case http.StatusNoContent:
+		return "ready"
+	case http.StatusUnauthorized:
+		return "revoked"
+	case http.StatusForbidden:
+		return "unavailable"
+	case http.StatusServiceUnavailable:
+		return "paused"
+	default:
+		return "unknown"
+	}
 }
