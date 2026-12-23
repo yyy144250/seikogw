@@ -10,8 +10,17 @@ import { TaskPanel } from "./TaskPanel";
 import { Diagnostics } from "./Diagnostics";
 import { RequestList } from "./RequestList";
 import { Simulator } from "./simulation";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { RefreshCw, Search } from "lucide-react";
+export type Page = {
+  Rows: Call[];
+  Snapshot: number;
+  Count: number;
+  Known: number;
+  Tokens: number;
+  Priced: number;
+  Cost: number;
+};
 export type Call = {
   Client?: string;
   Route?: {
@@ -118,20 +127,50 @@ export function History({
     select({ field: tab === "项目" ? "Project" : "Session", key });
     show(page);
   }
-  async function refresh() {
+  const [page, report] = useState<Page>(),
+    [offset, move] = useState(0);
+  const seq = useRef(0);
+  const scope = useRef("");
+  async function refresh(next = 0, snapshot = 0) {
+    const current = ++seq.current;
+    const key = JSON.stringify([range, start, end, local]);
+    if (scope.current !== key) {
+      report(undefined);
+      set([]);
+      move(0);
+      scope.current = key;
+      next = 0;
+      snapshot = 0;
+    }
     try {
-      set(await window.go.main.Desktop.History());
+      const dates = period(range, start, end);
+      const data = await window.go.main.Desktop.UsagePage(
+        dates.from,
+        Number.isFinite(dates.until) ? dates.until : 8640000000000000,
+        snapshot,
+        next,
+      );
+      if (current !== seq.current) return;
+      report(data);
+      move(next);
+      set(data.Rows);
       fail("");
     } catch (e) {
-      fail(String(e));
+      if (current === seq.current) fail(String(e));
     }
   }
   useEffect(() => {
     if (local) return;
     refresh();
-    const t = setInterval(refresh, 8000);
+    return () => {
+      seq.current++;
+    };
+  }, [local, range, start, end]);
+  useEffect(() => {
+    if (local || offset || !page || page.Count > 1000) return;
+    const t = setInterval(() => refresh(), 8000);
     return () => clearInterval(t);
-  }, [local]);
+  }, [local, offset, page, range, start, end]);
   const { from, until } = period(range, start, end);
   const data = local ? (snap?.Rows ?? []) : events;
   const rows = data.filter(
@@ -189,8 +228,12 @@ export function History({
         <div className="grow" />
         {!local && (
           <>
-            <small>最近 1,000 条 · 每 8 秒刷新</small>
-            <button onClick={refresh} aria-label="刷新">
+            <small>
+              {page && page.Count > 1000
+                ? "历史快照 · 刷新回到首页"
+                : "每 8 秒刷新"}
+            </small>
+            <button onClick={() => refresh()} aria-label="刷新">
               <RefreshCw />
             </button>
           </>
@@ -284,6 +327,33 @@ export function History({
           <button onClick={() => select(undefined)}>{focus.key} ×</button>
         )}
       </article>
+      {!local && page && page.Count > 1000 && (
+        <article>
+          <h2>所选日期全量 · 不含搜索和明细筛选</h2>
+          <p>
+            {page.Count.toLocaleString()} 条 · {page.Known} 条已上报，共{" "}
+            {page.Tokens.toLocaleString()} Token · {page.Priced} 条已计价{" "}
+            {page.Priced ? "$" + page.Cost.toFixed(6) : ""}
+          </p>
+          <div className="row">
+            <small className="grow">
+              下方分析与诊断限本页 {offset + 1}–{offset + events.length} 条
+            </small>
+            <button
+              disabled={!offset}
+              onClick={() => refresh(offset - 1000, page.Snapshot)}
+            >
+              上一页
+            </button>
+            <button
+              disabled={offset + 1000 >= page.Count}
+              onClick={() => refresh(offset + 1000, page.Snapshot)}
+            >
+              下一页
+            </button>
+          </div>
+        </article>
+      )}
       {tab === "维度" && (
         <Dimensions
           rows={rows}

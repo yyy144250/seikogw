@@ -1,4 +1,5 @@
 // RequestList.tsx：列出单次请求的模型、状态、用量、重试和费用。
+import { useState } from "react";
 import type { Call } from "./history";
 const money = (v: number) => "$" + v.toFixed(6);
 const fmt = (n: number) => n.toLocaleString();
@@ -11,6 +12,7 @@ export function RequestList({
   rows: Call[];
   search: (q: string) => void;
 }) {
+  const [limit, more] = useState(100);
   return (
     <article>
       <h2>请求记录</h2>
@@ -21,7 +23,7 @@ export function RequestList({
             : "通过网关发送一次请求后，这里会显示真实记录。不会保存提示词和模型回复。"}
         </p>
       )}
-      {rows.slice(0, 100).map((r) => (
+      {rows.slice(0, limit).map((r) => (
         <details key={r.ID}>
           <summary className="requestHead">
             <time>{new Date(r.At).toLocaleString()}</time>
@@ -132,7 +134,11 @@ export function RequestList({
           )}
         </details>
       ))}
-      {rows.length > 100 && <p>明细展示前 100 条，使用筛选查看其余记录。</p>}
+      {rows.length > limit && (
+        <button onClick={() => more(limit + 100)}>
+          加载更多 · 剩余 {rows.length - limit} 条
+        </button>
+      )}
     </article>
   );
 }

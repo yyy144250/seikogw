@@ -108,10 +108,38 @@ func (s *Store) write(batch []insight.Event) error {
 
 // History 返回最近的用量事件，并补上项目关联和会话串联。
 func (s *Store) History(limit int) ([]insight.Event, error) {
+	return s.rangeRows(limit, 0, 1<<62, 1<<62, 0)
+}
+
+type UsagePage struct {
+	Rows                                   []insight.Event
+	Snapshot, Count, Known, Tokens, Priced int64
+	Cost                                   float64
+}
+
+func (s *Store) Usage(from, until, snapshot int64, offset int) (UsagePage, error) {
+	var p UsagePage
+	if snapshot == 0 {
+		if e := s.db.QueryRow("SELECT coalesce(max(rowid),0) FROM calls").Scan(&snapshot); e != nil {
+			return p, e
+		}
+	}
+	p.Snapshot = snapshot
+	e := s.db.QueryRow(`SELECT count(*),coalesce(sum(json_extract(event,'$.Known')),0),
+coalesce(sum(CASE WHEN json_extract(event,'$.Known') THEN json_extract(event,'$.Input')+json_extract(event,'$.Output') END),0),
+coalesce(sum(json_extract(event,'$.Priced')),0),coalesce(sum(CASE WHEN json_extract(event,'$.Priced') THEN json_extract(event,'$.Cost') END),0)
+FROM calls WHERE at>=? AND at<? AND rowid<=?`, from, until, snapshot).Scan(&p.Count, &p.Known, &p.Tokens, &p.Priced, &p.Cost)
+	if e != nil {
+		return p, e
+	}
+	p.Rows, e = s.rangeRows(1000, from, until, snapshot, offset)
+	return p, e
+}
+func (s *Store) rangeRows(limit int, from, until, snapshot int64, offset int) ([]insight.Event, error) {
 	rows, e := s.db.Query(`SELECT c.event,coalesce(p.project,''),coalesce(p.revision,'') FROM
- (SELECT event FROM calls ORDER BY at DESC,rowid DESC LIMIT ?) c
+ (SELECT event,at,rowid AS seq FROM calls WHERE at>=? AND at<? AND rowid<=? ORDER BY at DESC,rowid DESC LIMIT ? OFFSET ?) c
  LEFT JOIN project_links p ON p.task=json_extract(c.event,'$.Task.ID')
- ORDER BY json_extract(c.event,'$.At') DESC`, limit)
+ ORDER BY c.at DESC,c.seq DESC`, from, until, snapshot, limit, offset)
 	if e != nil {
 		return nil, e
 	}

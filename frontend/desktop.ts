@@ -155,9 +155,7 @@ declare global {
           Task(name: string, limit: number, usd: number): Action;
           CodexAccount(): Promise<import("./subscription").Subscription>;
           CodexSnapshot(): Promise<Snapshot | null>;
-          TencentUsage(
-            key: string,
-          ): Promise<{
+          TencentUsage(key: string): Promise<{
             Quota: import("./CodeBuddyQuota").Quota;
             History: import("./CodeBuddyQuota").Point[] | null;
           }>;
@@ -166,6 +164,12 @@ declare global {
           ): Promise<import("./CodeBuddyQuota").Quota>;
           Probe(id: number, model: string, kind: string): Promise<string>;
           SetModelPrice(id: string, p: Price, clear: boolean): Action;
+          UsagePage(
+            from: number,
+            until: number,
+            snapshot: number,
+            offset: number,
+          ): Promise<import("./history").Page>;
           History(): Promise<Call[]>;
           Project(id: string, unlink: boolean): Action;
           Login(setting: number): Promise<number>;
