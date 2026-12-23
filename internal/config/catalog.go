@@ -1,5 +1,7 @@
 package config
 
+// catalog.go 把数据库中的服务商和启用凭证展开成运行时路由，停用后不会回退到旧配置。
+
 import (
 	"errors"
 	"fmt"
@@ -9,20 +11,25 @@ import (
 
 // SavedProvider 是数据库中的服务商及其凭证清单。与旧版环境配置分开，避免缺省布尔值改变旧配置行为。
 type SavedProvider struct {
-	ID        int64
-	Name, URL string
-	Enabled   bool
-	Keys      []KeyRef
+	ID      int64    // 供应商稳定 ID
+	Name    string   // 显示名称
+	URL     string   // 上游地址
+	Enabled bool     // 供应商总开关。关闭后其全部密钥都不参与选路
+	Keys    []KeyRef // 该供应商下的密钥引用
 }
 
 // KeyRef 的本地明文不参与 JSON 序列化。
 type KeyRef struct {
-	ID                   int64
-	Name, Source, Ref    string
-	localValue, localURL string
-	Enabled              bool
+	ID         int64  // 密钥稳定 ID
+	Name       string // 用户备注名
+	Source     string // env 表示环境变量，local 表示本机明文，pending 表示待补填
+	Ref        string // 环境变量名或本地引用，不是密钥原文
+	localValue string // 仅存在于内存中的本地密钥
+	localURL   string // 保存本地密钥时绑定的上游地址
+	Enabled    bool   // 单把密钥开关
 }
 
+// WithLocalValue 附上仅存在于内存中的本地密钥和绑定地址。
 func (k KeyRef) WithLocalValue(value, url string) KeyRef {
 	k.localValue, k.localURL = value, url
 	return k
@@ -68,6 +75,7 @@ func (p *Policy) bindCatalog(saved []SavedProvider) error {
 			continue
 		}
 		if t.AccountID != 0 {
+			// 锁定一把密钥时，只保留这一把且必须已启用、已填写。
 			keys := row.Keys
 			row.Keys = nil
 			for _, k := range keys {
@@ -80,6 +88,7 @@ func (p *Policy) bindCatalog(saved []SavedProvider) error {
 				continue
 			}
 		}
+		// 同一供应商加同一把密钥只解析一次，避免每条路由重复读环境变量。
 		slot := [2]int64{row.ID, t.AccountID}
 		keys, ok := cache[slot]
 		if !ok {
@@ -104,9 +113,10 @@ func (p *Policy) bindCatalog(saved []SavedProvider) error {
 	return nil
 }
 
+// credential 是解析后的一把可用密钥。value 只存在于内存，不写入日志或页面。
 type credential struct {
-	id    int64
-	value string
+	id    int64  // 密钥稳定 ID。匿名访问时为 0
+	value string // 解析后的密钥原文
 }
 
 func (p SavedProvider) activeKeys() ([]credential, error) {
@@ -140,6 +150,7 @@ func (p SavedProvider) activeKeys() ([]credential, error) {
 		keys = append(keys, credential{k.ID, value})
 	}
 	if len(keys) == 0 {
+		// 启用中的密钥还没补填时，明确提示用户，而不是静默当成没有候选。
 		for _, k := range p.Keys {
 			if k.Enabled && k.Source == "pending" {
 				return nil, errors.New("请在供应商页面重新填写旧 API Key")
@@ -182,6 +193,7 @@ func DesktopRoute(rows []SavedProvider, id int64, model string) (Config, error) 
 	return Config{Policy: p}, nil
 }
 
+// MappedRoutes 把数据库路由和启用凭证展开成网关目标。
 func MappedRoutes(rows []SavedProvider, targets []Target) (Config, error) {
 	p := Policy{Targets: targets}
 	if err := p.bindCatalog(rows); err != nil {

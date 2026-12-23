@@ -1,5 +1,7 @@
 package workbuddy
 
+// workbuddy.go 按模型 ID、厂商和地址改写 WorkBuddy 配置，并保留未知字段。
+
 import (
 	"bytes"
 	"encoding/json"
@@ -9,6 +11,7 @@ import (
 
 type Adapter struct{}
 
+// Spec 声明 WorkBuddy 使用 Chat 协议，并且可以同时接入多个模型。
 func (Adapter) Spec() agent.Spec {
 	return agent.Spec{ID: "workbuddy", Name: "WorkBuddy", Protocol: "chat", Multiple: true}
 }

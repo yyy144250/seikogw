@@ -1,5 +1,7 @@
 package protocol
 
+// response_stream.go 把 Chat 流式结果组装成 Responses 事件，收到结束标记后才提交完成。
+
 import (
 	"encoding/json"
 	"errors"
@@ -10,16 +12,19 @@ import (
 
 // 每条流持有独立状态。只在收到结束标记后提交完成事件。
 type ResponseStream struct {
-	tools           calls
-	Model           string
-	Send            func(Object) error
-	id, msg, reason string
-	seq             int
-	started, ended  bool
-	text            strings.Builder
-	usage           Object
-	created         int64
-	err             error
+	tools   calls              // 正在拼接的函数调用
+	Model   string             // 回传给客户端的模型名
+	Send    func(Object) error // 写出一条 Responses 事件
+	id      string             // 本次响应 ID
+	msg     string             // 文本消息项 ID
+	reason  string             // Chat 结束原因
+	seq     int                // 事件序号
+	started bool               // 是否已发送 response.created
+	ended   bool               // 是否已提交完成事件
+	text    strings.Builder    // 累计文本
+	usage   Object             // 转换后的用量
+	created int64              // 响应创建时间，Unix 秒
+	err     error              // 首次发送失败
 }
 
 func (s *ResponseStream) emit(kind string, v Object) {
@@ -43,6 +48,8 @@ func (s *ResponseStream) start() {
 	s.id = responseID()
 	s.emit("response.created", Object{"response": s.envelope("in_progress", []Object{})})
 }
+
+// Push 消费一段 Chat 增量，并按需发出 Responses 事件。
 func (s *ResponseStream) Push(b []byte) error {
 	if s.ended {
 		return errors.New("stream closed")
@@ -88,6 +95,8 @@ func (s *ResponseStream) Push(b []byte) error {
 	}
 	return s.err
 }
+
+// End 在上游正常结束后补齐 Responses 完成事件。
 func (s *ResponseStream) End() error {
 	if s.ended || (s.reason != "stop" && s.reason != "tool_calls") || (s.msg == "" && len(s.tools.items) == 0) {
 		return errors.New("incomplete Chat stream")

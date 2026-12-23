@@ -1,3 +1,4 @@
+// ClientAccounts.tsx：为单个客户端锁定供应商和密钥，避免启动器走到其他账号。
 import { useState } from "react";
 import { api } from "./desktop";
 import type { DesktopUI } from "./useDesktop";

@@ -1,3 +1,4 @@
+// RequestList.tsx：列出单次请求的模型、状态、用量、重试和费用。
 import type { Call } from "./history";
 const money = (v: number) => "$" + v.toFixed(6);
 const fmt = (n: number) => n.toLocaleString();

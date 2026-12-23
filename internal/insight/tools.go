@@ -1,5 +1,7 @@
 package insight
 
+// tools.go 从请求中提取工具名、参数体积和结果摘要，不保存完整文件内容。
+
 import (
 	"encoding/json"
 	"regexp"
@@ -7,23 +9,34 @@ import (
 )
 
 type Tool struct {
-	ID, Name, Action, Result string
-	Bytes                    int
+	ID     string // 工具调用 ID
+	Name   string // 工具名
+	Action string // 参数摘要，不是完整参数
+	Result string // 结果摘要，不是完整输出
+	Bytes  int    // 参数或结果的原始字节数
 }
 
 var toolName = regexp.MustCompile(`^[a-zA-Z0-9_.:-]{1,96}$`)
 
+// block 同时兼容 Chat、Responses 和 Messages 的工具字段，只用于提取摘要。
 type block struct {
-	ID, Name, Role, Type                      string
-	Call                                      string `json:"call_id"`
-	Use                                       string `json:"tool_use_id"`
-	ToolCall                                  string `json:"tool_call_id"`
-	Action, Content, Input, Output, Arguments json.RawMessage
-	Function                                  struct {
-		Name      string
-		Arguments json.RawMessage
+	ID        string          // Messages 工具调用 ID
+	Name      string          // 工具名
+	Role      string          // Chat 消息角色
+	Type      string          // 条目类型，例如 function_call、tool_use
+	Call      string          `json:"call_id"`      // Responses 工具调用 ID
+	Use       string          `json:"tool_use_id"`  // Messages 结果对应的调用 ID
+	ToolCall  string          `json:"tool_call_id"` // Chat 结果对应的调用 ID
+	Action    json.RawMessage // shell / patch 类调用的参数
+	Content   json.RawMessage // 消息正文或工具结果
+	Input     json.RawMessage // 自定义工具输入
+	Output    json.RawMessage // Responses 工具输出
+	Arguments json.RawMessage // 函数参数
+	Function  struct {
+		Name      string          // Chat 函数名
+		Arguments json.RawMessage // Chat 函数参数
 	}
-	Calls []block `json:"tool_calls"`
+	Calls []block `json:"tool_calls"` // Chat 助手消息中的并行工具
 }
 
 // 按调用编号配对请求中可见的工具与结果，仅输出摘要，限制单次记录规模。
@@ -35,6 +48,7 @@ func Tools(data []byte) []Tool {
 	if json.Unmarshal(data, &req) != nil {
 		return nil
 	}
+	// Responses 把历史放在 input 数组里。只有数组才按消息列表解析。
 	if len(req.Input) > 0 && req.Input[0] == '[' {
 		if json.Unmarshal(req.Input, &req.Messages) != nil {
 			return nil
@@ -99,8 +113,8 @@ func Tools(data []byte) []Tool {
 	return out
 }
 
-// Requested records intent separately from completed tool results. A final
-// response can repeat items already reported individually.
+// Requested 单独记录模型提出的工具，与已经完成的结果分开。
+// 最终回复可能重复列出已经逐条报告过的条目，这里按调用 ID 去重。
 func Requested(previous []Tool, data []byte) []Tool {
 	var e struct {
 		Type     string

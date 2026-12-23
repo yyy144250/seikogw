@@ -1,3 +1,4 @@
+// common.tsx：供应商图标、预设地址和用量指标等页面共用展示组件。
 import hy from "@lobehub/icons-static-svg/icons/hunyuan-color.svg";
 import { Boxes, Globe } from "lucide-react";
 

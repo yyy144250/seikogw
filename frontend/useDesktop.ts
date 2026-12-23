@@ -1,3 +1,4 @@
+// useDesktop.ts：汇总桌面页共用状态，例如当前页、网关是否运行、供应商列表和刷新动作。
 import { useDirectory } from "./useDirectory";
 import { useSubscription } from "./useSubscription";
 import { readMarks, visibleModels } from "./modelPrefs";

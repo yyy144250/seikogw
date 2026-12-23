@@ -1,5 +1,7 @@
 package main
 
+// terminal.go 在用户选定的工作目录打开终端，并执行已经生成且内容未变的启动器。
+
 import (
 	"bytes"
 	"errors"

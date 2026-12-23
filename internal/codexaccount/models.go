@@ -1,9 +1,12 @@
 package codexaccount
 
-// Model contains only the fields displayed by the native launcher.
+// models.go 读取 Codex 原生模型目录中供启动器展示的字段。
+
+// Model 只保留原生启动器需要展示的字段。
 type Model struct {
-	Model, DisplayName string
-	IsDefault          bool
+	Model       string // 模型 ID
+	DisplayName string // 展示名
+	IsDefault   bool   // 是否为 Codex 默认模型
 }
 
 func (c client) models() []Model {

@@ -1,15 +1,16 @@
+// routes.tsx：别名路由页。同一别名可配置多条线路，用于优先级、权重和故障切换。
 import { useState, useRef } from "react";
 export type Rule = {
-  Account?: number;
-  Input: number;
-  Cache: number;
-  Output: number;
-  ID: number;
-  Provider: number;
-  Alias: string;
-  Model: string;
-  Priority: number;
-  Weight: number;
+  Account?: number; // 绑定的密钥 ID。0 或省略表示全部启用密钥
+  Input: number; // 每百万输入 Token 的美元单价
+  Cache: number; // 每百万缓存读取 Token 的美元单价
+  Output: number; // 每百万输出 Token 的美元单价
+  ID: number; // 线路 ID。0 表示新建
+  Provider: number; // 供应商 ID
+  Alias: string; // 客户端使用的模型别名
+  Model: string; // 发给上游的真实模型名
+  Priority: number; // 优先级，数字越小越先使用
+  Weight: number; // 同优先级内的流量权重
 };
 export function Routes({
   providers,

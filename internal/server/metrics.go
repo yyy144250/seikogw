@@ -1,5 +1,7 @@
 package server
 
+// metrics.go 累计进程内请求数、用量和延迟，并向持有管理密钥的调用方提供查看入口。
+
 import (
 	"crypto/subtle"
 	"fmt"
@@ -13,26 +15,36 @@ import (
 
 // record 只属于一次客户端请求。attempts 包含首次调用和所有重试。
 type record struct {
-	requested         []insight.Tool
-	completed         bool
-	failureStatus     int
-	failure           string
-	hasMessageInput   bool
-	responseID        string
-	cached, reasoning int64
-	known             bool
-	start             time.Time
-	path              string
-	status, attempts  int
-	target            *target
-	input, output     int64
-	first             time.Duration
+	requested       []insight.Tool // 模型本轮提出的工具调用摘要
+	completed       bool           // 订阅流是否收到 response.completed
+	failureStatus   int            // 需要改写给客户端的失败状态。0 表示沿用原状态
+	failure         string         // 固定失败标签
+	hasMessageInput bool           // Messages 用量是否已读到输入计数
+	responseID      string         // 上游响应 ID，写入历史前会做摘要
+	cached          int64          // 缓存读取 Token
+	reasoning       int64          // 推理 Token
+	known           bool           // 是否读到可用的累计用量
+	start           time.Time      // 请求开始时间
+	path            string         // 客户端入口路径
+	status          int            // 最终 HTTP 状态
+	attempts        int            // 上游尝试次数
+	target          *target        // 最终成功回传的上游。失败时可能为空
+	input           int64          // 输入 Token
+	output          int64          // 输出 Token
+	first           time.Duration  // 首段有效输出耗时
 }
 
 // totals 记录本进程启动以来的累计值，重启后清零。
 type totals struct {
-	requests, failures, retries, input, output, samples int64
-	cost, ttft, duration                                float64
+	requests int64   // 已结束的请求数
+	failures int64   // 状态码大于等于 400 的请求数
+	retries  int64   // 额外尝试次数，不含首次调用
+	input    int64   // 累计输入 Token
+	output   int64   // 累计输出 Token
+	samples  int64   // 观察到首段输出的请求数
+	cost     float64 // 累计估算费用
+	ttft     float64 // 首段耗时总和，秒
+	duration float64 // 请求总耗时，秒
 }
 
 // metrics 用互斥锁保证读到的所有计数来自同一个时间点。
@@ -100,8 +112,12 @@ seikogw_request_seconds_sum %f
 
 // Summary 是一次加锁复制的数字快照，不含请求内容和凭证。
 type Summary struct {
-	Requests, Failures, Retries, Input, Output int64
-	FirstMS                                    float64
+	Requests int64   // 请求次数
+	Failures int64   // 失败次数
+	Retries  int64   // 重试次数
+	Input    int64   // 输入 Token
+	Output   int64   // 输出 Token
+	FirstMS  float64 // 平均首段耗时，毫秒
 }
 
 func (m *metrics) snapshot() Summary {

@@ -1,3 +1,4 @@
+// simulation.tsx：沿用历史 Token 数估算换模型后的费用。实际切换后用量可能变化。
 import { useState } from "react";
 import type { Call } from "./history";
 

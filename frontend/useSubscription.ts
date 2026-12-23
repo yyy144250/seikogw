@@ -1,3 +1,4 @@
+// useSubscription.ts：按需查询 Codex 登录身份和额度。结果只留在当前页面内存中。
 import { useState } from "react";
 import { api } from "./desktop";
 import type { Subscription } from "./subscription";

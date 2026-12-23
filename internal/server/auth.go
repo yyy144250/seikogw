@@ -1,5 +1,7 @@
 package server
 
+// auth.go 校验客户端 Key，并用令牌桶限制请求频率和总额度。
+
 import (
 	"crypto/subtle"
 	"github.com/yyy144250/seikogw/internal/config"
@@ -13,15 +15,15 @@ import (
 // 这里的令牌用于限制请求频率，与模型处理文本时计算的 token 无关。
 type bucket struct {
 	config.Client
-	used   int64
-	tokens float64
-	last   time.Time
+	used   int64     // 已受理请求数
+	tokens float64   // 当前可用的请求令牌
+	last   time.Time // 上次补充令牌的时间
 }
 
 // gate 在所有入口间共享。客户端配置只读，计数和补充令牌时需要加锁。
 type gate struct {
-	mu      sync.Mutex
-	clients []*bucket
+	mu      sync.Mutex // 保护额度扣减和令牌补充
+	clients []*bucket  // 已配置的虚拟 Key。为空时表示免鉴权
 }
 
 // newGate 优先采用虚拟 Key 列表，未配置列表时沿用单个网关 Key。

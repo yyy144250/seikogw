@@ -1,3 +1,4 @@
+// NativeModels.tsx：列出 Codex 原生订阅模型，并可在所选项目中直连启动，不经过网关。
 import { QuotaHint } from "./QuotaHint";
 import { SquareTerminal, RefreshCw } from "lucide-react";
 import { api } from "./desktop";

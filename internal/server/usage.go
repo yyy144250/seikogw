@@ -1,5 +1,7 @@
 package server
 
+// usage.go 从 Chat 和 Responses 的完整回复或流式事件中提取累计用量。
+
 import (
 	"encoding/json"
 	"github.com/yyy144250/seikogw/internal/insight"

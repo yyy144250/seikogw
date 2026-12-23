@@ -1,5 +1,7 @@
 package main
 
+// codex_app.go 预览并写入 Codex 桌面端配置，只改托管字段，发现冲突时拒绝覆盖。
+
 import (
 	"bytes"
 	"crypto/sha256"
@@ -35,10 +37,11 @@ type appBackup struct {
 	Override       string `json:",omitempty"`
 }
 type appFiles struct {
-	path, backup string
-	data         []byte
-	exists       bool
-	saved        *appBackup
+	path   string     // 配置文件路径
+	backup string     // 备份文件路径
+	data   []byte     // 当前配置内容
+	exists bool       // 配置文件当前是否存在
+	saved  *appBackup // 已保存的接入备份
 }
 
 func appRead(path string) ([]byte, bool, error) {
@@ -96,6 +99,7 @@ func appConfig(src []byte, model, addr, token string) ([]byte, error) {
 		return nil, errors.New("已有同名 seikogw 供应商，未覆盖")
 	}
 	pending := map[string]string{"model": model, "model_provider": "seikogw"}
+	// 按 TOML 语法节点替换值，避免误改多行字符串或其他表里的同名字段。
 	var p unstable.Parser
 	p.Reset(src)
 	var out bytes.Buffer
@@ -192,6 +196,8 @@ func (f appFiles) preview(addr, token string) AppPreview {
 	}
 	return v
 }
+
+// CodexPreview 读取 Codex 桌面端当前配置，并报告能否安全接入。
 func (d *Desktop) CodexPreview() (AppPreview, error) {
 	d.mu.Lock()
 	defer d.mu.Unlock()

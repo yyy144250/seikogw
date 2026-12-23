@@ -1,23 +1,24 @@
+// subscription.ts：整理 Codex 额度窗口的展示文案，并判断快照是否过期。
 export type WindowUsage = {
-  UsedPercent: number | null;
-  WindowDurationMins: number;
-  ResetsAt: number;
+  UsedPercent: number | null; // 已用百分比。未知时为空
+  WindowDurationMins: number; // 窗口长度，分钟
+  ResetsAt: number; // 重置时间，Unix 秒
 };
 export type Subscription = {
-  Models: { Model: string; DisplayName: string; IsDefault: boolean }[] | null;
+  Models: { Model: string; DisplayName: string; IsDefault: boolean }[] | null; // 原生模型列表
   Identity: {
-    Type: string;
-    Email: string;
-    PlanType: string;
-    WorkspaceName: string;
+    Type: string; // 登录方式
+    Email: string; // 登录邮箱
+    PlanType: string; // 订阅档位
+    WorkspaceName: string; // 工作区名称
   } | null;
   Limits: {
-    Primary: WindowUsage | null;
-    Secondary: WindowUsage | null;
-    PlanType: string;
+    Primary: WindowUsage | null; // 主额度窗口
+    Secondary: WindowUsage | null; // 次额度窗口
+    PlanType: string; // 额度所属档位
   } | null;
-  Resets: number | null;
-  At: number;
+  Resets: number | null; // 可用重置次数
+  At: number; // 快照时间，Unix 毫秒
 };
 export function periodName(m: number, fallback: string) {
   if (!m) return fallback;
@@ -39,6 +40,7 @@ export function identityLabel(s: Subscription, masked: boolean) {
 export function quotaHint(s: Subscription, now: number) {
   if (s.Identity?.Type !== "chatgpt") return "";
   const windows = [s.Limits?.Primary, s.Limits?.Secondary];
+  // 快照超过 15 分钟，或任一窗口已经过了重置时间，都视为过期，避免按旧额度做选择。
   if (
     now - s.At >= 15 * 60_000 ||
     windows.some((w) => w?.ResetsAt && w.ResetsAt * 1000 <= now)

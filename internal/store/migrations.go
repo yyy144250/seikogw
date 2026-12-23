@@ -1,5 +1,7 @@
 package store
 
+// migrations.go 按固定顺序升级数据库。已发布步骤只追加，不修改、不重排。
+
 import (
 	"database/sql"
 	"fmt"

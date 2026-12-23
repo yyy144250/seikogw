@@ -1,6 +1,8 @@
 // Package codebuddy 仅为明确选择的企业端点适配目录和 Chat，不转发登录态。
 package codebuddy
 
+// client.go 识别企业端点，改写 Chat 地址，并查询该端点的模型目录。
+
 import (
 	"context"
 	"encoding/json"
@@ -16,8 +18,13 @@ const Base = "https://copilot.tencent.com/v2"
 const Catalog = "https://copilot.tencent.com/v3/config"
 const Usage = "https://openapi.token.woa.com/api/v1"
 
-func Match(url string) bool    { return strings.TrimRight(url, "/") == Base }
-func ChatKey(key string) bool  { return strings.HasPrefix(key, "ck_") && len(key) > 3 }
+// Match 判断地址是否为需要特殊适配的企业端点。
+func Match(url string) bool { return strings.TrimRight(url, "/") == Base }
+
+// ChatKey 判断密钥是否为企业 Chat 接口要求的格式。
+func ChatKey(key string) bool { return strings.HasPrefix(key, "ck_") && len(key) > 3 }
+
+// Identify 为企业 Chat 请求补上该端点需要的识别头。
 func Identify(r *http.Request) { r.Header.Set("User-Agent", "SeikoGW CLI/2.164.0 CodeBuddy/2.164.0") }
 
 var client = &http.Client{Timeout: 10 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
@@ -61,6 +68,8 @@ func get(ctx context.Context, url, key string, out any) error {
 	}
 	return nil
 }
+
+// Models 查询企业端点的模型目录。
 func Models(ctx context.Context, key string) ([]string, error) {
 	if !ChatKey(key) {
 		return nil, errors.New("请添加 ck_ 开头的 CodeBuddy API 密钥")

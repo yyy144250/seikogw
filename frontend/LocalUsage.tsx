@@ -1,19 +1,20 @@
+// LocalUsage.tsx：让用户选择 Codex 会话文件，展示本次快照中的用量和额度，不写入数据库。
 import { useState } from "react";
 import { api } from "./desktop";
 import type { Call } from "./history";
 type Quota = {
-  used_percent: number;
-  window_minutes: number;
-  resets_at: number;
+  used_percent: number; // 已用百分比
+  window_minutes: number; // 窗口长度，分钟
+  resets_at: number; // 重置时间，Unix 秒
 };
 export type Snapshot = {
-  Rows: Call[] | null;
-  Limits: { Primary: Quota | null; Secondary: Quota | null };
-  At: number;
-  Files: number;
-  Failed: number;
-  Duplicates: number;
-  Skipped: number;
+  Rows: Call[] | null; // 去重后的用量记录
+  Limits: { Primary: Quota | null; Secondary: Quota | null }; // 最近一次有效额度
+  At: number; // 额度快照时间
+  Files: number; // 实际读取的文件数
+  Failed: number; // 读取失败的文件数
+  Duplicates: number; // 因累计用量重复而跳过的行数
+  Skipped: number; // 无法识别的行数
 };
 export function LocalUsage({
   snap,

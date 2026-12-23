@@ -33,8 +33,13 @@ type Event struct {
 type Sink interface{ Record(Event) }
 
 // 单位为每百万 Token 的美元价格。缓存、推理是子集，不能再次累加到总量。
-type Price struct{ Input, Cache, Output float64 }
+type Price struct {
+	Input  float64 // 每百万普通输入 Token 的美元单价
+	Cache  float64 // 每百万缓存读取 Token 的美元单价
+	Output float64 // 每百万输出 Token 的美元单价
+}
 
+// Estimate 按普通输入、缓存读取和输出单价估算美元费用。
 func (p Price) Estimate(in, cached, out int64) float64 {
 	return (float64(in-cached)*p.Input + float64(cached)*p.Cache + float64(out)*p.Output) / 1e6
 }

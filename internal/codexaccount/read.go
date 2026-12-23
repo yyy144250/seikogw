@@ -1,6 +1,8 @@
 // Package codexaccount reads display metadata through a short-lived Codex app-server.
 package codexaccount
 
+// read.go 启动短生命周期的 Codex App Server，读取登录身份和额度快照。
+
 import (
 	"bufio"
 	"context"
@@ -12,31 +14,33 @@ import (
 )
 
 type Identity struct {
-	Type          string
-	Email         string
-	PlanType      string
-	WorkspaceName string
+	Type          string // 登录方式，例如 chatgpt 或 apiKey
+	Email         string // 登录邮箱。页面默认打码
+	PlanType      string // 订阅档位
+	WorkspaceName string // 工作区名称
 }
 type Window struct {
-	UsedPercent        *float64
-	WindowDurationMins int
-	ResetsAt           int64
+	UsedPercent        *float64 // 已用百分比。缺失时为空
+	WindowDurationMins int      // 窗口长度，分钟
+	ResetsAt           int64    // 重置时间，Unix 秒
 }
 type Limits struct {
-	Primary, Secondary *Window
-	PlanType           string
+	Primary   *Window // 主额度窗口
+	Secondary *Window // 次额度窗口
+	PlanType  string  // 额度所属订阅档位
 }
 type Snapshot struct {
-	Models   []Model
-	Limits   *Limits
-	Resets   *int
-	Identity *Identity
-	At       int64
+	Models   []Model   // 原生模型列表
+	Limits   *Limits   // 当前额度。查询失败时为空
+	Resets   *int      // 可用重置次数
+	Identity *Identity // 当前登录身份
+	At       int64     // 快照时间，Unix 毫秒
 }
 
+// client 通过标准输入输出与临时 App Server 交换 JSON-RPC 消息。
 type client struct {
-	in  *json.Encoder
-	out *bufio.Scanner
+	in  *json.Encoder  // 向 Codex 写入请求
+	out *bufio.Scanner // 从 Codex 读取响应行
 }
 
 func (c client) call(id int, method string, params any, dest any) error {
@@ -93,6 +97,7 @@ func read(in io.Writer, out io.Reader) (Snapshot, error) {
 	return s, nil
 }
 
+// Binary 查找本机可用的 Codex 可执行文件。
 func Binary() (string, error) {
 	var path string
 	for _, name := range []string{"/Applications/ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex", "/Applications/Codex.app/Contents/Resources/codex", "codex", "/opt/homebrew/bin/codex", "/usr/local/bin/codex"} {
@@ -106,6 +111,8 @@ func Binary() (string, error) {
 	}
 	return path, nil
 }
+
+// Read 启动临时 App Server，读取登录身份、额度和原生模型列表。
 func Read() (Snapshot, error) {
 	path, err := Binary()
 	if err != nil {

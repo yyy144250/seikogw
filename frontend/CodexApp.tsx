@@ -1,3 +1,4 @@
+// CodexApp.tsx：预览、接入、还原 Codex 桌面端配置，并显示最近一次网关请求结果。
 import { identityLabel } from "./subscription";
 import { RestartCodex } from "./RestartCodex";
 import { useEffect, useRef, useState } from "react";

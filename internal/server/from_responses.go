@@ -1,5 +1,7 @@
 package server
 
+// from_responses.go 把上游 Responses 回复转换回 Chat 或 Messages 客户端格式。
+
 import (
 	"bufio"
 	"encoding/json"
@@ -13,13 +15,20 @@ import (
 	"github.com/yyy144250/seikogw/internal/protocol"
 )
 
+// responseItem 是 Responses 输出中的一条消息或工具调用。
 type responseItem struct {
-	Type, Name, Arguments string
-	Call                  string `json:"call_id"`
-	Content               []struct{ Type, Text string }
+	Type      string // 条目类型，例如 function_call 或 message
+	Name      string // 工具名
+	Arguments string // 工具参数 JSON
+	Call      string `json:"call_id"` // 工具调用 ID
+	Content   []struct {
+		Type string // 内容块类型，例如 output_text
+		Text string // 文本内容
+	}
 }
 
-// Stream once. Do not emit a finish reason or DONE until the upstream commits.
+// fromResponses 把上游 Responses 事件流转回 Chat 或 Messages。
+// 必须等上游发出完成事件后，才向客户端发送结束原因或 DONE。
 func fromResponses(w http.ResponseWriter, body io.Reader, r *record, model string, stream bool) (err error) {
 	type obj = protocol.Object
 	scan := bufio.NewScanner(body)
@@ -91,6 +100,7 @@ func fromResponses(w http.ResponseWriter, body io.Reader, r *record, model strin
 		if i.Call == "" || i.Name == "" || !json.Valid([]byte(i.Arguments)) {
 			return io.ErrUnexpectedEOF
 		}
+		// output_item.done 和 completed 都可能带同一条工具调用，重复出现时跳过。
 		if seen[i.Call] {
 			return nil
 		}
@@ -141,6 +151,7 @@ func fromResponses(w http.ResponseWriter, body io.Reader, r *record, model strin
 				return e
 			}
 		case "response.completed":
+			// 完成事件里可能再次带上全文和工具。没有增量时用这份完整输出补齐。
 			text := buf.String()
 			var final string
 			for _, item := range v.Response.Output {

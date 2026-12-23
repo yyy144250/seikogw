@@ -1,5 +1,7 @@
 package main
 
+// client_routes.go 按客户端令牌把请求分到独立上游，避免多个启动器共用同一把密钥。
+
 import (
 	"errors"
 	"net/http"
@@ -12,6 +14,7 @@ import (
 )
 
 // Separate lock from Desktop.mu: Shutdown waits for handlers while holding it.
+// entries 把客户端令牌映射到独立处理器。未命中的请求走共享网关。
 type clientRoutes struct{ entries sync.Map }
 
 func (m *clientRoutes) handler(shared http.Handler) http.Handler {
@@ -28,6 +31,7 @@ func (m *clientRoutes) handler(shared http.Handler) http.Handler {
 	})
 }
 
+// ConnectAccount 为客户端创建锁定到一把密钥的独立线路。
 func (d *Desktop) ConnectAccount(client, model string, provider, key int64) (string, error) {
 	d.mu.Lock()
 	defer d.mu.Unlock()

@@ -1,6 +1,9 @@
 //go:build desktop
 
+// Package frontend 在桌面构建中嵌入 Vite 产物，命令行构建不包含前端资源。
 package frontend
+
+// assets.go 把 frontend/dist 嵌入桌面程序。命令行构建不依赖这份资源。
 
 import "embed"
 

@@ -5,9 +5,9 @@ export type BackupView = {
   Paid: number;
 };
 export type UpdateResult = {
-  Latest: string;
-  Available: boolean;
-  Format: string;
+  Latest: string; // 可提示的最新版本号
+  Available: boolean; // 是否比当前版本新
+  Format: string; // 建议下载的安装包格式
 };
 export type BuddyState = {
   Warning: string;
@@ -20,19 +20,27 @@ import type { Snapshot } from "./LocalUsage";
 import type { Call } from "./history";
 import type { Rule } from "./routes";
 type Provider = {
-  ID: number;
-  Name: string;
-  URL: string;
-  Enabled: boolean;
-  Keys: { ID: number; Name: string; Source: string; Enabled: boolean }[];
+  ID: number; // 供应商稳定 ID
+  Name: string; // 显示名称
+  URL: string; // 上游地址
+  Enabled: boolean; // 供应商总开关
+  Keys: {
+    ID: number; // 密钥稳定 ID
+    Name: string; // 用户备注名
+    Source: string; // 来源：env、local 或 pending
+    Enabled: boolean; // 是否参与选路
+  }[]; // 密钥清单，不含原文
 };
 export type PlanAccount = {
-  Health: string;
-  AccountRef: string;
-  ID: string;
-  Email: string;
+  Health:string;
+  AccountRef: string; // 脱敏账号引用
+  ID: string; // 本地注册 ID
+  Email: string; // 登录邮箱
 };
-export type PlanModel = { Slug: string; display_name: string };
+export type PlanModel = {
+  Slug: string; // 订阅侧模型 ID
+  display_name: string; // 展示名
+};
 export type PublishedModel = {
   ID: string;
   Name: string;
@@ -46,39 +54,39 @@ export type PublishedModel = {
   Source: { Label: string; Plan: string; Key: number; Provider: number };
 };
 export type State = {
-  Protocols: string[];
-  Launchers: import("./clientCapabilities").LauncherSpec[];
-  Strategy: string;
-  PlanID: string;
+  Protocols: string[]; // 当前网关开放的协议
+  Launchers: import("./clientCapabilities").LauncherSpec[]; // 可自动启动的客户端
+  Strategy: string; // 当前选路策略
+  PlanID: string; // 当前订阅账号。非订阅模式为空
   Task: {
-    ID: string;
-    Name: string;
-    Used: number;
-    Spent: number;
-    Limit: number;
-    USD: number;
-    Uncertain: boolean;
+    ID: string; // 任务 ID
+    Name: string; // 任务名称
+    Used: number; // 已受理请求数
+    Spent: number; // 已结算费用
+    Limit: number; // 次数上限。0 表示不限制
+    USD: number; // 金额上限。0 表示不限制
+    Uncertain: boolean; // 费用无法准确结算后停止按金额放行
   };
   Clients: Record<
     string,
     {
-      Provider: number;
-      Account: number;
-      Paused: boolean;
-      Command: string;
-      Model: string;
+      Provider: number; // 独立线路绑定的供应商
+      Account: number; // 独立线路绑定的密钥
+      Paused: boolean; // 账号失效后暂停
+      Command: string; // 启动命令
+      Model: string; // 锁定模型
     }
   >;
-  Routes: Rule[];
-  Providers: Provider[];
-  ChatOnly: boolean;
-  Running: boolean;
-  Active: number;
-  Address: string;
-  Account: number;
-  Route: number;
-  Model: string;
-  Usage: Record<string, number>;
+  Routes: Rule[]; // 别名路由
+  Providers: Provider[]; // 供应商清单
+  ChatOnly: boolean; // 是否强制 Chat
+  Running: boolean; // 网关是否在运行
+  Active: number; // 可用上游数量
+  Address: string; // 监听地址
+  Account: number; // 锁定的密钥 ID
+  Route: number; // 当前模式：供应商 ID，或 -1/-2/-3
+  Model: string; // 锁定的模型名
+  Usage: Record<string, number>; // 本次启动以来的汇总数字
 };
 type Action = Promise<void>;
 declare global {
@@ -174,13 +182,13 @@ declare global {
             Conflict: boolean;
             Current: boolean;
             Last: {
-              Provider: number;
-              Requested: string;
-              Upstream: string;
-              Status: number;
-              At: number;
-            } | null;
-            Revision: string;
+              Provider: number; // 实际供应商 ID
+              Requested: string; // 客户端原本请求的模型
+              Upstream: string; // 实际发给上游的模型
+              Status: number; // 最终 HTTP 状态
+              At: number; // 完成时间，Unix 毫秒
+            } | null; // 最近一次经该接入发出的请求
+            Revision: string; // 配置摘要，写入前用来确认预览未过期
           }>;
           RebindCodex(
             model: string,

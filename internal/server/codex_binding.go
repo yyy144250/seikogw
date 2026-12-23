@@ -1,5 +1,7 @@
 package server
 
+// codex_binding.go 为桌面接入的 Codex 发放独立令牌，并记录最近一次上游结果。
+
 import (
 	"context"
 	"net/http"
@@ -7,6 +9,7 @@ import (
 )
 
 // 每次桌面接入独立发放令牌。普通网关请求仍按客户端提交的模型选路。
+// active 指向当前接入会话。未接入时为空。
 type CodexBinding struct{ active atomic.Pointer[codexSession] }
 type codexSession struct {
 	token, model string
@@ -14,12 +17,14 @@ type codexSession struct {
 	last         atomic.Pointer[CodexResult]
 }
 type CodexResult struct {
-	Requested, Upstream string
-	Provider            int64
-	Status              int
-	At                  int64
+	Requested string // 客户端原本请求的模型
+	Upstream  string // 实际发给上游的模型
+	Provider  int64  // 实际供应商 ID
+	Status    int    // 最终 HTTP 状态
+	At        int64  // 完成时间，Unix 毫秒
 }
 
+// Last 返回当前接入会话最近一次请求结果。
 func (b *CodexBinding) Last() *CodexResult {
 	if a := b.active.Load(); a != nil {
 		return a.last.Load()
@@ -29,6 +34,7 @@ func (b *CodexBinding) Last() *CodexResult {
 
 type codexModelKey struct{}
 
+// Bind 启用或清除桌面 Codex 接入令牌和模型。
 func (b *CodexBinding) Bind(token, model string) {
 	if token == "" {
 		b.active.Store(nil)
@@ -53,6 +59,8 @@ func (b *CodexBinding) Token() string {
 	}
 	return ""
 }
+
+// Handler 在令牌匹配时改写请求模型，其余请求交给共享网关。
 func (b *CodexBinding) Handler(next http.Handler, gatewayKey string) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if a := b.active.Load(); a != nil && r.Method == "POST" && r.URL.Path == responsesPath && r.Header.Get("Authorization") == "Bearer "+a.token {

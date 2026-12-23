@@ -1,16 +1,17 @@
+// sessionCosts.ts：按会话计算费用构成，区分已计价请求和无法估价的请求。
 import type { Call } from "./history";
 // 每次请求使用当时的线路价格。缺失报价不进入金额对比，仍参与 Token 排名。
 export function sessionCosts(rows: Call[]) {
   const groups = new Map<
     string,
     {
-      id: string;
-      count: number;
-      input: number;
-      cached: number;
-      repeat: number;
-      cost: number;
-      priced: number;
+      id: string; // 会话摘要
+      count: number; // 已知用量的请求数
+      input: number; // 输入 Token
+      cached: number; // 缓存读取 Token
+      repeat: number; // 重复工具调用次数
+      cost: number; // 已计价费用
+      priced: number; // 已计价次数
     }
   >();
   let delta = 0,

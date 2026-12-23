@@ -1,3 +1,4 @@
+// Updates.tsx：检查软件更新并打开发布页。下载和替换由用户决定。
 import { useEffect, useCallback, useState, useRef } from "react";
 import { Download, RefreshCw } from "lucide-react";
 import { api, type UpdateResult } from "./desktop";

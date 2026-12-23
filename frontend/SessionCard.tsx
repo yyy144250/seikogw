@@ -1,3 +1,4 @@
+// SessionCard.tsx：展示单个会话的请求序列、上下文增长和费用小计。
 import type { Call } from "./history";
 const fmt = (n: number) => n.toLocaleString();
 export function SessionCard({

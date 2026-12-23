@@ -1,5 +1,7 @@
 package plan
 
+// auth.go 用系统浏览器完成订阅登录，并校验回调中的 state、签名和账号主体。
+
 import (
 	"context"
 	"crypto/rand"
@@ -23,12 +25,12 @@ const dynamic = "dynamic_agent_client"
 var client = &http.Client{Timeout: 20 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 
 type token struct {
-	ID      string `json:"id_token"`
-	Access  string `json:"access_token"`
-	Refresh string `json:"refresh_token"`
-	Type    string `json:"token_type"`
-	Seconds int64  `json:"expires_in"`
-	Scope   string
+	ID      string `json:"id_token"`      // 身份令牌，用于校验登录主体
+	Access  string `json:"access_token"`  // 调用订阅接口的访问令牌
+	Refresh string `json:"refresh_token"` // 续期令牌
+	Type    string `json:"token_type"`    // 必须为 Bearer
+	Seconds int64  `json:"expires_in"`    // 访问令牌有效秒数
+	Scope   string // 实际授予的权限
 }
 
 func (p *registration) update(t token) {
@@ -69,6 +71,8 @@ func callback(q url.Values, state, previous string) (string, string, error) {
 	}
 	return id, q.Get("code"), nil
 }
+
+// Login 启动本机回调并打开浏览器，完成订阅授权后写入本地注册信息。
 func (s *Store) Login(ctx context.Context, previous string, open func(string) error) error {
 	if !s.login.TryLock() {
 		return errors.New("已有授权正在进行")
@@ -91,11 +95,13 @@ func (s *Store) Login(ctx context.Context, previous string, open func(string) er
 		}
 		p = *old
 	}
+	// 回调只监听回环地址和随机端口，避免把授权码暴露到局域网。
 	l, e := net.Listen("tcp", "127.0.0.1:0")
 	if e != nil {
 		return e
 	}
 	redirect := "http://" + l.Addr().String() + "/auth/callback"
+	// state 防 CSRF，nonce 绑定身份令牌，verifier 做 PKCE，三者都只在本次登录有效。
 	state, nonce, verifier := rand.Text(), rand.Text(), oauth2.GenerateVerifier()
 	q := url.Values{"response_type": {"code"}, "redirect_uri": {redirect}, "resource": {resource}, "state": {state}, "nonce": {nonce}, "code_challenge": {oauth2.S256ChallengeFromVerifier(verifier)}, "code_challenge_method": {"S256"}, "scope": {"openid profile email offline_access resource.invoke chatgpt.tokens.use.direct"}, "ext_agent_host_id": {v.Host}}
 	if previous == "" {
@@ -145,6 +151,7 @@ func (s *Store) Login(ctx context.Context, previous string, open func(string) er
 			return errors.New("无法读取 OpenAI 身份验证信息")
 		}
 		identity, e := provider.Verifier(&oidc.Config{ClientID: id}).Verify(ctx, t.ID)
+		// 重新授权必须仍是同一账号主体，防止把别人的登录写进原注册。
 		if e != nil || identity.Nonce != nonce || identity.Subject == "" || previous != "" && identity.Subject != p.Subject {
 			return denied
 		}

@@ -1,5 +1,7 @@
 package main
 
+// native_codex.go 用 Codex 自己的 ChatGPT 登录启动原生会话，流量不经过本地网关。
+
 import (
 	"errors"
 	"os"

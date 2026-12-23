@@ -1,3 +1,4 @@
+// QuotaHint.tsx：当额度窗口剩余过低或快照过期时，提示用户手动刷新或切换。
 import { useEffect, useState } from "react";
 import { quotaHint, type Subscription } from "./subscription";
 export function QuotaHint({ snapshot }: { snapshot: Subscription }) {

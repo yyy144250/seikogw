@@ -1,5 +1,7 @@
 package store
 
+// catalog.go 按稳定 ID 读取服务商和密钥清单，并处理改名与独立开关。
+
 import (
 	"context"
 	"database/sql"

@@ -1,3 +1,4 @@
+// Totals.tsx：按当前筛选汇总请求数、Token 和费用，缺用量或单价时单独标出。
 import type { Call } from "./history";
 import { summarize, performanceSummary, highlights } from "./usageStats";
 const fmt = (n: number) => n.toLocaleString();

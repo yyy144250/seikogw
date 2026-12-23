@@ -1,3 +1,4 @@
+// Usage.tsx：用量分析页入口。上方是本次进程统计，下方是可筛选的历史记录。
 import {
   Activity,
   Unplug,

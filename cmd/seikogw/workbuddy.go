@@ -1,5 +1,7 @@
 package main
 
+// workbuddy.go 预览、写入并还原 WorkBuddy 的模型配置，只管理本应用接入的条目。
+
 import (
 	"crypto/sha256"
 	"encoding/json"
@@ -83,6 +85,8 @@ func (d *Desktop) BuddyStatus(buddyID string) (BuddyState, error) {
 	}
 	return v, e
 }
+
+// SetWorkBuddy 按用户选择写入 WorkBuddy 模型配置。修订号不匹配时拒绝覆盖。
 func (d *Desktop) SetWorkBuddy(ids []string, port int, revision string) error {
 	return d.SetBuddy(buddyID, ids, port, revision)
 }

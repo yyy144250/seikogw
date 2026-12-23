@@ -1,4 +1,7 @@
+// Package protocol 在 Chat、Messages 和 Responses 之间转换请求、响应和流式事件。
 package protocol
+
+// messages.go 把 Chat 完整回复转换成 Anthropic Messages 格式。
 
 import (
 	"bytes"

@@ -2,6 +2,8 @@
 
 package main
 
+// desktop_main.go 启动 macOS 桌面窗口，绑定 Desktop 方法，并嵌入前端资源。
+
 import (
 	"context"
 	"io/fs"

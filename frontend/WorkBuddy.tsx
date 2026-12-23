@@ -1,3 +1,4 @@
+// WorkBuddy.tsx：为 WorkBuddy 选择要发布的模型，预览配置差异后再写入。
 import { useRef, useState, useEffect } from "react";
 import { api, type BuddyState } from "./desktop";
 import type { DesktopUI } from "./useDesktop";

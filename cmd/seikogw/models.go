@@ -1,5 +1,7 @@
 package main
 
+// models.go 查询供应商的模型列表。列表只证明目录可访问，不证明工具调用兼容。
+
 import (
 	"context"
 	"encoding/json"

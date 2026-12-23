@@ -1,4 +1,7 @@
+// Package server 实现本机 HTTP 网关：鉴权、选路、协议适配、转发和用量统计。
 package server
+
+// server.go 创建共享网关状态，并注册健康检查、三个模型入口和观测接口。
 
 import (
 	"encoding/json"
@@ -43,6 +46,8 @@ func NewReloadable(cfg config.Config) (http.Handler, func(config.Config)) {
 func NewMonitored(cfg config.Config) (http.Handler, func(config.Config), func() Summary) {
 	return NewTracked(cfg, nil)
 }
+
+// NewTracked 创建可热替换上游池的网关，并把用量事件交给 sink。sink 为空时只保留进程内统计。
 func NewTracked(cfg config.Config, sink insight.Sink) (http.Handler, func(config.Config), func() Summary) {
 	return NewTrackedFor(cfg, sink, "")
 }

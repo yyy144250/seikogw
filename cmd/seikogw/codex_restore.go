@@ -1,5 +1,7 @@
 package main
 
+// codex_restore.go 在断开接入时还原 Codex 配置。用户后来改过的字段会保留。
+
 import (
 	"bytes"
 	"crypto/sha256"
@@ -15,6 +17,7 @@ func (f appFiles) restoreConfig() ([]byte, bool) {
 	if !f.exists {
 		return nil, false
 	}
+	// 文件仍与接入时完全一致，直接还原备份原文。
 	if sha256.Sum256(f.data) == a.Applied {
 		return a.Original, true
 	}
@@ -25,6 +28,7 @@ func (f appFiles) restoreConfig() ([]byte, bool) {
 	providers, _ := current["model_providers"].(map[string]any)
 	gateway, _ := providers["seikogw"].(map[string]any)
 	token, _ := gateway["experimental_bearer_token"].(string)
+	// 用当前令牌重建接入结果。只有重建后的摘要仍等于备份时，才说明托管字段没被改过。
 	data, err := appConfig(a.Original, a.Model, a.Address, token)
 	data = f.withMenu(data, a.IDs)
 	if err != nil || sha256.Sum256(data) != a.Applied || toml.Unmarshal(data, &applied) != nil {

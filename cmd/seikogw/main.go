@@ -1,4 +1,7 @@
+// Package main 提供 SeikoGW 的命令行网关和 macOS 桌面入口。
 package main
+
+// main.go 解析命令行、启动网关进程，并在 SIGHUP 时重载上游池。
 
 import (
 	"context"

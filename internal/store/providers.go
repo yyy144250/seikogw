@@ -1,6 +1,8 @@
 // Package store 管理本地 SQLite 文件，供命令行和桌面端共用。
 package store
 
+// providers.go 打开 SQLite，并保留早期按名称管理服务商的接口。
+
 import (
 	"context"
 	"database/sql"
@@ -14,6 +16,7 @@ import (
 )
 
 // Store 持有数据库连接池。使用完毕后由调用方调用 Close。
+// db 是 SQLite 连接池。
 type Store struct{ db *sql.DB }
 
 // Open 首次使用时创建服务商表，再次打开时保留已有记录。
@@ -47,6 +50,8 @@ func (s *Store) Close() error { return s.db.Close() }
 func (s *Store) AddProvider(ctx context.Context, p config.Provider) error {
 	return s.saveProvider(ctx, p, true)
 }
+
+// UpdateProvider 按名称更新已有服务商，只管理 default 环境变量槽位。
 func (s *Store) UpdateProvider(ctx context.Context, p config.Provider) error {
 	return s.saveProvider(ctx, p, false)
 }

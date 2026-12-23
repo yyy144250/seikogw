@@ -1,5 +1,7 @@
 package main
 
+// startup.go 定位共用 SQLite，并在启动时把服务商清单加载成网关配置。
+
 import (
 	"context"
 	"fmt"

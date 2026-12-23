@@ -1,5 +1,7 @@
 package server
 
+// pool.go 按模型、场景、优先级和健康状态选择上游，并记录冷却与探测。
+
 import (
 	"github.com/yyy144250/seikogw/internal/config"
 	"net/http"
@@ -8,22 +10,23 @@ import (
 	"time"
 )
 
-// target 把静态配置与运行状态放在一起。score 用于分配流量，failures 记录失败次数，
-// until 是冷却截止时间，probing 表示已有请求在验证这个上游是否恢复。
+// target 把静态配置与运行状态放在一起。
 type target struct {
 	config.Target
-	first                       time.Duration
-	sampled                     time.Time
-	score, failures, lastStatus int
-	until                       time.Time
-	probing                     bool
+	first      time.Duration // 最近一次成功请求的首段耗时
+	sampled    time.Time     // 首段耗时的采样时间，过期后不再用于速度策略
+	score      int           // 平滑加权轮询的当前分数
+	failures   int           // 连续服务端失败次数
+	lastStatus int           // 最近一次 429 或 5xx 状态
+	until      time.Time     // 冷却截止时间。未冷却时为零值
+	probing    bool          // 已有请求在验证这个上游是否恢复
 }
 
 // pool 保护多个请求共享的选取状态。锁只覆盖选择和结果更新，不跨网络调用。
 type pool struct {
-	strategy string
-	mu       sync.Mutex
-	targets  []*target
+	strategy string     // 同优先级内的二次筛选策略。空为加权轮询
+	mu       sync.Mutex // 只保护选择和结果更新，不跨网络调用
+	targets  []*target  // 当前可参与选路的上游
 }
 
 // newPool 把旧版单上游配置视为一个权重为 1 的候选。
@@ -46,6 +49,7 @@ func (p *pool) pick(model, scene string, tried map[*target]bool) *target {
 	var candidates []*target
 	now := time.Now()
 	for _, t := range p.targets {
+		// 跳过本次已试过、正在探测、仍在冷却，或模型/场景不匹配的上游。
 		if tried[t] || t.probing || now.Before(t.until) || t.Model != "" && model != t.Model || t.Scene != "" && scene != t.Scene {
 			continue
 		}

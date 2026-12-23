@@ -1,3 +1,4 @@
+// Gateway.tsx：本地网关页。选择供应商或统一目录后启动、停止，并复制本次访问地址和密钥。
 import { ModelPicker } from "./ModelPicker";
 import { useState } from "react";
 import { KeyRound, ArrowRight, Copy, Play, Square } from "lucide-react";

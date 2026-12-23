@@ -1,3 +1,4 @@
+// OptimizationPanel.tsx：列出可验证的优化机会，例如重复工具输出或输入持续增长。
 import { opportunities } from "./optimization";
 import type { Call } from "./history";
 export function OptimizationPanel({

@@ -1,3 +1,4 @@
+// CostBreakdown.tsx：把一个会话的费用拆成输入、缓存和输出，便于找出高成本轮次。
 import { sessionCosts } from "./sessionCosts";
 import type { Call } from "./history";
 export function SessionCosts({

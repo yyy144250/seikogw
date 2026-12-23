@@ -1,5 +1,7 @@
 package plan
 
+// driver.go 用订阅凭证构造出站请求，限制官方地址，并拒绝不支持的工具和续接方式。
+
 import (
 	"bytes"
 	"context"
@@ -11,15 +13,16 @@ import (
 )
 
 type Model struct {
-	Slug       string
-	Name       string `json:"display_name"`
-	Visibility string
+	Slug       string // 订阅侧模型 ID
+	Name       string `json:"display_name"` // 展示名
+	Visibility string // 为 list 时才对用户可见
 }
 type Driver struct {
-	Store *Store
-	ID    string
+	Store *Store // 订阅凭证存储
+	ID    string // 当前使用的本地注册 ID
 }
 
+// Models 用当前订阅凭证读取可见模型目录。
 func (d Driver) Models(ctx context.Context) ([]Model, error) {
 	token, e := d.Store.access(ctx, d.ID)
 	if e != nil {
@@ -52,7 +55,7 @@ func models(r io.Reader) ([]Model, error) {
 	return out, nil
 }
 
-// Build never accepts a configurable destination for an OAuth credential.
+// Build 用订阅凭证构造出站请求。OAuth 凭证只能发往官方地址，不接受可配置的目标 URL。
 func (d Driver) Build(ctx context.Context, path string, data []byte, stream bool) (*http.Request, error) {
 	if path != "/v1/responses" || !stream {
 		return nil, errors.New("ChatGPT plan requires streaming Responses")
@@ -61,17 +64,20 @@ func (d Driver) Build(ctx context.Context, path string, data []byte, stream bool
 	if json.Unmarshal(data, &raw) != nil || raw == nil {
 		return nil, errors.New("invalid Responses body")
 	}
+	// 这些参数会改变会话续接或后台执行方式，订阅接口不支持，带值就拒绝。
 	for _, k := range strings.Fields("previous_response_id max_output_tokens max_tool_calls conversation background prompt multi_agent moderation") {
 		if v, ok := raw[k]; ok && string(v) != "null" && string(v) != "false" {
 			return nil, errors.New("unsupported plan parameter: " + k)
 		}
 		delete(raw, k)
 	}
+	// 这些字段订阅接口不认识，直接丢掉，避免上游因未知字段拒绝请求。
 	for _, k := range strings.Fields("metadata prompt_cache_retention safety_identifier temperature top_logprobs top_p truncation user") {
 		delete(raw, k)
 	}
 	var text string
 	input := raw["input"]
+	// 订阅接口要求 input 是消息数组。纯字符串要先包成一条用户消息。
 	if len(input) > 0 && input[0] == '"' && json.Unmarshal(input, &text) == nil {
 		input, _ = json.Marshal([]any{map[string]string{"role": "user", "content": text}})
 	}
