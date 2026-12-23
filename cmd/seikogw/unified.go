@@ -19,11 +19,13 @@ const unifiedRoute int64 = -3
 
 // index 是模型目录的本地索引，保存在数据库旁的 JSON 文件中。
 type index struct {
-	Details map[string]map[string]models.Metadata
-	Prices  map[string]models.Price
-	Groups  []routegroup.Group
-	Names   map[string][]string
-	Hidden  map[string]bool
+	Reference   models.Reference
+	ReferenceAt int64
+	Details     map[string]map[string]models.Metadata
+	Prices      map[string]models.Price
+	Groups      []routegroup.Group
+	Names       map[string][]string
+	Hidden      map[string]bool
 }
 
 func readIndex() (index, string, error) {
@@ -123,16 +125,24 @@ func (d *Desktop) directory() (index, []models.Model, []config.SavedProvider, er
 		return i, nil, nil, e
 	}
 	ss, rows, e := d.sources()
+	urls := map[int64]string{}
+	for _, p := range rows {
+		urls[p.ID] = p.URL
+	}
 	ms := []models.Model{}
 	for _, s := range ss {
 		for _, m := range models.Build(s, i.Names[s.Prefix()]) {
 			m.Meta = i.Details[s.Prefix()][m.Upstream]
+			if s.Plan == "" {
+				m.Meta = i.Reference.Supplement(urls[s.Provider], m.Upstream, m.Meta, i.ReferenceAt)
+			}
 			if m.Meta.Window > 0 {
 				m.Context = m.Meta.Window
 			}
 			if v, ok := i.Prices[m.ID]; ok {
 				m.Meta.Price = &v
 				m.Meta.Local = true
+				m.Meta.ReferencePrice = false
 			}
 			if s.Plan != "" {
 				m.Meta.Price = nil

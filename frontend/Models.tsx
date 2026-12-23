@@ -54,6 +54,35 @@ export function Models(ui: DesktopUI & { empty: React.ReactNode }) {
             {groups.length} 个来源 · {count} 个模型 ·
             关闭后统一网关不再转发，独立线路不受影响。
           </p>
+          <details>
+            <summary>
+              公开模型参考库 ·{" "}
+              {ui.directory.filter((m) => m.Meta.ReferenceAt > 0).length} 项匹配
+            </summary>
+            <p>
+              从 models.dev 下载公开目录，不上传账号或模型清单。仅为
+              OpenAI、DeepSeek、Mistral、xAI、Groq 官方 API
+              补充缺失字段。标准文本估价不含分层价格和附加费，优先使用手动和上游报价。更新仅影响后续请求。
+            </p>
+            <div className="row">
+              <button
+                disabled={ui.busy}
+                onClick={() =>
+                  ui.run(() => api().UpdateReference(false), "参考库已更新")
+                }
+              >
+                下载或更新
+              </button>
+              <button
+                disabled={ui.busy}
+                onClick={() =>
+                  ui.run(() => api().UpdateReference(true), "参考库已移除")
+                }
+              >
+                移除参考库
+              </button>
+            </div>
+          </details>
           {ui.planError && (
             <p role="alert">无法读取订阅账号，请检查供应商设置。</p>
           )}

@@ -27,15 +27,33 @@ export function ModelInfo({ m, ui }: { m: PublishedModel; ui: DesktopUI }) {
       <small>{m.ID}</small>
       <small>
         {v.Owner || m.Source.Label} · 上下文 {m.Context || "未知"}{" "}
-        {v.Window ? "（上游）" : m.Context ? "（预设）" : ""} · 最大输出{" "}
-        {v.MaxOutput || "未知"} ·{" "}
+        {v.ReferenceWindow
+          ? "（参考）"
+          : v.Window
+            ? "（上游）"
+            : m.Context
+              ? "（预设）"
+              : ""}{" "}
+        · 最大输出 {v.MaxOutput || "未知"} ·{" "}
         {v.Updated ? new Date(v.Updated * 1000).toLocaleString() : "仅有 ID"}
       </small>
+      {v.ReferenceAt > 0 && (
+        <small>
+          缺失字段参考 models.dev ·{" "}
+          {new Date(v.ReferenceAt * 1000).toLocaleDateString()}
+        </small>
+      )}
       {!!m.Source.Provider && (
         <div>
           <small>
-            {v.Local ? "本地覆盖" : p ? "上游报价" : "可设置本地报价"} · 美元 /
-            百万 Token，缓存留空按普通输入计
+            {v.Local
+              ? "本地覆盖"
+              : v.ReferencePrice
+                ? "参考估价"
+                : p
+                  ? "上游报价"
+                  : "可设置本地报价"}{" "}
+            · 美元 / 百万 Token，缓存留空按普通输入计
           </small>
           <form
             key={JSON.stringify(p)}
@@ -71,7 +89,7 @@ export function ModelInfo({ m, ui }: { m: PublishedModel; ui: DesktopUI }) {
             <button disabled={ui.busy}>保存单价</button>
             {v.Local && (
               <button type="button" onClick={() => save(zero, true)}>
-                恢复上游
+                取消覆盖
               </button>
             )}
           </form>

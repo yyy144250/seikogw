@@ -58,6 +58,9 @@ export type PublishedModel = {
     Updated: number;
     Price: Price | null;
     Local: boolean;
+    ReferenceAt: number;
+    ReferencePrice: boolean;
+    ReferenceWindow: boolean;
   };
   ID: string;
   Name: string;
@@ -163,6 +166,7 @@ declare global {
             key: string,
           ): Promise<import("./CodeBuddyQuota").Quota>;
           Probe(id: number, model: string, kind: string): Promise<string>;
+          UpdateReference(clear: boolean): Action;
           SetModelPrice(id: string, p: Price, clear: boolean): Action;
           UsagePage(
             from: number,

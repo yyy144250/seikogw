@@ -11,12 +11,15 @@ import (
 
 // Metadata contains only display fields. The upstream cannot directly set gateway policy.
 type Metadata struct {
-	Display, Version, Owner string
-	Window, MaxOutput       int
-	Capabilities            []string
-	Updated                 int64
-	Price                   *Price
-	Local                   bool
+	ReferenceAt                     int64
+	ReferencePrice, ReferenceWindow bool
+	CapabilitiesReported            bool
+	Display, Version, Owner         string
+	Window, MaxOutput               int
+	Capabilities                    []string
+	Updated                         int64
+	Price                           *Price
+	Local                           bool
 }
 type Price struct{ Input, Cache, Output float64 }
 
@@ -58,6 +61,11 @@ func Decode(data []byte) Metadata {
 		return 0
 	}
 	m := Metadata{Display: label("display_name", "name"), Version: label("version", "revision"), Owner: label("owned_by", "provider"), Window: limit("context_window", "context_length", "max_context_window", "max_model_len"), MaxOutput: limit("max_output_tokens", "max_completion_tokens"), Updated: time.Now().Unix()}
+	for k := range obj {
+		if k == "capabilities" || strings.HasPrefix(k, "supports_") {
+			m.CapabilitiesReported = true
+		}
+	}
 	caps, _ := obj["capabilities"].(map[string]any)
 	for _, k := range []string{"tools", "vision", "reasoning", "audio", "structured_outputs", "streaming"} {
 		if caps[k] == true || obj["supports_"+k] == true {
