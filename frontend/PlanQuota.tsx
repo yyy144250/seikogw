@@ -1,7 +1,12 @@
 import { useEffect, useState } from "react";
 import { api } from "./desktop";
 import { periodName } from "./subscription";
-type Window = { Used: number; Reset: number; Minutes: number };
+type Window = {
+  Observed?: number;
+  Used: number;
+  Reset: number;
+  Minutes: number;
+};
 export type Sample = {
   At: number;
   Primary: Window | null;
@@ -18,7 +23,10 @@ export function PlanQuota({ id }: { id: string }) {
       api()
         .PlanQuota(id, false)
         .then((v) => {
-          if (live) set(v || []);
+          if (live) {
+            set(v || []);
+            fail(false);
+          }
         })
         .catch(() => {
           if (live) fail(true);
@@ -60,7 +68,17 @@ export function PlanQuota({ id }: { id: string }) {
           const w = latest[k];
           if (!w) return null;
           const values = history
-            .flatMap((v) => (v[k]?.Minutes === w.Minutes ? [v[k]!.Used] : []))
+            .flatMap((v, i) => {
+              const point = v[k];
+              if (
+                !point ||
+                point.Minutes !== w.Minutes ||
+                (point.Observed &&
+                  point.Observed === history[i - 1]?.[k]?.Observed)
+              )
+                return [];
+              return [point.Used];
+            })
             .slice(-60);
           return (
             <div key={k} className="row">
@@ -72,6 +90,9 @@ export function PlanQuota({ id }: { id: string }) {
                 已用 {w.Used}% · 剩余 {Number((100 - w.Used).toFixed(2))}%
               </span>
               <small>
+                {w.Observed && w.Observed !== latest.At
+                  ? date(w.Observed) + " 上报 · "
+                  : ""}
                 {w.Reset > 0
                   ? w.Reset * 1000 <= Date.now()
                     ? "快照已过期"

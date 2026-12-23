@@ -3,7 +3,9 @@ package plan
 import (
 	"net/http"
 	"path/filepath"
+	"strconv"
 	"testing"
+	"time"
 )
 
 func TestQuotaIsolation(t *testing.T) {
@@ -27,6 +29,32 @@ func TestQuotaIsolation(t *testing.T) {
 	}
 	if _, e := s.History("unknown"); e == nil {
 		t.Fatal("unregistered")
+	}
+}
+func TestPartialQuota(t *testing.T) {
+	s := &Store{Path: filepath.Join(t.TempDir(), "plans")}
+	if e := s.save(state{Host: "test", Profiles: []registration{{Account: Account{ID: "a"}}}}); e != nil {
+		t.Fatal(e)
+	}
+	d := Driver{s, "a"}
+	h := http.Header{}
+	h.Set("x-codex-secondary-used-percent", "35")
+	h.Set("x-codex-secondary-reset-at", strconv.FormatInt(time.Now().Unix()+600, 10))
+	d.ObserveResponse(h)
+	first, e := s.History("a")
+	if e != nil || len(first) != 1 || first[0].Secondary == nil {
+		t.Fatal(first, e)
+	}
+	h = http.Header{}
+	h.Set("x-codex-primary-used-percent", "12")
+	d.ObserveResponse(h)
+	a, e := s.History("a")
+	if e != nil || len(a) == 0 {
+		t.Fatal(a, e)
+	}
+	v := a[len(a)-1]
+	if v.Primary == nil || v.Secondary == nil || v.Secondary.Used != 35 || v.Secondary.Observed != first[0].At {
+		t.Fatal(v)
 	}
 }
 func TestProfileStatus(t *testing.T) {

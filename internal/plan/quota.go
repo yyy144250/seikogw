@@ -10,9 +10,10 @@ import (
 )
 
 type Window struct {
-	Used    float64
-	Minutes int
-	Reset   int64
+	Observed int64
+	Used     float64
+	Minutes  int
+	Reset    int64
 }
 type Sample struct {
 	At                 int64
@@ -26,7 +27,7 @@ func window(h http.Header, p string) *Window {
 	}
 	mins, _ := strconv.Atoi(h.Get(p + "-window-minutes"))
 	reset, _ := strconv.ParseInt(h.Get(p+"-reset-at"), 10, 64)
-	return &Window{used, mins, reset}
+	return &Window{Used: used, Minutes: mins, Reset: reset}
 }
 
 type samples map[string][]Sample
@@ -45,16 +46,27 @@ func (d Driver) ObserveResponse(h http.Header) {
 		return
 	}
 	a := history[d.ID]
-	// A partial report must not clear another window that is still exhausted.
-	if n := len(a); n > 0 {
-		prev := a[n-1]
-		if v.Primary == nil && prev.Primary != nil && prev.Primary.Used == 100 && prev.Primary.Reset > v.At {
-			v.Primary = prev.Primary
-		}
-		if v.Secondary == nil && prev.Secondary != nil && prev.Secondary.Used == 100 && prev.Secondary.Reset > v.At {
-			v.Secondary = prev.Secondary
-		}
+	var prev Sample
+	if len(a) > 0 {
+		prev = a[len(a)-1]
 	}
+	// Preserve a live window without attributing it to the new observation.
+	merge := func(current, old *Window) *Window {
+		if current != nil {
+			current.Observed = v.At
+			return current
+		}
+		if old == nil || old.Reset <= v.At {
+			return nil
+		}
+		copy := *old
+		if copy.Observed == 0 {
+			copy.Observed = prev.At
+		}
+		return &copy
+	}
+	v.Primary = merge(v.Primary, prev.Primary)
+	v.Secondary = merge(v.Secondary, prev.Secondary)
 	if n := len(a); n > 0 && v.At-a[n-1].At < 60 {
 		a = a[:n-1]
 	}
