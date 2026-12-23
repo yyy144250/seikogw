@@ -5,6 +5,7 @@ package insight
 import (
 	"errors"
 	"github.com/google/uuid"
+	"math"
 	"strings"
 	"sync"
 )
@@ -33,8 +34,8 @@ func (t *Tracker) Set(name string) error { return t.Budget(name, 0, 0) }
 
 // Budget 开启带次数或金额上限的任务。名称为空时清除当前任务。
 func (t *Tracker) Budget(name string, limit int, usd float64) error {
-	if limit < 0 || usd < 0 {
-		return errors.New("预算不能是负数")
+	if limit < 0 || usd < 0 || math.IsNaN(usd) || math.IsInf(usd, 0) {
+		return errors.New("预算须为非负有限数")
 	}
 	t.mu.Lock()
 	defer t.mu.Unlock()
@@ -51,6 +52,32 @@ func (t *Tracker) Budget(name string, limit int, usd float64) error {
 		return errors.New("请先结束当前任务")
 	}
 	t.task = Task{ID: uuid.NewString(), Name: name, Limit: limit, USD: usd}
+	return nil
+}
+
+// NewRun isolates reservations and settlement while keeping one shared history sink.
+func NewRun(s Sink, name string, limit int, usd float64) (*Tracker, error) {
+	if strings.TrimSpace(name) == "" || s == nil {
+		return nil, errors.New("任务需要名称和计量记录")
+	}
+	t := &Tracker{Sink: s}
+	if err := t.Budget(name, limit, usd); err != nil {
+		return nil, err
+	}
+	return t, nil
+}
+
+// Extend only changes the observed request cap. Retried actions cannot add twice.
+func (t *Tracker) Extend(id string, expected, delta int) error {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if id == "" || id != t.task.ID || expected <= 0 || t.task.Limit != expected {
+		return errors.New("任务或次数上限已变化，请刷新后重试")
+	}
+	if delta <= 0 || delta > math.MaxInt-expected {
+		return errors.New("追加次数无效")
+	}
+	t.task.Limit += delta
 	return nil
 }
 
