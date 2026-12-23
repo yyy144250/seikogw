@@ -1,0 +1,206 @@
+// Package peer handles explicitly paired, short-lived device connections.
+// A listener has its own TLS identity and never exposes the desktop control API.
+package peer
+
+import (
+	"bytes"
+	"context"
+	"crypto/ed25519"
+	"crypto/rand"
+	"crypto/tls"
+	"crypto/x509"
+	"encoding/base64"
+	"encoding/json"
+	"errors"
+	"io"
+	"math/big"
+	"net"
+	"net/http"
+	"net/netip"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/google/uuid"
+)
+
+type Scope struct {
+	Usage  bool
+	Models []string
+}
+type Grant struct {
+	ID    string
+	Scope Scope
+}
+type invitation struct {
+	Address     string
+	Certificate []byte
+	Code        string
+}
+type Host struct {
+	mu       sync.Mutex
+	server   *http.Server
+	addr     string
+	cert     []byte
+	pending  map[string]offer
+	active   map[string]Grant
+	dispatch func(Grant, http.ResponseWriter, *http.Request)
+}
+type offer struct {
+	until time.Time
+	grant Grant
+}
+
+func allowed(ip netip.Addr) bool { return ip.Is4() && (ip.IsLoopback() || ip.IsPrivate()) }
+func Listen(addr string, dispatch func(Grant, http.ResponseWriter, *http.Request)) (*Host, error) {
+	a, e := netip.ParseAddrPort(addr)
+	if e != nil || !allowed(a.Addr()) || dispatch == nil {
+		return nil, errors.New("请选择本机私网 IPv4 地址")
+	}
+	pub, key, e := ed25519.GenerateKey(rand.Reader)
+	if e != nil {
+		return nil, e
+	}
+	now := time.Now()
+	leaf := &x509.Certificate{SerialNumber: big.NewInt(1), NotBefore: now.Add(-5 * time.Minute), NotAfter: now.Add(24 * time.Hour), IPAddresses: []net.IP{a.Addr().AsSlice()}, KeyUsage: x509.KeyUsageDigitalSignature, ExtKeyUsage: []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth}}
+	der, e := x509.CreateCertificate(rand.Reader, leaf, leaf, pub, key)
+	if e != nil {
+		return nil, e
+	}
+	cfg := &tls.Config{MinVersion: tls.VersionTLS13, Certificates: []tls.Certificate{{Certificate: [][]byte{der}, PrivateKey: key}}}
+	l, e := tls.Listen("tcp4", addr, cfg)
+	if e != nil {
+		return nil, e
+	}
+	h := &Host{addr: l.Addr().String(), cert: der, pending: map[string]offer{}, active: map[string]Grant{}, dispatch: dispatch}
+	h.server = &http.Server{Handler: h, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 45 * time.Second, IdleTimeout: 60 * time.Second, MaxHeaderBytes: 16 << 10}
+	go h.server.Serve(l)
+	return h, nil
+}
+func (h *Host) Address() string { return h.addr }
+func (h *Host) Close() error    { return h.server.Close() }
+func (h *Host) Invite(s Scope) (string, error) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if !s.Usage && len(s.Models) == 0 {
+		return "", errors.New("请选择授权范围")
+	}
+	// Only the most recent invitation may be redeemed.
+	code := uuid.NewString()
+	h.pending = map[string]offer{code: {time.Now().Add(5 * time.Minute), Grant{uuid.NewString(), s}}}
+	b, e := json.Marshal(invitation{h.addr, h.cert, code})
+	return base64.RawURLEncoding.EncodeToString(b), e
+}
+func (h *Host) Grants() []Grant {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	out := []Grant{}
+	for _, g := range h.active {
+		out = append(out, g)
+	}
+	return out
+}
+func (h *Host) Revoke(id string) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	for k, g := range h.active {
+		if g.ID == id {
+			delete(h.active, k)
+		}
+	}
+}
+
+type ticket struct {
+	Grant Grant
+	Token string
+}
+
+func (h *Host) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	key, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
+	if !ok || key == "" {
+		w.WriteHeader(401)
+		return
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	if r.URL.Path == "/pair" && r.Method == "POST" {
+		h.mu.Lock()
+		o, ok := h.pending[key]
+		delete(h.pending, key)
+		if !ok || !time.Now().Before(o.until) {
+			h.mu.Unlock()
+			w.WriteHeader(401)
+			return
+		}
+		token := uuid.NewString()
+		h.active[token] = o.grant
+		h.mu.Unlock()
+		json.NewEncoder(w).Encode(ticket{o.grant, token})
+		return
+	}
+	h.mu.Lock()
+	g, ok := h.active[key]
+	h.mu.Unlock()
+	if !ok {
+		w.WriteHeader(401)
+		return
+	}
+	switch {
+	case r.Method == "GET" && r.URL.Path == "/usage" && g.Scope.Usage:
+	case r.Method == "POST" && r.URL.Path == "/v1/responses" && len(g.Scope.Models) > 0:
+	default:
+		w.WriteHeader(403)
+		return
+	}
+	r.Header = make(http.Header)
+	h.dispatch(g, w, r)
+}
+
+type Link struct {
+	Grant          Grant
+	address, token string
+	client         *http.Client
+}
+
+func Pair(ctx context.Context, raw string) (*Link, error) {
+	var i invitation
+	if len(raw) > 8192 {
+		return nil, errors.New("邀请过长")
+	}
+	b, e := base64.RawURLEncoding.DecodeString(strings.TrimSpace(raw))
+	if e != nil || json.Unmarshal(b, &i) != nil || uuid.Validate(i.Code) != nil {
+		return nil, errors.New("无效邀请")
+	}
+	a, e := netip.ParseAddrPort(i.Address)
+	if e != nil || !allowed(a.Addr()) || a.Port() < 1024 {
+		return nil, errors.New("无效共享地址")
+	}
+	leaf, e := x509.ParseCertificate(i.Certificate)
+	if e != nil || leaf.IsCA || leaf.VerifyHostname(a.Addr().String()) != nil {
+		return nil, errors.New("设备证书不匹配")
+	}
+	roots := x509.NewCertPool()
+	roots.AddCert(leaf)
+	tr := &http.Transport{TLSClientConfig: &tls.Config{MinVersion: tls.VersionTLS13, RootCAs: roots}, ResponseHeaderTimeout: 60 * time.Second, IdleConnTimeout: 60 * time.Second}
+	l := &Link{address: a.String(), token: i.Code, client: &http.Client{Transport: tr, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}}
+	res, e := l.Do(ctx, http.MethodPost, "/pair", nil)
+	if e != nil {
+		return nil, e
+	}
+	defer res.Body.Close()
+	var t ticket
+	if res.StatusCode != 200 || json.NewDecoder(io.LimitReader(res.Body, 65536)).Decode(&t) != nil || uuid.Validate(t.Token) != nil || uuid.Validate(t.Grant.ID) != nil {
+		l.Close()
+		return nil, errors.New("配对失败，请检查邀请是否过期或已被使用")
+	}
+	l.token, l.Grant = t.Token, t.Grant
+	return l, nil
+}
+func (l *Link) Close() { l.client.CloseIdleConnections() }
+func (l *Link) Do(ctx context.Context, method, path string, data []byte) (*http.Response, error) {
+	r, e := http.NewRequestWithContext(ctx, method, "https://"+l.address+path, bytes.NewReader(data))
+	if e != nil {
+		return nil, e
+	}
+	r.Header.Set("Authorization", "Bearer "+l.token)
+	return l.client.Do(r)
+}
