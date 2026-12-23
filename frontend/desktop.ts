@@ -155,6 +155,12 @@ declare global {
           Task(name: string, limit: number, usd: number): Action;
           CodexAccount(): Promise<import("./subscription").Subscription>;
           CodexSnapshot(): Promise<Snapshot | null>;
+          TencentUsage(
+            key: string,
+          ): Promise<{
+            Quota: import("./CodeBuddyQuota").Quota;
+            History: import("./CodeBuddyQuota").Point[] | null;
+          }>;
           CodeBuddyQuota(
             key: string,
           ): Promise<import("./CodeBuddyQuota").Quota>;

@@ -14,15 +14,19 @@ export function PlanQuota({ id }: { id: string }) {
     [busy, wait] = useState(false);
   useEffect(() => {
     let live = true;
-    api()
-      .PlanQuota(id, false)
-      .then((v) => {
-        if (live) set(v || []);
-      })
-      .catch(() => {
-        if (live) fail(true);
-      });
+    const load = () =>
+      api()
+        .PlanQuota(id, false)
+        .then((v) => {
+          if (live) set(v || []);
+        })
+        .catch(() => {
+          if (live) fail(true);
+        });
+    load();
+    const timer = setInterval(load, 60000);
     return () => {
+      clearInterval(timer);
       live = false;
     };
   }, [id]);
@@ -64,7 +68,9 @@ export function PlanQuota({ id }: { id: string }) {
                 {periodName(w.Minutes, k === "Primary" ? "主窗口" : "次窗口")}
               </b>
               <progress value={w.Used} max={100} />
-              <span>已用 {w.Used}%</span>
+              <span>
+                已用 {w.Used}% · 剩余 {Number((100 - w.Used).toFixed(2))}%
+              </span>
               <small>
                 {w.Reset > 0
                   ? w.Reset * 1000 <= Date.now()

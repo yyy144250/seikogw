@@ -1,6 +1,7 @@
-// CodeBuddyQuota.tsx：用用户当场输入的令牌查询企业额度，查询结果不写入本地库。
+// CodeBuddyQuota.tsx：用用户当场输入的令牌查询企业额度，在本机记录每把查询密钥的月消费趋势。
 import { useState } from "react";
 import { api } from "./desktop";
+export type Point = { At: number; Used: number; Total: number | null };
 export type Quota = {
   Used: number | null; // 已用额度。查询失败时为空
   Total: number | null; // 总额度
@@ -11,6 +12,7 @@ export type Quota = {
 const yuan = (v: number | null) =>
   v == null ? "暂不可见" : "¥" + v.toFixed(2);
 export function CodeBuddyQuota() {
+  const [points, plot] = useState<Point[]>([]);
   const [key, setKey] = useState(""),
     [q, set] = useState<Quota>(),
     [error, fail] = useState(""),
@@ -21,7 +23,9 @@ export function CodeBuddyQuota() {
     set(undefined);
     setKey("");
     try {
-      set(await api().CodeBuddyQuota(key.trim()));
+      const r = await api().TencentUsage(key.trim());
+      set(r.Quota);
+      plot(r.History || []);
     } catch (e) {
       fail(String(e));
     } finally {
@@ -41,7 +45,8 @@ export function CodeBuddyQuota() {
         <summary>查询企业额度（可选）</summary>
         <p>
           仅查询 tai
-          密钥对应账号，查询后清空，不保存。日限额和产品限额仅显示配置值。
+          密钥对应账号，与模型密钥独立。查询后清空输入，本机按查询密钥指纹保存最近
+          720 个金额快照。日限额和产品限额仅显示配置值。
         </p>
         <div className="row">
           <input
@@ -58,6 +63,28 @@ export function CodeBuddyQuota() {
         {error && <p className="error">{error}</p>}
         {q && (
           <>
+            {points.length > 0 && (
+              <details>
+                <summary>月消费趋势 · {points.length} 次采样</summary>
+                <div style={{ maxHeight: 210, overflow: "auto" }}>
+                  {points
+                    .slice()
+                    .reverse()
+                    .map((v) => (
+                      <div className="row" key={v.At}>
+                        <small>{new Date(v.At * 1000).toLocaleString()}</small>
+                        <progress
+                          value={v.Used}
+                          max={Math.max(v.Total ?? 0, v.Used, 1)}
+                        />
+                        <small>
+                          {yuan(v.Used)} / {yuan(v.Total)}
+                        </small>
+                      </div>
+                    ))}
+                </div>
+              </details>
+            )}
             <p>
               本月已用 {yuan(q.Used)} · 总额度 {yuan(q.Total)} ·{" "}
               {balance != null && balance < 0

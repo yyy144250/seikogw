@@ -1,5 +1,5 @@
 // Accounts.tsx：账号与额度页。分开展示订阅额度、Codex 登录信息和网关侧最近上游。
-import { PlanGateway } from "./PlanGateway";
+import { PlanQuota } from "./PlanQuota";
 import { NativeModels } from "./NativeModels";
 import { SubscriptionCard } from "./SubscriptionCard";
 import { CodeBuddyQuota } from "./CodeBuddyQuota";
@@ -35,6 +35,15 @@ export function Accounts(ui: DesktopUI) {
   const [lists, set] = useState<Record<number, string[]>>({});
   return (
     <>
+      {ui.plans.map((a) => (
+        <article key={a.ID}>
+          <h2>ChatGPT · 网关授权 {a.AccountRef.slice(0, 8)}</h2>
+          <small>
+            {a.Health} · 仅展示该授权的上游报告，与下方原生登录分开统计
+          </small>
+          <PlanQuota id={a.ID} />
+        </article>
+      ))}
       <SubscriptionCard {...ui} />
       {ui.subscription?.Identity?.Type === "chatgpt" && (
         <article>

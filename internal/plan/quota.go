@@ -45,6 +45,16 @@ func (d Driver) ObserveResponse(h http.Header) {
 		return
 	}
 	a := history[d.ID]
+	// A partial report must not clear another window that is still exhausted.
+	if n := len(a); n > 0 {
+		prev := a[n-1]
+		if v.Primary == nil && prev.Primary != nil && prev.Primary.Used == 100 && prev.Primary.Reset > v.At {
+			v.Primary = prev.Primary
+		}
+		if v.Secondary == nil && prev.Secondary != nil && prev.Secondary.Used == 100 && prev.Secondary.Reset > v.At {
+			v.Secondary = prev.Secondary
+		}
+	}
 	if n := len(a); n > 0 && v.At-a[n-1].At < 60 {
 		a = a[:n-1]
 	}
