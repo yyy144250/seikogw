@@ -68,6 +68,9 @@ type Policy struct {
 // Model 和 Scene 为空时匹配任意值。
 // Priority 越小越优先，同一优先级按 Weight 分配流量。价格按每百万输入或输出 token 填写。
 type Target struct {
+	Relay interface {
+		Forward(context.Context, string, []byte) (*http.Response, error)
+	} `json:"-"`
 	AccountID        int64         `json:"-"` // 绑定的密钥 ID。0 表示使用该供应商全部启用密钥
 	Source           SourceRef     `json:"-"` // 统计用来源，不含密钥原文
 	ResponsesOnly    bool          // 上游只接受 Responses，入口请求需要先转换

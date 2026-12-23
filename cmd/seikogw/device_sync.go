@@ -69,6 +69,11 @@ func (d *Desktop) SyncUsage(day string) (DeviceReport, error) {
 	out.Sources = map[string]SourceStatus{}
 	h.mu.Lock()
 	links := maps.Clone(h.links)
+	for id, l := range links {
+		if !l.Grant.Scope.Usage {
+			delete(links, id)
+		}
+	}
 	h.mu.Unlock()
 	type result struct {
 		id      string

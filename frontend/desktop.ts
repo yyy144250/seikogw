@@ -130,6 +130,8 @@ declare global {
           StopSharing(): Action;
           UsageInvitation(): Promise<string>;
           RevokeDevice(id: string): Action;
+          PairModel(raw: string): Action;
+          ModelInvitation(id: string): Promise<string>;
           PairUsage(raw: string): Action;
           ForgetDevice(id: string): Action;
           OfflineUsage(

@@ -202,7 +202,7 @@ function App() {
                 )}
               </div>
             }
-            {page === 9 && <Devices copy={ui.copy} />}
+            {page === 9 && <Devices {...ui} />}
             {page === 8 && <RunCenter {...ui} />}
             {page === 0 && (
               <>

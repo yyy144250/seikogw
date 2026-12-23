@@ -1,0 +1,134 @@
+package main
+
+import (
+	"context"
+	"fmt"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"sync/atomic"
+	"testing"
+	"time"
+)
+
+func TestRemoteModel(t *testing.T) {
+	var calls atomic.Int32
+	started, ended := make(chan struct{}), make(chan struct{})
+	up := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		body, _ := io.ReadAll(r.Body)
+		if !strings.Contains(string(body), `"model":"demo"`) || r.Header.Get("Authorization") != "Bearer fake" {
+			t.Error("unexpected model or auth")
+		}
+		n := calls.Add(1)
+		w.Header().Set("Content-Type", "text/event-stream")
+		if n == 2 {
+			close(started)
+			select {
+			case <-r.Context().Done():
+				close(ended)
+			case <-time.After(5 * time.Second):
+				t.Error("upstream still running")
+			}
+			return
+		}
+		fmt.Fprint(w, "event: response.completed\ndata: "+`{"type":"response.completed","response":{"id":"resp_a","status":"completed","usage":{"input_tokens":2,"output_tokens":1}}}`+"\n\n")
+	}))
+	defer up.Close()
+	a, _, mid := buddyFixture(t, up.URL)
+	check := func(e error) {
+		t.Helper()
+		if e != nil {
+			t.Fatal(e)
+		}
+	}
+	check(a.StartUnified(freeCatalogPort(t)))
+	check(a.StartSharing("127.0.0.1"))
+	defer a.StopSharing()
+	if _, e := a.ModelInvitation("group/all"); e == nil {
+		t.Fatal("group shared")
+	}
+	raw, e := a.ModelInvitation(mid)
+	check(e)
+	b := new(Desktop)
+	check(b.PairModel(raw))
+	ms := b.remoteModels()
+	if len(ms) != 1 || ms[0].Upstream != mid {
+		t.Fatal(ms)
+	}
+	id := a.Devices().Granted[0]
+	l := b.remoteLink(ms[0].ID)
+	for _, url := range []string{"/usage", "/metrics"} {
+		r, e := l.Do(t.Context(), "GET", url, nil)
+		check(e)
+		r.Body.Close()
+		if r.StatusCode != 403 {
+			t.Fatal(url, r.StatusCode)
+		}
+	}
+	r, e := l.Forward(t.Context(), "/v1/responses", []byte(`{"model":"api/1/1/other","input":"x"}`))
+	check(e)
+	r.Body.Close()
+	if r.StatusCode == 200 || calls.Load() != 0 {
+		t.Fatal("unlisted model accepted")
+	}
+	check(b.StartUnified(freeCatalogPort(t)))
+	defer b.Stop()
+	if _, e = b.ModelInvitation(ms[0].ID); e == nil {
+		t.Fatal("second hop")
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+	defer cancel()
+	request := func() *http.Request {
+		req, e := http.NewRequestWithContext(ctx, "POST", "http://"+b.address+"/v1/responses", strings.NewReader(`{"model":"`+ms[0].ID+`","input":"ok","stream":true}`))
+		check(e)
+		req.Header.Set("Authorization", "Bearer "+b.AccessKey())
+		return req
+	}
+	r, e = http.DefaultClient.Do(request())
+	check(e)
+	body, e := io.ReadAll(r.Body)
+	r.Body.Close()
+	check(e)
+	if r.StatusCode != 200 || !strings.Contains(string(body), "response.completed") {
+		t.Fatal(r.StatusCode, string(body))
+	}
+	req := request()
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		r, e := http.DefaultClient.Do(req)
+		if e == nil {
+			r.Body.Close()
+		}
+	}()
+	select {
+	case <-started:
+	case <-ctx.Done():
+		t.Fatal("missing stream")
+	}
+	a.RevokeDevice(id)
+	select {
+	case <-ended:
+	case <-ctx.Done():
+		t.Fatal("no cancellation")
+	}
+	<-done
+	r, e = l.Forward(ctx, "/v1/responses", nil)
+	check(e)
+	r.Body.Close()
+	if r.StatusCode != 401 {
+		t.Fatal(r.StatusCode)
+	}
+	check(b.ForgetDevice(id))
+	if len(b.remoteModels()) != 0 {
+		t.Fatal("remote still visible")
+	}
+	b.Stop()
+	a.Stop()
+	v, e := b.OfflineUsage(time.Now().UTC().Format(time.DateOnly), nil)
+	check(e)
+	if v.Total.Requests != 3 {
+		t.Fatal("expected two exits and one denied request", v.Total)
+	}
+}

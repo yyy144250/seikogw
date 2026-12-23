@@ -27,13 +27,11 @@ const sources = modelSources(
 );
 test("only active accounts, independent groups and empty sources", () => {
   assert.deepEqual(sources.map(sourceKey), ["plan/sub", "api/2/1", "api/2/2"]);
-  const rows = sources
-    .slice(0, 2)
-    .map((Source) => ({
-      Source,
-      ID: sourceKey(Source) + "/demo",
-      Name: "demo",
-    }));
+  const rows = sources.slice(0, 2).map((Source) => ({
+    Source,
+    ID: sourceKey(Source) + "/demo",
+    Name: "demo",
+  }));
   const sizes = (q) => groupModels(sources, rows, q).map((g) => g.items.length);
   assert.deepEqual(sizes(""), [1, 1, 0]);
   assert.deepEqual(sizes("TOKENLINK"), [1, 0]);
@@ -97,4 +95,21 @@ test("collapse and reopen by source even when discovery replaces the rows", () =
   assert.equal(reopened[key], false);
   assert.equal(reopened[other], true);
   assert.equal(both[key], true);
+});
+
+test("remote grants stay separate from groups and same-name API models", () => {
+  const rows = ["peer/a/api/1/1/demo", "peer/b/api/1/1/demo", "group/demo"].map(
+    (ID) => ({
+      ID,
+      Name: "demo",
+      Source: { Provider: 0, Key: 0, Plan: "", Label: ID },
+    }),
+  );
+  const result = groupModels([], rows, "demo");
+  assert.equal(result.length, 3);
+  assert.deepEqual(result.map((g) => sourceKey(g.source)).sort(), [
+    "api/0/0",
+    "peer/a",
+    "peer/b",
+  ]);
 });

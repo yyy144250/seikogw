@@ -140,7 +140,7 @@ export function Models(ui: DesktopUI & { empty: React.ReactNode }) {
                       个模型
                     </span>
                   </button>
-                  {source.kind !== "本地" && (
+                  {source.kind !== "本地" && !source.remote && (
                     <button
                       disabled={status === "loading"}
                       title={"刷新 " + source.Label}

@@ -7,9 +7,17 @@ export type DeviceView = {
   Address: string;
   IPs: string[];
   Granted: string[];
+  Models: Record<string, string>;
   Sources: Record<string, string>;
 };
-export function Devices({ copy }: Pick<DesktopUI, "copy">) {
+export function Devices({ copy, directory, state, sync }: DesktopUI) {
+  const [model, pick] = useState(""),
+    [purpose, choosePurpose] = useState("usage");
+  const candidates = directory.filter(
+    (m) =>
+      m.ID.startsWith("api/") && m.ID.length <= 118 && m.Responses && !m.Hidden,
+  );
+  const unified = state?.Running && state.Route === -3;
   const [view, set] = useState<DeviceView>(),
     [ip, choose] = useState(""),
     [raw, paste] = useState(""),
@@ -46,21 +54,23 @@ export function Devices({ copy }: Pick<DesktopUI, "copy">) {
     }
   }
   const addr = view?.Address;
-  const ids = Object.keys(view?.Sources || {}).sort();
+  const ids = Object.keys(view?.Sources || {})
+    .filter((id) => !view?.Models[id])
+    .sort();
   return (
     <>
       {note && <p role="status">{note}</p>}
       <article className="runPanel">
         <div className="row">
-          <h2 className="grow">共享本机用量</h2>
+          <h2 className="grow">共享本机资源</h2>
           <span className={addr ? "runReady" : "runNumbers"}>
             {addr || "未开启"}
           </span>
         </div>
         <small>
-          仅向受信任的设备提供各 UTC
-          日期的每小时用量摘要。对方可查询历史，无法调用模型。共享最长 24
-          小时，退出应用后需重新配对。
+          只读邀请可查询各 UTC
+          日期的用量摘要。模型邀请只允许调用指定模型。仅向可信设备发送，每次生成会替换未使用的邀请，5
+          分钟内有效。共享最长 24 小时，退出后需重新配对。
         </small>
         {addr ? (
           <>
@@ -89,16 +99,50 @@ export function Devices({ copy }: Pick<DesktopUI, "copy">) {
                 复制只读邀请
               </button>
             </div>
+            <div className="row">
+              <select
+                className="grow"
+                aria-label="授权模型"
+                value={model}
+                disabled={!unified || busy}
+                onChange={(e) => pick(e.target.value)}
+              >
+                <option value="">
+                  {!unified ? "请先启动统一网关" : "选择本机 API 模型"}
+                </option>
+                {candidates.map((m) => (
+                  <option key={m.ID} value={m.ID}>
+                    {m.Source.Label} · {m.Name}
+                  </option>
+                ))}
+              </select>
+              <button
+                disabled={
+                  busy || !unified || !candidates.some((m) => m.ID === model)
+                }
+                onClick={() =>
+                  run(
+                    async () => copy(await api().ModelInvitation(model)),
+                    "已复制单模型邀请，调用费用由本机账号承担。",
+                  )
+                }
+              >
+                复制模型邀请
+              </button>
+            </div>
+            <small>
+              模型调用会消耗本机 API
+              额度，未设置次数上限。停止统一网关会暂停转发，重启后有效授权可继续使用。
+            </small>
             {view.Granted.map((id) => (
               <div key={id} className="row">
-                <span className="grow">已授权 · {id.slice(0, 8)}</span>
+                <span className="grow">
+                  {view.Models[id] || "只读统计"} · {id.slice(0, 8)}
+                </span>
                 <button
                   disabled={busy}
                   onClick={() =>
-                    run(
-                      () => api().RevokeDevice(id),
-                      "已禁止该设备继续读取。对方已获取的摘要仍可保留。",
-                    )
+                    run(() => api().RevokeDevice(id), "已撤销此授权。")
                   }
                 >
                   撤销
@@ -132,17 +176,26 @@ export function Devices({ copy }: Pick<DesktopUI, "copy">) {
         )}
       </article>
       <article className="runPanel">
-        <h2>读取其他设备</h2>
+        <h2>连接其他设备</h2>
         <small>
-          无需开启本机共享。粘贴对方发来的邀请，配对后可核对两端的授权编号。退出应用后连接清除。
+          选择邀请的用途，配对后核对授权编号。使用远端模型时，请求内容将发送给共享设备及其供应商。退出后连接清除。
         </small>
         <div className="row">
+          <select
+            value={purpose}
+            aria-label="邀请用途"
+            onChange={(e) => choosePurpose(e.target.value)}
+            disabled={busy}
+          >
+            <option value="usage">只读统计</option>
+            <option value="model">调用模型</option>
+          </select>
           <input
             className="grow"
             type="password"
             autoComplete="off"
-            placeholder="粘贴只读邀请"
-            aria-label="只读邀请"
+            placeholder="粘贴一次性邀请"
+            aria-label="一次性邀请"
             value={raw}
             maxLength={8192}
             disabled={busy}
@@ -153,7 +206,9 @@ export function Devices({ copy }: Pick<DesktopUI, "copy">) {
             disabled={!raw.trim() || busy}
             onClick={() =>
               run(async () => {
-                await api().PairUsage(raw);
+                if (purpose === "model") await api().PairModel(raw);
+                else await api().PairUsage(raw);
+                await sync();
                 paste("");
               }, "配对成功")
             }
@@ -164,11 +219,16 @@ export function Devices({ copy }: Pick<DesktopUI, "copy">) {
         {Object.entries(view?.Sources || {}).map(([id, address]) => (
           <div key={id} className="row">
             <span className="grow">
-              {address} · {id.slice(0, 8)}
+              {address} · {id.slice(0, 8)} · {view?.Models[id] || "只读统计"}
             </span>
             <button
               disabled={busy}
-              onClick={() => run(() => api().ForgetDevice(id))}
+              onClick={() =>
+                run(async () => {
+                  await api().ForgetDevice(id);
+                  await sync();
+                })
+              }
             >
               移除连接
             </button>

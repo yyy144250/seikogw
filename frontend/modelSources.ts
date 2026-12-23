@@ -2,12 +2,15 @@
 import type { PlanAccount, PublishedModel, State } from "./desktop";
 
 type Source = PublishedModel["Source"];
-export function sourceKey(s: Pick<Source, "Plan" | "Provider" | "Key">) {
+export function sourceKey(
+  s: Pick<Source, "Plan" | "Provider" | "Key"> & { remote?: string },
+) {
+  if (s.remote) return s.remote;
   return s.Plan ? "plan/" + s.Plan : "api/" + s.Provider + "/" + s.Key;
 }
 
 export function modelSources(rows: State["Providers"], plans: PlanAccount[]) {
-  const sources = plans.map((a) => ({
+  const sources: ModelSource[] = plans.map((a) => ({
     Provider: 0,
     Key: 0,
     Plan: a.ID,
@@ -31,7 +34,11 @@ export function modelSources(rows: State["Providers"], plans: PlanAccount[]) {
   }
   return sources;
 }
-export type ModelSource = ReturnType<typeof modelSources>[number];
+export type ModelSource = Source & {
+  remote?: string;
+  url: string;
+  kind: string;
+};
 export function groupModels(
   sources: ModelSource[],
   models: PublishedModel[],
@@ -56,7 +63,17 @@ export function groupModels(
       },
       items: [],
     });
-  for (const m of models) groups.get(sourceKey(m.Source))?.items.push(m);
+  for (const m of models) {
+    if (m.ID.startsWith("peer/")) {
+      const remote = m.ID.split("/").slice(0, 2).join("/");
+      if (!groups.has(remote))
+        groups.set(remote, {
+          source: { ...m.Source, remote, url: "", kind: "远端" },
+          items: [],
+        });
+      groups.get(remote)!.items.push(m);
+    } else groups.get(sourceKey(m.Source))?.items.push(m);
+  }
   return [...groups.values()].flatMap(({ source, items }) => {
     const match = (source.Label + " " + source.kind).toLowerCase().includes(q);
     const hits = match

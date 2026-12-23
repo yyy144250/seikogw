@@ -44,8 +44,13 @@ type Host struct {
 	addr     string
 	cert     []byte
 	pending  map[string]offer
-	active   map[string]Grant
+	active   map[string]activeGrant
 	dispatch func(Grant, http.ResponseWriter, *http.Request)
+}
+type activeGrant struct {
+	Grant
+	ctx    context.Context
+	cancel context.CancelFunc
 }
 type offer struct {
 	until time.Time
@@ -73,13 +78,22 @@ func Listen(addr string, dispatch func(Grant, http.ResponseWriter, *http.Request
 	if e != nil {
 		return nil, e
 	}
-	h := &Host{expires: leaf.NotAfter, addr: l.Addr().String(), cert: der, pending: map[string]offer{}, active: map[string]Grant{}, dispatch: dispatch}
+	h := &Host{expires: leaf.NotAfter, addr: l.Addr().String(), cert: der, pending: map[string]offer{}, active: map[string]activeGrant{}, dispatch: dispatch}
 	h.server = &http.Server{Handler: h, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 45 * time.Second, IdleTimeout: 60 * time.Second, MaxHeaderBytes: 16 << 10}
 	go h.server.Serve(l)
 	return h, nil
 }
 func (h *Host) Address() string { return h.addr }
-func (h *Host) Close() error    { return h.server.Close() }
+func (h *Host) Close() error {
+	h.mu.Lock()
+	for _, g := range h.active {
+		g.cancel()
+	}
+	clear(h.active)
+	clear(h.pending)
+	h.mu.Unlock()
+	return h.server.Close()
+}
 func (h *Host) Invite(s Scope) (string, error) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
@@ -100,7 +114,7 @@ func (h *Host) Grants() []Grant {
 	defer h.mu.Unlock()
 	out := []Grant{}
 	for _, g := range h.active {
-		out = append(out, g)
+		out = append(out, g.Grant)
 	}
 	return out
 }
@@ -109,6 +123,7 @@ func (h *Host) Revoke(id string) {
 	defer h.mu.Unlock()
 	for k, g := range h.active {
 		if g.ID == id {
+			g.cancel()
 			delete(h.active, k)
 		}
 	}
@@ -136,13 +151,15 @@ func (h *Host) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		token := uuid.NewString()
-		h.active[token] = o.grant
+		ctx, cancel := context.WithDeadline(context.Background(), h.expires)
+		h.active[token] = activeGrant{o.grant, ctx, cancel}
 		h.mu.Unlock()
 		json.NewEncoder(w).Encode(ticket{o.grant, token})
 		return
 	}
 	h.mu.Lock()
 	g, ok := h.active[key]
+	lifetime := g.ctx
 	h.mu.Unlock()
 	if !ok {
 		w.WriteHeader(401)
@@ -156,7 +173,15 @@ func (h *Host) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	r.Header = make(http.Header)
-	h.dispatch(g, w, r)
+	ctx, cancel := context.WithCancel(r.Context())
+	defer cancel()
+	stop := context.AfterFunc(lifetime, cancel)
+	defer stop()
+	if lifetime.Err() != nil {
+		w.WriteHeader(401)
+		return
+	}
+	h.dispatch(g.Grant, w, r.WithContext(ctx))
 }
 
 type Link struct {
@@ -208,4 +233,12 @@ func (l *Link) Do(ctx context.Context, method, path string, data []byte) (*http.
 	}
 	r.Header.Set("Authorization", "Bearer "+l.token)
 	return l.client.Do(r)
+}
+
+// Forward sends only the normalized inference body over the pinned connection.
+func (l *Link) Forward(ctx context.Context, path string, data []byte) (*http.Response, error) {
+	if path != "/v1/responses" || len(l.Grant.Scope.Models) != 1 {
+		return nil, errors.New("invalid model scope")
+	}
+	return l.Do(ctx, http.MethodPost, path, data)
 }

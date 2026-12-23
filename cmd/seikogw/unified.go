@@ -155,7 +155,7 @@ func (d *Desktop) directory() (index, []models.Model, []config.SavedProvider, er
 			ms = append(ms, m)
 		}
 	}
-	return i, ms, rows, e
+	return i, append(ms, d.remoteModels()...), rows, e
 }
 func (d *Desktop) unified() (config.Config, error) {
 	i, ms, rows, e := d.directory()
@@ -169,6 +169,15 @@ func (d *Desktop) unified() (config.Config, error) {
 		}
 		s := m.Source
 		t := config.Target{ProviderID: s.Provider, AccountID: s.Key, Model: m.ID, UpstreamModel: m.Upstream}
+		if s.Provider == 0 && s.Plan == "" {
+			if link := d.remoteLink(m.ID); link != nil {
+				t.Relay = link
+				t.Source = config.SourceRef{Kind: "peer", Account: link.Grant.ID}
+				t.ResponsesOnly = true
+				plans = append(plans, t)
+			}
+			continue
+		}
 		if s.Plan == "" {
 			if v := m.Meta.Price; v != nil && v.Valid() {
 				t.InputPerMillion = v.Input

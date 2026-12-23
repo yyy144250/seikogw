@@ -170,18 +170,27 @@ func (g *gateway) handle(w http.ResponseWriter, r *http.Request) {
 		messages := plan.kind == messagesBridge
 		reverse := plan.kind == chatFromResponses
 		// Chat 转 Responses 时，上游必须走流式，否则无法等到完成事件再还原客户端格式。
-		req, err := outbound(t, r, plan, meta.Stream || reverse)
-		if err != nil {
-			routes.finish(t, 400, "")
-			fail(400, err.Error())
-			return
+		var req *http.Request
+		var res *http.Response
+		if t.Relay == nil {
+			req, err = outbound(t, r, plan, meta.Stream || reverse)
+			if err != nil {
+				routes.finish(t, 400, "")
+				fail(400, err.Error())
+				return
+			}
 		}
 		event.Protocol = path
 		event.OmittedTools = 0
-		res, err := g.client.Do(req)
+		if t.Relay != nil {
+			event.RelayOnly = true
+			res, err = t.Relay.Forward(r.Context(), path, plan.body)
+		} else {
+			res, err = g.client.Do(req)
+		}
 		// 只有明确拒绝原生协议，且尚未输出时，才在同一个目标上转换一次。
 		// 订阅线路、只支持 Responses 的上游、Anthropic 官方地址，以及按金额计费的任务，都不做这次回退。
-		if err == nil && plan.kind == native && (path == responsesPath || path == messagesPath) && (res.StatusCode == 405 || res.StatusCode == 501) && !t.ResponsesOnly && t.Driver == nil && !strings.HasPrefix(req.URL.String(), "https://api.anthropic.com/") && event.Task.USD == 0 {
+		if err == nil && t.Relay == nil && plan.kind == native && (path == responsesPath || path == messagesPath) && (res.StatusCode == 405 || res.StatusCode == 501) && !t.ResponsesOnly && t.Driver == nil && !strings.HasPrefix(req.URL.String(), "https://api.anthropic.com/") && event.Task.USD == 0 {
 			fallback := target{Target: t.Target}
 			fallback.ChatOnly = true
 			next, convertErr := adapt(&fallback, rec.path, data, meta.Stream)

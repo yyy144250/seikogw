@@ -26,10 +26,11 @@ type DeviceView struct {
 	Address      string
 	IPs, Granted []string
 	Sources      map[string]string
+	Models       map[string]string
 }
 
 func (d *Desktop) Devices() DeviceView {
-	v := DeviceView{IPs: []string{}, Granted: []string{}, Sources: map[string]string{}}
+	v := DeviceView{Models: map[string]string{}, IPs: []string{}, Granted: []string{}, Sources: map[string]string{}}
 	addresses, _ := net.InterfaceAddrs()
 	for _, a := range addresses {
 		if p, ok := a.(*net.IPNet); ok && p.IP.To4() != nil && p.IP.IsPrivate() {
@@ -44,11 +45,17 @@ func (d *Desktop) Devices() DeviceView {
 		v.Address = h.host.Address()
 		for _, g := range h.host.Grants() {
 			v.Granted = append(v.Granted, g.ID)
+			if len(g.Scope.Models) > 0 {
+				v.Models[g.ID] = g.Scope.Models[0]
+			}
 		}
 		sort.Strings(v.Granted)
 	}
 	for id, l := range h.links {
 		v.Sources[id] = l.Address()
+		if len(l.Grant.Scope.Models) > 0 {
+			v.Models[id] = l.Grant.Scope.Models[0]
+		}
 	}
 	return v
 }
@@ -63,6 +70,10 @@ func (d *Desktop) StartSharing(ip string) error {
 	// Bound simultaneous reads independently of the gateway.
 	slot := make(chan struct{}, 1)
 	host, e := peer.Listen(net.JoinHostPort(ip, "0"), func(g peer.Grant, w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/v1/responses" {
+			d.serveSharedModel(g, w, r)
+			return
+		}
 		if !g.Scope.Usage || r.URL.Path != "/usage" {
 			w.WriteHeader(403)
 			return
@@ -125,7 +136,9 @@ func (d *Desktop) RevokeDevice(id string) {
 		h.host.Revoke(id)
 	}
 }
-func (d *Desktop) PairUsage(raw string) error {
+func (d *Desktop) PairUsage(raw string) error { return d.pairDevice(raw, false) }
+func (d *Desktop) PairModel(raw string) error { return d.pairDevice(raw, true) }
+func (d *Desktop) pairDevice(raw string, model bool) error {
 	h := &d.devices
 	h.mu.Lock()
 	full := len(h.links) >= 32
@@ -139,26 +152,44 @@ func (d *Desktop) PairUsage(raw string) error {
 	if e != nil {
 		return e
 	}
+	d.mu.Lock()
+	defer d.mu.Unlock()
 	h.mu.Lock()
-	defer h.mu.Unlock()
-	if len(h.links) >= 32 || !l.Grant.Scope.Usage || len(l.Grant.Scope.Models) > 0 || h.links[l.Grant.ID] != nil ||
+	scope := l.Grant.Scope
+	valid := scope.Usage && len(scope.Models) == 0
+	if model {
+		valid = !scope.Usage && len(scope.Models) == 1 && validShare.MatchString(scope.Models[0]) && len(scope.Models[0]) <= 118
+	}
+	if len(h.links) >= 32 || !valid || h.links[l.Grant.ID] != nil ||
 		(h.host != nil && h.host.Address() == l.Address()) {
+		h.mu.Unlock()
 		l.Close()
-		return errors.New("请使用其他设备的只读统计邀请，检查连接数量和重复授权")
+		return errors.New("邀请与所选用途不符、来源重复或已达到连接上限，请重新生成邀请")
 	}
 	if h.links == nil {
 		h.links = map[string]*peer.Link{}
 	}
 	h.links[l.Grant.ID] = l
+	h.mu.Unlock()
+	if model {
+		return d.reloadUnified()
+	}
 	return nil
 }
-func (d *Desktop) ForgetDevice(id string) {
+func (d *Desktop) ForgetDevice(id string) error {
+	d.mu.Lock()
+	defer d.mu.Unlock()
 	h := &d.devices
 	h.mu.Lock()
-	defer h.mu.Unlock()
-	if l := h.links[id]; l != nil {
+	l := h.links[id]
+	if l != nil {
 		l.Close()
 		delete(h.links, id)
 		delete(h.cache, id)
 	}
+	h.mu.Unlock()
+	if l != nil && len(l.Grant.Scope.Models) > 0 {
+		return d.reloadUnified()
+	}
+	return nil
 }
