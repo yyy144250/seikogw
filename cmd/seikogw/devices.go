@@ -159,7 +159,7 @@ func (d *Desktop) pairDevice(raw string, model bool) error {
 	scope := l.Grant.Scope
 	valid := scope.Usage && len(scope.Models) == 0
 	if model {
-		valid = !scope.Usage && len(scope.Models) == 1 && validShare.MatchString(scope.Models[0]) && len(scope.Models[0]) <= 118
+		valid = !scope.Usage && len(scope.Models) == 1 && (scope.Models[0] == demoModel || validShare.MatchString(scope.Models[0])) && len(scope.Models[0]) <= 118
 	}
 	if len(h.links) >= 32 || !valid || h.links[l.Grant.ID] != nil ||
 		(h.host != nil && h.host.Address() == l.Address()) {

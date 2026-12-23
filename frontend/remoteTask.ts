@@ -1,5 +1,8 @@
 import type { PublishedModel } from "./desktop";
 
+export const demoModel = "test/0/0/seiko-check";
+export const isDemo = (model: string) =>
+  !!peerGrant(model) && model.split("/").slice(2).join("/") === demoModel;
 export const peerLabels = {
   ready: "网关就绪",
   paused: "共享端网关暂停",
@@ -27,6 +30,7 @@ export function peerInfo(
   const status = entry ? (statuses[model] ?? "checking") : "removed";
   return {
     grant,
+    demo: isDemo(model),
     name: entry?.Name || model.split("/").slice(5).join("/") || "远端模型",
     source: entry?.Source.Label || "远端 · " + grant.slice(0, 8),
     text: peerLabels[status],

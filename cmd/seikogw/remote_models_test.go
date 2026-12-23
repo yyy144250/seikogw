@@ -157,3 +157,41 @@ func TestRemoteModel(t *testing.T) {
 		t.Fatal("expected two exits and one denied request", v.Total)
 	}
 }
+
+func TestDemoDeviceTask(t *testing.T) {
+	tempDB(t)
+	a, b := new(Desktop), new(Desktop)
+	check := func(e error) {
+		t.Helper()
+		if e != nil {
+			t.Fatal(e)
+		}
+	}
+	check(a.StartSharing("127.0.0.1"))
+	defer a.StopSharing()
+	raw, e := a.DemoInvitation()
+	check(e)
+	check(b.PairModel(raw))
+	m := b.remoteModels()[0]
+	if b.CheckRemoteModel(m.ID) != "ready" {
+		t.Fatal("demo requires real gateway")
+	}
+	check(b.StartUnified(freeCatalogPort(t)))
+	defer b.Stop()
+	id, e := b.CreateRun("demo", "codex", m.ID, 1, 0)
+	check(e)
+	check(b.SendDemo(id))
+	if b.runs[id].tracker.Current().Used != 1 || b.SendDemo(id) == nil {
+		t.Fatal("budget not enforced")
+	}
+	check(b.ExtendRun(id, 1, 5))
+	check(b.SendDemo(id))
+	a.RevokeDevice(a.Devices().Granted[0])
+	if b.CheckRemoteModel(m.ID) != "revoked" || b.SendDemo(id) == nil {
+		t.Fatal("revocation failed")
+	}
+	check(b.EndRun(id))
+	if b.SendDemo(id) == nil {
+		t.Fatal("ended task")
+	}
+}

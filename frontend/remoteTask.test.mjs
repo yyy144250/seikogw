@@ -18,3 +18,9 @@ test("task links use exact grants, including duplicate model names", () => {
   ms[0].Hidden = true;
   assert.equal(peerInfo(ms[0].ID, ms, statuses).ready, false);
 });
+import { isDemo } from "./remoteTask.ts";
+test("only reserved remote grants enable fixed test requests", () => {
+  assert.equal(isDemo("peer/a/test/0/0/seiko-check"), true);
+  assert.equal(isDemo("peer/a/api/1/1/seiko-check"), false);
+  assert.equal(isDemo("api/1/1/test/0/0/seiko-check"), false);
+});

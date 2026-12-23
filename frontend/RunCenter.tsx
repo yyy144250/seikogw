@@ -1,4 +1,4 @@
-import { peerInfo, peerLabels, peerGrant } from "./remoteTask";
+import { peerInfo, peerLabels, peerGrant, isDemo } from "./remoteTask";
 import { Handoffs } from "./Handoffs";
 import { useState } from "react";
 import { SquareTerminal } from "lucide-react";
@@ -10,14 +10,15 @@ import { budgetStatus, processStatus } from "./runBudget";
 
 export function RunCenter(ui: DesktopUI) {
   const { state, busy, run, running, directory, nav } = ui;
-  const [name, setName] = useState(""),
+  const demoDraft = !ui.taskLink.filter && isDemo(ui.taskLink.model);
+  const [name, setName] = useState(demoDraft ? "跨设备验收" : ""),
     [client, select] = useState("codex"),
     [model, pick] = useState(ui.taskLink.filter ? "" : ui.taskLink.model);
   const [filter, filterBy] = useState(
     ui.taskLink.filter ? ui.taskLink.model : "",
   );
   const chosen = peerInfo(model, directory, ui.remote.statuses);
-  const [count, limit] = useState(""),
+  const [count, limit] = useState(demoDraft ? "3" : ""),
     [money, budget] = useState(""),
     [closing, confirm] = useState("");
   const launchers = state?.Launchers || [],
@@ -36,25 +37,30 @@ export function RunCenter(ui: DesktopUI) {
     Number.isFinite(+money) &&
     +money >= 0;
   function create() {
-    run(async () => {
-      if (chosen) {
-        const status = await api().CheckRemoteModel(model);
-        if (status !== "ready") {
-          ui.remote.recheck();
-          throw new Error(peerLabels[status]);
+    run(
+      async () => {
+        if (chosen) {
+          const status = await api().CheckRemoteModel(model);
+          if (status !== "ready") {
+            ui.remote.recheck();
+            throw new Error(peerLabels[status]);
+          }
         }
-      }
-      if (!running) await api().StartUnified(Number(ui.port));
-      await api().CreateRun(
-        name.trim(),
-        client,
-        model,
-        +count,
-        chosen ? 0 : +money,
-      );
-      setName("");
-      filterBy("");
-    }, "任务入口已创建，请打开终端或复制命令");
+        if (!running) await api().StartUnified(Number(ui.port));
+        await api().CreateRun(
+          name.trim(),
+          client,
+          model,
+          +count,
+          chosen ? 0 : +money,
+        );
+        setName("");
+        filterBy("");
+      },
+      chosen?.demo
+        ? "任务已创建，请点击下方「发送测试请求」"
+        : "任务入口已创建，请打开终端或复制命令",
+    );
   }
   return (
     <>
@@ -114,7 +120,9 @@ export function RunCenter(ui: DesktopUI) {
                 <div className="grow">
                   <b>{chosen.source}</b>
                   <small>
-                    工具在本机执行，模型请求发送到共享端并使用对方的 API 额度。
+                    {chosen.demo
+                      ? "仅发送固定测试内容，共享端直接返回模拟响应。"
+                      : "工具在本机执行，模型请求发送到共享端并使用对方的 API 额度。"}
                   </small>
                 </div>
                 <span className={chosen.ready ? "runReady" : "runBlocked"}>
@@ -233,7 +241,9 @@ export function RunCenter(ui: DesktopUI) {
                     </span>
                   </>
                 )}
-                <strong>终端 · {processStatus(Process)}</strong>
+                {!info?.demo && (
+                  <strong>终端 · {processStatus(Process)}</strong>
+                )}
               </div>
               <div className="row runNumbers">
                 <span>
@@ -243,7 +253,11 @@ export function RunCenter(ui: DesktopUI) {
                   已报告 {(Usage.Input + Usage.Output).toLocaleString()} Token
                 </span>
                 <span>
-                  {info ? "由共享端计费" : "已计价 $" + t.Spent.toFixed(5)}
+                  {info?.demo
+                    ? "模拟验收 · 无费用"
+                    : info
+                      ? "由共享端计费"
+                      : "已计价 $" + t.Spent.toFixed(5)}
                   {t.USD > 0 ? " / $" + t.USD : ""}
                 </span>
                 {t.Limit > 0 && (
@@ -270,22 +284,40 @@ export function RunCenter(ui: DesktopUI) {
                   </>
                 ) : (
                   <>
-                    <button
-                      disabled={
-                        busy || !status.ready || (!!info && !info.ready)
-                      }
-                      onClick={() => run(() => api().OpenClient(t.ID))}
-                    >
-                      打开终端
-                    </button>
-                    <button
-                      disabled={busy}
-                      onClick={() =>
-                        run(() => ui.copy(Command), "已复制任务命令")
-                      }
-                    >
-                      复制命令
-                    </button>
+                    {info?.demo ? (
+                      <button
+                        className="primary"
+                        disabled={busy || !status.ready || !info.ready}
+                        onClick={() =>
+                          run(
+                            () => api().SendDemo(t.ID),
+                            "已收到共享端模拟响应 · seiko-check-ok",
+                          )
+                        }
+                      >
+                        发送测试请求
+                      </button>
+                    ) : (
+                      <>
+                        {" "}
+                        <button
+                          disabled={
+                            busy || !status.ready || (!!info && !info.ready)
+                          }
+                          onClick={() => run(() => api().OpenClient(t.ID))}
+                        >
+                          打开终端
+                        </button>
+                        <button
+                          disabled={busy}
+                          onClick={() =>
+                            run(() => ui.copy(Command), "已复制任务命令")
+                          }
+                        >
+                          复制命令
+                        </button>
+                      </>
+                    )}
                     {t.Limit > 0 && (
                       <button
                         disabled={busy}

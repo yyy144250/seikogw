@@ -148,6 +148,8 @@ declare global {
           UsageInvitation(): Promise<string>;
           RevokeDevice(id: string): Action;
           PairModel(raw: string): Action;
+          DemoInvitation(): Promise<string>;
+          SendDemo(id: string): Action;
           ModelInvitation(id: string): Promise<string>;
           PairUsage(raw: string): Action;
           ForgetDevice(id: string): Action;

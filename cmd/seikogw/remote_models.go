@@ -78,6 +78,10 @@ func (d *Desktop) remoteLink(id string) *peer.Link {
 // Resolve against the current local catalog on every call, so disabling a
 // key or hiding a model takes effect even for an already paired device.
 func (d *Desktop) serveSharedModel(g peer.Grant, w http.ResponseWriter, r *http.Request) {
+	if len(g.Scope.Models) == 1 && g.Scope.Models[0] == demoModel {
+		serveDemo(w, r)
+		return
+	}
 	if len(g.Scope.Models) != 1 || !validShare.MatchString(g.Scope.Models[0]) {
 		w.WriteHeader(403)
 		return

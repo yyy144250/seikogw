@@ -1,4 +1,4 @@
-import { peerInfo, peerGrant } from "./remoteTask";
+import { peerInfo, peerGrant, demoModel } from "./remoteTask";
 import { Network, RefreshCw } from "lucide-react";
 import { DeviceUsage } from "./DeviceUsage";
 import { useEffect, useState } from "react";
@@ -118,6 +118,22 @@ export function Devices({
                 复制只读邀请
               </button>
             </div>
+            <div className="row deviceLink">
+              <small className="grow">
+                首次验收可用模拟响应，无需配置供应商。另一台电脑选择「调用模型」配对。
+              </small>
+              <button
+                disabled={busy}
+                onClick={() =>
+                  run(
+                    async () => copy(await api().DemoInvitation()),
+                    "已复制模拟邀请，5 分钟内在另一台电脑选择「调用模型」配对。",
+                  )
+                }
+              >
+                复制模拟邀请
+              </button>
+            </div>
             {!unified && (
               <div className="row">
                 <small className="grow">
@@ -178,7 +194,10 @@ export function Devices({
             {view.Granted.map((id) => (
               <div key={id} className="row">
                 <span className="grow">
-                  {view.Models[id] || "只读统计"} · {id.slice(0, 8)}
+                  {view.Models[id] === demoModel
+                    ? "模拟验收"
+                    : view.Models[id] || "只读统计"}{" "}
+                  · {id.slice(0, 8)}
                 </span>
                 <button
                   disabled={busy}
@@ -297,9 +316,11 @@ export function Devices({
               </div>
               <div className="row">
                 <small className="grow">
-                  {mid
-                    ? "模型调用由共享端计费 · 检查连接不调用模型"
-                    : "仅同步计量摘要"}
+                  {info?.demo
+                    ? "模拟验收 · 无需 API 密钥或 CLI"
+                    : mid
+                      ? "模型调用由共享端计费 · 检查连接不调用模型"
+                      : "仅同步计量摘要"}
                 </small>
                 {n > 0 && entry && (
                   <button onClick={() => openLinked(8, entry.ID, true)}>
