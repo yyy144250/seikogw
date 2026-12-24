@@ -203,6 +203,7 @@ declare global {
           CheckUpdate(): Promise<UpdateResult>;
           OpenRelease(tag: string, format: string): Action;
           State(): Promise<State>;
+          Portfolio(q:import("./Explore").Range & {Project?:string}):Promise<import("./Portfolio").Portfolio>;
           Diagnose(q:import("./Explore").Range):Promise<import("./Incidents").Diagnosis>;
           FollowUp(id:string):Promise<import("./FollowUp").FollowResult>;
           Activity(query:import('./activity').Query):Promise<import('./activity').Activity>;

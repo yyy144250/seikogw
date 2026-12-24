@@ -12,6 +12,8 @@ import (
 // ActivityQuery filters persisted gateway events. Until is exclusive.
 // Empty Client means all clients unless Shared requests unassigned traffic.
 type ActivityQuery struct {
+	Target, Session, Launcher, Line              string
+	Outlet                                       bool
 	ID, Task, Client, Project, Revision, Outcome string
 	ProjectID                                    string
 	Unassigned                                   bool
@@ -117,6 +119,9 @@ func (s *Store) activity(q ActivityQuery, maxPage int) (ActivityPage, error) {
 		var e insight.Event
 		if err = json.Unmarshal(raw, &e); err != nil {
 			return p, err
+		}
+		if q.Outlet && !outlet(&e) || q.Target != "" && metering.Target(&e) != q.Target || q.Session != "" && e.Session != q.Session || q.Line != "" && metering.LineKey(&e) != q.Line || q.Launcher != "" && q.Launcher != e.LauncherRevision {
+			continue
 		}
 		e.Outcome = e.Result()
 		if q.Outcome != "" && e.Outcome != q.Outcome {

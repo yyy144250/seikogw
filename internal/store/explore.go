@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"github.com/yyy144250/seikogw/internal/insight"
+	"github.com/yyy144250/seikogw/internal/metering"
 	"strings"
 )
 
@@ -34,7 +35,7 @@ func (s *Store) walk(q Scope, visit func(*insight.Event)) error {
 		if err := json.Unmarshal(raw, &e); err != nil {
 			return err
 		}
-		if e.RelayOnly || e.Path == "local" || strings.HasSuffix(e.Model, "/test/0/0/seiko-check") {
+		if !outlet(&e) {
 			continue
 		}
 		e.Project, e.Revision, e.ProjectID, e.ProjectSource = project, revision, id, source
@@ -42,4 +43,17 @@ func (s *Store) walk(q Scope, visit func(*insight.Event)) error {
 		visit(&e)
 	}
 	return rows.Err()
+}
+
+func (s *Store) Portfolio(q Scope) (metering.Portfolio, error) {
+	if q.From < 0 || q.Until <= q.From || q.Until-q.From > 20*366*86400000 {
+		return metering.Portfolio{}, errors.New("时间范围须在二十年以内")
+	}
+	b := metering.NewPortfolio(q.From, q.Until, q.Project)
+	err := s.walk(q, b.Add)
+	return b.Report(), err
+}
+
+func outlet(e *insight.Event) bool {
+	return !e.RelayOnly && e.Path != "local" && !strings.HasSuffix(e.Model, "/test/0/0/seiko-check")
 }

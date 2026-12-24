@@ -1,6 +1,9 @@
 package main
 
-import "github.com/yyy144250/seikogw/internal/store"
+import (
+	"github.com/yyy144250/seikogw/internal/metering"
+	"github.com/yyy144250/seikogw/internal/store"
+)
 
 func (d *Desktop) Diagnose(q store.Scope) (store.Diagnosis, error) {
 	db, err := openStore()
@@ -9,4 +12,13 @@ func (d *Desktop) Diagnose(q store.Scope) (store.Diagnosis, error) {
 	}
 	defer db.Close()
 	return db.Diagnose(q)
+}
+
+func (d *Desktop) Portfolio(q store.Scope) (metering.Portfolio, error) {
+	db, err := openStore()
+	if err != nil {
+		return metering.Portfolio{}, err
+	}
+	defer db.Close()
+	return db.Portfolio(q)
 }

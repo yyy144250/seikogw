@@ -1,5 +1,10 @@
 import type { Call } from "./history";
 export type Query = {
+  Target?: string;
+  Session?: string;
+  Launcher?: string;
+  Line?: string;
+  Outlet?: boolean;
   ID?: string;
   Task?: string;
   Client?: string;

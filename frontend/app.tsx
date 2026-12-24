@@ -43,6 +43,7 @@ import { ProviderDialog } from "./ProviderDialog";
 import { groups, pages, Page } from "./navigation";
 import { lazy, Suspense } from "react";
 import { Navigate } from "./Advice";
+const Projects=lazy(()=>import("./Portfolio").then(({Projects})=>({default:Projects})));
 const Bench = lazy(() => import("./bench/Bench").then(({ Bench }) => ({ default: Bench })));
 function App() {
   const ui = useDesktop();
@@ -219,6 +220,7 @@ function App() {
                 )}
               </div>
             }
+            {page===Page.projects&&<Suspense fallback={<p>正在加载项目…</p>}><Projects names={new Map(rows.map(p=>[p.ID,p.Name]))}/></Suspense>}
             {page===Page.diagnostics&&<Incidents names={new Map(rows.map(p=>[p.ID,p.Name]))}/>}
             {page === Page.home && <Home ui={ui}/>}
             {page === Page.bench && <Suspense fallback={<p>读取评测工具…</p>}><Bench /></Suspense>}
