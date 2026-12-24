@@ -14,7 +14,7 @@ import { api } from "./desktop";
 import type { DesktopUI } from "./useDesktop";
 import { choicesFor } from "./clientCapabilities";
 import { DirectoryPicker } from "./DirectoryPicker";
-import { budgetStatus, processStatus, callResult } from "./runBudget";
+import { taskNotice, budgetStatus, processStatus, callResult } from "./runBudget";
 
 export function RunCenter(ui: DesktopUI) {
   const { state, busy, run, running, directory, nav } = ui;
@@ -36,6 +36,7 @@ export function RunCenter(ui: DesktopUI) {
   );
   const creating = !runs.length || expanded;
   const visible = filter ? runs.filter((r) => r.Model === filter) : runs;
+  const alerts = visible.filter(taskNotice);
   const protocol = launchers.find((l) => l.ID === client)?.Protocol;
   const allowed = new Set(choicesFor(directory, protocol || ""));
   const blocked = running && state?.Route !== -3;
@@ -226,6 +227,11 @@ export function RunCenter(ui: DesktopUI) {
           </button>
         </div>
       )}
+      {alerts.length > 0 && <div role="status" className="runHint">
+        {alerts.map(r => <button key={r.Task.ID} onClick={() => document.getElementById("run-"+r.Task.ID)?.scrollIntoView({block:"center"})}>
+          {r.Task.Name} · {taskNotice(r)}
+        </button>)}
+      </div>}
       {visible.map(
         ({
           ReviewState, ReviewResult, Process,
@@ -243,7 +249,7 @@ export function RunCenter(ui: DesktopUI) {
           const status = budgetStatus(t, Paused);
           const info = peerInfo(Model, directory, ui.remote.statuses);
           return (
-            <article key={t.ID} className="runPanel">
+            <article id={"run-"+t.ID} key={t.ID} className="runPanel">
               <div className="row">
                 {info?.demo ? <Radio /> : <SquareTerminal />}
                 <div className="grow">

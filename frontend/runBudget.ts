@@ -58,3 +58,10 @@ export function callResult(u: State["Usage"]) {
       }) + "%",
   };
 }
+
+export function taskNotice(r: State["Runs"][number]) {
+  if (r.Process.Approval > 0) return "等待审批，请到执行终端确认";
+  if (r.ReviewState === "执行失败" || r.Process.Failed > 0) return "执行失败";
+  const budget = budgetStatus(r.Task, r.Paused);
+  return budget.ready ? "" : budget.text;
+}

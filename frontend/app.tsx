@@ -1,3 +1,4 @@
+import { taskNotice } from "./runBudget";
 import { Devices } from "./Devices";
 import { RunCenter } from "./RunCenter";
 import { Disclosure } from "./Disclosure";
@@ -83,6 +84,7 @@ function App() {
 
     status,
   } = ui;
+  const pending = state?.Runs?.filter(taskNotice).length || 0;
   const picker = (
     <div className="sources" aria-label="供应商">
       {rows.map((p) => (
@@ -150,6 +152,7 @@ function App() {
               >
                 <Icon />
                 {n}
+                {i === 8 && pending > 0 && <small role="status">待处理 {pending}</small>}
               </button>
             </div>
           );

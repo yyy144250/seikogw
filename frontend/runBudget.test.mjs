@@ -40,3 +40,13 @@ test("last call and success rate are distinct from local request limits", () => 
     "<1 毫秒",
   );
 });
+
+import { taskNotice } from "./runBudget.ts";
+test("explicit approvals take precedence over quota notices", () => {
+  const r = { Process: { Approval: 1 }, Task: { Used: 2, Limit: 2 } };
+  assert.match(taskNotice(r), /审批/);
+  r.Process.Approval = 0;
+  assert.equal(taskNotice(r), "次数已用完");
+  r.Task.Limit = 7;
+  assert.equal(taskNotice(r), "");
+});
