@@ -96,6 +96,14 @@ func (d *Desktop) StartSharing(ip string) error {
 			d.serveSharedModel(g, w, r)
 			return
 		}
+		if g.Scope.Review != "" && r.Method == "POST" {
+			if d.changeReview(g.Scope.Review, r.URL.Path == "/review/start") != nil {
+				w.WriteHeader(409)
+			} else {
+				w.WriteHeader(204)
+			}
+			return
+		}
 		if g.Scope.Tasks && r.URL.Path == "/tasks" {
 			json.NewEncoder(w).Encode(d.taskBriefs(g.Scope.Review))
 			return

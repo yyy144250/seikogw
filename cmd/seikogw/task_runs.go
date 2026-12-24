@@ -160,6 +160,9 @@ func (d *Desktop) dropRun(id string) error {
 		return nil
 	}
 	l := r.launch
+	if r.review != nil && r.review.cancel != nil {
+		r.review.cancel()
+	}
 	r.closeCard()
 	d.clients.entries.Delete(l.token)
 	delete(d.runs, id)

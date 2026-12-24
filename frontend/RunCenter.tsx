@@ -376,6 +376,28 @@ export function RunCenter(ui: DesktopUI) {
                         </button>
                       </>
                     )}
+                    {Client === "codex" && t.Limit > 0 && !info && (
+                      <details>
+                        <summary>远端审查</summary>
+                        <small>
+                          先在设备共享中开启共享。选择本机仓库后，对方可以启动一次只读
+                          Codex
+                          审查，代码上下文将发送给当前模型并消耗额度。撤销会停止审查。
+                        </small>
+                        <button
+                          disabled={busy}
+                          onClick={() =>
+                            run(
+                              async () =>
+                                ui.copy(await api().ReviewInvitation(t.ID)),
+                              "已复制单次审查邀请",
+                            )
+                          }
+                        >
+                          选择仓库并复制邀请
+                        </button>
+                      </details>
+                    )}
                     {t.Limit > 0 && (
                       <button
                         disabled={busy}

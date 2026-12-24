@@ -1,13 +1,18 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"github.com/google/uuid"
 	"github.com/yyy144250/seikogw/internal/peer"
 )
 
 // The directory never leaves the owner. New invitations invalidate older permits for this run.
-type reviewPermit struct{ ID, Root, Revision string }
+type reviewPermit struct {
+	ID, Root, Revision string
+	status             string
+	cancel             context.CancelFunc
+}
 
 func (d *Desktop) ReviewInvitation(id string) (string, error) {
 	if d.chooseRepo == nil {
@@ -24,7 +29,7 @@ func (d *Desktop) ReviewInvitation(id string) (string, error) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	r := d.runs[id]
-	if r == nil || r.launch.Name != "codex" || r.tracker.Current().Limit <= 0 || r.paused() {
+	if r == nil || (r.review != nil && r.review.cancel != nil) || r.launch.Name != "codex" || r.tracker.Current().Limit <= 0 || r.paused() {
 		return "", errors.New("请选择设置次数上限的可用 Codex 任务")
 	}
 	h := &d.devices

@@ -1,8 +1,10 @@
 package main
 
 import (
+	"os"
 	"os/exec"
 	"testing"
+	"time"
 )
 
 func TestReviewPermit(t *testing.T) {
@@ -44,4 +46,29 @@ func TestReviewPermit(t *testing.T) {
 	if len(rows) != 0 {
 		t.Fatal("obsolete review")
 	}
+	raw, e = d.ReviewInvitation(id)
+	must(e)
+	must(b.PairReview(raw))
+	for _, g := range d.devices.host.Grants() {
+		if g.Scope.Review == d.runs[id].review.ID {
+			grant = g.ID
+		}
+	}
+	l := &d.runs[id].launch
+	l.content = []byte("#!/bin/sh\nexec sleep 30\n")
+	must(os.WriteFile(l.path, l.content, 0700))
+	must(b.PeerReview(grant, true))
+	if b.PeerReview(grant, true) == nil {
+		t.Fatal("double launch")
+	}
+	must(b.PeerReview(grant, false))
+	for range 100 {
+		rows, e = b.PeerTasks(grant)
+		must(e)
+		if rows[0].Review == "已停止" {
+			return
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	t.Fatal("did not stop")
 }

@@ -7,6 +7,7 @@ import { api } from "./desktop";
 import type { DesktopUI } from "./useDesktop";
 
 export type DeviceView = {
+  Reviews: Record<string, boolean>;
   Tasks: Record<string, boolean>;
   Requests: Record<string, string>;
   Address: string;
@@ -232,7 +233,11 @@ export function Devices({
                   {view.Models[id] === demoModel
                     ? "模拟验收"
                     : view.Models[id] ||
-                      (view.Tasks[id] ? "只读任务" : "只读统计")}{" "}
+                      (view.Reviews[id]
+                        ? "单次审查"
+                        : view.Tasks[id]
+                          ? "只读任务"
+                          : "只读统计")}{" "}
                   · {id.slice(0, 8)} {view.Requests[id]}
                 </span>
                 <button
@@ -284,6 +289,7 @@ export function Devices({
             disabled={busy}
           >
             <option value="usage">只读统计</option>
+            <option value="review">单次审查</option>
             <option value="tasks">只读任务</option>
             <option value="model">调用模型</option>
           </select>
@@ -304,6 +310,7 @@ export function Devices({
             onClick={() =>
               run(async () => {
                 if (purpose === "model") await api().PairModel(raw);
+                else if (purpose === "review") await api().PairReview(raw);
                 else if (purpose === "tasks") await api().PairTasks(raw);
                 else await api().PairUsage(raw);
                 await sync();
@@ -339,7 +346,11 @@ export function Devices({
                       ? "模拟验收"
                       : entry?.Name ||
                         mid ||
-                        (view?.Tasks[id] ? "只读任务" : "只读统计")}
+                        (view?.Reviews[id]
+                          ? "单次审查"
+                          : view?.Tasks[id]
+                            ? "只读任务"
+                            : "只读统计")}
                   </b>
                   <small>
                     {address} · 授权 {id.slice(0, 8)}

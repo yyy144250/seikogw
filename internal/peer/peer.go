@@ -191,6 +191,7 @@ func (h *Host) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	switch {
+	case r.Method == "POST" && g.Scope.Review != "" && (r.URL.Path == "/review/start" || r.URL.Path == "/review/stop"):
 	case r.Method == "GET" && r.URL.Path == "/tasks" && g.Scope.Tasks:
 	case r.Method == "GET" && r.URL.Path == "/usage" && g.Scope.Usage:
 	case r.Method == "GET" && r.URL.Path == "/model/status" && len(g.Scope.Models) > 0:
@@ -322,4 +323,17 @@ func (l *Link) ExpiresAt() int64 {
 		return 0
 	}
 	return leaf.NotAfter.Unix()
+}
+
+// ReviewContext ends on revocation, expiry or host shutdown, independently
+// of the short-lived request that starts a review.
+func (h *Host) ReviewContext(permit string) context.Context {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	for _, g := range h.active {
+		if permit != "" && g.Scope.Review == permit {
+			return g.ctx
+		}
+	}
+	return nil
 }

@@ -4,8 +4,18 @@ import { processStatus } from "./runBudget";
 export type Brief = Pick<
   State["Runs"][number],
   "Client" | "Process" | "Started"
-> & { ID: string; Name: string; Limit: number; Used: number; Tokens: number };
+> & {
+  Review: string;
+  ID: string;
+  Name: string;
+  Limit: number;
+  Used: number;
+  Tokens: number;
+};
 export function PeerTasks() {
+  const [revision, refreshNow] = useState(0),
+    [message, notify] = useState(""),
+    [busy, lock] = useState(false);
   const [list, set] = useState<
     { id: string; name: string; rows?: Brief[]; error?: string }[]
   >([]);
@@ -39,12 +49,15 @@ export function PeerTasks() {
       live = false;
       clearTimeout(timer);
     };
-  }, []);
+  }, [revision]);
   return (
     <>
+      {message && <small role="status">{message}</small>}
       {list.map((v) => (
         <article className="runPanel" key={v.id}>
-          <h2>{v.name} · 远端任务（只读）</h2>
+          <h2>
+            {v.name} · {v.rows?.[0]?.Review ? "单次审查" : "远端任务（只读）"}
+          </h2>
           {v.error ? (
             <small role="alert">{v.error}</small>
           ) : !v.rows?.length ? (
@@ -55,7 +68,26 @@ export function PeerTasks() {
                 <b className="grow">
                   {r.Name} · {r.Client}
                 </b>
-                <span>{processStatus(r.Process)}</span>
+                <span>{r.Review || processStatus(r.Process)}</span>
+                {["运行中", "待启动"].includes(r.Review) && (
+                  <button
+                    disabled={busy}
+                    onClick={async () => {
+                      lock(true);
+                      notify("");
+                      try {
+                        await api().PeerReview(v.id, r.Review === "待启动");
+                        refreshNow((n) => n + 1);
+                      } catch (e) {
+                        notify(String(e));
+                      } finally {
+                        lock(false);
+                      }
+                    }}
+                  >
+                    {r.Review === "待启动" ? "启动只读审查" : "停止审查"}
+                  </button>
+                )}
                 <span>
                   已受理 {r.Used} / {r.Limit || "不限"} 次
                 </span>

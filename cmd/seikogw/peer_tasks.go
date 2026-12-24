@@ -11,6 +11,7 @@ import (
 )
 
 type TaskBrief struct {
+	Review           string
 	ID, Name, Client string
 	Started          int64
 	Used, Limit      int
@@ -33,13 +34,20 @@ func (d *Desktop) taskBriefs(review string) []TaskBrief {
 	defer d.mu.Unlock()
 	out := []TaskBrief{}
 	for _, v := range d.runViews() {
+		status := ""
 		if review != "" {
 			p := d.runs[v.Task.ID].review
+			if p != nil {
+				status = p.status
+				if status == "" {
+					status = "待启动"
+				}
+			}
 			if p == nil || p.ID != review {
 				continue
 			}
 		}
-		out = append(out, TaskBrief{v.Task.ID, v.Task.Name, v.Client, v.Started, v.Task.Used, v.Task.Limit, v.Usage.Input + v.Usage.Output, v.Process})
+		out = append(out, TaskBrief{status, v.Task.ID, v.Task.Name, v.Client, v.Started, v.Task.Used, v.Task.Limit, v.Usage.Input + v.Usage.Output, v.Process})
 	}
 	return out
 }

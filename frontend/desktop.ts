@@ -146,6 +146,9 @@ declare global {
           Devices(): Promise<import("./Devices").DeviceView>;
           StartSharing(ip: string): Action;
           StopSharing(): Action;
+          ReviewInvitation(id: string): Promise<string>;
+          PairReview(raw: string): Action;
+          PeerReview(id: string, start: boolean): Action;
           TaskInvitation(): Promise<string>;
           PairTasks(raw: string): Action;
           PeerTasks(id: string): Promise<import("./PeerTasks").Brief[]>;
