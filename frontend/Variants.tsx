@@ -10,6 +10,8 @@ type Variant = Usage & {
   Key: string;
   Client: string;
   Launcher: string;
+  Stream: string;
+  Fallback: string;
   Expected: string;
   Entry: string;
   Target: string;
@@ -109,6 +111,8 @@ export function Variants({
     }
   };
   const facts: Record<string, (v: Variant) => string> = {
+    传输方式: (v) => word(v.Stream),
+    回退证据: (v) => v.Fallback || "未观察到",
     客户端: (v) => clientName(v.Client),
     启动器版本: (v) => v.Launcher?.slice(0, 10),
     预期选择: (v) => word(v.Expected),

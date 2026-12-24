@@ -7,11 +7,13 @@ import (
 	"encoding/json"
 	"github.com/yyy144250/seikogw/internal/insight"
 	"slices"
+	"strconv"
 )
 
 // ObservedConfig is a projection of an actual request, never a model catalog
 // lookup performed at report time. Missing fields stay missing.
 type ObservedConfig struct {
+	Stream, Fallback                                                                                   string
 	Client, Launcher, Expected, Entry, Target, Account, Source, Path, Protocol, Inbound, Effort, Limit string
 	Provider                                                                                           int64
 	Partial                                                                                            bool
@@ -20,6 +22,13 @@ type ObservedConfig struct {
 func configuration(e *insight.Event) ObservedConfig {
 	c := ObservedConfig{Client: e.Client, Launcher: e.LauncherRevision, Expected: e.ExpectedModel, Entry: e.Model, Target: e.Upstream, Account: e.AccountRef, Source: e.SourceKind, Path: e.Path, Protocol: e.Protocol, Provider: e.Provider}
 	c.Partial = e.Client == "" || e.SourceKind == "" || e.Upstream == "" || e.AccountRef == "" || e.Protocol == "" || e.Provider == 0 || e.Wire == nil || e.Attempts != 1
+	if e.StreamRequested != nil {
+		if *e.StreamRequested {
+			c.Stream = "流式"
+		} else {
+			c.Stream = "非流式"
+		}
+	}
 	if w := e.Wire; w != nil {
 		c.Inbound = w.Inbound
 		c.Limit = w.OutputLimit
@@ -29,17 +38,23 @@ func configuration(e *insight.Event) ObservedConfig {
 				c.Effort = last.Effort
 			}
 			if e.Attempts == 2 && last.Fallback && (w.Attempts[0].Status == 405 || w.Attempts[0].Status == 501) {
+				c.Fallback = strconv.Itoa(w.Attempts[0].Status)
 				c.Partial = e.Client == "" || e.SourceKind == "" || e.Upstream == "" || e.AccountRef == "" || e.Protocol == "" || e.Provider == 0
 			}
 		}
 	}
-	for _, v := range []string{c.Effort, c.Inbound, c.Limit} {
+	for _, v := range []string{c.Effort, c.Inbound, c.Limit, c.Stream, c.Path, c.Entry} {
 		if v == "" || v == "unknown" || v == "other" {
 			c.Partial = true
 		}
 	}
 	return c
 }
+
+// ConfigurationKey links a dashboard observation to the exact comparison
+// group. The client never needs to reconstruct the configuration identity.
+func ConfigurationKey(e *insight.Event) string { return configuration(e).key() }
+
 func (c ObservedConfig) key() string {
 	b, _ := json.Marshal(c)
 	sum := sha256.Sum256(b)

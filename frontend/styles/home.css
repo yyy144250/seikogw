@@ -1,0 +1,238 @@
+.workbench {
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+  gap: 16px;
+}
+.workbench article {
+  min-width: 0;
+  padding: 19px 21px;
+}
+.homeStatus,
+.homeTiles {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.homeStatus {
+  padding: 5px;
+  border-radius: 13px;
+  border: 1px solid #d5e2f6;
+  background: #f0f5ff;
+}
+.homeStatus > button {
+  border: 0;
+  padding: 10px 12px;
+  text-align: left;
+  justify-content: flex-start;
+  background: transparent;
+  height: auto;
+  font-size: 13px;
+  gap: 10px;
+}
+.homeStatus > button:hover {
+  background: #fff;
+}
+.homeStatus > button > svg,
+.homeLinks > button > svg:first-child {
+  color: var(--blue);
+  width: 19px;
+  height: 19px;
+}
+.homeStatus > button > span,
+.homeStatus b {
+  min-width: 0;
+}
+.homeStatus b {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.homeStatus em {
+  flex: none;
+}
+.homeStatus small {
+  font-size: 11.5px;
+  margin-top: 3px;
+  color: #556984;
+}
+.homeSummary > .row > small {
+  margin: 0;
+}
+.homeTiles {
+  margin: 12px -10px -8px;
+}
+.homeTile {
+  display: grid;
+  justify-content: stretch;
+  align-content: start;
+  height: auto;
+  text-align: left;
+  background: transparent;
+  border: 1px solid transparent;
+  padding: 11px 13px;
+  gap: 4px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.homeTile > span {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 13px;
+  color: #475f82;
+}
+.homeTile > span svg {
+  width: 14px;
+  height: 14px;
+  color: #8394b0;
+}
+.homeTile b {
+  font-size: clamp(21px, 2.1vw, 29px);
+  letter-spacing: -0.04em;
+  line-height: 1.3;
+  margin: 2px 0;
+  color: #17366b;
+}
+.homeTile[data-warn="true"] b {
+  color: #b45417;
+}
+.homeTile small {
+  color: #647794;
+  margin: 0;
+  line-height: 1.4;
+}
+.homeSplit {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  gap: 16px;
+}
+.homeSplit .sources {
+  margin: 0;
+  gap: 5px;
+}
+.homeSplit .sources button {
+  font-size: 12px;
+  padding-inline: 9px;
+}
+.homeSplit .rankRow {
+  padding: 9px 0;
+}
+.homeSplit .rankRow b {
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.homeSplit .rankRow small {
+  margin-top: 2px;
+  font-size: 11px;
+}
+.homeSplit .rankRow i {
+  height: 2px;
+  margin-top: 4px;
+}
+.homeSplit .rankRow:last-child {
+  border-bottom: 0;
+}
+.homeSplit .usageTrend {
+  height: 100%;
+  gap: 10px;
+  grid-template-rows: auto auto 1fr auto;
+  grid-template-columns: minmax(0, 1fr);
+  background: none;
+}
+.homeSplit .usageTrend :is(.plot, .columns) {
+  min-height: 140px;
+  height: 100%;
+}
+.homeSplit .usageTrend .columns button {
+  min-height: 140px;
+}
+.homeSplit .usageTrend .columns button:hover:not(:disabled) {
+  background: #eaf1ff;
+}
+.homeSplit .usageTrend .columns i {
+  background-color: #4578e8;
+}
+.homeReview,
+.homeLaunchers {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+}
+.homeReview .disclosure {
+  margin-block: 0;
+}
+.homeLinks {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.homeLinks > button {
+  height: auto;
+  text-align: left;
+  padding: 14px;
+  border-color: transparent;
+  background: #f6f8fc;
+}
+.homeLinks > button:hover {
+  background: #edf3ff;
+  border-color: #bbd0fc;
+}
+.homeLinks > button > svg:last-child {
+  color: var(--muted);
+}
+.homeRevision {
+  font-size: 13px;
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+}
+.homeRevision b {
+  max-width: 100%;
+}
+.homeProblems {
+  display: grid;
+  gap: 6px;
+  justify-items: start;
+}
+.homeProblems .bare {
+  font-size: 13px;
+  color: #994912;
+}
+.homeProblems .sampleLink {
+  min-height: 24px;
+  padding: 4px 0;
+  border: 0;
+  font-size: 13px;
+}
+.homeSetup {
+  background: #f6f9ff;
+}
+.workbench .bare {
+  font-size: 13px;
+  gap: 6px;
+}
+@media (max-width: 1080px) {
+  .homeSplit {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .homeStatus > button {
+    padding-inline: 7px;
+    font-size: 12px;
+  }
+  .homeStatus > button > svg {
+    display: none;
+  }
+  .homeTile {
+    padding-inline: 8px;
+  }
+  .homeTile small {
+    font-size: 11px;
+  }
+}
+@media (max-width: 850px) {
+  .homeTiles,
+  .homeStatus {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .homeLinks {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

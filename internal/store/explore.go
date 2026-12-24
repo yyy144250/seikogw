@@ -17,10 +17,26 @@ type Scope struct {
 // walk reads a consistent time window newest first. The caller only publishes
 // aggregates and bounded evidence. No conversation or credential data is read.
 func (s *Store) walk(q Scope, visit func(*insight.Event)) error {
+	return s.walkAt(q, 1<<62, visit)
+}
+
+func (s *Store) walkAt(q Scope, snapshot int64, visit func(*insight.Event)) error {
+	return s.walkPeriods(q, snapshot, 0, 0, visit)
+}
+
+// Read two disjoint intervals in one SQLite snapshot without decoding the gap.
+func (s *Store) walkPeriods(q Scope, snapshot, previous, until int64, visit func(*insight.Event)) error {
 	if q.From < 0 || q.Until <= q.From || q.Offset < 0 {
 		return errors.New("请选择有效时间范围")
 	}
-	rows, err := s.db.Query("SELECT c.event,"+projectFields+" FROM calls c "+projectJoin+" WHERE c.at>=? AND c.at<? ORDER BY c.at DESC,c.rowid DESC", q.From, q.Until)
+	where := "c.at>=? AND c.at<?"
+	args := []any{q.From, q.Until}
+	if until > previous {
+		where = "(" + where + " OR (c.at>=? AND c.at<?))"
+		args = append(args, previous, until)
+	}
+	args = append(args, snapshot)
+	rows, err := s.db.Query("SELECT c.event,"+projectFields+" FROM calls c "+projectJoin+" WHERE "+where+" AND c.rowid<=? ORDER BY c.at DESC,c.rowid DESC", args...)
 	if err != nil {
 		return err
 	}
@@ -63,9 +79,8 @@ func (s *Store) Drivers(q Scope, before, until int64) (metering.DriverReport, er
 		return d.Report(), errors.New("对照期应在当前周期之前")
 	}
 	start := q.From
-	q.From = before
-	err := s.walk(q, func(e *insight.Event) {
-		if q.Project != "" && metering.ProjectKey(e) != q.Project || e.At >= until && e.At < start {
+	err := s.walkPeriods(q, 1<<62, before, until, func(e *insight.Event) {
+		if q.Project != "" && metering.ProjectKey(e) != q.Project {
 			return
 		}
 		d.Add(e, e.At >= start)

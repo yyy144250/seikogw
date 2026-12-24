@@ -24,7 +24,7 @@ type Drivers struct {
 	out              DriverReport
 	models, projects Breakdown
 	notes            map[string]int
-	sessions         map[[5]string]observed
+	sessions         map[[8]string]observed
 	prices           map[[2]string]struct {
 		price insight.Price
 		id    string
@@ -52,7 +52,7 @@ func (d *Drivers) Add(e *insight.Event, current bool) {
 	}
 	if d.notes == nil {
 		d.notes = map[string]int{}
-		d.sessions = map[[5]string]observed{}
+		d.sessions = map[[8]string]observed{}
 		d.prices = map[[2]string]struct {
 			price insight.Price
 			id    string
@@ -87,7 +87,7 @@ func (d *Drivers) Add(e *insight.Event, current bool) {
 	if e.Attempts > 1 {
 		d.hint("多次上游尝试", "检查协议回退和重试，尝试次数无法推算多付的费用。", e.ID)
 	}
-	if e.Generation == insight.GenTruncated {
+	if e.Result() != "canceled" && e.Generation == insight.GenTruncated {
 		d.hint("输出达到上限", "核对输出上限，避免重复启动同一任务。", e.ID)
 	}
 	if !e.Known && e.Inbound != nil && e.Inbound.Total >= 32768 {
@@ -96,7 +96,7 @@ func (d *Drivers) Add(e *insight.Event, current bool) {
 	if e.Session == "" {
 		return
 	}
-	key := [5]string{ProjectKey(e), e.Session, e.Client, LineKey(e), Target(e)}
+	key := [8]string{ProjectKey(e), e.Session, e.Client, LineKey(e), Target(e), e.Task.ID, e.LauncherRevision, e.OriginDevice}
 	now := observed{id: e.ID, input: e.Input, known: e.Known}
 	if e.Inbound != nil {
 		now.tools = e.Inbound.Tools

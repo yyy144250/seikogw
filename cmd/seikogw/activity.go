@@ -59,3 +59,12 @@ func (d *Desktop) FollowUp(id string) (store.FollowUp, error) {
 	defer db.Close()
 	return db.FollowUp(id)
 }
+
+func (d *Desktop) HomeActivity(snapshot, day int64) (*store.HomeReport, error) {
+	db, err := openStore()
+	if err != nil {
+		return nil, err
+	}
+	defer db.Close()
+	return db.HomeActivity(snapshot, day, time.Now())
+}

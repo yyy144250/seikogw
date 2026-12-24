@@ -39,7 +39,7 @@ func (u *Usage) Observe(e *insight.Event) {
 	if e.Result() != "canceled" && e.Incident() != "" {
 		u.Issues++
 	}
-	if e.Generation == insight.GenTruncated {
+	if e.Result() != "canceled" && e.Generation == insight.GenTruncated {
 		u.Truncated++
 	}
 	if e.Status == 429 {
@@ -108,7 +108,9 @@ func Target(e *insight.Event) string {
 	}
 	return e.Model
 }
-func LineKey(e *insight.Event) string { return strconv.FormatInt(e.Provider, 10) + " · " + e.AccountRef }
+func LineKey(e *insight.Event) string {
+	return strconv.FormatInt(e.Provider, 10) + " · " + e.AccountRef
+}
 
 type PortfolioBuilder struct {
 	out      Portfolio
