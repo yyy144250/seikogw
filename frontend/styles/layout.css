@@ -157,15 +157,17 @@ aside label {
   margin: 23px 14px 9px;
   font-size: 12px;
 }
-.bottom {
-  margin-top: auto;
+header button[aria-pressed="true"] {
+  background: #e2ebff;
+  color: var(--blue);
 }
 .status {
   height: 69px;
   border-top: 1px solid #dee4ed;
   border-radius: 0;
   padding-top: 10px;
-  margin: 10px 0 0;
+  margin: auto 0 0;
+  flex-shrink: 0;
   font-size: 13px;
 }
 .status small {

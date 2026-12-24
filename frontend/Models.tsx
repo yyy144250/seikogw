@@ -224,7 +224,7 @@ export function Models(ui: DesktopUI & { empty: React.ReactNode }) {
     </>
   );
 }
-function Discovery(ui: DesktopUI & { empty: React.ReactNode }) {
+export function Discovery(ui: DesktopUI & { empty: React.ReactNode }) {
   const { rows, query, search, catalog, busy, refreshModels } = ui;
   const [closed, fold] = useState<Record<number, boolean>>({});
   const [marks, mark] = useState(readMarks);

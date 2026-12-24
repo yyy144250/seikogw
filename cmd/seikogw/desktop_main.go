@@ -10,6 +10,7 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"slices"
 
 	"github.com/wailsapp/wails/v2"
 	"github.com/wailsapp/wails/v2/pkg/options"
@@ -19,6 +20,8 @@ import (
 	"github.com/yyy144250/seikogw/frontend"
 	"github.com/yyy144250/seikogw/internal/plan"
 )
+
+func (*Desktop) OpenHealthOnLaunch() bool { return slices.Contains(os.Args[1:], "--health") }
 
 func main() {
 	assets, err := fs.Sub(frontend.Assets, "dist")

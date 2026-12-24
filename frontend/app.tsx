@@ -23,7 +23,8 @@ import {
   Check,
   Monitor,
   Users,
-  Settings2,
+  Settings as Gear,
+  HeartPulse,
 } from "lucide-react";
 import { api } from "./desktop";
 
@@ -35,9 +36,10 @@ import { QuickAdd } from "./QuickAdd";
 import { AccountTransfer } from "./AccountTransfer";
 import { Settings } from "./Settings";
 import { Routes } from "./routes";
-import { Models } from "./Models";
+import { Models, Discovery } from "./Models";
 import { Gateway } from "./Gateway";
 import { Clients } from "./Clients";
+import { ProviderHealth } from "./ProviderHealth";
 import { Usage } from "./Usage";
 import { ProviderDialog } from "./ProviderDialog";
 const pages = [
@@ -51,6 +53,7 @@ const pages = [
   "设置",
   "任务中心",
   "设备共享",
+  "供应商健康",
 ];
 const icons = [
   GitBranch,
@@ -60,9 +63,10 @@ const icons = [
   Activity,
   Monitor,
   Users,
-  Settings2,
+  Gear,
   ListChecks,
   Network,
+  HeartPulse,
 ];
 function App() {
   const ui = useDesktop();
@@ -101,8 +105,11 @@ function App() {
       ))}
     </div>
   );
+  const [settings, category] = useState("通用");
+  const [testing, test] = useState(false);
   const [catalog, browse] = useState(false);
   useEffect(() => {
+    if (page !== 10) test(false);
     if (page !== 1) browse(false);
   }, [page]);
   useEffect(() => {
@@ -139,11 +146,11 @@ function App() {
           </span>
           SeikoGW
         </div>
-        {[5, 8, 1, 6, 2, 0, 3, 4, 9, 7].map((i) => {
+        {[5, 8, 1, 6, 2, 0, 3, 4, 10, 9].map((i) => {
           const n = pages[i];
           const Icon = icons[i];
           return (
-            <div className={i === 7 ? "bottom" : ""} key={n}>
+            <div key={n}>
               {i === 1 && <label>我的模型</label>}
               {i === 3 && <label>服务与监控</label>}
               <button
@@ -152,7 +159,9 @@ function App() {
               >
                 <Icon />
                 {n}
-                {i === 8 && pending > 0 && <small role="status">待处理 {pending}</small>}
+                {i === 8 && pending > 0 && (
+                  <small role="status">待处理 {pending}</small>
+                )}
               </button>
             </div>
           );
@@ -172,7 +181,13 @@ function App() {
           {pages[page]}
           <div className="grow" />
           {updates.result?.Available && (
-            <button className="updateLink" onClick={() => nav(7)}>
+            <button
+              className="updateLink"
+              onClick={() => {
+                category("软件更新");
+                nav(7);
+              }}
+            >
               发现新版本 {updates.result.Latest}
             </button>
           )}
@@ -183,6 +198,14 @@ function App() {
           >
             <RefreshCw className={busy ? "spin" : ""} />
           </button>
+          <button
+            title="设置"
+            aria-label="设置"
+            aria-pressed={page === 7}
+            onClick={() => nav(7)}
+          >
+            <Gear />
+          </button>
         </header>
         <section key={page}>
           <div className="body">
@@ -191,8 +214,18 @@ function App() {
               <div className="section title">
                 <h1>{pages[page]}</h1>
                 {page === 1 && !picking && primary}
-                {page===8&&<button onClick={()=>nav(9)}><Network/>设备共享</button>}
-                {page===9&&<button onClick={()=>nav(8)}><ListChecks/>任务中心</button>}
+                {page === 8 && (
+                  <button onClick={() => nav(9)}>
+                    <Network />
+                    设备共享
+                  </button>
+                )}
+                {page === 9 && (
+                  <button onClick={() => nav(8)}>
+                    <ListChecks />
+                    任务中心
+                  </button>
+                )}
                 {page === 4 && (
                   <button onClick={() => nav(6)}>查看账号额度</button>
                 )}
@@ -207,6 +240,28 @@ function App() {
                 )}
               </div>
             }
+            {page === 10 && (
+              <>
+                <div className="sources">
+                  <button aria-pressed={!testing} onClick={() => test(false)}>
+                    健康报告
+                  </button>
+                  <button aria-pressed={testing} onClick={() => test(true)}>
+                    质量抽查
+                  </button>
+                </div>
+                {testing ? (
+                  <Discovery {...ui} empty={empty} />
+                ) : (
+                  <ProviderHealth
+                    names={new Map(rows.map((p) => [p.ID, p.Name])).set(
+                      -2,
+                      "ChatGPT 订阅",
+                    )}
+                  />
+                )}
+              </>
+            )}
             {page === 9 && <Devices {...ui} />}
             {page === 8 && <RunCenter {...ui} />}
             {page === 0 && (
@@ -249,9 +304,24 @@ function App() {
             {page === 6 && <Accounts {...ui} />}
             {page === 7 && (
               <>
-                <Updates updates={updates} />
-                <Settings {...ui} />
-                <AccountTransfer {...ui} />
+                <div className="sources" aria-label="设置分类">
+                  {["通用", "备份与诊断", "账号迁移", "软件更新"].map(
+                    (label) => (
+                      <button
+                        key={label}
+                        aria-pressed={settings === label}
+                        onClick={() => category(label)}
+                      >
+                        {label}
+                      </button>
+                    ),
+                  )}
+                </div>
+                {settings === "软件更新" && <Updates updates={updates} />}
+                <Settings {...ui} category={settings} />
+                <div hidden={settings !== "账号迁移"}>
+                  <AccountTransfer {...ui} />
+                </div>
               </>
             )}
 

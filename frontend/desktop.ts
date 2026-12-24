@@ -184,6 +184,7 @@ declare global {
           CatalogBackups(): Promise<string[]>;
           RestoreCatalog(stamp: string, revision: string): Promise<BackupView>;
           InspectCatalog(): Promise<string>;
+          OpenHealthOnLaunch(): Promise<boolean>;
           AppVersion(): Promise<string>;
           CheckUpdate(): Promise<UpdateResult>;
           OpenRelease(tag: string, format: string): Action;

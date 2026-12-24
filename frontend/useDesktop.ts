@@ -44,6 +44,7 @@ export function useDesktop() {
     await models.readDirectory();
   }
   useEffect(() => {
+    api().OpenHealthOnLaunch().then(open=>{if(open) go(10)}).catch(()=>{});
     models.readDirectory().catch((e) => fail(String(e)));
     api()
       .Login(-1)
@@ -63,7 +64,6 @@ export function useDesktop() {
           ) || snapshot.Providers.find((p) => p.Enabled);
         if (first) {
           select(first.ID);
-          go(5);
         }
       })
       .catch((e) => fail(String(e)));
