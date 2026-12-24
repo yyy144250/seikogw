@@ -146,6 +146,11 @@ func (d *Desktop) SyncUsage(day string) (DeviceReport, error) {
 		}
 		out.Sources[r.id] = status
 	}
+	for id, v := range merged.Report(true) {
+		total := out.Report.Origins[id]
+		total.Add(v)
+		out.Report.Origins[id] = total
+	}
 	for id, v := range merged.Report(false) {
 		out.Report.Exits[id] = v
 		out.Report.Total.Add(v)

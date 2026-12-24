@@ -17,10 +17,11 @@ type exportIdentity struct {
 	Revision int64
 }
 type OfflineReport struct {
-	Local  string
-	Export string
-	Exits  map[string]deviceusage.Totals
-	Total  deviceusage.Totals
+	Origins map[string]deviceusage.Totals
+	Local   string
+	Export  string
+	Exits   map[string]deviceusage.Totals
+	Total   deviceusage.Totals
 }
 
 var exportLock sync.Mutex
@@ -84,9 +85,30 @@ func (d *Desktop) OfflineUsage(day string, others []string) (OfflineReport, erro
 	}
 	report.Local = device.ID
 	report.Export = string(b)
+	report.Origins = peers.Report(true)
 	report.Exits = peers.Report(false)
 	for _, v := range report.Exits {
 		report.Total.Add(v)
 	}
 	return report, nil
+}
+
+// Use the same opaque installation ID as offline usage. Never send a host name.
+func usageOrigin() (string, error) {
+	exportLock.Lock()
+	defer exportLock.Unlock()
+	path, e := databasePath()
+	if e != nil {
+		return "", e
+	}
+	path += ".usage-device.json"
+	var device exportIdentity
+	if e = localfile.Read(path, &device); e != nil {
+		return "", e
+	}
+	if device.ID == "" {
+		device.ID = uuid.NewString()
+		e = localfile.Write(path, device)
+	}
+	return device.ID, e
 }

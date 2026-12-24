@@ -11,6 +11,7 @@ import (
 
 	"github.com/google/uuid"
 	models "github.com/yyy144250/seikogw/internal/catalog"
+	"github.com/yyy144250/seikogw/internal/insight"
 	"github.com/yyy144250/seikogw/internal/peer"
 	"github.com/yyy144250/seikogw/internal/server"
 )
@@ -113,7 +114,7 @@ func (d *Desktop) serveSharedModel(g peer.Grant, w http.ResponseWriter, r *http.
 		w.WriteHeader(http.StatusNoContent)
 		return
 	}
-	handler, _, _ := server.NewTrackedFor(cfg, journal, "peer/"+g.ID)
+	handler, _, _ := server.NewTrackedFor(cfg, originSink{journal, g.Origin}, "peer/"+g.ID)
 	r.Header.Set("Authorization", "Bearer "+grant.Token)
 	r.Header.Set("Content-Type", "application/json")
 	handler.ServeHTTP(w, r)
@@ -152,3 +153,10 @@ func (d *Desktop) CheckRemoteModel(model string) string {
 		return "unknown"
 	}
 }
+
+type originSink struct {
+	sink   insight.Sink
+	origin string
+}
+
+func (s originSink) Record(e insight.Event) { e.OriginDevice = s.origin; s.sink.Record(e) }

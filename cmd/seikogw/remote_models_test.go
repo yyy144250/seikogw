@@ -52,6 +52,11 @@ func TestRemoteModel(t *testing.T) {
 	check(e)
 	b := new(Desktop)
 	check(b.PairModel(raw))
+	origin, e := usageOrigin()
+	check(e)
+	if a.devices.host.Grants()[0].Origin != origin {
+		t.Fatal("wrong origin")
+	}
 	ms := b.remoteModels()
 	if len(ms) != 1 || ms[0].Upstream != mid {
 		t.Fatal(ms)

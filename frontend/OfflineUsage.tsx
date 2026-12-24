@@ -15,6 +15,7 @@ type Totals = {
 export type Report = {
   Local: string;
   Export: string;
+  Origins: Record<string, Totals>;
   Exits: Record<string, Totals>;
   Total: Totals;
 };
@@ -120,7 +121,9 @@ export function UsageTable({
   report,
   filter,
   labels = {},
+  origin = false,
 }: {
+  origin?: boolean;
   labels?: Record<string, string>;
   report: Report;
   filter?: string;
@@ -131,7 +134,7 @@ export function UsageTable({
         <thead>
           <tr>
             {[
-              "出口设备",
+              origin ? "发起设备" : "出口设备",
               "请求",
               "上游尝试",
               "已报告 Token",

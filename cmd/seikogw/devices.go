@@ -157,7 +157,15 @@ func (d *Desktop) pairDevice(raw string, model bool) error {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
 	defer cancel()
-	l, e := peer.Pair(ctx, raw)
+	var origin string
+	if model {
+		var err error
+		origin, err = usageOrigin()
+		if err != nil {
+			return err
+		}
+	}
+	l, e := peer.PairFrom(ctx, raw, origin)
 	if e != nil {
 		return e
 	}

@@ -67,6 +67,7 @@ func TestSyncUsage(t *testing.T) {
 	d := new(Desktop)
 	const day = "2026-12-23"
 	var revision atomic.Int64
+	origin := uuid.NewString()
 	exit := uuid.NewString()
 	h, e := peer.Listen("127.0.0.1:0", func(g peer.Grant, w http.ResponseWriter, r *http.Request) {
 		n := revision.Load()
@@ -74,7 +75,7 @@ func TestSyncUsage(t *testing.T) {
 			w.WriteHeader(503)
 			return
 		}
-		json.NewEncoder(w).Encode(deviceusage.Snapshot{Day: day, Version: 1, Revision: n, Exit: exit, Buckets: []deviceusage.Bucket{{Origin: exit, Totals: deviceusage.Totals{Requests: n}}}})
+		json.NewEncoder(w).Encode(deviceusage.Snapshot{Day: day, Version: 1, Revision: n, Exit: exit, Buckets: []deviceusage.Bucket{{Origin: origin, Totals: deviceusage.Totals{Requests: n}}}})
 	})
 	if e != nil {
 		t.Fatal(e)
@@ -90,7 +91,7 @@ func TestSyncUsage(t *testing.T) {
 		t.Helper()
 		revision.Store(n)
 		v, e := d.SyncUsage(date)
-		if e != nil || v.Report.Total.Requests != want || len(v.Sources) != 2 || strings.Contains(v.Report.Export, exit) {
+		if e != nil || v.Report.Origins[origin].Requests != want || v.Report.Exits[exit].Requests != want || v.Report.Total.Requests != want || len(v.Sources) != 2 || strings.Contains(v.Report.Export, exit) {
 			t.Fatal(v, e)
 		}
 		for _, s := range v.Sources {

@@ -29,8 +29,9 @@ type Scope struct {
 	Models []string
 }
 type Grant struct {
-	ID    string
-	Scope Scope
+	Origin string // Informational pairing label only. Never used for authorization.
+	ID     string
+	Scope  Scope
 }
 type invitation struct {
 	Address     string
@@ -105,7 +106,7 @@ func (h *Host) Invite(s Scope) (string, error) {
 	}
 	// Only the most recent invitation may be redeemed.
 	code := uuid.NewString()
-	h.pending = map[string]offer{code: {time.Now().Add(5 * time.Minute), Grant{uuid.NewString(), s}}}
+	h.pending = map[string]offer{code: {time.Now().Add(5 * time.Minute), Grant{ID: uuid.NewString(), Scope: s}}}
 	b, e := json.Marshal(invitation{h.addr, h.cert, code})
 	return base64.RawURLEncoding.EncodeToString(b), e
 }
@@ -150,6 +151,14 @@ func (h *Host) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			w.WriteHeader(401)
 			return
 		}
+		if !o.grant.Scope.Usage {
+			origin, err := uuid.Parse(r.Header.Get("Seiko-Origin"))
+			if err == nil && origin != uuid.Nil {
+				o.grant.Origin = origin.String()
+			} else {
+				o.grant.Origin = o.grant.ID
+			}
+		}
 		token := uuid.NewString()
 		ctx, cancel := context.WithDeadline(context.Background(), h.expires)
 		h.active[token] = activeGrant{o.grant, ctx, cancel}
@@ -193,6 +202,9 @@ type Link struct {
 }
 
 func Pair(ctx context.Context, raw string) (*Link, error) {
+	return PairFrom(ctx, raw, "")
+}
+func PairFrom(ctx context.Context, raw, origin string) (*Link, error) {
 	var i invitation
 	if len(raw) > 8192 {
 		return nil, errors.New("邀请过长")
@@ -205,7 +217,7 @@ func Pair(ctx context.Context, raw string) (*Link, error) {
 	if e != nil {
 		return nil, e
 	}
-	res, e := l.Do(ctx, http.MethodPost, "/pair", nil)
+	res, e := l.send(ctx, http.MethodPost, "/pair", nil, origin)
 	if e != nil {
 		return nil, e
 	}
@@ -221,9 +233,15 @@ func Pair(ctx context.Context, raw string) (*Link, error) {
 func (l *Link) Address() string { return l.address }
 func (l *Link) Close()          { l.client.CloseIdleConnections() }
 func (l *Link) Do(ctx context.Context, method, path string, data []byte) (*http.Response, error) {
+	return l.send(ctx, method, path, data, "")
+}
+func (l *Link) send(ctx context.Context, method, path string, data []byte, origin string) (*http.Response, error) {
 	r, e := http.NewRequestWithContext(ctx, method, "https://"+l.address+path, bytes.NewReader(data))
 	if e != nil {
 		return nil, e
+	}
+	if origin != "" {
+		r.Header.Set("Seiko-Origin", origin)
 	}
 	r.Header.Set("Authorization", "Bearer "+l.token)
 	return l.client.Do(r)

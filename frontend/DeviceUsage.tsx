@@ -53,7 +53,8 @@ export function DeviceUsage({ names }: { names: Record<string, string> }) {
   for (const [id, s] of rows)
     if (s.Exit && names[id]) labels[s.Exit] = names[id];
   const current = rows.filter(([, s]) => !s.Problem).length;
-  const exits = data?.Report.Exits || {};
+  const [origin, byOrigin] = useState(false);
+  const exits = (origin ? data?.Report.Origins : data?.Report.Exits) || {};
   return (
     <article className="runPanel">
       <div className="row">
@@ -77,7 +78,8 @@ export function DeviceUsage({ names }: { names: Record<string, string> }) {
         </button>
       </div>
       <small>
-        本页每分钟读取所选日期的摘要。相同出口只计一次。后台按 UTC 补齐最近 7 天，每条连接最多缓存 8 天，退出或移除后清除。
+        本页每分钟读取所选日期的摘要。相同出口只计一次。后台按 UTC 补齐最近 7
+        天，每条连接最多缓存 8 天，退出或移除后清除。
       </small>
       {error && <span role="alert">同步失败，当前结果可能已过期。{error}</span>}
       {data && (
@@ -87,11 +89,22 @@ export function DeviceUsage({ names }: { names: Record<string, string> }) {
               本次成功读取 {current} / {rows.length} 条连接
             </strong>
             <select
-              aria-label="按出口设备筛选"
+              aria-label="统计维度"
+              value={origin ? "origin" : "exit"}
+              onChange={(e) => {
+                byOrigin(e.target.value === "origin");
+                select("");
+              }}
+            >
+              <option value="exit">按出口设备</option>
+              <option value="origin">按发起设备</option>
+            </select>
+            <select
+              aria-label="筛选设备"
               value={filter in exits ? filter : ""}
               onChange={(e) => select(e.target.value)}
             >
-              <option value="">全部出口</option>
+              <option value="">全部设备</option>
               {Object.keys(exits).map((id) => (
                 <option key={id} value={id}>
                   {id === data.Report.Local ? "本机 · " : ""}
@@ -116,7 +129,12 @@ export function DeviceUsage({ names }: { names: Record<string, string> }) {
               </span>
             </div>
           ))}
-          <UsageTable labels={labels} report={data.Report} filter={filter} />
+          <UsageTable
+            origin={origin}
+            labels={labels}
+            report={{ ...data.Report, Exits: exits }}
+            filter={filter}
+          />
         </>
       )}
     </article>
