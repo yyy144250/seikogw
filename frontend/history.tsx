@@ -1,3 +1,4 @@
+import { CostComparison } from "./CostComparison";
 import { DeviceUsage } from "./DeviceUsage";
 import { Dimensions } from "./Dimensions";
 import { RouteReport } from "./RouteReport";
@@ -218,7 +219,7 @@ export function History({
   return (
     <div className="analysis">
       <div className="row switcher">
-        {["桌面网关", "本地 Codex","跨设备"].map((text) => (
+        {["桌面网关", "本地 Codex","跨设备","费用变化"].map((text) => (
           <button
             key={text}
             aria-pressed={mode === text}
@@ -244,7 +245,7 @@ export function History({
           </>
         )}
       </div>
-      {mode==="跨设备" ? <DeviceUsage/> : <>
+      {mode==="跨设备" ? <DeviceUsage/> : mode==="费用变化" ? <CostComparison/> : <>
       {local ? (
         <LocalUsage
           snap={snap}
