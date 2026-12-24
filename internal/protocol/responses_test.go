@@ -26,3 +26,27 @@ func TestToolHistory(t *testing.T) {
 		}
 	}
 }
+
+func TestResponsesReasoningEffort(t *testing.T) {
+	for _, raw := range []string{`null`, `{}`, `{"effort":null}`, `{"summary":"auto"}`} {
+		out, err := ResponsesToChat([]byte(`{"input":"hi","reasoning":` + raw + `}`))
+		if err != nil || strings.Contains(string(out), "reasoning") {
+			t.Fatal(raw, string(out), err)
+		}
+	}
+	for _, raw := range []string{`false`, `{"effort":123}`, `{"effort":" "}`, `{"effort":{}}`} {
+		if _, err := ResponsesToChat([]byte(`{"input":"hi","reasoning":` + raw + `}`)); err == nil {
+			t.Fatal(raw)
+		}
+	}
+	for _, effort := range []string{"none", "medium", "high", "xhigh"} {
+		out, err := ResponsesToChat([]byte(`{"model":"demo","stream":true,"input":"hi","reasoning":{"effort":"` + effort + `","summary":"auto"}}`))
+		if err != nil || !strings.Contains(string(out), `"reasoning_effort":"`+effort+`"`) || strings.Contains(string(out), "summary") {
+			t.Fatal(string(out), err)
+		}
+		back, err := ChatToResponses(out, false)
+		if err != nil || !strings.Contains(string(back), `"effort":"`+effort+`"`) {
+			t.Fatal(string(back), err)
+		}
+	}
+}

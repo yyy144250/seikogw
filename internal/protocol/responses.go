@@ -38,6 +38,20 @@ func ResponsesToChat(data []byte) ([]byte, error) {
 		return nil, unsupported
 	}
 	c := Object{"model": r["model"]}
+	// 只映射显式档位。由目标模型判断是否支持，拒绝后不删字段重发。
+	if raw := r["reasoning"]; raw != nil {
+		reasoning, ok := raw.(Object)
+		if !ok {
+			return nil, unsupported
+		}
+		if v := reasoning["effort"]; v != nil {
+			effort, ok := v.(string)
+			if !ok || strings.TrimSpace(effort) == "" {
+				return nil, unsupported
+			}
+			c["reasoning_effort"] = effort
+		}
+	}
 	for _, k := range []string{"stream", "temperature", "top_p", "parallel_tool_calls"} {
 		if v := r[k]; v != nil {
 			c[k] = v
