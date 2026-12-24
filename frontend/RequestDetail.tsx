@@ -9,11 +9,13 @@ import { FileCode2 } from "lucide-react";
 export function RequestDetail({
   row: r,
   provider,
+  taskAction,
   close,
   session,
 }: {
   row: Call;
   provider?: string;
+  taskAction?: React.ReactNode;
   close: () => void;
   session?: (q: string) => void;
 }) {
@@ -85,8 +87,8 @@ export function RequestDetail({
         )}
         {r.Task?.ID && (
           <small>
-            任务 · {r.Task.Name} · {r.Task.ID.slice(0, 8)} {r.Project}{" "}
-            {r.Revision?.slice(0, 8)}
+            {taskAction} 任务 · {r.Task.Name} · {r.Task.ID.slice(0, 8)}{" "}
+            {r.Project} {r.Revision?.slice(0, 8)}
           </small>
         )}
         {!local &&
@@ -104,7 +106,7 @@ export function RequestDetail({
         )}
         {!!r.Route?.length && (
           <details>
-            <summary>路由过程 · 数字越小越优先，同级按权重轮询</summary>
+            <summary>路由候选与状态</summary>
             {r.Route.map((v, i) => (
               <p key={i}>
                 {i + 1}. {v.Model} · 账号 {v.Account.slice(0, 8)} · 优先级{" "}

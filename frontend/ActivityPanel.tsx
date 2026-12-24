@@ -4,16 +4,110 @@ import type { Call } from "./history";
 import { api } from "./desktop";
 import type { Activity, Query } from "./activity";
 import { ActivityRows, Metrics } from "./ActivityRows";
+import { clientName, fmt, usd } from "./activity";
 import { Panel } from "./Panel";
 import { RequestDetail } from "./RequestDetail";
 
+type Entry = {
+  Client: string;
+  Model: string;
+  Started: number;
+  Closed?: number;
+  Used: number;
+};
+export function TaskReview({
+  task,
+  entry,
+  providers,
+}: {
+  task: Call["Task"];
+  entry?: Entry;
+  providers?: State["Providers"];
+}) {
+  const [visible, set] = useState(false);
+  if (!task?.ID) return null;
+  return (
+    <>
+      <button onClick={() => set(true)}>任务复盘</button>
+      {visible && (
+        <ActivityPanel
+          title={task.Name + " · " + task.ID.slice(0, 8)}
+          query={{ Task: task.ID }}
+          entry={entry}
+          providers={providers}
+          close={() => set(false)}
+        />
+      )}
+    </>
+  );
+}
+
+function TaskStats({
+  page,
+  query,
+  open,
+}: {
+  page: Activity;
+  query: Query;
+  open: (c: Call) => void;
+}) {
+  const [failed, fail] = useState(false);
+  const t = page.Totals,
+    row = page.Rows[0];
+  const sessions = new Set(page.Rows.map((r) => r.Session).filter(Boolean));
+  async function highest() {
+    try {
+      const result = await api().Activity({
+        Task: query.Task,
+        Snapshot: page.Snapshot,
+        ID: page.HighestID,
+      });
+      if (!result.Rows[0]) throw Error();
+      open(result.Rows[0]);
+    } catch {
+      fail(true);
+    }
+  }
+  return (
+    <div className="requestStory">
+      <small>
+        当前筛选 · 成功 {page.Successful} · 失败 {page.Failures} · 上游尝试{" "}
+        {page.Attempts} · 协议回退 {page.Fallbacks} · 其他重试{" "}
+        {page.OtherRetries}
+        {!!page.Unclassified && " · 未分类追加尝试 " + page.Unclassified}
+      </small>
+      <div className="row">
+        <small className="grow">
+          {t.Known
+            ? "已报告输入 " + fmt(t.Input) + " · 输出 " + fmt(t.Output)
+            : "暂无本机 Token 计量"}{" "}
+          · 本页可关联 {sessions.size} 个会话
+        </small>
+        {page.HighestID && (
+          <button onClick={highest}>
+            最高已计价请求 · {usd(page.HighestCost)}
+          </button>
+        )}
+        {failed && <small role="alert">记录不可用，请刷新。</small>}
+      </div>
+      {row?.Project && (
+        <small>
+          关联项目 · {row.Project} · {row.Revision}
+        </small>
+      )}
+    </div>
+  );
+}
+
 export function ActivityPanel({
   title,
+  entry,
   query,
   providers,
   close,
 }: {
   title: string;
+  entry?: Entry;
   query: Query;
   providers?: State["Providers"];
   close: () => void;
@@ -44,6 +138,26 @@ export function ActivityPanel({
   }
   return (
     <Panel title={title} close={close}>
+      {entry && (
+        <div className="requestStory">
+          <b>
+            {clientName(entry.Client)} · {entry.Model}
+          </b>
+          <small>
+            入口 · {new Date(entry.Started).toLocaleString()} 至{" "}
+            {entry.Closed
+              ? new Date(entry.Closed).toLocaleString()
+              : "尚未关闭"}{" "}
+            · 已受理 {entry.Used} 次
+          </small>
+        </div>
+      )}
+      {query.Task && (
+        <small>
+          以下按任务 ID
+          汇总全部已落库记录。受理后可能延迟写入，请刷新核对。请求结果不代表代码验收结果。
+        </small>
+      )}
       <div className="row">
         {(["", "failure", "success"] as const).map((key, i) => (
           <button
@@ -66,6 +180,7 @@ export function ActivityPanel({
       ) : (
         <>
           <Metrics page={page} />
+          {query.Task && <TaskStats page={page} query={q} open={open} />}
           {page.Rows[0] && offset === 0 && (
             <small>
               最近匹配 · {new Date(page.Rows[0].At).toLocaleString()} ·{" "}
@@ -82,7 +197,11 @@ export function ActivityPanel({
             <p>暂无匹配的网关调用。</p>
           ) : (
             <>
-              <ActivityRows rows={page.Rows} open={open} />
+              <ActivityRows
+                sessions={!!query.Task}
+                rows={page.Rows}
+                open={open}
+              />
               <div className="row">
                 <small className="grow">
                   {offset + 1}–{offset + page.Rows.length} / {page.Count}

@@ -1,3 +1,4 @@
+import { TaskReview } from "./ActivityPanel";
 import { taskReport } from "./sessionCosts";
 import { useState } from "react";
 import type { Call } from "./history";
@@ -110,7 +111,7 @@ export function TaskPanel({
             <div className="grow">
               <b>{calls[0].Task.Name}</b>
               <details>
-                <summary>费用与节省报告</summary>
+                <summary>当前筛选内的费用与节省报告</summary>
                 <p style={{ whiteSpace: "pre-line" }}>{taskReport(calls)}</p>
                 <button
                   onClick={() =>
@@ -145,7 +146,8 @@ export function TaskPanel({
             >
               {calls[0].Revision ? "解除关联" : "关联 Git"}
             </button>
-            <button onClick={() => search(id)}>查看明细</button>
+            <TaskReview task={calls[0].Task} />
+            <button onClick={() => search(id)}>筛选明细</button>
           </div>
         );
       })}

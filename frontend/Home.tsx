@@ -1,3 +1,4 @@
+import { TaskReview } from "./ActivityPanel";
 import { useState, useEffect } from "react";
 import { ArrowRight, AlertCircle, Plus, Monitor } from "lucide-react";
 import { api } from "./desktop";
@@ -164,6 +165,9 @@ export function Home({ ui }: { ui: DesktopUI }) {
       {selected && (
         <RequestDetail
           row={selected}
+          taskAction={
+            <TaskReview task={selected.Task} providers={state.Providers} />
+          }
           provider={rows.find((p) => p.ID === selected.Provider)?.Name}
           close={() => open(undefined)}
         />

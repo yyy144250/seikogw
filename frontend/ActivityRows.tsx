@@ -21,9 +21,11 @@ export function Metrics({ page }: { page: Activity }) {
 }
 export function ActivityRows({
   rows,
+  sessions,
   open,
 }: {
   rows: Call[];
+  sessions?: boolean;
   open: (c: Call) => void;
 }) {
   return (
@@ -41,7 +43,13 @@ export function ActivityRows({
           </time>
           <span>
             <b>{r.Path === "local" ? "本地 Codex" : clientName(r.Client)}</b>
-            <small>{r.Task?.Name || r.Project || "未关联任务"}</small>
+            <small>
+              {sessions
+                ? r.Session
+                  ? "会话 " + r.Session.slice(0, 8)
+                  : "会话未知"
+                : r.Task?.Name || r.Project || "未关联任务"}
+            </small>
           </span>
           <span title={r.Model}>
             {r.Upstream || r.Model}

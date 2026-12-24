@@ -64,6 +64,9 @@ func TestActivity(t *testing.T) {
 			t.Fatal(v)
 		}
 	}
+	if v := read(ActivityQuery{Task: b, Offset: 1000}); v.Count != 1010 || len(v.Rows) != 10 || v.Totals.Subscription != 1010 {
+		t.Fatal("truncated review", v.Count)
+	}
 	if v := read(ActivityQuery{Shared: true, Outcome: "failure"}); v.Count != 1 || v.Rows[0].ID != "shared" {
 		t.Fatal(v)
 	}

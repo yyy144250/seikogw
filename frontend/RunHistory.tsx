@@ -1,3 +1,4 @@
+import { TaskReview } from "./ActivityPanel";
 import { useState, useEffect } from "react";
 import { History } from "lucide-react";
 import { api, type State } from "./desktop";
@@ -7,7 +8,7 @@ export type ClosedRun = Pick<
   State["Runs"][number],
   "Task" | "Client" | "Model" | "Usage" | "Process" | "Started"
 > & { Closed: number };
-export function RunHistory() {
+export function RunHistory({ providers }: { providers?: State["Providers"] }) {
   const [rows, set] = useState<ClosedRun[]>([]),
     [error, fail] = useState(false);
   useEffect(() => {
@@ -34,17 +35,24 @@ export function RunHistory() {
       <small>
         {error
           ? "历史读取失败"
-          : "仅保留最近 100 个入口的关闭快照。终端可能仍在运行，最终用量请查看用量分析。"}
+          : "仅保留最近 100 个入口的关闭快照。终端可能仍在运行，复盘可查看之后写入的请求。"}
       </small>
       {rows.map((r) => (
         <div key={r.Task.ID} className="row runNumbers">
           <div className="grow">
-            <b>{r.Task.Name}</b>
+            <b>
+              {r.Task.Name} · {r.Task.ID.slice(0, 8)}
+            </b>
             <small>
               {r.Client} · {r.Model} · {new Date(r.Closed).toLocaleString()}
             </small>
           </div>
           <span>{processStatus(r.Process)}</span>
+          <TaskReview
+            task={r.Task}
+            entry={{ ...r, Used: r.Task.Used }}
+            providers={providers}
+          />
           <span>已受理 {r.Task.Used} 次</span>
           <span>{(r.Usage.Input + r.Usage.Output).toLocaleString()} Token</span>
         </div>

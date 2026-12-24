@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	models "github.com/yyy144250/seikogw/internal/catalog"
+	"github.com/yyy144250/seikogw/internal/store"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -78,6 +79,9 @@ func TestParallelTaskRuns(t *testing.T) {
 		t.Fatal("changed sibling")
 	}
 	check(d.EndRun(a))
+	if d.runs[b] == nil {
+		t.Fatal("closed sibling")
+	}
 	if _, err := os.Stat(x.path); !os.IsNotExist(err) {
 		t.Fatal("launcher retained")
 	}
@@ -106,6 +110,25 @@ func TestParallelTaskRuns(t *testing.T) {
 	if count[a] != 25 || count[b] != 2 || count[""] != 1 {
 		t.Fatal(count)
 	}
+	reopened := &Desktop{}
+	for id, want := range map[string]int{a: 25, b: 2} {
+		p, err := reopened.Activity(store.ActivityQuery{Task: id})
+		check(err)
+		if p.Successful != want || p.Totals.Input != int64(want)*4 || p.Totals.Output != int64(want) {
+			t.Fatalf("unexpected persisted usage: %+v", p.Totals)
+		}
+		for _, r := range p.Rows {
+			if r.Task.ID != id {
+				t.Fatal("cross-task record")
+			}
+		}
+	}
+	closed, err := reopened.RunHistory()
+	check(err)
+	if len(closed) != 2 {
+		t.Fatal("missing entry snapshots", len(closed))
+	}
+
 }
 
 func TestConcurrentTaskSettlement(t *testing.T) {

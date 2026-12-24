@@ -1,3 +1,4 @@
+import { TaskReview } from "./ActivityPanel";
 import { PeerTasks } from "./PeerTasks";
 import { RunHistory } from "./RunHistory";
 import { peerInfo, peerLabels, peerGrant, isDemo } from "./remoteTask";
@@ -84,7 +85,7 @@ export function RunCenter(ui: DesktopUI) {
       {!!runs.length && (
         <div className="section runHead">
           <h2 className="grow">任务 · {visible.length}</h2>
-          <button onClick={() => nav(4)}>用量分析</button>
+          <button onClick={() => nav(4)}>全部用量</button>
           <button
             className={creating ? "" : "primary"}
             aria-expanded={creating}
@@ -262,6 +263,7 @@ export function RunCenter(ui: DesktopUI) {
                     {t.ID.slice(0, 8)}
                   </small>
                 </div>
+                <TaskReview task={t} entry={{ Client, Model, Started, Used: t.Used }} providers={state?.Providers} />
                 <span className={status.ready ? "runReady" : "runBlocked"}>
                   {status.ready ? "额度可用" : status.text}
                 </span>
@@ -480,7 +482,7 @@ export function RunCenter(ui: DesktopUI) {
         </>
       )}
       <PeerTasks />
-      <RunHistory key={runs.map((r) => r.Task.ID).join()} />
+      <RunHistory providers={state?.Providers} key={runs.map((r) => r.Task.ID).join()} />
     </>
   );
 }

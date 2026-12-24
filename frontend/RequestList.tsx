@@ -1,3 +1,4 @@
+import { TaskReview } from "./ActivityPanel";
 import { useState } from "react";
 import type { Call } from "./history";
 import { RequestDetail } from "./RequestDetail";
@@ -29,6 +30,7 @@ export function RequestList({
       {selected && (
         <RequestDetail
           row={selected}
+          taskAction={<TaskReview task={selected.Task} />}
           provider={names.get(selected.Provider)}
           session={search}
           close={() => open(undefined)}
