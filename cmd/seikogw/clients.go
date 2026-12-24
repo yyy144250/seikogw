@@ -17,6 +17,7 @@ import (
 
 // 在网关会话的私有目录中管理启动器，不覆盖用户的登录态、项目规则或全局配置。
 type launcher struct {
+	Revision string              // 本次安装版本，和临时授权分别生成。
 	Provider int64               // 独立线路绑定的供应商。共享网关时为 0
 	Account  int64               // 独立线路绑定的密钥
 	Paused   bool                // 账号失效后暂停该线路，避免改用其他额度
@@ -152,39 +153,50 @@ func (d *Desktop) installLauncher(client, model string, window int, token string
 		}
 		body = withCatalog(body, catalog)
 	}
-	access := filepath.Join(d.dir, client+".key")
 	shared := token == ""
+	var revision string
 	if shared {
-		token = d.launchKeys[client]
-		if token == "" {
-			token = uuid.NewString()
-		}
+		revision = uuid.NewString()
+		token = uuid.NewString()
 	}
-	if !exists {
-		if e = os.WriteFile(access, []byte(token), 0600); e != nil {
-			return "", e
+	// Publish the script last. An old terminal keeps its grant until shutdown.
+	access := filepath.Join(d.dir, client+"-"+uuid.NewString()+".key")
+	published := false
+	defer func() {
+		if !published {
+			os.Remove(access)
+			if catalog != "" {
+				os.Remove(catalog)
+			}
+			if shared {
+				d.clients.entries.Delete(token)
+			}
 		}
+	}()
+	if e = os.WriteFile(access, []byte(token), 0600); e != nil {
+		return "", e
+	}
+	if shared {
+		entry := server.Launcher{Client: client, Revision: revision, Model: model}
+		d.clients.entries.Store(token, server.LauncherHandler(d.shared, entry, token, d.token))
 	}
 	content := []byte("#!/bin/sh\nset -eu\nkey=$(cat " + quote(access) + ")\n" + body)
 	if e = atomicWrite(path, content); e != nil {
-		if !exists {
-			os.Remove(access)
-		}
-		if catalog != "" {
-			os.Remove(catalog)
-		}
 		return "", e
+	}
+	published = true
+	if exists {
+		os.Remove(prev.access)
 	}
 	if prev.catalog != "" {
 		os.Remove(prev.catalog)
 	}
-	l := launcher{access: access, Command: quote(path), Name: client, Model: model, path: path, catalog: catalog, content: content, backup: old}
-	if shared && d.launchKeys[client] == "" {
+	l := launcher{Revision: revision, access: access, Command: quote(path), Name: client, Model: model, path: path, catalog: catalog, content: content, backup: old}
+	if shared {
 		if d.launchKeys == nil {
 			d.launchKeys = map[string]string{}
 		}
-		d.launchKeys[client] = token
-		d.clients.entries.Store(token, server.LauncherHandler(d.shared, client, token, d.token))
+		d.launchKeys[revision] = token
 	}
 	d.launch[client] = l
 	return l.Command, nil

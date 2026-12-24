@@ -19,6 +19,8 @@ type Audit struct {
 	Reported, Different, Changed, Invalid, TotalMismatch bool
 }
 type Event struct {
+	LauncherRevision  string       `json:",omitempty"`
+	ExpectedModel     string       `json:",omitempty"`
 	Outcome           string       `json:",omitempty"` // Recomputed on read, never trust stored classifications.
 	StreamEnd         StreamEnd    `json:",omitempty"`
 	StreamRequested   *bool        `json:",omitempty"` // nil for records predating capture
