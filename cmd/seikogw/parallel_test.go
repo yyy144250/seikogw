@@ -41,6 +41,9 @@ func TestParallelChecks(t *testing.T) {
 		snap := *h
 		d.mu.Unlock()
 		if !snap.Running {
+			if snap.Test.Suggestion != "建议通过" || snap.Review.Evidence != "evidence" || snap.Test.Result != "" {
+				t.Fatal(snap)
+			}
 			if snap.Status != "已完成执行，请核对结果" {
 				t.Fatal(snap.Status)
 			}
@@ -49,4 +52,14 @@ func TestParallelChecks(t *testing.T) {
 		time.Sleep(10 * time.Millisecond)
 	}
 	t.Fatal("timeout")
+}
+
+func TestIncompleteAdvice(t *testing.T) {
+	for _, s := range []string{"PASS", "success", "FAIL", "PASSING\ntext"} {
+		var o reviewOutput
+		o.Write([]byte(s))
+		if v, _ := checkAdvice(o, false); v != "需人工复核" {
+			t.Fatal(v)
+		}
+	}
 }

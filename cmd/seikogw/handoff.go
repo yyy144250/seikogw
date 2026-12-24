@@ -18,6 +18,7 @@ type Handoff struct {
 	Test, Review          CheckResult
 }
 type CheckResult struct {
+	Suggestion, Evidence    string
 	Run, Name, Result, Note string
 }
 

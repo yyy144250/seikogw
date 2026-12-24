@@ -5,7 +5,14 @@ import { Disclosure } from "./Disclosure";
 import { api } from "./desktop";
 import type { DesktopUI } from "./useDesktop";
 
-type Check = { Run: string; Name: string; Result: string; Note: string };
+type Check = {
+  Suggestion: string;
+  Evidence: string;
+  Run: string;
+  Name: string;
+  Result: string;
+  Note: string;
+};
 export type Handoff = {
   Running: boolean;
   Status: string;
@@ -24,6 +31,7 @@ export function Handoffs({ ui }: { ui: DesktopUI }) {
   for (const r of runs) if (r.Handoff) groups.set(r.Handoff.ID, r.Handoff);
   const [test, chooseTest] = useState(""),
     [review, chooseReview] = useState("");
+  const [confirming, confirm] = useState("");
   const roles = [
     ["测试", test, chooseTest],
     ["审查", review, chooseReview],
@@ -33,10 +41,15 @@ export function Handoffs({ ui }: { ui: DesktopUI }) {
     roles.every(([, id]) => free.some((r) => r.Task.ID === id));
   return (
     <>
-      <Disclosure icon={GitPullRequest} title="并行测试与审查" meta="独立工作区">
+      <Disclosure
+        icon={GitPullRequest}
+        title="并行测试与审查"
+        meta="独立工作区"
+      >
         <small>
           先创建两个独立任务，再选择仓库记录
-          HEAD。可手动交接，或选择两个设有次数上限的 Codex 任务并行检查。仅核对提交，未提交的改动不会纳入版本校验。交接记录随两个入口全部结束或网关停止而清除。
+          HEAD。可手动交接，或选择两个设有次数上限的 Codex
+          任务并行检查。仅核对提交，未提交的改动不会纳入版本校验。交接记录随两个入口全部结束或网关停止而清除。
         </small>
         <div className="row" style={{ flexWrap: "wrap", gap: 10 }}>
           {roles.map(([role, id, set]) => (
@@ -70,20 +83,43 @@ export function Handoffs({ ui }: { ui: DesktopUI }) {
               {h.Project} · {h.Revision.slice(0, 10)}
             </h2>
             <strong>
-              {h.Accepted ? "已验收" : [h.Test, h.Review].some((x) => x.Result === "fail")
-                ? "需要处理"
-                : [h.Test, h.Review].every((x) => x.Result === "pass")
-                  ? "两项均已确认通过"
-                  : "等待回报"}
+              {h.Accepted
+                ? "已验收"
+                : [h.Test, h.Review].some((x) => x.Result === "fail")
+                  ? "需要处理"
+                  : [h.Test, h.Review].every((x) => x.Result === "pass")
+                    ? "两项均已确认通过"
+                    : "等待回报"}
             </strong>
           </div>
-          <small>测试和审查均通过后可验收此提交 · 清除交接会移除两项结论，保留任务入口。</small>
+          <small>
+            测试和审查均通过后可验收此提交 ·
+            清除交接会移除两项结论，保留任务入口。
+          </small>
           <div className="row">
-            <button disabled={ui.busy || !!h.Test.Result || !!h.Review.Result}
+            {confirming === h.ID && !h.Running && (
+              <>
+                <small>
+                  两个只读 Codex 将向所选模型发送代码并分别消耗额度，最多运行 15
+                  分钟。复跑将替换上次建议。
+                </small>
+                <button onClick={() => confirm("")}>取消</button>
+              </>
+            )}
+            <button
+              disabled={ui.busy || !!h.Test.Result || !!h.Review.Result}
               onClick={() => {
-                if (h.Running || window.confirm("将使用两个独立工作区运行只读 Codex，向所选模型发送代码并消耗各自额度。最多运行 15 分钟。继续吗？"))
-                  ui.run(() => api().ParallelChecks(h.ID,h.Running))
-              }}>{h.Running ? "停止两项检查" : "并行运行 Codex"}</button>
+                if (!h.Running && confirming !== h.ID) return confirm(h.ID);
+                confirm("");
+                ui.run(() => api().ParallelChecks(h.ID, h.Running));
+              }}
+            >
+              {h.Running
+                ? "停止两项检查"
+                : confirming === h.ID
+                  ? "确认启动"
+                  : "并行运行 Codex"}
+            </button>
             <small role="status">{h.Status}</small>
           </div>
           {[h.Test, h.Review].map((item, i) => (
@@ -96,9 +132,16 @@ export function Handoffs({ ui }: { ui: DesktopUI }) {
             />
           ))}
           <button
-            disabled={ui.busy || h.Accepted || h.Test.Result !== "pass" || h.Review.Result !== "pass"}
+            disabled={
+              ui.busy ||
+              h.Accepted ||
+              h.Test.Result !== "pass" ||
+              h.Review.Result !== "pass"
+            }
             onClick={() => ui.run(() => api().AcceptHandoff(h.ID))}
-          >确认验收</button>
+          >
+            确认验收
+          </button>
           <button
             className="endRun"
             disabled={ui.busy || h.Running}
@@ -135,6 +178,15 @@ function CheckRow({
       <b>
         {role} · {item.Name} · {item.Run.slice(0, 8)}
       </b>
+      {item.Suggestion && (
+        <details>
+          <summary>Agent · {item.Suggestion}</summary>
+          <pre style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>
+            {item.Evidence || "未收到有效报告"}
+          </pre>
+          <small>请核实证据后填写结论，建议不会自动通过验收。</small>
+        </details>
+      )}
       {item.Result ? (
         <span className="grow" style={{ overflowWrap: "anywhere" }}>
           {item.Result === "pass" ? "通过" : "未通过"} · {item.Note}
