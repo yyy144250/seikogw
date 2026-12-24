@@ -96,25 +96,44 @@ func (d *Desktop) SyncUsage(day string) (DeviceReport, error) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	if h.cache == nil {
-		h.cache = map[string]cachedUsage{}
+		h.cache = map[string]map[string]cachedUsage{}
 	}
 	merged := deviceusage.Day{}
 	for _, r := range fetched {
 		if h.links[r.id] != links[r.id] {
 			continue
 		}
-		old := h.cache[r.id]
+		days := h.cache[r.id]
+		if days == nil {
+			days = map[string]cachedUsage{}
+			h.cache[r.id] = days
+		}
+		old := days[day]
+		for _, v := range days {
+			if r.problem == "" && v.snapshot.Exit != r.data.Exit {
+				r.problem = "设备编号已变化，请重新配对"
+			}
+			break
+		}
 		if r.problem == "" {
 			switch {
 			case r.data.Exit == local.Local:
 				r.problem = "本机摘要已计入"
-			case old.snapshot.Exit != "" && old.snapshot.Exit != r.data.Exit:
-				r.problem = "设备编号已变化，请重新配对"
+
 			case old.snapshot.Day == day && r.data.Revision < old.snapshot.Revision:
 				r.problem = "收到旧版本"
 			default:
 				old = cachedUsage{r.data, time.Now().UnixMilli()}
-				h.cache[r.id] = old
+				days[day] = old
+				if len(days) > 8 {
+					oldest := ""
+					for k, v := range days {
+						if k != day && (oldest == "" || v.at < days[oldest].at) {
+							oldest = k
+						}
+					}
+					delete(days, oldest)
+				}
 			}
 		}
 		status := SourceStatus{Problem: r.problem}
@@ -132,4 +151,43 @@ func (d *Desktop) SyncUsage(day string) (DeviceReport, error) {
 		out.Report.Total.Add(v)
 	}
 	return out, nil
+}
+
+// Backfill one missing UTC day per tick. The next tick retries partial snapshots.
+// Only a completed past day can be considered current.
+func (d *Desktop) backfillDay(now time.Time) string {
+	h := &d.devices
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	best := ""
+	for i := 0; i < 7; i++ {
+		n := 1 + (int(now.Unix()/45)+i)%7
+		missing := 0
+		date := now.UTC().AddDate(0, 0, -n).Truncate(24 * time.Hour)
+		day := date.Format(time.DateOnly)
+		for id, l := range h.links {
+			if l.Grant.Scope.Usage && h.cache[id][day].at < date.Add(24*time.Hour).UnixMilli() {
+				missing++
+			}
+		}
+		if missing > 0 {
+			best = day
+			break
+		}
+	}
+	return best
+}
+func (d *Desktop) backfill(ctx context.Context) {
+	ticker := time.NewTicker(45 * time.Second)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case now := <-ticker.C:
+			if day := d.backfillDay(now); day != "" {
+				_, _ = d.SyncUsage(day)
+			}
+		}
+	}
 }

@@ -19,7 +19,7 @@ type deviceHub struct {
 	remembered map[string]bool
 	names      map[string]string // local aliases per active sharing address
 	pull       sync.Mutex
-	cache      map[string]cachedUsage
+	cache      map[string]map[string]cachedUsage
 	expiry     *time.Timer
 	mu         sync.Mutex
 	host       *peer.Host

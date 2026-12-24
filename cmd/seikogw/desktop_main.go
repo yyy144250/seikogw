@@ -42,6 +42,7 @@ func main() {
 			if err := app.resumeService(); err != nil {
 				log.Print("未恢复统一网关：", err)
 			}
+			go app.backfill(ctx)
 			app.browser = func(link string) error { runtime.BrowserOpenURL(ctx, link); return nil }
 			app.chooseRollout = func() ([]string, error) {
 				home, _ := os.UserHomeDir()

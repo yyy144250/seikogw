@@ -9,6 +9,7 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 )
 
 func TestDesktopPair(t *testing.T) {
@@ -197,5 +198,44 @@ func TestRememberDevice(t *testing.T) {
 	must(d.restoreLinks())
 	if len(d.Devices().Sources) != 0 {
 		t.Fatal("forgotten grant restored")
+	}
+}
+
+func TestBackfill(t *testing.T) {
+	tempDB(t)
+	d := new(Desktop)
+	exit := uuid.NewString()
+	h, e := peer.Listen("127.0.0.1:0", func(g peer.Grant, w http.ResponseWriter, r *http.Request) {
+		day := r.URL.Query().Get("day")
+		json.NewEncoder(w).Encode(deviceusage.Snapshot{Day: day, Version: 1, Revision: 1, Exit: exit, Buckets: []deviceusage.Bucket{{Origin: exit, Totals: deviceusage.Totals{Requests: 2}}}})
+	})
+	if e != nil {
+		t.Fatal(e)
+	}
+	defer h.Close()
+	raw, _ := h.Invite(peer.Scope{Usage: true})
+	if e = d.PairUsage(raw); e != nil {
+		t.Fatal(e)
+	}
+	now := time.Now().UTC()
+	for range 7 {
+		day := d.backfillDay(now)
+		if day == "" {
+			t.Fatal("missing date")
+		}
+		v, e := d.SyncUsage(day)
+		if e != nil || v.Report.Total.Requests != 2 {
+			t.Fatal(v, e)
+		}
+	}
+	if d.backfillDay(now) != "" {
+		t.Fatal("duplicate backfill")
+	}
+	h.Revoke(h.Grants()[0].ID)
+	for n := 1; n <= 7; n++ {
+		v, e := d.SyncUsage(now.AddDate(0, 0, -n).Format(time.DateOnly))
+		if e != nil || v.Report.Total.Requests != 2 {
+			t.Fatal(v, e)
+		}
 	}
 }

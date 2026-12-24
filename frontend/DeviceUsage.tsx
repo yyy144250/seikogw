@@ -77,7 +77,7 @@ export function DeviceUsage({ names }: { names: Record<string, string> }) {
         </button>
       </div>
       <small>
-        本页每分钟读取所选日期的摘要。相同出口只计一次。每条连接仅缓存最近成功读取的一天，移除连接后清除。
+        本页每分钟读取所选日期的摘要。相同出口只计一次。后台按 UTC 补齐最近 7 天，每条连接最多缓存 8 天，退出或移除后清除。
       </small>
       {error && <span role="alert">同步失败，当前结果可能已过期。{error}</span>}
       {data && (
