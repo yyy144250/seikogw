@@ -55,7 +55,7 @@ func TestCodexLoginLifecycle(t *testing.T) {
 				return p
 			}
 			v = write(src)
-			if err = d.SetCodexLogin(ids, v.Revision); err != nil {
+			if err = d.SetCodexLogin(ids, v.Revision, !empty); err != nil {
 				t.Fatal(err)
 			}
 			v, err = d.CodexPreview()
@@ -69,6 +69,15 @@ func TestCodexLoginLifecycle(t *testing.T) {
 			bad := write(strings.Replace(string(f.data), "requires_openai_auth = true", "requires_openai_auth = false", 1))
 			if !bad.Conflict || d.SetCodexApp("", bad.Revision) == nil {
 				t.Fatal("overwrote provider")
+			}
+			if v.Builtin == empty || bytes.Contains(f.data, []byte("openai_base_url")) == empty {
+				t.Fatal("wrong built-in opt-in state")
+			}
+			if !empty {
+				edited := write(strings.Replace(string(f.data), server.CodexBuiltinPath, "/other/", 1))
+				if !edited.Conflict || d.SetCodexApp("", edited.Revision) == nil {
+					t.Fatal("overwrote edited openai_base_url")
+				}
 			}
 			selected := "gpt-new"
 			if !empty {
@@ -92,7 +101,7 @@ func TestCodexLoginLifecycle(t *testing.T) {
 			if !empty {
 				selected = "gpt-demo"
 			}
-			if err != nil || bytes.Contains(data, []byte("seikogw")) || bytes.Contains(data, []byte(server.CodexLoginHeader)) || !bytes.Contains(data, []byte(selected)) || !bytes.Contains(data, []byte("[projects.more]")) || !bytes.Contains(data, []byte("# default")) {
+			if err != nil || bytes.Contains(data, []byte("openai_base_url")) || bytes.Contains(data, []byte("seikogw")) || bytes.Contains(data, []byte(server.CodexLoginHeader)) || !bytes.Contains(data, []byte(selected)) || !bytes.Contains(data, []byte("[projects.more]")) || !bytes.Contains(data, []byte("# default")) {
 				t.Fatal("bad merge", err)
 			}
 		})
@@ -138,6 +147,9 @@ func TestCodexLoginCLI(t *testing.T) {
 				return nil, fmt.Errorf("unexpected model")
 			}
 			content = "text/event-stream"
+			if nativeRoute {
+				content = "application/json"
+			} // mislabeled SSE from a proxy
 			body = `data: {"type":"response.created","response":{"id":"resp_test","status":"in_progress","output":[]}}
 
 data: {"type":"response.output_item.added","output_index":0,"item":{"type":"message","id":"msg_test","role":"assistant","content":[]}}
@@ -156,7 +168,7 @@ data: {"type":"response.completed","response":{"id":"resp_test","status":"comple
 		return &http.Response{StatusCode: 200, Header: http.Header{"Content-Type": {content}}, Body: io.NopCloser(strings.NewReader(body))}, nil
 	})
 	var b server.CodexBinding
-	b.BindLogin("local", []string{extra}, entry(extra))
+	b.BindLogin("local", "demo", []string{extra}, entry(extra))
 	dbPath := filepath.Join(t.TempDir(), "activity.db")
 	db, err := store.Open(dbPath)
 	if err != nil {
@@ -164,9 +176,18 @@ data: {"type":"response.completed","response":{"id":"resp_test","status":"comple
 	}
 	journal := db.Journal()
 	defer journal.Close()
-	gw := httptest.NewServer(b.Handler(server.NewObserved(peer, journal), "gateway"))
+	handler := b.Handler(server.NewObserved(peer, journal), "gateway")
+	gw := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasPrefix(r.URL.Path, server.CodexBuiltinPath) {
+			t.Log("builtin", r.Method, r.Header.Get("Upgrade"), r.Header.Get("Content-Encoding"))
+		}
+		if strings.HasPrefix(r.URL.Path, "/default/") {
+			t.Error("unexpected default provider path")
+		}
+		handler.ServeHTTP(w, r)
+	}))
 	defer gw.Close()
-	a := appBackup{Login: true, Address: strings.TrimPrefix(gw.URL, "http://"), Original: []byte("cli_auth_credentials_store='file'\nsandbox_mode='read-only'\ncheck_for_update_on_startup=false\n[analytics]\nenabled=false\n")}
+	a := appBackup{BuiltinID: "demo", Login: true, Address: strings.TrimPrefix(gw.URL, "http://"), Original: []byte("cli_auth_credentials_store='file'\nsandbox_mode='read-only'\ncheck_for_update_on_startup=false\n[analytics]\nenabled=false\n")}
 	data, err := a.render("local")
 	if err != nil {
 		t.Fatal(err)
@@ -192,15 +213,38 @@ data: {"type":"response.completed","response":{"id":"resp_test","status":"comple
 	if len(menu) < 2 || menu[0] != native || !slices.Contains(menu, extra) {
 		t.Fatal("incomplete merged menu")
 	}
-	for i, model := range []string{native, extra} {
+	const prompt = "Reply with SEIKO_OK only. Do not use tools."
+	var oldID string
+	for i, model := range []string{native, extra, native, native} {
 		file := filepath.Join(dir, fmt.Sprintf("reply-%d.txt", i))
-		cmd := run("exec", "--ephemeral", "--skip-git-repo-check", "--sandbox", "read-only", "-m", model, "-o", file, "Reply with SEIKO_OK only. Do not use tools.")
-		if err = cmd.Run(); err != nil {
-			t.Fatal("Codex exec", err, b.Last())
+		cmd := run("exec", "--ephemeral", "--skip-git-repo-check", "--sandbox", "read-only", "-m", model, "-o", file, prompt)
+		if i >= 2 {
+			// Create one persistent built-in thread, then resume its exact ID
+			// after restoring the SeikoGW default. HOME is still temporary.
+			if i == 2 {
+				cmd = run("-c", `model_provider="openai"`, "exec", "--json", "--skip-git-repo-check", "--sandbox", "read-only", "-m", model, "-o", file, prompt)
+			} else {
+				cmd = run("exec", "--skip-git-repo-check", "--sandbox", "read-only", "resume", "-o", file, oldID, prompt)
+			}
+			cmd.Env = slices.DeleteFunc(cmd.Env, func(s string) bool { return strings.HasPrefix(s, "OPENAI_BASE_URL=") })
+		}
+		out, err := cmd.Output()
+		if err != nil {
+			t.Fatal("Codex exec", i, err, b.Last())
+		}
+		if i == 2 {
+			var event struct {
+				ID string `json:"thread_id"`
+			}
+			if err := json.NewDecoder(bytes.NewReader(out)).Decode(&event); err != nil || event.ID == "" {
+				t.Fatal("missing temporary thread id", err)
+			}
+			oldID = event.ID
 		}
 		raw, err := os.ReadFile(file)
-		if err != nil || strings.TrimSpace(string(raw)) != "SEIKO_OK" || b.Last() == nil || b.Last().Native != (model == native) || b.Last().Status != 200 {
-			t.Fatal("missing response", model, err)
+		last := b.Last()
+		if err != nil || strings.TrimSpace(string(raw)) != "SEIKO_OK" || last == nil || last.Builtin != (i >= 2) || last.Native != (model == native) || last.Status != 200 {
+			t.Fatal("missing response", i, model, err, last)
 		}
 	}
 	gw.Close()
@@ -211,8 +255,11 @@ data: {"type":"response.completed","response":{"id":"resp_test","status":"comple
 	}
 	defer reopened.Close()
 	page, err := reopened.Activity(store.ActivityQuery{Client: "codex-login", Limit: 8})
-	if err != nil || page.Count != 1 || page.Successful != 1 || len(page.Rows) != 1 || page.Rows[0].Input != 7 || page.Rows[0].Output != 3 || page.Rows[0].Priced {
+	if err != nil || page.Count != 3 || page.Successful != 3 || len(page.Rows) != 3 || page.Rows[0].Input != 7 || page.Rows[0].Output != 3 || page.Rows[0].Priced {
 		t.Fatal("missing persisted usage", err, page.Count, page.Successful)
+	}
+	if !page.Rows[0].CodexBuiltin || !page.Rows[1].CodexBuiltin || page.Rows[2].CodexBuiltin || page.Rows[0].Session == "" || page.Rows[0].Session != page.Rows[1].Session {
+		t.Fatal("missing resumed session evidence")
 	}
 	t.Log("Codex CLI → mock official → SQLite", page.Rows[0].Model, page.Rows[0].StreamEnd, page.Rows[0].Input, page.Rows[0].Output)
 	custom, err := reopened.Activity(store.ActivityQuery{Client: "codex-app", Limit: 8})

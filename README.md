@@ -268,9 +268,11 @@ bin/seiko-bench run reasoning-effort hardcoded fixed
 | 保留原来的默认供应商 | **分开切换**。在统一网关中勾选自定义模型并接入，在 Codex 的 Model Providers 中切换。 | OpenAI 按原配置工作。只有选用 SeikoGW 的对话才走网关。 |
 | 只显示选定清单 | **仅勾选的模型**。统一网关按所选顺序生成默认菜单。 | 勾选项全部经网关，首项为默认。订阅模型使用在 SeikoGW 另行授权的账号。 |
 
-接入会备份并修改 `config.toml`，共享该配置的 CLI 也受影响。完全退出并重开 Codex，使用新对话验证，旧会话可能仍绑定原供应商。原生融合需要支持 `requires_openai_auth` 和 `model_catalog_url` 的 Codex。网关使用 HTTP/SSE，未代理 WebSocket。Codex 会把登录凭证随请求发到本机，只在转发至 `https://chatgpt.com/backend-api/codex` 时使用，不在网关保存，也不转发给追加的供应商。切换到其他来源前注意对话上下文的接收方和计费方式。停用网关前请先断开并还原。
+接入会备份并修改 `config.toml`，共享该配置的 CLI 也受影响。完全退出并重开 Codex 后验证。原生融合需要支持 `requires_openai_auth` 和 `model_catalog_url` 的 Codex。网关使用 HTTP/SSE，未代理 WebSocket。Codex 会把登录凭证随请求发到本机，只在转发至 `https://chatgpt.com/backend-api/codex` 时使用，不在网关保存，也不转发给追加的供应商。切换到其他来源前注意对话上下文的接收方和计费方式。停用网关前请先断开并还原。
 
-验证时选原生模型正常发一条消息，在接入行核对「Codex 登录 · OpenAI 官方」及响应结果。可在「客户端接入 → 各入口最近调用 → Codex 原生 · 经网关」查看请求和上报的 Token。仅加载目录不计为模型调用，网关用量不能推算订阅剩余额度。
+**继续已有对话**　旧会话可能仍绑定内置的 `openai`。原生融合下勾选「同时接入已有的 OpenAI 对话」会额外设置 [Codex 的 openai_base_url](https://learn.chatgpt.com/docs/config-file/config-reference)，不改历史记录。之前接入的用户需断开还原后重新接入。重开 Codex 后在旧对话发送消息，在接入行或请求详情核对「Codex 内置入口 · OpenAI 官方」。仅支持使用 ChatGPT 登录的官方模型，内置入口不能调用追加模型。使用 OpenAI API Key 的 CLI 共用配置时请取消勾选。已有自定义地址会阻止接入。断开时若托管地址被改动，保留备份并提示冲突。
+
+**新对话**　选原生模型正常发一条消息，在接入行核对「Codex 登录 · OpenAI 官方」及响应结果。可在「客户端接入 → 各入口最近调用 → Codex 原生 · 经网关」查看请求和上报的 Token。Codex 的后台建议与客户端自动重试也会产生请求。按模型、时间和会话摘要核对，不能将请求数当作手动发送的消息数。仅加载目录不计为模型调用，网关用量不能推算订阅剩余额度。
 
 ### 查看用量与诊断
 
@@ -477,7 +479,7 @@ python3 -m venv /tmp/seikogw-sdk
 
 ### 用 Codex 验证本地链路
 
-用 `SEIKOGW_TEST_CODEX=1 go test -v -count=1 ./cmd/seikogw -run '^TestCodexLoginCLI$'` 验证原生融合。真实 Codex CLI 使用临时配置与模拟凭证，读取合并菜单，分别请求模拟官方模型和追加模型，重开临时数据库检查分流与用量。该测试不验证真实 ChatGPT 登录和付费上游。
+用 `SEIKOGW_TEST_CODEX=1 go test -v -count=1 ./cmd/seikogw -run '^TestCodexLoginCLI$'` 验证原生融合。真实 Codex CLI 使用临时配置与模拟凭证，读取合并菜单，分别请求模拟官方模型和追加模型，并创建、按 ID 恢复一个绑定内置 OpenAI 的临时对话。模拟官方端将事件流标为 JSON，测试会重开临时数据库检查会话归属、流结束和用量。该测试不验证真实 ChatGPT 登录和付费上游。
 
 用 `SEIKOGW_TEST_CODEX=1 go test -v -count=1 ./cmd/seikogw -run '^TestCodexProviderCLI$'` 在临时环境检查本机 Codex app-server 是否分别读到默认目录、独立供应商目录和全局菜单。它不启动桌面窗口，也不请求模型生成。
 

@@ -49,6 +49,12 @@ func (f appFiles) restoreConfig() ([]byte, bool) {
 	managed := map[string]bool{}
 	selected, _ := current["model"].(string)
 	if a.Login {
+		if a.BuiltinID != "" {
+			if current["openai_base_url"] != applied["openai_base_url"] {
+				return nil, false
+			}
+			managed["openai_base_url"] = true
+		}
 		// Preserve later native selections. Remove only a managed gateway ID.
 		managed["model"] = slices.Contains(a.IDs, selected)
 		managed["model_provider"] = current["model_provider"] == "seikogw"

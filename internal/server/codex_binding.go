@@ -16,6 +16,7 @@ const CodexCatalogPath = "/v1/seikogw/codex/models"
 
 type codexSession struct {
 	login        bool
+	builtinID    string
 	catalog      []byte
 	token, model string
 	allowed      map[string]bool
@@ -23,6 +24,7 @@ type codexSession struct {
 }
 type CodexResult struct {
 	Native    bool
+	Builtin   bool
 	Outcome   string
 	Requested string // 客户端原本请求的模型
 	Upstream  string // 实际发给上游的模型
@@ -80,6 +82,9 @@ func (b *CodexBinding) Token() string {
 func (b *CodexBinding) Handler(next http.Handler, gatewayKey string) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		a := b.active.Load()
+		if a != nil && a.builtinID != "" && b.serveBuiltin(w, r, a, next) {
+			return
+		}
 		if a != nil && a.login && r.Header.Get(CodexLoginHeader) == a.token && (r.URL.Path == CodexLoginPath+"/models" || r.URL.Path == CodexLoginPath+"/responses" || r.URL.Path == CodexLoginPath+"/responses/compact") {
 			r = r.Clone(context.WithValue(r.Context(), codexModelKey{}, a))
 			r.Header.Del(CodexLoginHeader)

@@ -24,6 +24,7 @@ export function CodexApp({
   const [choice, choose] = useState<"login" | "separate" | "list">("login");
   const [menu, setMenu] = useState<string[]>([]);
   const [draft, pick] = useState<{ id: number; model: string }>();
+  const [includeBuiltin, setIncludeBuiltin] = useState(true);
   const [confirm, ask] = useState(false);
   const [restored, markRestored] = useState(false);
   const [resume, reconnect] = useState(false);
@@ -46,6 +47,7 @@ export function CodexApp({
   const connected = !!preview?.Connected;
   const canLogin = !running || provider === -3;
   const login = connected ? !!preview?.Login : canLogin && choice === "login";
+  const builtin = login && (connected ? !!preview?.Builtin : includeBuiltin);
   const multiple =
     login || (connected ? !!preview?.IDs?.length : provider === -3);
   const separate =
@@ -148,7 +150,7 @@ export function CodexApp({
       if (!connected && !running) await startGateway();
       try {
         if (!connected && multiple) {
-          if (login) await api().SetCodexLogin(menu, revision);
+          if (login) await api().SetCodexLogin(menu, revision, builtin);
           else if (separate) await api().SetCodexProvider(menu, revision);
           else await api().SetCodexList(menu, revision);
         } else {
@@ -221,7 +223,9 @@ export function CodexApp({
             <small style={{ overflowWrap: "anywhere" }}>
               请求 {last.Requested || "未知"} →{" "}
               {last.Native
-                ? "Codex 登录 · OpenAI 官方"
+                ? last.Builtin
+                  ? "Codex 内置入口 · OpenAI 官方"
+                  : "Codex 登录 · OpenAI 官方"
                 : source?.Name ||
                   (last.Provider === -2
                     ? "ChatGPT 订阅"
@@ -370,11 +374,29 @@ export function CodexApp({
                   ? "只显示勾选项，均经网关。订阅模型使用在 SeikoGW 单独授权的账号。"
                   : "使用单一来源转发模型请求。"}
           </small>
+          {login && !connected && (
+            <label className="row codexBuiltin">
+              <input
+                type="checkbox"
+                disabled={busy}
+                checked={includeBuiltin}
+                onChange={(e) => setIncludeBuiltin(e.target.checked)}
+              />
+              同时接入已有的 OpenAI 对话（仅 ChatGPT 登录的官方模型）
+            </label>
+          )}
           {login && connected && (
             <small className={preview?.Switched ? "bad" : ""}>
               {preview?.Switched
-                ? "默认供应商已改变，请在 Codex 设置切回 SeikoGW 并新建对话。"
-                : "重开 Codex 并新建对话，选一个原生模型发送消息。上方将显示实际请求去向。"}
+                ? "默认供应商已改变，使用追加模型请切回 SeikoGW 并新建对话。"
+                : builtin
+                  ? "已配置内置入口。完全退出并重开 Codex，继续原 OpenAI 对话，核对上方是否显示「Codex 内置入口」。"
+                  : "当前仅接入 SeikoGW 供应商。要接入旧 OpenAI 对话，请断开还原后勾选「同时接入已有的 OpenAI 对话」。"}
+            </small>
+          )}
+          {login && connected && (
+            <small>
+              最近请求可能来自 Codex 后台建议或重试。请核对模型和时间。
             </small>
           )}
           {preview?.InUse ? (
@@ -531,6 +553,9 @@ export function CodexApp({
                       "seikogw",
                     ],
                     ["model_providers.seikogw", "无", "本机网关 · Codex 登录"],
+                    ...(builtin
+                      ? [["openai_base_url", "默认", "本机网关 · 仅官方模型"]]
+                      : []),
                     [
                       "模型列表",
                       "原有菜单",
@@ -604,6 +629,13 @@ export function CodexApp({
                     ? "只还原默认模型和供应商，移除 SeikoGW 配置。保留其他改动，遇到接入字段冲突时停止并保留备份。"
                     : "先保存同目录备份 seikogw-backup.json，再设置默认模型和供应商。使用独立令牌，该配置发出的 Responses 请求统一按所选模型路由。"}{" "}
             </p>
+            {builtin && !connected && (
+              <p>
+                同时修改内置 OpenAI 地址，作用于共用该配置的旧对话、后台任务和
+                CLI。内置入口不转发 API Key 或追加模型，使用 OpenAI API Key
+                的用户请取消此选项。不会修改会话历史。
+              </p>
+            )}
             <b>
               {!connected &&
                 !multiple &&
@@ -618,9 +650,11 @@ export function CodexApp({
                   : "127.0.0.1:" + port}
             </b>
             <p>
-              影响共享此配置的桌面端和
-              CLI。已有会话可能显示原模型，请新建会话并核对网关请求记录。请完全退出并重开
-              Codex。网关以相同端口重启后可直接恢复接入。
+              影响共享此配置的桌面端和 CLI。请完全退出并重开 Codex。
+              {!connected &&
+                (builtin
+                  ? "可继续原 OpenAI 对话或新建会话，核对网关请求记录。"
+                  : "请新建会话并核对网关请求记录。")}
             </p>
             <div className="row end">
               <button

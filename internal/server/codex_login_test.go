@@ -1,6 +1,7 @@
 package server
 
 import (
+	"bytes"
 	"encoding/json"
 	"io"
 	"net/http"
@@ -8,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/klauspost/compress/zstd"
 	"github.com/yyy144250/seikogw/internal/config"
 	"github.com/yyy144250/seikogw/internal/insight"
 )
@@ -24,15 +26,15 @@ func TestCodexLoginRouting(t *testing.T) {
 		done    = "data: {\"type\":\"response.completed\",\"response\":{\"status\":\"completed\",\"usage\":{\"input_tokens\":7,\"output_tokens\":3,\"total_tokens\":10}}}\n\n"
 	)
 	code, calls := 200, 0
-	stream := done
+	stream, contentType := done, "text/event-stream"
 	var path string
 	peer := loginTransport(func(r *http.Request) (*http.Response, error) {
 		calls++
 		path = r.URL.String()
-		if r.Header.Get(CodexLoginHeader) != "" || r.Header.Get("Cookie") != "" {
+		if r.Header.Get(CodexLoginHeader) != "" || r.Header.Get("Cookie") != "" || r.Header.Get("Content-Encoding") != "" {
 			t.Fatal("private headers")
 		}
-		result, ct := stream, "text/event-stream"
+		result, ct := stream, contentType
 		if r.URL.Host == "chatgpt.com" {
 			if r.URL.Scheme != "https" || r.Header.Get("Authorization") != "Bearer fake-login" || r.Header.Get("ChatGPT-Account-ID") != "test-account" {
 				t.Fatal("missing official authentication")
@@ -67,7 +69,7 @@ func TestCodexLoginRouting(t *testing.T) {
 	sink := new(capture)
 	h, _, stats := newGateway(cfg, sink, "", peer)
 	var b CodexBinding
-	b.BindLogin("desktop", []string{extra}, []byte(`{"models":[{"slug":"api/9/2/hy4"}]}`))
+	b.BindLogin("desktop", "demo", []string{extra}, []byte(`{"models":[{"slug":"api/9/2/hy4"}]}`))
 	gw := b.Handler(h, "admin")
 	call := func(key, url, body string, want int) *httptest.ResponseRecorder {
 		t.Helper()
@@ -111,6 +113,22 @@ func TestCodexLoginRouting(t *testing.T) {
 			t.Fatal("private event data")
 		}
 	}
+	// A 200 from Codex may carry SSE bytes even when a proxy drops or
+	// replaces Content-Type. Do not send the stream to the JSON handler.
+	for _, contentType = range []string{"application/json", "", "text/plain"} {
+		stream = ": ping\r\n\r\n" + done
+		got := call("desktop", resp, input, 200)
+		if got.Body.String() != stream || sink.event.StreamEnd != insight.Completed || sink.event.Input != 7 || sink.event.Output != 3 {
+			t.Fatal("Codex stream lost", contentType)
+		}
+	}
+	stream = "<html>private</html>"
+	if got := call("desktop", resp, input, 502); strings.Contains(got.Body.String(), "private") || !strings.Contains(sink.event.Failure, "网页") {
+		t.Fatal("wrong HTML diagnosis")
+	}
+	stream = `{"error":{"code":"rate_limit_exceeded"}}`
+	call("desktop", resp, input, 429)
+	stream, contentType = done, "text/event-stream"
 	call("desktop", resp, strings.Replace(input, "gpt-demo", extra, 1), 200)
 	if sink.event.Provider != 9 || b.Last().Native || b.Last().Upstream != "hy4" {
 		t.Fatal("not custom")
@@ -136,6 +154,43 @@ func TestCodexLoginRouting(t *testing.T) {
 			t.Fatal("unexpected retry or status", status)
 		}
 	}
+	const base = CodexBuiltinPath + "demo"
+	before := calls
+	call("", CodexBuiltinPath+"stale/responses", input, 404)
+	call("", base+"/responses", strings.Replace(input, "gpt-demo", extra, 1), 403)
+	for _, auth := range []string{"", "Bearer sk-example"} {
+		req := httptest.NewRequest("POST", base+"/responses", strings.NewReader(input))
+		req.Header.Set("Authorization", auth)
+		w := httptest.NewRecorder()
+		gw.ServeHTTP(w, req)
+		if w.Code != 401 {
+			t.Fatal("unexpected authentication", w.Code)
+		}
+	}
+	if calls != before {
+		t.Fatal("untrusted request forwarded")
+	}
+	code, stream = 200, done
+	models := call("", base+"/models", "", 200).Body.String()
+	if strings.Contains(models, extra) || !strings.Contains(models, "gpt-demo") {
+		t.Fatal("unexpected built-in catalog")
+	}
+	enc, err := zstd.NewWriter(nil, zstd.WithEncoderConcurrency(1))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer enc.Close()
+	req := httptest.NewRequest("POST", base+"/responses", bytes.NewReader(enc.EncodeAll([]byte(input), nil)))
+	req.Header.Set("Content-Encoding", "zstd")
+	req.Header.Set("Authorization", "Bearer fake-login")
+	req.Header.Set("ChatGPT-Account-ID", "test-account")
+	got := httptest.NewRecorder()
+	gw.ServeHTTP(got, req)
+	if got.Code != 200 || got.Body.String() != done || !sink.event.CodexBuiltin || !b.Last().Builtin {
+		t.Fatal("compressed native request failed", got.Code)
+	}
+	b.BindLogin("desktop", "", nil, nil)
+	call("", base+"/responses", input, 404)
 	b.Bind("", "")
 	call("desktop", resp, input, 404)
 }

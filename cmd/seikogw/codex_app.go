@@ -22,14 +22,15 @@ import (
 )
 
 type AppPreview struct {
-	Login, Separate, InUse, Switched bool
-	IDs                              []string
-	OriginalModel, OriginalProvider  string
-	Last                             *server.CodexResult
-	Path, Model, Address, Revision   string
-	Connected, Conflict, Current     bool
+	Login, Separate, InUse, Switched, Builtin bool
+	IDs                                       []string
+	OriginalModel, OriginalProvider           string
+	Last                                      *server.CodexResult
+	Path, Model, Address, Revision            string
+	Connected, Conflict, Current              bool
 }
 type appBackup struct {
+	BuiltinID      string   `json:",omitempty"`
 	Login          bool     `json:",omitempty"`
 	Separate       bool     `json:",omitempty"`
 	IDs            []string `json:",omitempty"`
@@ -81,7 +82,7 @@ func appLoad() (appFiles, error) {
 	}
 	if ok {
 		var a appBackup
-		if json.Unmarshal(b, &a) != nil || (a.Model == "" && !a.Login) || (a.Login && a.Separate) {
+		if json.Unmarshal(b, &a) != nil || (a.Model == "" && !a.Login) || (a.Login && a.Separate) || (a.BuiltinID != "" && (!a.Login || uuid.Validate(a.BuiltinID) != nil)) {
 			return f, errors.New("备份异常，未修改配置")
 		}
 		f.saved = &a
@@ -158,7 +159,7 @@ func codexDefaults(src []byte, pending map[string]string) ([]byte, error) {
 	}
 	out.Write(src[pos:])
 	var result bytes.Buffer
-	for _, k := range []string{"model", "model_provider"} {
+	for _, k := range []string{"model", "model_provider", "openai_base_url"} {
 		if v, ok := pending[k]; ok {
 			fmt.Fprintf(&result, "%s = %q\n", k, v)
 		}
@@ -211,6 +212,7 @@ func (f appFiles) preview(addr, token string) AppPreview {
 		v.IDs = a.IDs
 		v.Separate = a.Separate
 		v.Login = a.Login
+		v.Builtin = a.BuiltinID != ""
 		if a.Separate || a.Login {
 			var current struct {
 				Provider string `toml:"model_provider"`
@@ -272,8 +274,12 @@ func (f appFiles) withMenu(data []byte, ids []string) []byte {
 }
 
 // SetCodexLogin keeps the signed-in model as the default. Additional IDs are opt-in.
-func (d *Desktop) SetCodexLogin(ids []string, revision string) error {
-	return d.setApp(revision, appBackup{Login: true, IDs: ids})
+func (d *Desktop) SetCodexLogin(ids []string, revision string, builtin bool) error {
+	a := appBackup{Login: true, IDs: ids}
+	if builtin {
+		a.BuiltinID = uuid.NewString()
+	}
+	return d.setApp(revision, a)
 }
 
 func (d *Desktop) setApp(revision string, a appBackup) error {
@@ -388,7 +394,7 @@ func (d *Desktop) setApp(revision string, a appBackup) error {
 		return e
 	}
 	if a.Login {
-		d.codexBinding.BindLogin(token, ids, raw)
+		d.codexBinding.BindLogin(token, a.BuiltinID, ids, raw)
 	} else if a.Separate {
 		d.codexBinding.BindCatalog(token, ids, raw)
 	} else {
@@ -439,7 +445,7 @@ func (d *Desktop) RebindCodex(model, revision string, route, account int64) erro
 		if err != nil {
 			return err
 		}
-		d.codexBinding.BindLogin(token, v.IDs, raw)
+		d.codexBinding.BindLogin(token, f.saved.BuiltinID, v.IDs, raw)
 		return nil
 	}
 	if !safeModel.MatchString(model) || strings.HasPrefix(model, "-") {
@@ -524,7 +530,11 @@ func (a appBackup) render(token string) ([]byte, error) {
 	if providers["seikogw"] != nil || config["model_provider"] == "seikogw" || config["model_catalog_json"] != nil || config["openai_base_url"] != nil {
 		return nil, errors.New("已有网关或自定义目录，请先断开原接入。未覆盖配置")
 	}
-	defaults, err := codexDefaults(a.Original, map[string]string{"model_provider": "seikogw"})
+	fields := map[string]string{"model_provider": "seikogw"}
+	if a.BuiltinID != "" {
+		fields["openai_base_url"] = "http://" + a.Address + server.CodexBuiltinPath + a.BuiltinID
+	}
+	defaults, err := codexDefaults(a.Original, fields)
 	if err != nil {
 		return nil, err
 	}

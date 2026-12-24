@@ -41,7 +41,9 @@ export function RequestDetail({
     ? "本地快照"
     : sub
       ? r.Client === "codex-login"
-        ? "Codex 当前登录 · OpenAI 官方"
+        ? r.CodexBuiltin
+          ? "Codex 内置入口 · OpenAI 官方"
+          : "Codex 当前登录 · OpenAI 官方"
         : "ChatGPT 订阅"
       : provider ||
         (r.Provider
@@ -297,6 +299,12 @@ export function RequestDetail({
 
         <Disclosure icon={FileCode2} title="技术详情" meta="请求编号与结构">
           <small>请求 ID · {r.ID}</small>
+          {r.Client === "codex-login" && (
+            <small>
+              Codex
+              后台建议和自动重试也会发起请求。可按会话摘要核对，调用次数不等于发送消息数。
+            </small>
+          )}
           {r.Session && <small>会话摘要 · {r.Session}</small>}
           {r.Inbound && (
             <>

@@ -33,7 +33,7 @@ func (g *gateway) handleBound(w http.ResponseWriter, r *http.Request, login *cod
 	var event insight.Event
 	if session != nil {
 		defer func() {
-			session.last.Store(&CodexResult{Native: login != nil, Outcome: event.Result(), Provider: event.Provider, Requested: event.Model, Upstream: event.Upstream, Status: rec.status, At: time.Now().UnixMilli()})
+			session.last.Store(&CodexResult{Native: login != nil, Builtin: login != nil && login.builtin, Outcome: event.Result(), Provider: event.Provider, Requested: event.Model, Upstream: event.Upstream, Status: rec.status, At: time.Now().UnixMilli()})
 		}()
 	}
 	messages := r.URL.Path == messagesPath
@@ -82,13 +82,14 @@ func (g *gateway) handleBound(w http.ResponseWriter, r *http.Request, login *cod
 	switch {
 	case login != nil && codexSlug.MatchString(meta.Model):
 		event.Client = "codex-login"
+		event.CodexBuiltin = login.builtin
 		if !loginAuthorized(login.headers) {
 			fail(401, "Codex ChatGPT sign-in required")
 			return
 		}
 	case login != nil:
 		// Only explicitly selected, namespaced IDs can reach the unified pool.
-		if session == nil || !session.allowed[meta.Model] || !strings.Contains(meta.Model, "/") {
+		if login.builtin || session == nil || !session.allowed[meta.Model] || !strings.Contains(meta.Model, "/") {
 			fail(403, "model not in Codex catalog")
 			return
 		}
@@ -339,8 +340,10 @@ func (g *gateway) handleBound(w http.ResponseWriter, r *http.Request, login *cod
 		contentType := res.Header.Get("Content-Type")
 		sse := eventStreamType(contentType)
 		var streamBody io.Reader = res.Body
-		// 订阅流和 Chat 转 Responses 都要求真正的事件流。Content-Type 不可靠时先探测首段内容。
-		if (t.RequireCompleted || reverse) && !sse {
+		// Codex 登录的流式请求也可能收到被代理改写类型的 SSE。
+		// 仅探测格式，不改变原生流的完成判定，compact 仍按 JSON 处理。
+		expectEvents := t.RequireCompleted || reverse || (login != nil && !login.compact && meta.Stream)
+		if expectEvents && !sse {
 			streamBody, sse = rec.probeStream(res.Body, contentType, 60*time.Second)
 		}
 		if g.sink != nil {
@@ -349,7 +352,7 @@ func (g *gateway) handleBound(w http.ResponseWriter, r *http.Request, login *cod
 				rec.end = insight.MissingEnd
 			}
 		}
-		if (t.RequireCompleted || reverse) && !sse {
+		if expectEvents && !sse {
 			rec.failure = "HTTP " + strconv.Itoa(status) + " · " + rec.failure
 			if r.Context().Err() != nil {
 				rec.status, rec.failure = 499, ""
@@ -394,7 +397,7 @@ func (g *gateway) handleBound(w http.ResponseWriter, r *http.Request, login *cod
 				rec.failure = "流式请求处理异常，请核对响应格式或连接状态"
 			}
 			rec.status = 502
-			if (t.RequireCompleted || reverse) && rec.failureStatus != 0 {
+			if expectEvents && rec.failureStatus != 0 {
 				rec.status = rec.failureStatus
 			}
 			if r.Context().Err() != nil {

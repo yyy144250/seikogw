@@ -309,6 +309,7 @@ declare global {
           Reload(): Action;
           CodexPreview(): Promise<{
             Login: boolean;
+            Builtin: boolean;
             Switched: boolean;
             Separate: boolean;
             InUse: boolean;
@@ -323,6 +324,7 @@ declare global {
             Current: boolean;
             Last: {
               Native: boolean;
+              Builtin: boolean;
               Outcome: string;
               Provider: number; // 实际供应商 ID
               Requested: string; // 客户端原本请求的模型
@@ -338,7 +340,7 @@ declare global {
             route: number,
             account: number,
           ): Action;
-          SetCodexLogin(ids: string[], revision: string): Action;
+          SetCodexLogin(ids: string[], revision: string, builtin: boolean): Action;
           SetCodexProvider(ids: string[], revision: string): Action;
           SetCodexList(ids: string[], revision: string): Action;
           SetCodexApp(model: string, revision: string): Action;

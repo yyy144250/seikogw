@@ -30,6 +30,7 @@ export type Page = {
   Cost: number;
 };
 export type Call = {
+  CodexBuiltin?: boolean;
   StreamRequested?: boolean;
   ReasoningReported?: boolean;
   Wire?: {

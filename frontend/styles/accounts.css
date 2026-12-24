@@ -128,3 +128,5 @@
   border-color: transparent;
 }
 .agentBox .codexMode small { margin: 0; line-height: 1.6; }
+.codexMode .codexBuiltin { gap: 8px; cursor: pointer; line-height: 1.6; }
+.codexMode .codexBuiltin input[type="checkbox"] { flex: none; width: 16px; height: 16px; margin: 0; accent-color: #2457cd; }
