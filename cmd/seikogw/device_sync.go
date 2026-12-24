@@ -20,8 +20,8 @@ type cachedUsage struct {
 	At       int64
 }
 type SourceStatus struct {
-	Exit, Problem string
-	Updated       int64
+	Exit, Problem, Name string
+	Updated             int64
 }
 type DeviceReport struct {
 	Report  OfflineReport
@@ -70,9 +70,7 @@ func fetchDay(ctx context.Context, l *peer.Link, day string, old deviceusage.Sna
 func (d *Desktop) SyncUsage(day string) (DeviceReport, error) {
 	h := &d.devices
 	var out DeviceReport
-	if !h.pull.TryLock() {
-		return out, errors.New("上次同步尚未完成，请稍后刷新")
-	}
+	h.pull.Lock()
 	defer h.pull.Unlock()
 	local, e := d.OfflineUsage(day, nil)
 	if e != nil {
@@ -155,7 +153,7 @@ func (d *Desktop) SyncUsage(day string) (DeviceReport, error) {
 				}
 			}
 		}
-		status := SourceStatus{Problem: r.problem}
+		status := SourceStatus{Problem: r.problem, Name: h.names[links[r.id].Address()]}
 		if old.Snapshot.Day == day && old.Snapshot.Exit != local.Local {
 			status.Exit = old.Snapshot.Exit
 			status.Updated = old.At
@@ -208,7 +206,26 @@ func (d *Desktop) backfillDay(now time.Time) string {
 	}
 	return best
 }
+
+// Include today even when the user never opens the device panel.
+func (d *Desktop) syncToday(now time.Time) {
+	h := &d.devices
+	day := now.UTC().Format(time.DateOnly)
+	h.mu.Lock()
+	need := false
+	for id, l := range h.links {
+		if l.Grant.Scope.Usage && l.ExpiresAt() > now.Unix() && now.UnixMilli()-h.cache[id][day].At >= time.Minute.Milliseconds() {
+			need = true
+			break
+		}
+	}
+	h.mu.Unlock()
+	if need {
+		_, _ = d.SyncUsage(day)
+	}
+}
 func (d *Desktop) backfill(ctx context.Context) {
+	d.syncToday(time.Now())
 	ticker := time.NewTicker(45 * time.Second)
 	defer ticker.Stop()
 	for {
@@ -216,6 +233,10 @@ func (d *Desktop) backfill(ctx context.Context) {
 		case <-ctx.Done():
 			return
 		case now := <-ticker.C:
+			d.syncToday(now)
+			if ctx.Err() != nil {
+				return
+			}
 			if day := d.backfillDay(now); day != "" {
 				_, _ = d.SyncUsage(day)
 			}

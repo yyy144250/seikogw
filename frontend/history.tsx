@@ -1,3 +1,4 @@
+import { DeviceUsage } from "./DeviceUsage";
 import { Dimensions } from "./Dimensions";
 import { RouteReport } from "./RouteReport";
 import { OptimizationPanel } from "./OptimizationPanel";
@@ -100,8 +101,10 @@ export function History({
     [range, days] = useState(0),
     [error, fail] = useState("");
   const [tab, show] = useState("概览"),
-    [local, source] = useState(false),
+    [mode, source] = useState("桌面网关"),
     [snap, store] = useState<Snapshot | null>(null);
+  const local=mode==="本地 Codex";
+  const gateway=mode==="桌面网关";
   const [start, begin] = useState(""),
     [end, finish] = useState("");
   const [status, filterStatus] = useState<number>();
@@ -160,17 +163,17 @@ export function History({
     }
   }
   useEffect(() => {
-    if (local) return;
+    if (!gateway) return;
     refresh();
     return () => {
       seq.current++;
     };
-  }, [local, range, start, end]);
+  }, [gateway, range, start, end]);
   useEffect(() => {
-    if (local || offset || !page || page.Count > 1000) return;
+    if (!gateway || offset || !page || page.Count > 1000) return;
     const t = setInterval(() => refresh(), 8000);
     return () => clearInterval(t);
-  }, [local, offset, page, range, start, end]);
+  }, [gateway, offset, page, range, start, end]);
   const { from, until } = period(range, start, end);
   const data = local ? (snap?.Rows ?? []) : events;
   const rows = data.filter(
@@ -213,12 +216,12 @@ export function History({
   return (
     <div className="analysis">
       <div className="row switcher">
-        {["桌面网关", "本地 Codex"].map((text, i) => (
+        {["桌面网关", "本地 Codex","跨设备"].map((text) => (
           <button
             key={text}
-            aria-pressed={local === !!i}
+            aria-pressed={mode === text}
             onClick={() => {
-              source(!!i);
+              source(text);
               reset();
             }}
           >
@@ -226,7 +229,7 @@ export function History({
           </button>
         ))}
         <div className="grow" />
-        {!local && (
+        {gateway && (
           <>
             <small>
               {page && page.Count > 1000
@@ -239,6 +242,7 @@ export function History({
           </>
         )}
       </div>
+      {mode==="跨设备" ? <DeviceUsage/> : <>
       {local ? (
         <LocalUsage
           snap={snap}
@@ -407,6 +411,7 @@ export function History({
           search={details}
         />
       )}
+    </>}
     </div>
   );
 }
