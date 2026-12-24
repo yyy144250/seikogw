@@ -281,7 +281,13 @@ export function RunCenter(ui: DesktopUI) {
                   </>
                 )}
                 {!info?.demo && (
-                  <strong>终端 · {processStatus(Process)}</strong>
+                  <>
+                    <strong>终端 · {processStatus(Process)}</strong>
+                    <details>
+                      <summary>在其他工作区使用</summary>
+                      <small>在同一台电脑上进入目标工作区，执行下方复制的命令。每个工作区或线程使用不同任务入口。发出一次请求后，在这里核对次数。命令仅在本机有效，请勿分享。</small>
+                    </details>
+                  </>
                 )}
               </div>
               <div className="row runNumbers">
