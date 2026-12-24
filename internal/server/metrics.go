@@ -59,7 +59,8 @@ type totals struct {
 
 // metrics 用互斥锁保证读到的所有计数来自同一个时间点。
 type metrics struct {
-	mu sync.Mutex
+	quiet bool
+	mu    sync.Mutex
 	totals
 }
 
@@ -96,6 +97,9 @@ func (m *metrics) add(r *record) {
 		m.ttft += r.first.Seconds()
 	}
 	m.mu.Unlock()
+	if m.quiet {
+		return
+	}
 	logger.Info("request", "path", r.path, "status", r.status, "attempts", r.attempts, "seconds", elapsed, "ttft_seconds", r.first.Seconds(), "input_tokens", r.input, "output_tokens", r.output, "cost", cost, "tps", float64(r.output)/elapsed)
 }
 

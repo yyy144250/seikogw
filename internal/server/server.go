@@ -54,6 +54,20 @@ func NewTracked(cfg config.Config, sink insight.Sink) (http.Handler, func(config
 
 // Name comes from a desktop grant, never from an untrusted HTTP header.
 func NewTrackedFor(cfg config.Config, sink insight.Sink, name string) (http.Handler, func(config.Config), func() Summary) {
+	return newGateway(cfg, sink, name, nil)
+}
+
+// NewIsolated runs the normal adapter against an in-process diagnostic peer.
+// No desktop state, listener, credentials or external endpoints are configured.
+func NewIsolated(peer http.RoundTripper) http.Handler {
+	if peer == nil {
+		panic("missing diagnostic transport")
+	}
+	h, _, _ := newGateway(config.Config{UpstreamURL: "http://diagnostic.invalid"}, nil, "", peer)
+	return h
+}
+
+func newGateway(cfg config.Config, sink insight.Sink, name string, peer http.RoundTripper) (http.Handler, func(config.Config), func() Summary) {
 	// 配置里的值是毫秒，乘以 time.Millisecond 后才是 Go 使用的时间长度。
 	// 例如配置为 1500，实际等待时间就是 1.5 秒。填 0 或省略时使用默认值。
 	timeout := time.Duration(cfg.Policy.HeaderTimeoutMS) * time.Millisecond
@@ -62,18 +76,23 @@ func NewTrackedFor(cfg config.Config, sink insight.Sink, name string) (http.Hand
 	}
 
 	// 克隆标准库的默认 Transport，让这个网关有自己的连接配置和连接池。
-	tr := http.DefaultTransport.(*http.Transport).Clone()
-	// 请求发完后，限制等待上游响应头的时间。开始读响应体后，
-	// 这个计时结束，生成时间较长的 SSE 流可以继续回传。
-	tr.ResponseHeaderTimeout = timeout
+	isolated := peer != nil
+	if !isolated {
+		tr := http.DefaultTransport.(*http.Transport).Clone()
+		// 请求发完后，限制等待上游响应头的时间。开始读响应体后，
+		// 这个计时结束，生成时间较长的 SSE 流可以继续回传。
+		tr.ResponseHeaderTimeout = timeout
+		peer = tr
+	}
 
 	// 在启动时准备鉴权、上游选择和 HTTP 客户端。stats 从零开始累计。
 	g := &gateway{clientName: name, sink: sink,
-		gate: newGate(cfg),
+		gate:  newGate(cfg),
+		stats: metrics{quiet: isolated},
 
 		admin: cfg.GatewayKey,
 		client: http.Client{
-			Transport: tr,
+			Transport: peer,
 			CheckRedirect: func(*http.Request, []*http.Request) error {
 				// 将重定向响应交给网关处理，阻止出站 HTTP 客户端自动访问 Location 指向的新地址。
 				return http.ErrUseLastResponse
