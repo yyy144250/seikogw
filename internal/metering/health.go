@@ -11,7 +11,7 @@ import (
 // Health counts terminal requests, not every attempt of a retried request.
 type Health struct {
 	TextSamples, TextFlags                           int
-	Unconfirmed                                      int
+	Unconfirmed, GenerationLimited                   int
 	Requests, Success, Retried, Limited, Measured    int
 	NameSamples, NameFlags, UsageSamples, UsageFlags int
 	FirstSamples                                     int
@@ -73,6 +73,10 @@ func (w *HealthWindow) Add(e insight.Event) {
 	h := &l.Current
 	if e.At < w.From {
 		h = &l.Previous
+	}
+	if e.GenerationLimited() {
+		h.GenerationLimited++
+		return
 	}
 	h.Requests++
 	if e.Attempts > 1 {

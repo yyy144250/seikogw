@@ -109,7 +109,7 @@ export type State = {
     {
       Revision?: string;
       Opened?: boolean;
-      Latest?: (Pick<Call, "ID" | "Model" | "Outcome" | "StreamEnd" | "At">) | null;
+      Latest?: (Pick<Call, "ID" | "Model" | "Outcome" | "StreamEnd" | "Generation" | "At">) | null;
       Provider: number; // 独立线路绑定的供应商
       Account: number; // 独立线路绑定的密钥
       Paused: boolean; // 账号失效后暂停

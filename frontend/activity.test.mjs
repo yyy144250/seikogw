@@ -28,3 +28,19 @@ test("gateway outcome overrides a successful HTTP code", () => {
   }))
     assert.equal(outcome({ Status: 200, Outcome }), label);
 });
+
+import { generationLabel, transportLabel } from "./activity.ts";
+test("a clean stream end and a truncated answer are independent", () => {
+  const r = {
+    Status: 200,
+    StreamEnd: "complete",
+    Generation: "truncated",
+    Outcome: "failure",
+  };
+  assert.equal(transportLabel(r), "已收到结束事件");
+  assert.equal(outcome(r), "已截断");
+  assert.equal(generationLabel(r.Generation), "达到输出上限");
+  assert.equal(generationLabel("tools"), "请求调用工具");
+  assert.equal(generationLabel(undefined), "未采集");
+  assert.equal(outcome({ ...r, Outcome: "canceled" }), "已取消");
+});

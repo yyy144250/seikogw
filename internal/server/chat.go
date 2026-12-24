@@ -103,6 +103,7 @@ func (g *gateway) handle(w http.ResponseWriter, r *http.Request) {
 			event.Requested = rec.requested
 			event.Failure = rec.failure
 			event.StreamEnd = rec.end
+			event.Generation = rec.generation
 			switch {
 			case rec.status == 499 || r.Context().Err() != nil && rec.end == insight.MissingEnd:
 				event.StreamEnd = insight.Canceled
@@ -313,8 +314,11 @@ func (g *gateway) handle(w http.ResponseWriter, r *http.Request) {
 		if (t.RequireCompleted || reverse) && !sse {
 			streamBody, sse = rec.probeStream(res.Body, contentType, 60*time.Second)
 		}
-		if sse && g.sink != nil {
-			rec.end, rec.protocol = insight.MissingEnd, event.Protocol
+		if g.sink != nil {
+			rec.protocol = event.Protocol
+			if sse {
+				rec.end = insight.MissingEnd
+			}
 		}
 		if (t.RequireCompleted || reverse) && !sse {
 			rec.failure = "HTTP " + strconv.Itoa(status) + " · " + rec.failure

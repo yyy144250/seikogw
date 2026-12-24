@@ -65,22 +65,59 @@ export const clientName = (id?: string) =>
       }[id || ""] ||
       id ||
       "共享 / 未识别";
+const reasons: Record<string, string> = {
+  truncated: "达到输出上限",
+  context_limit: "上下文达到上限",
+  conflict: "结束证据冲突",
+  filtered: "内容被过滤",
+  refused: "模型拒绝回答",
+  incomplete: "生成未完成",
+  failed: "生成失败",
+  stop: "正常停止",
+  tools: "请求调用工具",
+  unknown: "原因待核实",
+};
+export function generationLabel(reason?: string) {
+  return reason ? reasons[reason] || "原因待核实" : "未采集";
+}
+export function transportLabel(r: Pick<Call, "StreamEnd">) {
+  const labels: Record<string, string> = {
+    none: "非流式",
+    complete: "已收到结束事件",
+    missing: "缺少结束事件",
+    incomplete: "未完成事件",
+    failed: "收到错误事件",
+    unknown: "未确认",
+    canceled: "连接取消",
+  };
+  return r.StreamEnd ? labels[r.StreamEnd] || "未确认" : "旧记录 · 未采集";
+}
 export const outcome = (
-  r: Pick<Call, "Status" | "Failure" | "Outcome" | "StreamEnd">,
+  r: Pick<Call, "Status" | "Failure" | "Outcome" | "StreamEnd" | "Generation">,
 ) =>
   r.Outcome === "canceled"
     ? "已取消"
     : r.Outcome === "unknown"
       ? "未确认"
       : r.Outcome === "failure"
-        ? r.StreamEnd === "incomplete"
-          ? "未完成"
-          : "失败"
-        : r.Failure || r.Status >= 400
-          ? "失败"
-          : r.Status >= 200 && r.Status < 300
-            ? "成功"
-            : "未知";
+        ? r.Generation === "context_limit"
+          ? "上下文超限"
+          : r.Generation === "truncated"
+            ? "已截断"
+            : r.Generation === "filtered"
+              ? "被过滤"
+              : r.Generation === "refused"
+                ? "已拒绝"
+                : r.Generation === "incomplete" || r.StreamEnd === "incomplete"
+                  ? "未完成"
+                  : "失败"
+        : r.Generation === "tools"
+          ? "工具交接"
+          : r.Failure || r.Status >= 400
+            ? "失败"
+            : r.Status >= 200 && r.Status < 300
+              ? "成功"
+              : "未知";
 export function measures(p: Activity) {
   const t = p.Totals;
   return [

@@ -22,6 +22,7 @@ type Event struct {
 	LauncherRevision  string       `json:",omitempty"`
 	ExpectedModel     string       `json:",omitempty"`
 	Outcome           string       `json:",omitempty"` // Recomputed on read, never trust stored classifications.
+	Generation        string       `json:",omitempty"` // Normalized provider stop reason, independent of stream framing.
 	StreamEnd         StreamEnd    `json:",omitempty"`
 	StreamRequested   *bool        `json:",omitempty"` // nil for records predating capture
 	Wire              *trace.Trace `json:",omitempty"`

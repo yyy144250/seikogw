@@ -49,7 +49,13 @@ export function ActivityRows({
             </small>
           </time>
           <span>
-            <b>{isDemo(r.Model) ? "模拟自检" : r.Path === "local" ? "本地 Codex" : clientName(r.Client)}</b>
+            <b>
+              {isDemo(r.Model)
+                ? "模拟自检"
+                : r.Path === "local"
+                  ? "本地 Codex"
+                  : clientName(r.Client)}
+            </b>
             <small>
               {sessions
                 ? r.Session
@@ -74,7 +80,11 @@ export function ActivityRows({
           <span>{r.Known ? fmt(r.Input + r.Output) + " tok" : "用量未知"}</span>
           <span
             className={
-              outcome(r) === "失败" ? "bad" : outcome(r) === "成功" ? "ok" : ""
+              r.Outcome === "failure" || outcome(r) === "失败"
+                ? "bad"
+                : outcome(r) === "成功"
+                  ? "ok"
+                  : ""
             }
           >
             {r.Path === "local" ? "快照" : outcome(r) + " " + (r.Status || "")}

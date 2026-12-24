@@ -15,3 +15,17 @@ test("separate issue of launch command, observed model and outcome", () => {
   );
   assert.doesNotMatch(launchLabel({}), /成功/);
 });
+
+test("stream completion alone cannot mask a truncated generation", () => {
+  const e = {
+    Revision: "a",
+    Model: "x",
+    Latest: {
+      Model: "x",
+      Outcome: "failure",
+      StreamEnd: "complete",
+      Generation: "truncated",
+    },
+  };
+  assert.match(launchLabel(e), /截断/);
+});

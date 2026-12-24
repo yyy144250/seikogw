@@ -254,3 +254,20 @@
   display: grid;
   gap: 8px;
 }
+
+.deliverySteps {
+  display: grid;
+  grid-template-columns: repeat(3,minmax(0,1fr));
+  background: #f4f7fc;
+  border-radius: 12px;
+  gap: 8px;
+  padding: 6px;
+}
+.deliverySteps > div {
+  padding: 9px 12px;
+  border-radius: 8px;
+}
+.deliverySteps b { margin-top: 3px; }
+.deliverySteps [data-result=failure] {background: #fff0df; color: #973e0b}
+.deliverySteps [data-result=unknown] {background: #fff8e2; color: #795613}
+.requestStory small.deliveryNote {margin-top: 8px}

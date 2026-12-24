@@ -17,6 +17,7 @@ import (
 type record struct {
 	end               insight.StreamEnd
 	protocol          string
+	generation        string
 	reasoningReported bool
 
 	firstModel      string

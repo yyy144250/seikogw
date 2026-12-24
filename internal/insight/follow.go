@@ -51,6 +51,12 @@ func (e *Event) CompareLater(next *Event) (string, string) {
 		}
 		return "unknown", "最近一次调用条件已变化，且未成功。"
 	}
+	if next.Generation == GenTools {
+		return "handoff", "已请求调用工具，执行与最终结果待核对。"
+	}
+	if e.Generation != "" && next.Generation == "" {
+		return "unknown", "后续记录缺少生成停止原因。"
+	}
 	a := next.Audit
 	if next.Wire.Attempts[next.Attempts-1].Status != next.Status || next.OmittedTools != 0 || a != nil && (a.Different || a.Changed || a.Invalid || a.TotalMismatch || a.TextGap != nil) {
 		return "unknown", "后续记录存在需要核对的差异。"

@@ -3,7 +3,14 @@ import { useState } from "react";
 import { FollowUp } from "./FollowUp";
 import { Advice } from "./Advice";
 import { Panel } from "./Panel";
-import { clientName, outcome, fmt, usd } from "./activity";
+import {
+  clientName,
+  outcome,
+  fmt,
+  usd,
+  generationLabel,
+  transportLabel,
+} from "./activity";
 import { WireTrace } from "./WireTrace";
 import { auditSignals } from "./anomaly";
 import { buckets } from "./contextShape";
@@ -52,37 +59,60 @@ export function RequestDetail({
       <div className="requestStory">
         <div className="row">
           <b className="grow">
-            {demo ? "模拟自检 · 仅验证设备连接" : local ? source : clientName(r.Client)} ·{" "}
-            {new Date(r.At).toLocaleString()}
+            {demo
+              ? "模拟自检 · 仅验证设备连接"
+              : local
+                ? source
+                : clientName(r.Client)}{" "}
+            · {new Date(r.At).toLocaleString()}
           </b>
           {!local && (
-            <strong className={outcome(r) === "失败" ? "bad" : ""}>
+            <strong
+              className={
+                r.Outcome === "failure" || outcome(r) === "失败" ? "bad" : ""
+              }
+            >
               {outcome(r)} {r.Status ? " · 网关 " + r.Status : ""}
             </strong>
           )}
         </div>
-        {!local && r.StreamEnd && r.StreamEnd !== "none" && (
-          <small>
-            {
-              (
-                {
-                  complete: "已看到流式结束事件，不代表工具或任务执行成功",
-                  missing: "未看到流式结束事件，无法确认回复完整",
-                  incomplete: "上游明确报告未完成",
-                  failed: "上游返回流内错误",
-                  unknown: "无法确认流式结束状态",
-                  canceled: "客户端取消或连接中断",
-                } as Record<string, string>
-              )[r.StreamEnd]
-            }
-            {r.Wire?.Attempts?.at(-1)?.Status
-              ? " · 上游 HTTP " + r.Wire.Attempts.at(-1)?.Status
-              : ""}
-          </small>
+        {!local && (
+          <div>
+            <div className="deliverySteps" aria-label="回复交付情况">
+              <div>
+                <small>上游连接</small>
+                <b>
+                  {r.Wire?.Attempts?.at(-1)?.Status
+                    ? "HTTP " + r.Wire.Attempts.at(-1)?.Status
+                    : r.Attempts
+                      ? "未记录"
+                      : "未发出"}
+                </b>
+              </div>
+              <div>
+                <small>协议结束</small>
+                <b>{transportLabel(r)}</b>
+              </div>
+              <div data-result={r.Outcome}>
+                <small>生成原因</small>
+                <b>{generationLabel(r.Generation)}</b>
+              </div>
+            </div>
+            <small className="deliveryNote">
+              {r.Generation === "tools"
+                ? "只观察到模型请求调用工具，执行结果请回客户端查看。"
+                : r.StreamEnd === "missing"
+                  ? "未看到结束事件，无法确认回复完整。"
+                  : !r.Generation
+                    ? "此记录没有明确的生成原因。协议结束无法证明任务已交付。"
+                    : "生成原因来自上游报告。实际任务结果请在客户端核对。"}
+            </small>
+          </div>
         )}
-        {!local && !r.StreamEnd && <small>旧记录 · 未采集流式结束证据</small>}
         {!local && <Advice row={r} />}
-        {!local && !demo && !secondary && <FollowUp key={r.ID} id={r.ID} open={show} />}
+        {!local && !demo && !secondary && (
+          <FollowUp key={r.ID} id={r.ID} open={show} />
+        )}
         {later && (
           <RequestDetail secondary row={later} close={() => show(undefined)} />
         )}

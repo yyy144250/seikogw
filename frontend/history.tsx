@@ -89,6 +89,7 @@ export type Call = {
   LauncherRevision?: string;
   ExpectedModel?: string;
   StreamEnd?: string;
+  Generation?: string;
   Outcome?: string;
   Status: number; // 网关 状态
   Failure?: string; // 失败标签

@@ -34,6 +34,34 @@ export function issue(r: Call): Issue | undefined {
   });
   if (r.Status === 499 || r.Outcome === "canceled")
     return problem("请求中断", "检查客户端是否取消或断开了连接。", "clients");
+  if (r.Generation === "context_limit")
+    return problem("上下文已满", "缩短历史输入，或开启新会话。", "clients");
+  if (r.Generation === "conflict")
+    return problem("结束证据冲突", "核对上游协议与结束事件。", "health");
+  if (r.Generation === "truncated")
+    return problem(
+      "输出被截断",
+      "检查客户端的输出上限。可拆分长任务，或请客户端从中断处继续。",
+      "clients",
+    );
+  if (r.Generation === "refused")
+    return problem(
+      "模型拒绝回答",
+      "在客户端查看拒绝原因，并核对请求内容。",
+      "clients",
+    );
+  if (r.Generation === "filtered")
+    return problem(
+      "上游过滤了内容",
+      "核对上游返回说明和供应商的内容要求。",
+      "providers",
+    );
+  if (r.Generation === "unknown")
+    return problem(
+      "生成原因待核实",
+      "结束信号不足或互相矛盾，请核对原客户端中的回复。",
+      "clients",
+    );
   if (r.StreamEnd === "failed" || r.StreamEnd === "incomplete")
     return problem(
       r.StreamEnd === "failed" ? "流内错误" : "生成未完成",
@@ -158,6 +186,7 @@ function comparable(r: Call) {
     r.StreamRequested === false &&
     r.StreamEnd === "none" &&
     r.Outcome !== "canceled" &&
+    r.Outcome !== "unknown" &&
     last?.Status &&
     !last.Relay &&
     known(r.Wire?.Inbound) &&
@@ -190,6 +219,8 @@ export function recentIssues(rows: Call[]) {
       latest.Status < 300 &&
       observation(latest)!.Status === latest.Status &&
       !issue(latest) &&
+      latest.Generation !== "tools" &&
+      (!row.Generation || !!latest.Generation) &&
       row.Status >= 400 &&
       [401, 403, 429, 500, 502, 503, 504].includes(observation(row)!.Status)
         ? latest

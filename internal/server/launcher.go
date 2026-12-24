@@ -19,12 +19,13 @@ type Launcher struct {
 type LauncherResult struct {
 	ID, Model, Outcome string
 	StreamEnd          insight.StreamEnd
+	Generation         string `json:",omitempty"`
 	At                 int64
 }
 
 func (l Launcher) observe(e *insight.Event) {
 	if l.Latest != nil {
-		l.Latest.Store(&LauncherResult{ID: e.ID, Model: e.Model, Outcome: e.Result(), StreamEnd: e.StreamEnd, At: e.At})
+		l.Latest.Store(&LauncherResult{ID: e.ID, Model: e.Model, Outcome: e.Result(), StreamEnd: e.StreamEnd, Generation: e.Generation, At: e.At})
 	}
 }
 

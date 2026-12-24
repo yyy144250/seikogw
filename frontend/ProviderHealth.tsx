@@ -17,6 +17,7 @@ function MetricRows({ m, title }: { m: Metrics; title: string }) {
       <td>{title}</td>
       <td>
         {m.Success} / {m.Requests} · {rate(m.Success, m.Requests)}
+        {!!m.GenerationLimited && <small>另有 {m.GenerationLimited} 次生成受限</small>}
         {!!m.Unconfirmed && <small>含 {m.Unconfirmed} 条未确认</small>}
       </td>
       <td>

@@ -83,3 +83,13 @@ test("local limits, fallback, incomplete stream and uncertain effort", () => {
   assert.equal(issue({ ...ok, Audit: { Invalid: true } }).target, "usage");
   assert.equal(issue({ ...ok, Audit: { Different: true } }).target, "models");
 });
+
+test("truncation and refusal have distinct next steps even with HTTP 200", () => {
+  const r = { ...call(200, 30), Outcome: "failure", Generation: "truncated" };
+  assert.match(issue(r).title, /截断/);
+  assert.match(issue({ ...r, Generation: "refused" }).title, /拒绝/);
+  assert.equal(
+    recentIssues([call(401, 10), r]).find((x) => x.row.Status === 401).success,
+    undefined,
+  );
+});

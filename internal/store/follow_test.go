@@ -93,3 +93,19 @@ func TestFollowConditions(t *testing.T) {
 	b.Task.ID = "different"
 	check("unknown")
 }
+
+func TestNoRecoveryFromGenerationLimits(t *testing.T) {
+	a, b := sampleStream("a", 10), sampleStream("b", 50)
+	a.StreamEnd = insight.MissingEnd
+	for _, g := range []string{"truncated", "tools", "conflict", "filtered", "refused", "context_limit"} {
+		b.Generation = g
+		if got, _ := a.CompareLater(&b); got == "completed" {
+			t.Errorf("generation %s presented as recovery", g)
+		}
+	}
+	a.Generation = "truncated"
+	b.Generation = ""
+	if got, _ := a.CompareLater(&b); got == "completed" {
+		t.Error("missing stop reason presented as recovery")
+	}
+}

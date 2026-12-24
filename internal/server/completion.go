@@ -25,7 +25,7 @@ func (r *record) observeEnd(data []byte) {
 			Response struct{ Status string }
 		}
 		if json.Unmarshal(data, &v) != nil {
-			r.end = insight.Uncertain
+			r.end, r.generation = insight.Uncertain, insight.GenUnknown
 			return
 		}
 		switch {
@@ -51,11 +51,14 @@ func (r *record) observeEnd(data []byte) {
 	if next == "" && r.end == insight.Completed {
 		// A later payload contradicts a terminal marker. Comment heartbeats
 		// never reach this observer.
-		r.end = insight.Uncertain
+		next = insight.Uncertain
 	}
 	if next != "" {
 		if r.end != insight.MissingEnd {
 			next = insight.Uncertain
+		}
+		if next == insight.Uncertain {
+			r.generation = insight.GenConflict
 		}
 		r.end = next
 	}

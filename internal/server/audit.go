@@ -8,6 +8,13 @@ import (
 // Observe original provider frames only. Never store arbitrary upstream strings.
 func (r *record) observe(data []byte) {
 	v := gjson.ParseBytes(data)
+	if r.protocol != "" && v.IsObject() {
+		r.observeGeneration(v)
+	}
+	r.observeAudit(v)
+}
+
+func (r *record) observeAudit(v gjson.Result) {
 	if !v.IsObject() {
 		return
 	}

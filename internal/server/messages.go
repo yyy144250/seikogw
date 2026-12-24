@@ -7,6 +7,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"github.com/openai/openai-go/v4"
+	"github.com/tidwall/gjson"
 	"github.com/yyy144250/seikogw/internal/protocol"
 	"io"
 	"net/http"
@@ -57,8 +58,10 @@ func forwardStream(w http.ResponseWriter, body io.Reader, messages bool, rec *re
 			// existing metering and conversion behavior for trailing data.
 			if e != io.EOF {
 				rec.observeEnd(data)
+				rec.observe(data)
+			} else {
+				rec.observeAudit(gjson.ParseBytes(data))
 			}
-			rec.observe(data)
 			rec.meter(data)
 			if bytes.Equal(bytes.TrimSpace(data), []byte("[DONE]")) {
 				if messages {
