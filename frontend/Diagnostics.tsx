@@ -1,3 +1,4 @@
+import { ContextDiff } from "./ContextDiff";
 import { waste } from "./waste";
 import { toolStats } from "./toolStats";
 import type { Call } from "./history";
@@ -5,7 +6,9 @@ const fmt = (n: number) => n.toLocaleString();
 export function Diagnostics({
   rows,
   search,
+  gateway,
 }: {
+  gateway: boolean;
   rows: Call[];
   search: (q: string) => void;
 }) {
@@ -21,6 +24,7 @@ export function Diagnostics({
   const tools = toolStats(rows);
   return (
     <>
+      {gateway && <ContextDiff rows={rows} />}
       {!!candidates.length && (
         <article>
           <h2>优先排查 · 上下文增长</h2>

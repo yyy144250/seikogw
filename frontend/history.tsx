@@ -24,6 +24,9 @@ export type Page = {
   Cost: number;
 };
 export type Call = {
+  OriginDevice?: string;
+  Inbound?: import("./contextShape").Shape;
+  Adapted?: import("./contextShape").Shape;
   Client?: string;
   Route?: {
     Account: string;
@@ -401,7 +404,7 @@ export function History({
           chart={(key) => drill(key, "上下文")}
         />
       )}
-      {tab === "上下文" && <Diagnostics rows={rows} search={details} />}
+      {tab === "上下文" && <Diagnostics rows={rows} search={details} gateway={gateway} />}
       {tab === "费用" && (
         <>
           <Advice rows={rows} open={details} />
