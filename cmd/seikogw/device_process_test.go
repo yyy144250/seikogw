@@ -78,13 +78,22 @@ func TestUsageAcrossProcesses(t *testing.T) {
 	if e = d.PairUsage(code); e != nil {
 		t.Fatal(e)
 	}
+	for id := range d.Devices().Sources {
+		if e = d.RememberDevice(id, true); e != nil {
+			t.Fatal(e)
+		}
+	}
 	for range 2 {
+		d = new(Desktop)
+		if e = d.restoreLinks(); e != nil {
+			t.Fatal(e)
+		}
 		v, e := d.SyncUsage(day)
 		if e != nil {
 			t.Fatal(e)
 		}
 		r := v.Report
-		if len(r.Exits) != 2 || r.Exits[r.Local].Requests != 3 || r.Total.Requests != 10 || r.Total.Tokens != 50 {
+		if len(r.Origins) != 2 || r.Origins[r.Local].Requests != 3 || len(r.Exits) != 2 || r.Exits[r.Local].Requests != 3 || r.Total.Requests != 10 || r.Total.Tokens != 50 {
 			t.Fatal(v)
 		}
 		var s deviceusage.Snapshot
