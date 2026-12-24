@@ -41,7 +41,7 @@ export function Accounts(ui: DesktopUI) {
           <small>
             {a.Health} · 仅展示该授权的上游报告，与下方原生登录分开统计
           </small>
-          <PlanQuota id={a.ID} />
+          <PlanQuota key={a.ID} id={a.ID} />
         </article>
       ))}
       <SubscriptionCard {...ui} />

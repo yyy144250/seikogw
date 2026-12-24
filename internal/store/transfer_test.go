@@ -33,3 +33,18 @@ func TestTransfer(t *testing.T) {
 		t.Fatal("export")
 	}
 }
+
+func TestPreviewConfigs(t *testing.T) {
+	db, e := Open(filepath.Join(t.TempDir(), "db"))
+	if e != nil {
+		t.Fatal(e)
+	}
+	defer db.Close()
+	p := AccountConfig{"test", "https://example.org", []string{"m"}}
+	if db.PreviewConfigs([]AccountConfig{p, p}) == nil || db.PreviewConfigs([]AccountConfig{{p.Name, p.URL, []string{"m", "m"}}}) == nil {
+		t.Fatal("duplicate")
+	}
+	if db.PreviewConfigs([]AccountConfig{p}) != nil || db.ImportConfigs([]AccountConfig{p}) != nil || db.PreviewConfigs([]AccountConfig{p}) == nil {
+		t.Fatal("preview must not insert and must detect existing names")
+	}
+}

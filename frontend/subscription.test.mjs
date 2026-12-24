@@ -35,3 +35,19 @@ test("额度提示识别双窗口、低余额、过期和未知值", () => {
   s.Identity.Type = "apiKey";
   assert.equal(quotaHint(s, 1001), "");
 });
+
+import { quotaSeries } from "./subscription.ts";
+test("额度趋势不跨重置周期，不重复统计沿用快照", () => {
+  const row = (At, Observed, Used, Reset = 10) => ({
+    At,
+    Primary: { Observed, Used, Reset, Minutes: 300 },
+  });
+  const history = [
+    row(1, 1, 90, 2),
+    row(3, 3, 10),
+    row(4, 3, 10),
+    row(5, 5, 13),
+  ];
+  assert.deepEqual(quotaSeries(history, "Primary"), [10, 13]);
+  assert.deepEqual(quotaSeries(history, "Secondary"), []);
+});

@@ -64,3 +64,25 @@ export function quotaHint(s: Subscription, now: number) {
     ? detail + "。额度紧张，可等待重置或手动选择网关模型。"
     : detail;
 }
+
+// Keep only independent observations from the current quota cycle.
+export function quotaSeries(
+  history: import("./PlanQuota").Sample[],
+  key: "Primary" | "Secondary",
+) {
+  const current = history.at(-1)?.[key];
+  if (!current) return [];
+  const points: number[] = [];
+  let last = Infinity;
+  for (let i = history.length - 1; i >= 0 && points.length < 60; i--) {
+    const row = history[i],
+      p = row[key];
+    if (!p) continue;
+    if (p.Minutes !== current.Minutes || p.Reset !== current.Reset) break;
+    const at = p.Observed || row.At;
+    if (at >= last) continue;
+    last = at;
+    points.push(p.Used);
+  }
+  return points.reverse();
+}

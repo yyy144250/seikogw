@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { api } from "./desktop";
-import { periodName } from "./subscription";
+import { periodName, quotaSeries } from "./subscription";
 type Window = {
   Observed?: number;
   Used: number;
@@ -67,19 +67,8 @@ export function PlanQuota({ id }: { id: string }) {
         (["Primary", "Secondary"] as const).map((k) => {
           const w = latest[k];
           if (!w) return null;
-          const values = history
-            .flatMap((v, i) => {
-              const point = v[k];
-              if (
-                !point ||
-                point.Minutes !== w.Minutes ||
-                (point.Observed &&
-                  point.Observed === history[i - 1]?.[k]?.Observed)
-              )
-                return [];
-              return [point.Used];
-            })
-            .slice(-60);
+          const values = quotaSeries(history, k);
+          const delta = Number((w.Used - values[0]).toFixed(2));
           return (
             <div key={k} className="row">
               <b>
@@ -99,6 +88,13 @@ export function PlanQuota({ id }: { id: string }) {
                     : date(w.Reset) + " 重置"
                   : "重置时间未知"}
               </small>
+              {values.length > 1 && (
+                <small>
+                  本周期最近 {values.length} 次上报 · 变化{" "}
+                  {delta > 0 ? "+" : ""}
+                  {delta} 个百分点
+                </small>
+              )}
               {values.length > 1 && (
                 <svg
                   width="120"

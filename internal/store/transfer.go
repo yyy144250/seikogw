@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"fmt"
 	"strings"
 
 	"github.com/google/uuid"
@@ -30,6 +31,35 @@ func (s *Store) AccountConfigs() ([]AccountConfig, error) {
 		out = append(out, v)
 	}
 	return out, nil
+}
+
+// PreviewConfigs validates against the current catalog without creating slots.
+func (s *Store) PreviewConfigs(rows []AccountConfig) error {
+	existing, err := s.AccountConfigs()
+	if err != nil {
+		return err
+	}
+	seen := map[string]bool{}
+	for _, p := range existing {
+		seen[p.Name] = true
+	}
+	for n, p := range rows {
+		if e := (config.Provider{Name: p.Name, URL: p.URL}).Validate(); e != nil {
+			return fmt.Errorf("第 %d 家供应商配置无效，请检查名称和地址", n+1)
+		}
+		if seen[p.Name] {
+			return fmt.Errorf("第 %d 家供应商与本机或配置内其他供应商重名，请先改名", n+1)
+		}
+		seen[p.Name] = true
+		labels := map[string]bool{}
+		for _, l := range p.Labels {
+			if l == "" || strings.TrimSpace(l) != l || labels[l] {
+				return fmt.Errorf("第 %d 家供应商的账号备注为空、重复或包含首尾空格", n+1)
+			}
+			labels[l] = true
+		}
+	}
+	return nil
 }
 func (s *Store) ImportConfigs(rows []AccountConfig) error {
 	tx, e := s.db.Begin()

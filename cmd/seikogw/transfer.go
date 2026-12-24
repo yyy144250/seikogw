@@ -41,13 +41,13 @@ func (d *Desktop) ImportAccounts(raw string, apply bool) (AccountBundle, error) 
 	if len(raw) > 1<<20 || !json.Valid([]byte(raw)) || r.Decode(&v) != nil || v.Version != 1 || v.Providers == nil || v.ChatGPT < 0 {
 		return AccountBundle{}, errors.New("请粘贴 SeikoGW 账号配置，限 1 MiB")
 	}
-	if !apply {
-		return v, nil
-	}
 	db, e := openStore()
 	if e != nil {
 		return v, e
 	}
 	defer db.Close()
+	if err := db.PreviewConfigs(v.Providers); err != nil || !apply {
+		return v, err
+	}
 	return v, db.ImportConfigs(v.Providers)
 }
