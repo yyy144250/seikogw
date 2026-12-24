@@ -70,6 +70,9 @@ func (d *Desktop) CodexSnapshot() (*rollout.Snapshot, error) {
 	if out.Files == 0 {
 		return nil, last
 	}
+	for _, r := range out.Rows {
+		out.Totals.Add(r)
+	}
 	sort.SliceStable(out.Rows, func(i, j int) bool { return out.Rows[i].At > out.Rows[j].At })
 	return out, nil
 }

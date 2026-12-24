@@ -8,6 +8,7 @@ type Quota = {
   resets_at: number; // 重置时间，Unix 秒
 };
 export type Snapshot = {
+  Totals: {Input:number;Output:number;Known:number};
   Rows: Call[] | null; // 去重后的用量记录
   Limits: { Primary: Quota | null; Secondary: Quota | null }; // 最近一次有效额度
   At: number; // 额度快照时间
@@ -58,7 +59,7 @@ export function LocalUsage({
       {snap && (
         <>
           <small>
-            已导入 {snap.Files} 个文件 · 未导入 {snap.Failed}{" "}
+            快照共 {(snap.Totals.Input+snap.Totals.Output).toLocaleString()} Token · 已导入 {snap.Files} 个文件 · 未导入 {snap.Failed}{" "}
             个（同名或无法读取） · 用量 {snap.Rows?.length ?? 0} 条 · 去重{" "}
             {snap.Duplicates} 条 · 异常或不完整 {snap.Skipped} 条
           </small>

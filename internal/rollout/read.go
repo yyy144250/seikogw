@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"github.com/yyy144250/seikogw/internal/insight"
+	"github.com/yyy144250/seikogw/internal/metering"
 	"io"
 	"regexp"
 	"slices"
@@ -26,6 +27,7 @@ type Limits struct {
 	Secondary *Window // 次额度窗口
 }
 type Snapshot struct {
+	Totals     metering.Totals
 	Rows       []insight.Event // 去重后的用量记录
 	Limits     Limits          // 最近一次有效额度
 	At         int64           // 额度快照时间，Unix 毫秒
