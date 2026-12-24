@@ -105,7 +105,7 @@ export function Settings({
                     })
                   }
                 >
-                  确认覆盖路由组与隐藏项
+                  按预览恢复配置
                 </button>
               </div>
             )}

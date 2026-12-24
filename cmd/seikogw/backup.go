@@ -48,8 +48,12 @@ func (d *Desktop) BackupCatalog() (BackupView, error) {
 	return backupView(b, path+suffix), nil
 }
 func backupView(b catalogBackup, path string) BackupView {
+	prices := fmt.Sprintf("覆盖手动单价（%d 项）", len(b.Prices))
+	if b.Prices == nil {
+		prices = "旧版备份，保留当前单价"
+	}
 	data, _ := json.Marshal(b)
-	v := BackupView{Revision: fmt.Sprintf("%x", sha256.Sum256(data)), Path: path, Summary: fmt.Sprintf("%s · %d 个路由组 · %d 个隐藏项", time.Unix(b.At, 0).Format("2006-01-02 15:04:05"), len(b.Groups), len(b.Hidden))}
+	v := BackupView{Revision: fmt.Sprintf("%x", sha256.Sum256(data)), Path: path, Summary: fmt.Sprintf("%s · %d 个路由组 · %d 个隐藏项 · %s", time.Unix(b.At, 0).Format("2006-01-02 15:04:05"), len(b.Groups), len(b.Hidden), prices)}
 	for _, g := range b.Groups {
 		if g.AllowPaid {
 			v.Paid++
@@ -102,6 +106,11 @@ func (d *Desktop) RestoreCatalog(stamp, revision string) (BackupView, error) {
 	}
 	if b.Version != 1 || b.Hidden == nil || b.At <= 0 {
 		return view, errors.New("备份不存在或版本不兼容")
+	}
+	for id, p := range b.Prices {
+		if !strings.HasPrefix(id, "api/") || !p.Valid() {
+			return view, errors.New("备份中的模型单价无效，未恢复")
+		}
 	}
 	view = backupView(b, file)
 	if revision == "" {

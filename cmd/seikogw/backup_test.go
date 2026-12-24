@@ -41,3 +41,40 @@ func TestCatalogUpgrade(t *testing.T) {
 		t.Fatal(i)
 	}
 }
+
+func TestOldBackupPreservesPrice(t *testing.T) {
+	tempDB(t)
+	d := new(Desktop)
+	_, path, _ := readIndex()
+	if e := localfile.Replace(path, []byte(`{"Prices":{"api/1/2/x":{"Input":2,"Output":3}}}`)); e != nil {
+		t.Fatal(e)
+	}
+	stamp := "1700000000000000000"
+	file := path + "." + stamp + ".backup.json"
+	write := func(raw string) {
+		t.Helper()
+		if e := localfile.Replace(file, []byte(raw)); e != nil {
+			t.Fatal(e)
+		}
+	}
+	write(`{"Version":1,"At":1700000000,"Hidden":{"api/1/2/x":true}}`)
+	v, e := d.RestoreCatalog(stamp, "")
+	if e != nil || !strings.Contains(v.Summary, "保留当前单价") {
+		t.Fatal(v, e)
+	}
+	if _, e = d.RestoreCatalog(stamp, v.Revision); e != nil {
+		t.Fatal(e)
+	}
+	i, _, e := readIndex()
+	if e != nil || i.Prices["api/1/2/x"].Input != 2 || !i.Hidden["api/1/2/x"] {
+		t.Fatal(i, e)
+	}
+	files, e := d.CatalogBackups()
+	if e != nil || len(files) != 2 {
+		t.Fatal(files, e)
+	}
+	write(`{"Version":1,"At":1700000000,"Hidden":{},"Prices":{"api/1/2/x":{"Input":-1,"Output":2}}}`)
+	if _, e = d.RestoreCatalog(stamp, ""); e == nil {
+		t.Fatal("accepted invalid prices")
+	}
+}
