@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "id": "stream-format",
+  "revision": 1,
+  "brief": "修复流式 Responses 因内容类型缺失或错误而返回 502 的问题。保留合法事件、用量和错误分类，拒绝伪事件且不泄漏错误正文。",
+  "base": "af4c9f94cb6cc607249ea3f0a32c0fd888e09259",
+  "sources": ["internal", "go.mod", "go.sum"],
+  "editable": ["internal/server/chat.go", "internal/server/stream_format.go"],
+  "protected": ["go.mod", "go.sum", "internal/server/stream_format_test.go"],
+  "environment": "本机 Go >= 1.26、Git、go.sum 对应的本地依赖缓存、回环 HTTP",
+  "timeoutSeconds": 120,
+  "acceptance": {
+    "revision": 1,
+    "directory": "internal/server",
+    "test": "TestPlanStreamFormat"
+  }
+}

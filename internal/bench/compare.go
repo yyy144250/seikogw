@@ -31,15 +31,12 @@ func Compare(manifest, before, after io.Reader) (Report, error) {
 	var s Suite
 	d := json.NewDecoder(manifest)
 	d.DisallowUnknownFields()
-	if d.Decode(&s) != nil || d.Decode(new(any)) != io.EOF || s.Version != 1 || s.Package == "" || len(s.Tests) == 0 {
-		return Report{}, errors.New("需要版本 1 的清单、包名和验收项")
+	if d.Decode(&s) != nil || d.Decode(new(any)) != io.EOF {
+		return Report{}, errors.New("无法读取验收清单")
 	}
-	selected := map[string]bool{}
-	for _, test := range s.Tests {
-		if test == "" || selected[test] {
-			return Report{}, errors.New("验收项为空或重复")
-		}
-		selected[test] = true
+	selected, err := s.selected()
+	if err != nil {
+		return Report{}, err
 	}
 	a, err := read(before, s.Package, selected)
 	if err != nil {
@@ -113,4 +110,18 @@ func read(r io.Reader, pkg string, selected map[string]bool) (map[string]bool, e
 		return nil, errors.New("包结果与验收项不一致，请单独运行指定用例")
 	}
 	return results, nil
+}
+
+func (s Suite) selected() (map[string]bool, error) {
+	if s.Version != 1 || s.Package == "" || len(s.Tests) == 0 {
+		return nil, errors.New("需要版本 1 的清单、包名和验收项")
+	}
+	selected := map[string]bool{}
+	for _, test := range s.Tests {
+		if test == "" || selected[test] {
+			return nil, errors.New("验收项为空或重复")
+		}
+		selected[test] = true
+	}
+	return selected, nil
 }
