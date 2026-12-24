@@ -1,3 +1,4 @@
+import { projectKey } from "./projectIdentity";
 import { ActivityPanel } from "./ActivityPanel";
 import { ProviderHealth } from "./ProviderHealth";
 import { Anomalies } from "./Anomalies";
@@ -53,6 +54,8 @@ export type Call = {
   Protocol?: string;
   OmittedTools?: number;
   Project: string;
+  ProjectID?: string;
+  ProjectSource?: "legacy" | "task" | "launcher" | "";
   Revision: string;
   Alert: string;
   Growth: number;
@@ -206,7 +209,7 @@ export function History({
       (status === undefined || r.Status === status) &&
       r.At >= from &&
       r.At < until &&
-      (!focus || (r[focus.field] || "") === focus.key) &&
+      (!focus || (focus.field === "Project" ? projectKey(r) : r[focus.field] || "") === focus.key) &&
       [
         r.Task.ID,
         r.Task.Name,

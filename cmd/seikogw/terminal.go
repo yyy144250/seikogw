@@ -31,17 +31,27 @@ func (d *Desktop) OpenClient(client string) error {
 	if e != nil || !bytes.Equal(b, l.content) {
 		return errors.New("启动器已改变，请重新接入")
 	}
+	if err := d.openAt(dir, l.path); err != nil {
+		return err
+	}
+	if l.Revision != "" {
+		l.Opened = true
+		d.launch[client] = l
+	}
+	return nil
+}
+
+func (d *Desktop) openAt(dir, path string) error {
+	if d.openTerminal != nil {
+		return d.openTerminal(dir, path)
+	}
 	if exec.Command("/usr/bin/osascript", "-e", `on run argv
  tell application "Terminal"
   do script ("cd -- " & quoted form of (item 1 of argv) & " && " & quoted form of (item 2 of argv))
   activate
  end tell
-end run`, dir, l.path).Run() != nil {
+end run`, dir, path).Run() != nil {
 		return errors.New("无法打开终端，请检查系统自动化权限或复制启动命令")
-	}
-	if l.Revision != "" {
-		l.Opened = true
-		d.launch[client] = l
 	}
 	return nil
 }

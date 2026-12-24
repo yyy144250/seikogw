@@ -19,15 +19,15 @@ func (s *Store) walk(q Scope, visit func(*insight.Event)) error {
 	if q.From < 0 || q.Until <= q.From || q.Offset < 0 {
 		return errors.New("请选择有效时间范围")
 	}
-	rows, err := s.db.Query("SELECT c.event,coalesce(p.project,'') FROM calls c LEFT JOIN project_links p ON p.task=json_extract(c.event,'$.Task.ID') WHERE c.at>=? AND c.at<? ORDER BY c.at DESC,c.rowid DESC", q.From, q.Until)
+	rows, err := s.db.Query("SELECT c.event,"+projectFields+" FROM calls c "+projectJoin+" WHERE c.at>=? AND c.at<? ORDER BY c.at DESC,c.rowid DESC", q.From, q.Until)
 	if err != nil {
 		return err
 	}
 	defer rows.Close()
 	for rows.Next() {
 		var raw []byte
-		var project string
-		if err := rows.Scan(&raw, &project); err != nil {
+		var project, revision, id, source string
+		if err := rows.Scan(&raw, &project, &revision, &id, &source); err != nil {
 			return err
 		}
 		var e insight.Event
@@ -37,7 +37,7 @@ func (s *Store) walk(q Scope, visit func(*insight.Event)) error {
 		if e.RelayOnly || e.Path == "local" || strings.HasSuffix(e.Model, "/test/0/0/seiko-check") {
 			continue
 		}
-		e.Project = project
+		e.Project, e.Revision, e.ProjectID, e.ProjectSource = project, revision, id, source
 		e.Outcome = e.Result()
 		visit(&e)
 	}

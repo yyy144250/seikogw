@@ -19,7 +19,7 @@ func (s *Store) CompareUsage(before, after, dimension string) (metering.Comparis
 	if dimension != "model" && dimension != "client" && dimension != "project" && dimension != "session" {
 		return empty, errors.New("不支持的分析维度")
 	}
-	rows, e := s.db.Query(`SELECT c.event,coalesce(p.project,''),c.at FROM calls c LEFT JOIN project_links p ON p.task=json_extract(c.event,'$.Task.ID')
+	rows, e := s.db.Query(`SELECT c.event,CASE WHEN p.source='legacy' THEN '旧绑定 · '||p.project||' · '||p.task ELSE coalesce(p.project,'') END,c.at FROM calls c `+projectJoin+`
  WHERE (c.at>=? AND c.at<?) OR (c.at>=? AND c.at<?)`, a.UnixMilli(), a.AddDate(0, 0, 1).UnixMilli(), b.UnixMilli(), b.AddDate(0, 0, 1).UnixMilli())
 	if e != nil {
 		return empty, e

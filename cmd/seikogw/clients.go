@@ -265,6 +265,11 @@ func (d *Desktop) clearClients() {
 			d.clients.entries.Delete(key)
 		}
 		d.launchKeys = nil
+		for _, l := range d.projectLaunches {
+			os.Remove(l.path)
+			os.Remove(l.access)
+		}
+		d.projectLaunches = nil
 		for _, l := range d.launch {
 			os.Remove(l.path)
 			if l.token != "" {

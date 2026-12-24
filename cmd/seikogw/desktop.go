@@ -23,6 +23,10 @@ import (
 
 // Desktop 的公开方法可由 WebView 调用。只返回展示字段，不把密钥和引用序列化到页面。
 type Desktop struct {
+	projectLaunches []launcher
+	chooseProject   func() (string, error)
+	openTerminal    func(dir, script string) error
+
 	bench         benchmarkSession
 	launchKeys    map[string]string
 	shared        http.Handler
@@ -69,6 +73,8 @@ type ProviderView struct {
 	Keys    []KeyView // 该供应商下的密钥清单，不含密钥原文
 }
 type View struct {
+	LatestProject *projectLaunchView
+
 	Runs      []RunView
 	Strategy  string              // 当前选路策略
 	Protocols []string            // 当前网关开放的协议
@@ -133,6 +139,15 @@ func (d *Desktop) State() (View, error) {
 	}
 	if d.codexBinding.Token() != "" {
 		v.Managed = append(v.Managed, "codex-app")
+	}
+	if n := len(d.projectLaunches); n > 0 {
+		last := d.projectLaunches[n-1]
+		label, err := db.LinkedProject("launcher:" + last.Revision)
+		if err != nil {
+			return View{}, err
+		}
+		last.Latest = last.latest.Load()
+		v.LatestProject = &projectLaunchView{Project: label, Entry: last}
 	}
 	v.Clients = map[string]launcher{}
 	for k, l := range d.launch {

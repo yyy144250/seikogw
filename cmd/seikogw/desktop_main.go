@@ -61,6 +61,9 @@ func main() {
 			app.bench.save = func(name string) (string, error) {
 				return runtime.SaveFileDialog(ctx, runtime.SaveDialogOptions{Title: "导出实验报告", DefaultFilename: name, Filters: []runtime.FileFilter{{DisplayName: "JSON", Pattern: "*.json"}}})
 			}
+			app.chooseProject = func() (string, error) {
+				return runtime.OpenDirectoryDialog(ctx, runtime.OpenDialogOptions{Title: "选择项目目录，关联此任务的全部请求"})
+			}
 			app.chooseRepo = func() (string, error) {
 				return runtime.OpenDirectoryDialog(ctx, runtime.OpenDialogOptions{Title: "选择本地 Git 仓库根目录"})
 			}

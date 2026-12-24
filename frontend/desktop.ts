@@ -104,6 +104,7 @@ export type State = {
     Uncertain: boolean; // 费用无法准确结算后停止按金额放行
   };
   Managed?: string[];
+  LatestProject?: { Project: string; Entry: State["Clients"][string] } | null;
   Clients: Record<
     string,
     {
@@ -267,6 +268,8 @@ declare global {
             offset: number,
           ): Promise<import("./history").Page>;
           History(): Promise<Call[]>;
+          RenameProject(id: string, name: string): Action;
+          OpenProjectClient(client: string, revision: string): Action;
           Project(id: string, unlink: boolean): Action;
           Login(setting: number): Promise<number>;
           ConnectProfile(model: string, window: number): Promise<string>;

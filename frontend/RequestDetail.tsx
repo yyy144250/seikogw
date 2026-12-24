@@ -16,6 +16,7 @@ import { auditSignals } from "./anomaly";
 import { buckets } from "./contextShape";
 import type { Call } from "./history";
 import { Disclosure } from "./Disclosure";
+import { RequestProject } from "./RequestProject";
 import { FileCode2 } from "lucide-react";
 export function RequestDetail({
   row: r,
@@ -160,11 +161,11 @@ export function RequestDetail({
             {r.FirstMS ? r.FirstMS.toFixed(1) + " ms" : "未记录"}
           </small>
         )}
+        {!local && !demo && <RequestProject key={r.ID} row={r} />}
         {r.Task?.ID && (
           <div className="row">
             <small className="grow">
-              任务 · {r.Task.Name} · {r.Task.ID.slice(0, 8)} {r.Project}{" "}
-              {r.Revision?.slice(0, 8)}
+              任务 · {r.Task.Name} · {r.Task.ID.slice(0, 8)}
             </small>
             {taskAction}
           </div>

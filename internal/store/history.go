@@ -125,9 +125,9 @@ func (s *Store) Usage(from, until, snapshot int64, offset int) (UsagePage, error
 	return UsagePage{Rows: a.Rows, Snapshot: a.Snapshot, Count: int64(a.Count), Known: a.Totals.Known, Tokens: a.Totals.Input + a.Totals.Output, Priced: a.Totals.Priced, Cost: a.Totals.Cost}, nil
 }
 func (s *Store) rangeRows(limit int, from, until, snapshot int64, offset int) ([]insight.Event, error) {
-	rows, e := s.db.Query(`SELECT c.event,coalesce(p.project,''),coalesce(p.revision,'') FROM
+	rows, e := s.db.Query(`SELECT c.event,`+projectFields+` FROM
  (SELECT event,at,rowid AS seq FROM calls WHERE at>=? AND at<? AND rowid<=? ORDER BY at DESC,rowid DESC LIMIT ? OFFSET ?) c
- LEFT JOIN project_links p ON p.task=json_extract(c.event,'$.Task.ID')
+ `+projectJoin+`
  ORDER BY c.at DESC,c.seq DESC`, from, until, snapshot, limit, offset)
 	if e != nil {
 		return nil, e
@@ -136,17 +136,16 @@ func (s *Store) rangeRows(limit int, from, until, snapshot int64, offset int) ([
 	events := []insight.Event{}
 	for rows.Next() {
 		var v insight.Event
-		var data string
-		if e = rows.Scan(&data, &v.Project, &v.Revision); e != nil {
+		var data, project, revision, id, source string
+		if e = rows.Scan(&data, &project, &revision, &id, &source); e != nil {
 			return nil, e
 		}
-		// 事件 JSON 里没有项目字段。先记下关联结果，反序列化后再写回去，避免被空值覆盖。
-		project, revision := v.Project, v.Revision
+		// 项目归属以查询时的绑定为准，切勿使用事件中的缓存值。
 		if e = json.Unmarshal([]byte(data), &v); e != nil {
 			return nil, e
 		}
 		v.Outcome = v.Result()
-		v.Project, v.Revision = project, revision
+		v.Project, v.Revision, v.ProjectID, v.ProjectSource = project, revision, id, source
 		events = append(events, v)
 	}
 	insight.Link(events)

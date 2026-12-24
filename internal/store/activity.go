@@ -13,6 +13,8 @@ import (
 // Empty Client means all clients unless Shared requests unassigned traffic.
 type ActivityQuery struct {
 	ID, Task, Client, Project, Revision, Outcome string
+	ProjectID                                    string
+	Unassigned                                   bool
 	Shared                                       bool
 	From, Until, Snapshot                        int64
 	Offset, Limit                                int
@@ -53,6 +55,9 @@ func (s *Store) Activity(q ActivityQuery) (ActivityPage, error) {
 // Usage retains its legacy page size but shares the same billing and relay rules.
 func (s *Store) activity(q ActivityQuery, maxPage int) (ActivityPage, error) {
 	var p ActivityPage
+	if (q.ProjectID != "" && !projectID.MatchString(q.ProjectID)) || (q.Unassigned && (q.ProjectID != "" || q.Project != "")) {
+		return p, errors.New("无效的项目筛选")
+	}
 	if q.Limit == 0 {
 		q.Limit = 30
 	}
@@ -67,7 +72,7 @@ func (s *Store) activity(q ActivityQuery, maxPage int) (ActivityPage, error) {
 			return p, err
 		}
 	}
-	sql := "SELECT c.event,coalesce(p.project,''),coalesce(p.revision,'') FROM calls c LEFT JOIN project_links p ON p.task=json_extract(c.event,'$.Task.ID') WHERE c.rowid<=?"
+	sql := "SELECT c.event," + projectFields + " FROM calls c " + projectJoin + " WHERE c.rowid<=?"
 	args := []any{p.Snapshot}
 	add := func(condition string, value any) { sql += " AND " + condition + "?"; args = append(args, value) }
 	if q.From > 0 {
@@ -88,6 +93,12 @@ func (s *Store) activity(q ActivityQuery, maxPage int) (ActivityPage, error) {
 	if q.Project != "" {
 		add("p.project=", q.Project)
 	}
+	if q.ProjectID != "" {
+		add("p.project_id=", q.ProjectID)
+	}
+	if q.Unassigned {
+		sql += " AND coalesce(p.project_id,'')=''"
+	}
 	if q.Revision != "" {
 		add("p.revision=", q.Revision)
 	}
@@ -99,8 +110,8 @@ func (s *Store) activity(q ActivityQuery, maxPage int) (ActivityPage, error) {
 	p.Rows = []insight.Event{}
 	for rows.Next() {
 		var raw []byte
-		var project, revision string
-		if err = rows.Scan(&raw, &project, &revision); err != nil {
+		var project, revision, id, source string
+		if err = rows.Scan(&raw, &project, &revision, &id, &source); err != nil {
 			return p, err
 		}
 		var e insight.Event
@@ -111,7 +122,7 @@ func (s *Store) activity(q ActivityQuery, maxPage int) (ActivityPage, error) {
 		if q.Outcome != "" && e.Outcome != q.Outcome {
 			continue
 		}
-		e.Project, e.Revision = project, revision
+		e.Project, e.Revision, e.ProjectID, e.ProjectSource = project, revision, id, source
 		if p.Count >= q.Offset && len(p.Rows) < q.Limit {
 			p.Rows = append(p.Rows, e)
 		}

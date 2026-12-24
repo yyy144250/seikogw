@@ -1,4 +1,5 @@
 // Reports.tsx：按会话或项目分组展示用量，并给出可核对的诊断提示。
+import { projectKey } from "./projectIdentity";
 import { SessionCard } from "./SessionCard";
 import type { Call } from "./history";
 type Jump = (key: string) => void;
@@ -15,7 +16,7 @@ export function Groups({
 }) {
   const groups = new Map<string, Call[]>();
   for (const r of rows) {
-    const key = project ? r.Project : r.Session;
+    const key = project ? projectKey(r) : r.Session;
     if (!key) continue;
     if (!groups.has(key)) groups.set(key, []);
     groups.get(key)!.push(r);
@@ -27,7 +28,7 @@ export function Groups({
       </h2>
       <p>
         {project
-          ? "按关联 Git 仓库名汇总，同名目录会合并。到任务页关联 Git，仅统计当前筛选中的记录。"
+          ? "按本机项目标识汇总当前筛选的请求。同名项目分别计量。旧版仅有目录名的记录请先在任务中重新关联。"
           : groups.size === 0
             ? "当前筛选没有可归组的会话。"
             : rows[0]?.Path === "local"

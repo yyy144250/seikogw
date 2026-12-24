@@ -1,3 +1,4 @@
+import { projectKey } from "./projectIdentity";
 import { useState } from "react";
 import type { Call } from "./history";
 import { summarize, performanceSummary } from "./usageStats";
@@ -13,7 +14,7 @@ export function Dimensions({
   const [field, set] = useState<Field>("Client");
   const map = new Map<string, Call[]>();
   for (const r of rows) {
-    const id = r[field] || "";
+    const id = field === "Project" ? projectKey(r) : r[field] || "";
     if (!map.has(id)) map.set(id, []);
     map.get(id)!.push(r);
   }

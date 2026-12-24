@@ -1,3 +1,4 @@
+import { projectSource } from "./projectIdentity";
 import { TaskReview } from "./ActivityPanel";
 import { taskReport } from "./sessionCosts";
 import { useState } from "react";
@@ -106,6 +107,14 @@ export function TaskPanel({
       )}
       {[...new Set(rows.map((r) => r.Task.ID).filter(Boolean))].map((id) => {
         const calls = rows.filter((r) => r.Task.ID === id);
+        const linked =
+          calls[0].ProjectSource === "task" ||
+          calls[0].ProjectSource === "legacy";
+        const changeProject = (unlink: boolean) =>
+          run(async () => {
+            await window.go.main.Desktop.Project(id, unlink);
+            await refresh();
+          });
         return (
           <div className="row key" key={id}>
             <div className="grow">
@@ -124,9 +133,10 @@ export function TaskPanel({
                   复制报告
                 </button>
               </details>
-              {calls[0].Project && (
+              {linked && (
                 <small title={calls[0].Revision}>
-                  {calls[0].Project} · {calls[0].Revision.slice(0, 9)}
+                  {calls[0].Project} · {projectSource(calls[0])}
+                  {calls[0].Revision && " · " + calls[0].Revision.slice(0, 9)}
                 </small>
               )}
             </div>
@@ -136,16 +146,14 @@ export function TaskPanel({
               ? money(calls.reduce((n, c) => n + c.Cost, 0))
               : "未计价"}
             <button
-              title="选择 Git 仓库根目录，将当前 HEAD 关联到此任务"
-              onClick={() =>
-                run(async () => {
-                  await window.go.main.Desktop.Project(id, !!calls[0].Revision);
-                  await refresh();
-                })
-              }
+              title="选择项目目录，手动关联此任务的全部请求，优先于专属终端"
+              onClick={() => changeProject(false)}
             >
-              {calls[0].Revision ? "解除关联" : "关联 Git"}
+              {linked ? "重新关联项目" : "关联项目"}
             </button>
+            {linked && (
+              <button onClick={() => changeProject(true)}>解除关联</button>
+            )}
             <TaskReview task={calls[0].Task} />
             <button onClick={() => search(id)}>筛选明细</button>
           </div>

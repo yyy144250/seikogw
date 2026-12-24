@@ -5,6 +5,8 @@ export type Query = {
   Client?: string;
   Shared?: boolean;
   Project?: string;
+  ProjectID?: string;
+  Unassigned?: boolean;
   Revision?: string;
   From?: number;
   Until?: number;

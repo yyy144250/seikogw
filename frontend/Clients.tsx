@@ -1,4 +1,5 @@
 // Clients.tsx：客户端接入页。为 Codex、Claude Code 等生成启动方式，并展示当前接入状态。
+import { ProjectLaunch } from "./ProjectLaunch";
 import { LauncherStatus } from "./LauncherStatus";
 import { WorkBuddy } from "./WorkBuddy";
 import { ClientAccounts } from "./ClientAccounts";
@@ -160,7 +161,7 @@ export function Clients(ui: DesktopUI & { picker: React.ReactNode }) {
                       disabled={busy || (l.Account ? l.Paused : !state?.Active)}
                       onClick={() => run(() => api().OpenClient(client))}
                     >
-                      选择项目启动
+                      {codex && unified && l.Revision ? "普通启动" : "选择目录启动"}
                     </button>
                   )}
                   {(supportsDefault || l) && (
@@ -168,6 +169,9 @@ export function Clients(ui: DesktopUI & { picker: React.ReactNode }) {
                   )}
                 </div>
                 {l && <LauncherStatus entry={l} ui={ui} />}
+                {codex && unified && l?.Revision && (
+                  <ProjectLaunch key={l.Revision} ui={ui} revision={l.Revision} />
+                )}
                 {!l && ui.rows.length > 0 && (
                   <ClientAccounts ui={ui} client={client} launch={launch} />
                 )}

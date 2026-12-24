@@ -41,6 +41,8 @@ type Event struct {
 	Protocol                                  string
 	OmittedTools                              int
 	Project, Revision                         string
+	ProjectID                                 string `json:",omitempty"`
+	ProjectSource                             string `json:",omitempty"`
 	Alert                                     string
 	Growth                                    int64
 	Repeats, NewTools, RepeatedBytes, Carried int
