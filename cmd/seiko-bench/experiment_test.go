@@ -62,6 +62,54 @@ func TestExperimentCLI(t *testing.T) {
 		t.Fatal(out.String())
 	}
 	e := file.Experiment
+	for name, mutate := range map[string]func([]exp.Result){
+		"reused":    func(r []exp.Result) { r[2].Evaluation = r[0].Evaluation },
+		"protected": func(r []exp.Result) { r[0].Evaluation.Changed = []string{"go.mod"} },
+		"attempts":  func(r []exp.Result) { r[0].Generation.Trace.Requests[0].Attempts = -100 },
+		"planned":   func(r []exp.Result) { r[0].State = exp.Planned },
+		"path": func(r []exp.Result) {
+			tr := r[0].Generation.Trace
+			q := &tr.Requests[0]
+			a := q.Wire.Attempts[0]
+			q.Wire.Attempts[0].Status = 405
+			a.Protocol = "/v1/chat/completions"
+			a.Fallback = true
+			q.Attempts++
+			q.Wire.Attempts = append(q.Wire.Attempts, a)
+			receipt := tr.Received[0]
+			receipt.Protocol = a.Protocol
+			tr.Received = append(tr.Received, receipt)
+		},
+		"drift": func(r []exp.Result) {
+			for i := 2; i < 4; i++ {
+				r[i].Evaluation.Conditions.Toolchain = "other"
+			}
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			var x exp.Experiment
+			data, _ := json.Marshal(e)
+			if err := json.Unmarshal(data, &x); err != nil {
+				t.Fatal(err)
+			}
+			mutate(x.Results)
+			v, err := exp.Summarize(x)
+			if err != nil {
+				t.Fatal(err)
+			}
+			sum := v.Summary
+			body, _ := json.Marshal(sum)
+			if name == "drift" {
+				if !bytes.Contains(body, []byte("toolchain_drift")) {
+					t.Error("missing drift")
+				}
+				return
+			}
+			if sum.Comparable == 8 || sum.Attempts < 0 || name == "planned" && sum.Requests != 7 {
+				t.Errorf("comparable=%d requests=%d attempts=%d", sum.Comparable, sum.Requests, sum.Attempts)
+			}
+		})
+	}
 	for _, mutate := range []func(*exp.Result){
 		func(r *exp.Result) { r.Generation.Trace = nil },
 		func(r *exp.Result) { r.Generation.Trace.Received[0].Effort = "unknown" },

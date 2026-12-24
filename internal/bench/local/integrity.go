@@ -59,6 +59,13 @@ func (r Run) trustedDefinition() bool {
 		return false
 	}
 	t := e.Task
+	seen := map[string]bool{}
+	for _, name := range r.Changed {
+		if seen[name] || !slices.Contains(t.Editable, name) || slices.Contains(t.Protected, name) {
+			return false
+		}
+		seen[name] = true
+	}
 	if c.Base != t.Base || c.TaskRevision != t.Revision || c.RuleRevision != t.Acceptance.Revision ||
 		c.RulesSHA256 != fingerprint(e) || c.TimeoutSeconds != t.TimeoutSeconds || c.Policy != policy || c.Evidence != evidence || !slices.Equal(r.Assertions, e.Suite.Tests) {
 		return false

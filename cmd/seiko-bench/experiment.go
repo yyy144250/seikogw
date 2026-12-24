@@ -68,12 +68,9 @@ func experiments(args []string, out, stderr io.Writer) int {
 			return fail(err)
 		}
 	case "report":
-		var file exp.Report
-		if err = json.Unmarshal(b, &file); err != nil {
+		file, err := exp.Decode(b)
+		if err != nil {
 			return fail(err)
-		}
-		if file.Version != 1 {
-			return fail("未知实验报告版本")
 		}
 		e = file.Experiment
 	default:
@@ -91,7 +88,7 @@ func experiments(args []string, out, stderr io.Writer) int {
 		printReport(out, report)
 	}
 	s := report.Summary
-	if (s.Comparable != s.Planned && e.Plan.Config.Mode != "mock") || s.Unverified+s.Canceled+s.Unstarted+s.Timeout+s.Review > 0 {
+	if (s.Comparable != s.Planned && e.Plan.Config.Mode != "mock") || s.Infrastructure+s.Environment+s.BuildFailed+s.Unverified+s.Canceled+s.Unstarted+s.Timeout+s.Review > 0 {
 		return 2
 	}
 	if s.Failed > 0 {
@@ -121,6 +118,7 @@ func tokens(n *int64) string {
 func printReport(w io.Writer, r exp.Report) {
 	e, s := r.Experiment, r.Summary
 	printPlan(w, e.Plan)
+	fmt.Fprintf(w, "工程可比 %d · 独立生成已核实 %d · 环境 %d · 基础设施 %d · 构建失败 %d · 排除追踪 %d · %s\n", s.EngineeringComparable, s.Independent, s.Environment, s.Infrastructure, s.BuildFailed, s.ExcludedTraces, strings.Join(s.Warnings, ", "))
 	fmt.Fprintf(w, "已执行 %d · 通过 %d · 失败 %d · 取消 %d · 超时 %d · 待审 %d · 未执行 %d · 未核实 %d · 配对可比 %d 轮\n", s.Executed, s.Passed, s.Failed, s.Canceled, s.Timeout, s.Review, s.Unstarted, s.Unverified, s.Comparable)
 	fmt.Fprintf(w, "墙钟 %s · 请求 %d · 上游尝试 %d · 模拟上报 Token %s · 缺失 %d 次 · 费用未知（无真实计价）\n", duration(e.ElapsedNS), s.Requests, s.Attempts, tokens(s.ReportedTokens), s.MissingUsage)
 	fmt.Fprintln(w, "仅验证实验管线和参数传递，无法推断模型内部计算量或能力。")
@@ -167,7 +165,8 @@ func printReport(w io.Writer, r exp.Report) {
 		}
 	}
 	for _, p := range s.Pairs {
-		c := p.Comparison
+		c := p.Engineering
+		fmt.Fprintf(w, "生成条件缺口 %v · 计量 %s · 时间 %s · ", p.GenerationGaps, p.Metering, p.Timing)
 		fmt.Fprintf(w, "%s #%d · %s", p.Task, p.Repeat, c.Confidence)
 		if c.Diff != nil {
 			fmt.Fprintf(w, " · 断言修复 %d · 回归 %d", c.Diff.Fixed, c.Diff.Regressed)

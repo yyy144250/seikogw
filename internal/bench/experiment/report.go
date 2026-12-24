@@ -32,6 +32,9 @@ func configDigest(c Config, t Trial) string {
 }
 
 type Summary struct {
+	Independent, Environment, Infrastructure, BuildFailed, EngineeringComparable, ExcludedTraces    int
+	Warnings                                                                                        []string
+	Issues                                                                                          map[string]string
 	Planned, Executed, Passed, Failed, Canceled, Timeout, Review, Unstarted, Unverified, Comparable int
 	Requests, Attempts, MissingUsage                                                                int
 	ReportedTokens                                                                                  *int64
@@ -45,10 +48,13 @@ type Group struct {
 	Passed, Planned     int
 }
 type Pair struct {
-	Task             string
-	Repeat           int
-	MediumID, HighID string
-	Comparison       local.Comparison
+	Engineering            local.Comparison
+	GenerationGaps         []string
+	Timing, Cost, Metering string
+	Task                   string
+	Repeat                 int
+	MediumID, HighID       string
+	Comparison             local.Comparison
 }
 type Report struct {
 	Version    int        `json:"version"`
@@ -76,6 +82,9 @@ func evaluationGap(c Config, r Result, wall int64) string {
 	if v.Conditions.TaskID != t.Task || v.Conditions.Base != t.Base || v.Conditions.TaskRevision != t.Revision || v.PatchSHA256 != g.SHA256 || v.Candidate != Sample(c, t) || g.SHA256 != fmt.Sprintf("%x", sha256.Sum256(Fixture(t.Task, v.Candidate))) {
 		return "candidate_mismatch"
 	}
+	if !matchesFiles(v, Fixture(t.Task, v.Candidate)) {
+		return "unexpected_files"
+	}
 	if (r.State == Completed) != (v.Status == local.Passed) {
 		return "state_mismatch"
 	}
@@ -83,15 +92,6 @@ func evaluationGap(c Config, r Result, wall int64) string {
 		return string(v.Status)
 	}
 	return ""
-}
-func issue(c Config, r Result, wall int64) string {
-	if gap := evaluationGap(c, r, wall); gap != "" {
-		return gap
-	}
-	if c.Mode == "mock" {
-		return "no_wire_in_mock"
-	}
-	return r.Generation.Trace.Gap(c, r.Trial)
 }
 
 // Summarize replays the plan and computes pair comparisons from primary
@@ -104,7 +104,12 @@ func Summarize(e Experiment) (Report, error) {
 	if e.ElapsedNS == nil || *e.ElapsedNS < 0 || len(e.Results) != len(p.Trials) {
 		return Report{}, errors.New("实验总耗时或轮次不完整")
 	}
-	s := Summary{Planned: len(p.Trials), CostSource: "unknown"}
+	if e.Identity != 0 && e.Identity != 1 {
+		return Report{}, errors.New("身份格式未知")
+	}
+	idx := indexRuns(e)
+	tools := map[string]bool{}
+	s := Summary{Issues: map[string]string{}, Planned: len(p.Trials), CostSource: "unknown"}
 	// Detect unstable checks across repeats too, even when each pair agrees.
 	checks := map[string]map[string]bool{}
 	unstable := map[string]bool{}
@@ -121,6 +126,20 @@ func Summarize(e Experiment) (Report, error) {
 		}
 		group := &s.Groups[groups[key]]
 		group.Planned++
+		gap := evaluationGap(p.Config, r, *e.ElapsedNS)
+		if r.State != Planned && e.Identity == 1 {
+			if reason := idx.identity(r); reason != "" && r.Generation.ElapsedNS != nil {
+				gap = reason
+			} else if r.Generation.ElapsedNS != nil && *r.Generation.ElapsedNS >= 0 && *r.Generation.ElapsedNS <= *e.ElapsedNS && r.ConfigDigest == configDigest(p.Config, t) {
+				s.Independent++
+			}
+		}
+		if v := r.Evaluation; v != nil && idx.evaluations[v.Started.UTC().String()] > 1 {
+			gap = "duplicated_evaluation"
+		}
+		if gap != "" {
+			s.Issues[t.ID] = gap
+		}
 		switch r.State {
 		case Planned:
 			s.Unstarted++
@@ -132,8 +151,9 @@ func Summarize(e Experiment) (Report, error) {
 			s.Review++
 		case Completed, Failed:
 			v := r.Evaluation
-			verified := evaluationGap(p.Config, r, *e.ElapsedNS) == "" && local.CompareRuns(*v, *v).Confidence == local.Comparable
+			verified := gap == "" && local.CompareRuns(*v, *v).Confidence == local.Comparable
 			if verified {
+				tools[v.Conditions.Toolchain] = true
 				k := t.Task + ":" + v.PatchSHA256
 				if before, ok := checks[k]; ok && !maps.Equal(before, v.Checks) {
 					unstable[k] = true
@@ -143,8 +163,14 @@ func Summarize(e Experiment) (Report, error) {
 			if verified && r.State == Completed {
 				s.Passed++
 				group.Passed++
-			} else if r.State == Failed {
+			} else if verified {
 				s.Failed++
+			} else if r.State == Failed && ((v != nil && v.Status == local.Environment) || r.Generation.Problem == "snapshot_unavailable") {
+				s.Environment++
+			} else if r.State == Failed && ((v != nil && v.Status == local.Infrastructure) || r.Generation.Problem == "cleanup_failed" || r.Generation.Problem == "workspace_unavailable") {
+				s.Infrastructure++
+			} else if r.State == Failed && v != nil && v.Status == local.BuildError {
+				s.BuildFailed++
 			} else {
 				s.Unverified++
 				if t.Repeat == 1 {
@@ -155,6 +181,10 @@ func Summarize(e Experiment) (Report, error) {
 			return Report{}, errors.New("未知或未结束的轮次状态")
 		}
 		if tr := r.Generation.Trace; tr != nil {
+			if !countable(p.Config, r) {
+				s.ExcludedTraces++
+				continue
+			}
 			s.Requests += len(tr.Requests)
 			for _, q := range tr.Requests {
 				s.Attempts += q.Attempts
@@ -169,27 +199,26 @@ func Summarize(e Experiment) (Report, error) {
 			}
 		}
 	}
+	if e.Identity == 0 {
+		s.Warnings = append(s.Warnings, "legacy_identity_unknown")
+	}
+	if len(tools) > 1 {
+		s.Warnings = append(s.Warnings, "toolchain_drift")
+	}
 	s.Executed = s.Planned - s.Unstarted
 	for i := 0; i < len(e.Results); i += 2 {
 		a, b := e.Results[i], e.Results[i+1]
 		if a.Trial.Effort == "high" {
 			a, b = b, a
 		}
-		diff := local.Comparison{Confidence: local.Unknown}
-		for _, r := range []Result{a, b} {
-			if unstable[r.Trial.Task+":"+r.Generation.SHA256] {
-				diff.Reasons = append(diff.Reasons, "same_patch_inconsistent")
-			} else if reason := issue(p.Config, r, *e.ElapsedNS); reason != "" {
-				diff.Reasons = append(diff.Reasons, r.Trial.Effort+" "+reason)
-			}
+		pair := comparePair(e, a, b, unstable, s.Issues)
+		if pair.Engineering.Confidence == local.Comparable {
+			s.EngineeringComparable += 2
 		}
-		if len(diff.Reasons) == 0 {
-			diff = local.CompareRuns(*a.Evaluation, *b.Evaluation)
-		}
-		if diff.Confidence == local.Comparable {
+		if pair.Comparison.Confidence == local.Comparable {
 			s.Comparable += 2
 		}
-		s.Pairs = append(s.Pairs, Pair{a.Trial.Task, a.Trial.Repeat, a.Trial.ID, b.Trial.ID, diff})
+		s.Pairs = append(s.Pairs, pair)
 	}
 	return Report{1, e, s}, nil
 }

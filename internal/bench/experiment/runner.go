@@ -3,6 +3,7 @@ package experiment
 import (
 	"bytes"
 	"context"
+	"crypto/rand"
 	"crypto/sha256"
 	"errors"
 	"fmt"
@@ -32,6 +33,8 @@ type Runner interface {
 	Generate(context.Context, Input) Generation
 }
 type Generation struct {
+	ID        string    `json:"id,omitempty"`
+	TrialID   string    `json:"trialId,omitempty"`
 	Trace     *Evidence `json:"trace,omitempty"`
 	Patch     []byte    `json:"-"`
 	SHA256    string    `json:"sha256,omitempty"`
@@ -60,9 +63,11 @@ type Result struct {
 	Evaluation   *local.Run `json:"evaluation,omitempty"`
 }
 type Experiment struct {
-	Plan      Plan     `json:"plan"`
-	Results   []Result `json:"results"`
-	ElapsedNS *int64   `json:"elapsedNs"`
+	Identity  int        `json:"identity,omitempty"`
+	Started   *time.Time `json:"started,omitempty"`
+	Plan      Plan       `json:"plan"`
+	Results   []Result   `json:"results"`
+	ElapsedNS *int64     `json:"elapsedNs"`
 }
 
 type Mock struct{}
@@ -99,7 +104,8 @@ func Execute(ctx context.Context, repo string, p Plan, runner Runner) (Experimen
 		return Experiment{}, errors.New("缺少执行器")
 	}
 	start := time.Now()
-	exp := Experiment{Plan: p, Results: make([]Result, len(p.Trials))}
+	utc := start.UTC()
+	exp := Experiment{Identity: 1, Started: &utc, Plan: p, Results: make([]Result, len(p.Trials))}
 	jobs := make(chan int, len(p.Trials))
 	for i, t := range p.Trials {
 		exp.Results[i] = Result{Trial: t, State: Planned}
@@ -167,6 +173,8 @@ func executeOne(parent context.Context, repo string, c Config, t Trial, runner R
 	g := runner.Generate(ctx, Input{Trial: t, Config: c, Directory: dir, Brief: e.Task.Brief, Editable: e.Task.Editable})
 	elapsed := time.Since(start).Nanoseconds()
 	patch := g.Patch
+	g.ID = rand.Text()
+	g.TrialID = t.ID
 	g.Patch = nil
 	g.ElapsedNS = &elapsed
 	r.Generation = g
@@ -191,6 +199,9 @@ func executeOne(parent context.Context, repo string, c Config, t Trial, runner R
 	}
 	r.State = Evaluating
 	evaluation := s.Record(ctx, candidate)
+	evaluation.ID = rand.Text()
+	evaluation.GenerationID = g.ID
+	evaluation.TrialID = t.ID
 	r.Evaluation = &evaluation
 	switch evaluation.Status {
 	case local.Passed:

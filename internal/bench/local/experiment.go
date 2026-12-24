@@ -24,14 +24,17 @@ type Conditions struct {
 	Evidence       string `json:"evidence"`
 }
 type Run struct {
-	Version     int        `json:"version"`
-	Conditions  Conditions `json:"conditions"`
-	Candidate   string     `json:"candidate"`
-	PatchSHA256 string     `json:"patchSha256"`
-	Started     time.Time  `json:"started"`
-	Finished    time.Time  `json:"finished"`
-	ElapsedNS   int64      `json:"elapsedNs"`
-	Assertions  []string   `json:"assertions"`
+	ID           string     `json:"id,omitempty"`
+	TrialID      string     `json:"trialId,omitempty"`
+	GenerationID string     `json:"generationId,omitempty"`
+	Version      int        `json:"version"`
+	Conditions   Conditions `json:"conditions"`
+	Candidate    string     `json:"candidate"`
+	PatchSHA256  string     `json:"patchSha256"`
+	Started      time.Time  `json:"started"`
+	Finished     time.Time  `json:"finished"`
+	ElapsedNS    int64      `json:"elapsedNs"`
+	Assertions   []string   `json:"assertions"`
 	Outcome
 }
 
