@@ -9,6 +9,7 @@ import (
 // A shared handoff is referenced by two independent runs. State returns a
 // value snapshot, so a UI poll cannot race a result arriving from a worktree.
 type Handoff struct {
+	Accepted              bool
 	ID, Project, Revision string
 	Test, Review          CheckResult
 }
@@ -77,4 +78,22 @@ func (d *Desktop) ClearHandoff(id string) {
 			r.handoff = nil
 		}
 	}
+}
+
+// Acceptance is a dependent step. Never infer it from a process exit.
+func (d *Desktop) AcceptHandoff(id string) error {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	for _, r := range d.runs {
+		h := r.handoff
+		if h == nil || h.ID != id {
+			continue
+		}
+		if h.Accepted || h.Test.Result != "pass" || h.Review.Result != "pass" {
+			break
+		}
+		h.Accepted = true
+		return nil
+	}
+	return errors.New("仅可验收两项均通过且未验收的交接")
 }

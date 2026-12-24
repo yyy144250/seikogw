@@ -133,6 +133,7 @@ declare global {
         Desktop: {
           SyncUsage(day: string): Promise<import("./DeviceUsage").DeviceReport>;
           StartHandoff(test: string, review: string): Action;
+          AcceptHandoff(id: string): Action;
           ClearHandoff(id: string): Action;
           ReportCheck(
             id: string,

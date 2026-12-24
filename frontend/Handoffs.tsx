@@ -7,6 +7,7 @@ import type { DesktopUI } from "./useDesktop";
 
 type Check = { Run: string; Name: string; Result: string; Note: string };
 export type Handoff = {
+  Accepted: boolean;
   ID: string;
   Project: string;
   Revision: string;
@@ -67,14 +68,14 @@ export function Handoffs({ ui }: { ui: DesktopUI }) {
               {h.Project} · {h.Revision.slice(0, 10)}
             </h2>
             <strong>
-              {[h.Test, h.Review].some((x) => x.Result === "fail")
+              {h.Accepted ? "已验收" : [h.Test, h.Review].some((x) => x.Result === "fail")
                 ? "需要处理"
                 : [h.Test, h.Review].every((x) => x.Result === "pass")
                   ? "两项均已确认通过"
                   : "等待回报"}
             </strong>
           </div>
-          <small>人工回报 · 清除交接会移除两项结论，保留任务入口。</small>
+          <small>测试和审查均通过后可验收此提交 · 清除交接会移除两项结论，保留任务入口。</small>
           {[h.Test, h.Review].map((item, i) => (
             <CheckRow
               key={item.Run}
@@ -84,6 +85,10 @@ export function Handoffs({ ui }: { ui: DesktopUI }) {
               role={i ? "审查" : "测试"}
             />
           ))}
+          <button
+            disabled={ui.busy || h.Accepted || h.Test.Result !== "pass" || h.Review.Result !== "pass"}
+            onClick={() => ui.run(() => api().AcceptHandoff(h.ID))}
+          >确认验收</button>
           <button
             className="endRun"
             disabled={ui.busy}

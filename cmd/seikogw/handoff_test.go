@@ -55,3 +55,18 @@ func TestHandoff(t *testing.T) {
 		t.Fatal("stale report")
 	}
 }
+
+func TestParentDependencies(t *testing.T) {
+	h := &Handoff{ID: "parent", Test: CheckResult{Result: "pass"}}
+	d := &Desktop{runs: map[string]*taskRun{"a": {handoff: h}}}
+	for _, s := range []string{"", "fail"} {
+		h.Review.Result = s
+		if d.AcceptHandoff(h.ID) == nil {
+			t.Fatal(s)
+		}
+	}
+	h.Review.Result = "pass"
+	if d.AcceptHandoff(h.ID) != nil || !h.Accepted || d.AcceptHandoff(h.ID) == nil {
+		t.Fatal("acceptance")
+	}
+}
