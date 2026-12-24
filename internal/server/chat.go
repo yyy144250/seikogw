@@ -3,6 +3,7 @@ package server
 // chat.go 处理三个模型入口的共同流程：鉴权、选路、重试、回传和记账。
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"github.com/google/uuid"
@@ -84,6 +85,7 @@ func (g *gateway) handle(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("X-Seiko-Request-ID", event.ID)
 	if g.sink != nil {
 		event.Tools = insight.Tools(data)
+		event.Inbound = insight.Measure(data)
 		defer func() {
 			event.Requested = rec.requested
 			event.Failure = rec.failure
@@ -182,6 +184,10 @@ func (g *gateway) handle(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		event.Protocol = path
+		event.Adapted = event.Inbound
+		if event.Inbound != nil && !bytes.Equal(data, plan.body) {
+			event.Adapted = insight.Measure(plan.body)
+		}
 		event.OmittedTools = 0
 		if t.Relay != nil {
 			event.RelayOnly = true
@@ -207,6 +213,9 @@ func (g *gateway) handle(w http.ResponseWriter, r *http.Request) {
 					return
 				}
 				event.Protocol = next.path
+				if event.Inbound != nil {
+					event.Adapted = insight.Measure(next.body)
+				}
 				res, err = g.client.Do(retry)
 			}
 		}

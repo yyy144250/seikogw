@@ -28,6 +28,9 @@ func TestGroupTrace(t *testing.T) {
 	v := config.Target{URL: u.URL, Model: "group/x", UpstreamModel: "x", Key: "private"}
 	h, _, _ := NewTracked(config.Config{Policy: config.Policy{Targets: []config.Target{v, v}}}, c)
 	h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest("POST", "/v1/responses", strings.NewReader(`{"model":"group/x"}`)))
+	if c.event.Inbound == nil || c.event.Adapted == nil || c.event.Adapted.Total >= c.event.Inbound.Total {
+		t.Fatal(c.event.Inbound, c.event.Adapted)
+	}
 	if len(c.event.Route) != 2 || c.event.Route[0].Status != 429 {
 		t.Fatal(c.event)
 	}
