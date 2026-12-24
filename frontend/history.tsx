@@ -1,3 +1,4 @@
+import { Anomalies } from "./Anomalies";
 import { CostComparison } from "./CostComparison";
 import { DeviceUsage } from "./DeviceUsage";
 import { Dimensions } from "./Dimensions";
@@ -24,6 +25,7 @@ export type Page = {
   Cost: number;
 };
 export type Call = {
+  Audit?: import("./anomaly").Audit;
   OriginDevice?: string;
   Inbound?: import("./contextShape").Shape;
   Adapted?: import("./contextShape").Shape;
@@ -216,6 +218,7 @@ export function History({
         "费用",
         "任务",
         "项目",
+        "上游异常",
         "路由",
         "维度",
       ];
@@ -373,6 +376,7 @@ export function History({
           }}
         />
       )}
+      {gateway && tab === "上游异常" && <Anomalies rows={rows} names={names} open={details} />}
       {tab === "路由" && <RouteReport rows={rows} open={details} />}
       {tab === "概览" && (
         <>

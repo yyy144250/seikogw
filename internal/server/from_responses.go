@@ -128,6 +128,7 @@ func fromResponses(w http.ResponseWriter, body io.Reader, r *record, model strin
 		if json.Unmarshal(data, &v) != nil {
 			return io.ErrUnexpectedEOF
 		}
+		r.observe(data)
 		r.meter(data)
 		r.readResponsesEvent(data)
 		r.terminal(data)

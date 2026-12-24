@@ -5,7 +5,11 @@ type Attempt struct {
 	Account, Model           string
 	Priority, Weight, Status int
 }
+type Audit struct {
+	Reported, Different, Changed, Invalid, TotalMismatch bool
+}
 type Event struct {
+	Audit            *Audit `json:",omitempty"`
 	Inbound, Adapted *Shape `json:",omitempty"`
 	CacheReported    bool   `json:",omitempty"`
 	CacheWrite       *int64 `json:",omitempty"` // Subset of input, never added again.

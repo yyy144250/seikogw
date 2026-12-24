@@ -53,6 +53,7 @@ func forwardStream(w http.ResponseWriter, body io.Reader, messages bool, rec *re
 			return parseErr
 		}
 		if ready {
+			rec.observe(data)
 			rec.meter(data)
 			if bytes.Equal(bytes.TrimSpace(data), []byte("[DONE]")) {
 				if messages {

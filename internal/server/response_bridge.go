@@ -48,6 +48,7 @@ func bridgeStream(w http.ResponseWriter, body io.Reader, rec *record, model stri
 		if bytes.Equal(bytes.TrimSpace(b), []byte("[DONE]")) {
 			return s.End()
 		}
+		rec.observe(b)
 		if e = s.Push(b); e != nil {
 			return e
 		}
@@ -62,6 +63,7 @@ func bridgeJSON(w http.ResponseWriter, body io.Reader, rec *record, model string
 	if e != nil || len(b) > 32<<20 {
 		return io.ErrShortBuffer
 	}
+	rec.observe(b)
 	out, e := protocol.ChatResponse(b, model)
 	if e != nil {
 		return e

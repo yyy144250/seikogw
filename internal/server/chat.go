@@ -87,6 +87,9 @@ func (g *gateway) handle(w http.ResponseWriter, r *http.Request) {
 		event.Tools = insight.Tools(data)
 		event.Inbound = insight.Measure(data)
 		defer func() {
+			if rec.status >= 200 && rec.status < 300 && !event.RelayOnly {
+				event.Audit = rec.auditResult(event.Upstream)
+			}
 			event.Requested = rec.requested
 			event.Failure = rec.failure
 			event.Status, event.Attempts = rec.status, rec.attempts
@@ -349,6 +352,7 @@ func forwardJSON(w http.ResponseWriter, body io.Reader, messages bool, rec *reco
 	} else {
 		rec.readChat(c)
 	}
+	rec.observe(b)
 	rec.meter(b)
 	if messages {
 		if e != nil {
