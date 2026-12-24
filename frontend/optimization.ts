@@ -42,7 +42,7 @@ export function opportunities(rows: Call[]) {
         growth,
         `相邻可见请求增加 ${growth.toLocaleString()} Token。先检查工具输出，尝试限定文件范围或只返回匹配行。`,
       );
-    if (p.Input >= 4096 && r.Input >= 4096 && p.Cached > 0 && r.Cached > 0) {
+    if (p.Input >= 4096 && r.Input >= 4096 && p.Cached > 0 && (r.Cached > 0 || r.CacheReported)) {
       const drop = p.Cached / p.Input - r.Cached / r.Input;
       if (drop >= 0.3)
         add(

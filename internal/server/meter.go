@@ -14,15 +14,15 @@ func (r *record) meter(data []byte) {
 		}
 	}
 	type breakdown struct {
-		Cached    int64 `json:"cached_tokens"`
-		Reasoning int64 `json:"reasoning_tokens"`
+		Cached    *int64 `json:"cached_tokens"`
+		Reasoning int64  `json:"reasoning_tokens"`
 	}
 	type detail struct {
 		PromptDetails     breakdown `json:"prompt_tokens_details"`
 		CompletionDetails breakdown `json:"completion_tokens_details"`
 		InputDetails      breakdown `json:"input_tokens_details"`
 		OutputDetails     breakdown `json:"output_tokens_details"`
-		Hit               int64     `json:"prompt_cache_hit_tokens"`
+		Hit               *int64    `json:"prompt_cache_hit_tokens"`
 		In                *int64    `json:"input_tokens"`
 		Out               *int64    `json:"output_tokens"`
 		Prompt            *int64    `json:"prompt_tokens"`
@@ -61,7 +61,13 @@ func (r *record) meter(data []byte) {
 		return
 	}
 	// 不同厂商把缓存和推理放在不同字段里。取最大值后再截到总量以内，避免重复累加。
-	r.cached = min(*in, max(0, u.PromptDetails.Cached, u.InputDetails.Cached, u.Hit))
+	r.cached, r.cacheReported = 0, false
+	for _, n := range []*int64{u.PromptDetails.Cached, u.InputDetails.Cached, u.Hit} {
+		if n != nil && *n >= 0 {
+			r.cacheReported = true
+			r.cached = min(*in, max(r.cached, *n))
+		}
+	}
 	r.reasoning = min(*out, max(0, u.CompletionDetails.Reasoning, u.OutputDetails.Reasoning))
 	r.known = true
 	r.input, r.output = *in, *out
@@ -72,8 +78,8 @@ func (r *record) meterMessages(data []byte) {
 	type counts struct {
 		In    *int64 `json:"input_tokens"`
 		Out   *int64 `json:"output_tokens"`
-		Read  int64  `json:"cache_read_input_tokens"`
-		Write int64  `json:"cache_creation_input_tokens"`
+		Read  *int64 `json:"cache_read_input_tokens"`
+		Write *int64 `json:"cache_creation_input_tokens"`
 	}
 	var v struct {
 		Usage   *counts
@@ -92,8 +98,16 @@ func (r *record) meterMessages(data []byte) {
 	}
 	if u.In != nil && *u.In >= 0 {
 		// Messages 把普通输入、缓存读取和缓存写入分开报告。总量要把后两项加回去。
-		r.input = *u.In + u.Read + u.Write
-		r.cached = u.Read
+		r.input, r.cached, r.cacheReported, r.cacheWrite = *u.In, 0, false, nil
+		if u.Read != nil && *u.Read >= 0 {
+			r.cached = *u.Read
+			r.input += *u.Read
+			r.cacheReported = true
+		}
+		if u.Write != nil && *u.Write >= 0 {
+			r.cacheWrite = u.Write
+			r.input += *u.Write
+		}
 		r.hasMessageInput = true
 	}
 	if u.Out != nil && *u.Out >= 0 && r.hasMessageInput {

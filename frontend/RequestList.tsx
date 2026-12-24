@@ -46,18 +46,21 @@ export function RequestList({
                 输入<b>{fmt(r.Input)}</b>
               </div>
               <div>
-                缓存命中<b>{fmt(r.Cached)}</b>
+                缓存读取<b>{r.CacheReported || r.Cached>0 ? fmt(r.Cached) : "未报告"}</b>
+              </div>
+              <div>
+                缓存写入<b>{r.CacheWrite == null ? "未报告" : fmt(r.CacheWrite)}</b>
               </div>
               <div>
                 缓存占比
                 <b>
-                  {r.Input
+                  {r.Input && (r.CacheReported || r.Cached>0)
                     ? ((100 * r.Cached) / r.Input).toFixed(2) + "%"
                     : "—"}
                 </b>
               </div>
               <div>
-                未标记缓存<b>{fmt(Math.max(0, r.Input - r.Cached))}</b>
+                其余输入<b>{fmt(Math.max(0, r.Input - r.Cached - (r.CacheWrite??0)))}</b>
               </div>
               <div>
                 输出<b>{fmt(r.Output)}</b>

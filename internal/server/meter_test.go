@@ -22,3 +22,21 @@ func TestSubtotals(t *testing.T) {
 		t.Fatal(r)
 	}
 }
+
+func TestCachePresence(t *testing.T) {
+	r := record{}
+	r.meter([]byte(`{"usage":{"input_tokens":25,"output_tokens":1,"input_tokens_details":{"cached_tokens":0}}}`))
+	if !r.cacheReported || r.cached != 0 {
+		t.Fatal("explicit zero lost")
+	}
+	r.meter([]byte(`{"usage":{"input_tokens":25,"output_tokens":1}}`))
+	if r.cacheReported {
+		t.Fatal("missing read interpreted as zero")
+	}
+	r = record{path: messagesPath}
+	r.meter([]byte(`{"message":{"usage":{"input_tokens":2,"cache_read_input_tokens":3,"cache_creation_input_tokens":60}}}`))
+	r.meter([]byte(`{"usage":{"output_tokens":11}}`))
+	if !r.known || !r.cacheReported || r.input != 65 || r.cached != 3 || r.cacheWrite == nil || *r.cacheWrite != 60 {
+		t.Fatal(r)
+	}
+}

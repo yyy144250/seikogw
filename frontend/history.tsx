@@ -64,6 +64,8 @@ export type Call = {
   Input: number; // 输入 Token，含缓存
   Output: number; // 输出 Token，含推理
   Known: boolean; // 上游是否报告了用量
+  CacheReported?: boolean;
+  CacheWrite?: number;
   Cached: number; // 缓存读取 Token
   Reasoning: number; // 推理 Token
   Priced: boolean; // 是否已按单价估算出费用

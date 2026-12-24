@@ -21,17 +21,19 @@ type record struct {
 	failure         string         // 固定失败标签
 	hasMessageInput bool           // Messages 用量是否已读到输入计数
 	responseID      string         // 上游响应 ID，写入历史前会做摘要
-	cached          int64          // 缓存读取 Token
-	reasoning       int64          // 推理 Token
-	known           bool           // 是否读到可用的累计用量
-	start           time.Time      // 请求开始时间
-	path            string         // 客户端入口路径
-	status          int            // 最终 HTTP 状态
-	attempts        int            // 上游尝试次数
-	target          *target        // 最终成功回传的上游。失败时可能为空
-	input           int64          // 输入 Token
-	output          int64          // 输出 Token
-	first           time.Duration  // 首段有效输出耗时
+	cacheReported   bool
+	cacheWrite      *int64
+	cached          int64         // 缓存读取 Token
+	reasoning       int64         // 推理 Token
+	known           bool          // 是否读到可用的累计用量
+	start           time.Time     // 请求开始时间
+	path            string        // 客户端入口路径
+	status          int           // 最终 HTTP 状态
+	attempts        int           // 上游尝试次数
+	target          *target       // 最终成功回传的上游。失败时可能为空
+	input           int64         // 输入 Token
+	output          int64         // 输出 Token
+	first           time.Duration // 首段有效输出耗时
 }
 
 // totals 记录本进程启动以来的累计值，重启后清零。

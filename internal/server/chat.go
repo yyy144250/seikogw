@@ -91,6 +91,7 @@ func (g *gateway) handle(w http.ResponseWriter, r *http.Request) {
 			event.Input, event.Output = rec.input, rec.output
 			event.Response = insight.Fingerprint(rec.responseID)
 			event.Known = rec.known
+			event.CacheReported, event.CacheWrite = rec.cacheReported, rec.cacheWrite
 			event.Cached, event.Reasoning = rec.cached, rec.reasoning
 			if t := rec.target; t != nil {
 				event.Price = insight.Price{Input: t.InputPerMillion, Output: t.OutputPerMillion, Cache: t.CachePerMillion}

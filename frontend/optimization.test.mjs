@@ -26,4 +26,5 @@ test("增长与缓存建议只比较同一会话、模型和账号的已知用�
   ])
     assert.equal(opportunities([a, { ...b, ...patch }]).length, 0);
   assert.equal(opportunities([a, { ...b, Cached: 0 }]).length, 1);
+  assert.equal(opportunities([a, { ...b, Cached: 0, CacheReported:true }]).length, 2);
 });
