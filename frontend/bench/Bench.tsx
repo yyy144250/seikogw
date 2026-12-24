@@ -5,7 +5,14 @@ import "./bench.css";
 import { Patch } from "./Evidence";
 import { Records, Detail } from "./Records";
 import { Report } from "./report";
+import { Create, Library } from "./Create";
 export function Bench() {
+  const [initial, seed] = useState<string>();
+  const [own, remember] = useState<Report[]>([]);
+  function create(id?: string) {
+    seed(id);
+    show("新建实验");
+  }
   const [tab, show] = useState("内置示例");
   const [reports, save] = useState<Report[]>([]);
   const [selected, open] = useState<Report>();
@@ -24,7 +31,7 @@ export function Bench() {
     <div className="bench">
       <div className="benchLine">
         <div className="sources">
-          {["内置示例", "实验记录"].map((t) => (
+          {["内置示例", "实验记录", "任务库"].map((t) => (
             <button
               key={t}
               aria-pressed={t === tab}
@@ -37,18 +44,42 @@ export function Bench() {
             </button>
           ))}
         </div>
+        <button
+          className="primary"
+          disabled={!examples.length}
+          onClick={() => create()}
+        >
+          新建实验
+        </button>
       </div>
-      {tab === "实验记录" ? (
+      {tab === "新建实验" ? (
+        <Create
+          examples={examples}
+          initial={initial ? { tasks: [initial] } : undefined}
+          done={(r) => {
+            remember([r, ...own]);
+            open(r);
+            show("实验记录");
+          }}
+        />
+      ) : tab === "任务库" ? (
+        <Library examples={examples} start={create} />
+      ) : tab === "实验记录" ? (
         selected ? (
           <>
             <div className="benchLine">
               <button onClick={() => open(undefined)}>‹ 返回列表</button>
-              <small>导入报告 · 仅核对内容一致性，无法认证来源</small>
+              <small>
+                {own.includes(selected)
+                  ? "本机实验"
+                  : "导入报告 · 仅核对内容一致性，无法认证来源"}
+              </small>
             </div>
             <Detail examples={examples} report={selected} />
           </>
         ) : (
           <Records
+            own={own}
             reports={reports}
             open={open}
             add={(r) => {

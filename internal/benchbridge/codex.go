@@ -24,7 +24,7 @@ func codex(ctx context.Context, in exp.Input, url, key string) exp.Generation {
 	if os.Mkdir(home, 0700) != nil {
 		return fail("home_unavailable")
 	}
-	cli, err := exec.LookPath("codex")
+	cli, err := exec.LookPath(local.Tool(ctx, "codex"))
 	if err != nil {
 		return fail("cli_missing")
 	}

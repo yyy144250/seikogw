@@ -165,3 +165,41 @@ aside button:not(.status) {
 .bench .benchFold p {
   line-height: 1.65;
 }
+.bench fieldset,
+.benchPreview,
+.benchFields label {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  border: none;
+  margin: 0;
+  min-width: 0;
+  padding: 0;
+}
+.bench fieldset label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+}
+.bench .benchFields label {
+  align-items: stretch;
+}
+.benchFields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+.benchPreview {
+  background: #f4f7fe;
+  padding: 16px;
+  border-radius: 10px;
+  align-items: flex-start;
+}
+.bench .benchLine button {
+  max-width: 100%;
+  white-space: normal;
+  height: auto;
+  min-height: 34px;
+  overflow-wrap: anywhere;
+}

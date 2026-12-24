@@ -5,10 +5,12 @@ import { api } from "../desktop";
 import { taskName } from "./Compare";
 import { Report, started, mode, status, duration, reason } from "./report";
 export function Records({
+  own,
   reports,
   open,
   add,
 }: {
+  own: Report[];
   reports: Report[];
   open: (r: Report) => void;
   add: (r: Report) => void;
@@ -54,18 +56,20 @@ export function Records({
           {error}
         </div>
       )}
-      {!reports.length && (
+      {!own.length && !reports.length && (
         <article>
           暂无实验记录。可以先看「内置示例」，或导入 SeikoBench 实验报告。
         </article>
       )}
-      {reports.map((r, i) => {
+      {[...own, ...reports].map((r, i) => {
         const s = r.summary,
           c = r.experiment.plan.config;
         return (
           <button className="benchRecord" key={i} onClick={() => open(r)}>
             <div>
-              <b>导入 · {mode[c.mode]}</b>
+              <b>
+                {own.includes(r) ? "本机" : "导入"} · {mode[c.mode]}
+              </b>
               <small>
                 {started(r)} · {c.tasks.length} 道任务 · Medium / High
               </small>

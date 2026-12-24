@@ -23,6 +23,7 @@ import (
 
 // Desktop 的公开方法可由 WebView 调用。只返回展示字段，不把密钥和引用序列化到页面。
 type Desktop struct {
+	bench         benchmarkSession
 	devices       deviceHub
 	runs          map[string]*taskRun
 	grants        map[string]func(config.Config) // 统一网关下各客户端令牌对应的热更新函数

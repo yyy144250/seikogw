@@ -106,7 +106,7 @@ func goEnv() []string {
 
 func (s Snapshot) runGo(ctx context.Context, root, dir, pkg string) (out Outcome) {
 	env := goEnv()
-	info := exec.CommandContext(ctx, "go", "env", "GOCACHE", "GOMODCACHE", "GOVERSION", "GOOS", "GOARCH")
+	info := exec.CommandContext(ctx, Tool(ctx, "go"), "env", "GOCACHE", "GOMODCACHE", "GOVERSION", "GOOS", "GOARCH")
 	info.Dir = dir
 	info.Env = env
 	b, err := info.Output()
@@ -118,7 +118,7 @@ func (s Snapshot) runGo(ctx context.Context, root, dir, pkg string) (out Outcome
 	env = append(env, "GOCACHE="+paths[0], "GOMODCACHE="+paths[1], "HOME="+root, "USERPROFILE="+root, "GOPATH="+filepath.Join(root, "gopath"))
 	rule := s.exercise.Task.Acceptance
 	bin := filepath.Join(root, "acceptance.test")
-	build := exec.CommandContext(ctx, "go", "test", "-c", "-mod=readonly", "-buildvcs=false", "-o", bin, "./"+rule.Directory)
+	build := exec.CommandContext(ctx, Tool(ctx, "go"), "test", "-c", "-mod=readonly", "-buildvcs=false", "-o", bin, "./"+rule.Directory)
 	build.Env = env
 	build.Dir = dir
 	Control(build)
@@ -128,7 +128,7 @@ func (s Snapshot) runGo(ctx context.Context, root, dir, pkg string) (out Outcome
 		}
 		return issue(BuildError, "验收包构建失败，未计入断言结果")
 	}
-	run := exec.CommandContext(ctx, "go", "tool", "test2json", "-p", s.exercise.Suite.Package, bin, "-test.v=test2json", "-test.run=^"+rule.Test+"$")
+	run := exec.CommandContext(ctx, Tool(ctx, "go"), "tool", "test2json", "-p", s.exercise.Suite.Package, bin, "-test.v=test2json", "-test.run=^"+rule.Test+"$")
 	run.Env = env
 	run.Dir = pkg
 	Control(run)

@@ -58,7 +58,7 @@ func main() {
 				return runtime.OpenDirectoryDialog(ctx, runtime.OpenDialogOptions{Title: "选择工作目录并打开终端"})
 			}
 			app.chooseRepo = func() (string, error) {
-				return runtime.OpenDirectoryDialog(ctx, runtime.OpenDialogOptions{Title: "选择要关联当前 HEAD 的 Git 仓库根目录"})
+				return runtime.OpenDirectoryDialog(ctx, runtime.OpenDialogOptions{Title: "选择本地 Git 仓库根目录"})
 			}
 		},
 		OnDomReady: tray, HideWindowOnClose: true,

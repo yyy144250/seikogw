@@ -131,6 +131,9 @@ declare global {
     go: {
       main: {
         Desktop: {
+          BenchChooseRepo(): Promise<string>;
+          BenchPlan(config: string): Promise<string>;
+          BenchStart(id: string, cli: boolean): Promise<string>;
           BenchImport(data: string): Promise<string>;
           BenchExamples(): Promise<string>;
           ProviderHealth(days:number):Promise<import("./health").HealthReport>;
