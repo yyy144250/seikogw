@@ -1,0 +1,36 @@
+# SeikoGW
+
+[简体中文](README.md) · [Download for macOS](https://github.com/yyy144250/seikogw/releases) · [Build from source](#build-from-source)
+
+Run Codex CLI and Claude Code through a local model gateway. Choose models per task, limit the number of requests, and see which tasks use the most tokens. The desktop UI is in Chinese. The previews use sample data.
+
+## Give each task its own budget
+
+The first task hits its 18-request limit. Adding five requests lets it continue while the second task stays at 8 of 15.
+
+![Extending one task's request allowance](docs/screenshots/budget.gif)
+
+## Get started
+
+1. On an Apple silicon Mac, download the arm64 DMG from Releases and drag SeikoGW into Applications. The beta is locally signed and has not been notarized by Apple. macOS may block it.
+2. Under **供应商** (Providers), add an endpoint and credentials. Check **模型库** (Models) for the synced catalog. Optional daily reference updates download public metadata from models.dev.
+3. Open **任务中心** (Tasks), select a locally installed CLI and model, and create a task. Launch through its dedicated command to associate requests with that task.
+4. In **用量分析** (Usage), inspect request latency, cache reads and estimated costs. A missing price does not imply free usage.
+
+![Usage by hour and model](docs/screenshots/usage.png)
+
+The gateway listens on loopback by default. Manually saved API keys and subscription credentials are stored in plaintext under your user directory. Keep configuration and backup files private. Account migration requires fresh credentials on the receiving Mac.
+
+## Share with another Mac
+
+Under **设备共享** (Devices), try a simulation invitation on a trusted private network. It returns a fixed response without using a paid model. A usage invitation shares aggregate counts. A model invitation routes prompts through the sharing Mac to its provider and may incur charges on its account. Local tools still run on the requesting Mac.
+
+## Build from source
+
+Use Go 1.26 or newer, Node.js 22.22.x, npm, and Xcode Command Line Tools on macOS.
+
+```sh
+make desktop-open
+```
+
+See the [architecture](docs/ARCHITECTURE.md) and [roadmap](docs/ROADMAP.md) for design notes and verification status in Chinese.

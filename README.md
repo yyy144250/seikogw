@@ -2,7 +2,7 @@
 
 **在 Mac 上统一管理 AI 编程工具用到的模型、任务和费用。** 通过本地网关，可以让 Codex CLI 和 Claude Code 同时使用不同的模型，分别设置请求上限，再按任务查看 Token 消耗和估算费用。
 
-[下载 macOS 桌面版](https://github.com/yyy144250/seikogw/releases) · [安装说明](#下载与安装) · [CLI 快速开始](#快速开始) · [架构与请求流程](docs/ARCHITECTURE.md) · [开发路线](docs/ROADMAP.md)
+[English](README.en.md) · [下载 macOS 桌面版](https://github.com/yyy144250/seikogw/releases) · [安装说明](#下载与安装) · [CLI 快速开始](#快速开始) · [架构与请求流程](docs/ARCHITECTURE.md) · [开发路线](docs/ROADMAP.md)
 
 ## 界面预览
 
@@ -13,6 +13,13 @@
 让 Codex CLI 重构登录模块，同时用 Claude Code 审查接口变更。两个任务各用一个专属启动命令，分别统计用量。图中重构任务已受理 18 次请求，还剩 12 次。
 
 ![任务中心同时管理两项编程任务，分别显示请求上限、费用、最近调用耗时和成功率](docs/screenshots/tasks.png)
+
+<details>
+<summary>操作演示 · 给一个任务追加 5 次请求，另一个任务的预算保持不变</summary>
+
+![重构任务用完 18 次后追加到 23 次，审查任务保持 8/15](docs/screenshots/budget.gif)
+
+</details>
 
 ### 模型库
 
@@ -25,6 +32,22 @@
 先看 Token 走势，找出用量集中的时段，再切到「任务」或「会话」查看明细。费用按已配置的单价估算，未计价的请求也可能产生费用。
 
 ![用量概览展示输入和输出 Token 的小时走势、缓存占比、响应耗时和估算费用](docs/screenshots/usage.png)
+
+## 请求从哪里走
+
+```mermaid
+flowchart LR
+  A[Codex CLI] --> G[本机网关]
+  B[Claude Code] --> G
+  G --> R[模型目录与路由组]
+  R --> P[API 供应商]
+  R --> S[本机订阅]
+  G --> D[另一台 Mac 的共享网关]
+  D --> U[已授权的 API 模型]
+  G -.请求计量.-> T[任务中心与用量分析]
+```
+
+本机执行工具和文件操作。选择远端模型时，请求内容会经过共享电脑，模型调用费用由共享端账号承担。只读统计需要单独授权。
 
 ## macOS 桌面版
 
