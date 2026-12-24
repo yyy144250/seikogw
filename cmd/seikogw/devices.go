@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"net"
 	"net/http"
@@ -26,6 +27,7 @@ type deviceHub struct {
 	links      map[string]*peer.Link
 }
 type DeviceView struct {
+	Requests     map[string]string
 	Expires      map[string]int64
 	Remembered   map[string]bool
 	Names        map[string]string
@@ -36,7 +38,7 @@ type DeviceView struct {
 }
 
 func (d *Desktop) Devices() DeviceView {
-	v := DeviceView{Expires: map[string]int64{}, Remembered: map[string]bool{}, Names: map[string]string{}, Models: map[string]string{}, IPs: []string{}, Granted: []string{}, Sources: map[string]string{}}
+	v := DeviceView{Requests: map[string]string{}, Expires: map[string]int64{}, Remembered: map[string]bool{}, Names: map[string]string{}, Models: map[string]string{}, IPs: []string{}, Granted: []string{}, Sources: map[string]string{}}
 	addresses, _ := net.InterfaceAddrs()
 	for _, a := range addresses {
 		if p, ok := a.(*net.IPNet); ok && p.IP.To4() != nil && p.IP.IsPrivate() {
@@ -52,6 +54,10 @@ func (d *Desktop) Devices() DeviceView {
 		for _, g := range h.host.Grants() {
 			v.Granted = append(v.Granted, g.ID)
 			if len(g.Scope.Models) > 0 {
+				v.Requests[g.ID] = fmt.Sprintf("已受理 %d 次", g.Used)
+				if g.Scope.Limit > 0 {
+					v.Requests[g.ID] = fmt.Sprintf("已受理 %d / %d 次", g.Used, g.Scope.Limit)
+				}
 				v.Models[g.ID] = strings.Join(g.Scope.Models, "、")
 			}
 		}

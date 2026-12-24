@@ -7,6 +7,7 @@ import { api } from "./desktop";
 import type { DesktopUI } from "./useDesktop";
 
 export type DeviceView = {
+  Requests: Record<string, string>;
   Address: string;
   IPs: string[];
   Granted: string[];
@@ -27,6 +28,7 @@ export function Devices({
   nav,
   port,
 }: DesktopUI) {
+  const [limit, cap] = useState("30");
   const [models, pick] = useState<string[]>([]),
     [selected, select] = useState<Record<string, string>>({}),
     [purpose, choosePurpose] = useState("usage");
@@ -164,6 +166,18 @@ export function Devices({
               </div>
             )}
             <div className="row">
+              <label>
+                授权总次数{" "}
+                <input
+                  style={{ width: 110 }}
+                  type="number"
+                  min={0}
+                  max={100000000}
+                  value={limit}
+                  disabled={busy || !unified}
+                  onChange={(e) => cap(e.target.value)}
+                />
+              </label>
               <DirectoryPicker
                 name="授权模型"
                 models={candidates}
@@ -176,13 +190,18 @@ export function Devices({
                 disabled={
                   busy ||
                   !unified ||
+                  !limit ||
+                  !Number.isSafeInteger(+limit) ||
+                  +limit < 0 ||
+                  +limit > 100000000 ||
                   !models.length ||
                   models.length > 32 ||
                   models.some((id) => !candidates.some((m) => m.ID === id))
                 }
                 onClick={() =>
                   run(
-                    async () => copy(await api().ModelInvitations(models)),
+                    async () =>
+                      copy(await api().LimitedInvitation(models, +limit)),
                     `已复制 ${models.length} 个模型的邀请，调用费用由本机账号承担。`,
                   )
                 }
@@ -192,7 +211,8 @@ export function Devices({
             </div>
             <small>
               一次最多分享 32 个模型，整组撤销。模型调用会消耗本机 API
-              额度，未设置次数上限。停止统一网关会暂停转发，重启后有效授权可继续使用。
+              额度。同一邀请的所有任务共用次数，失败也计入，0
+              表示不限。停止统一网关会暂停转发，重启后有效授权可继续使用。
             </small>
             {view.Granted.map((id) => (
               <div key={id} className="row">
@@ -200,7 +220,7 @@ export function Devices({
                   {view.Models[id] === demoModel
                     ? "模拟验收"
                     : view.Models[id] || "只读统计"}{" "}
-                  · {id.slice(0, 8)}
+                  · {id.slice(0, 8)} {view.Requests[id]}
                 </span>
                 <button
                   disabled={busy}

@@ -18,7 +18,7 @@ import (
 	"github.com/yyy144250/seikogw/internal/server"
 )
 
-// One explicit API target per grant. Never publish another device, a
+// One explicit API target per request. Never publish another device, a
 // subscription, or a group that could silently change the billed account.
 var validShare = regexp.MustCompile("^api/[1-9][0-9]*/[1-9][0-9]*/[a-zA-Z0-9_./:@+][a-zA-Z0-9_./:@+-]*$")
 
@@ -26,7 +26,10 @@ func (d *Desktop) ModelInvitation(id string) (string, error) {
 	return d.ModelInvitations([]string{id})
 }
 func (d *Desktop) ModelInvitations(ids []string) (string, error) {
-	scope := peer.Scope{Models: slices.Clone(ids)}
+	return d.LimitedInvitation(ids, 0)
+}
+func (d *Desktop) LimitedInvitation(ids []string, limit int) (string, error) {
+	scope := peer.Scope{Models: slices.Clone(ids), Limit: limit}
 	if !validDeviceScope(scope) || ids[0] == demoModel {
 		return "", errors.New("请选择 1 至 32 个不同的本机 API 模型")
 	}
@@ -158,6 +161,8 @@ func (d *Desktop) CheckRemoteModel(model string) string {
 	switch res.StatusCode {
 	case http.StatusNoContent:
 		return "ready"
+	case http.StatusTooManyRequests:
+		return "exhausted"
 	case http.StatusUnauthorized:
 		return "revoked"
 	case http.StatusForbidden:

@@ -82,3 +82,43 @@ func TestPairing(t *testing.T) {
 		t.Fatal("expired")
 	}
 }
+
+func TestGrantLimit(t *testing.T) {
+	h, e := Listen("127.0.0.1:0", func(g Grant, w http.ResponseWriter, r *http.Request) { w.WriteHeader(204) })
+	if e != nil {
+		t.Fatal(e)
+	}
+	defer h.Close()
+	raw, e := h.Invite(Scope{Models: []string{"a", "b"}, Limit: 3})
+	if e != nil {
+		t.Fatal(e)
+	}
+	l, e := Pair(t.Context(), raw)
+	if e != nil {
+		t.Fatal(e)
+	}
+	defer l.Close()
+	request := func(method, path string) int {
+		r, e := l.Do(t.Context(), method, path, nil)
+		if e != nil {
+			t.Error(e)
+			return 0
+		}
+		r.Body.Close()
+		return r.StatusCode
+	}
+	if request("GET", "/model/status") != 204 {
+		t.Fatal("probe")
+	}
+	results := make(chan int, 16)
+	for range 16 {
+		go func() { results <- request("POST", "/v1/responses") }()
+	}
+	count := map[int]int{}
+	for range 16 {
+		count[<-results]++
+	}
+	if count[204] != 3 || count[429] != 13 || h.Grants()[0].Used != 3 || request("GET", "/model/status") != 429 {
+		t.Fatal(count)
+	}
+}

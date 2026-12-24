@@ -25,10 +25,12 @@ import (
 )
 
 type Scope struct {
+	Limit  int
 	Usage  bool
 	Models []string
 }
 type Grant struct {
+	Used   int
 	Origin string // Informational pairing label only. Never used for authorization.
 	ID     string
 	Scope  Scope
@@ -101,7 +103,7 @@ func (h *Host) Invite(s Scope) (string, error) {
 	if time.Until(h.expires) < 5*time.Minute {
 		return "", errors.New("请关闭后重新开启共享")
 	}
-	if !s.Usage && len(s.Models) == 0 {
+	if s.Limit < 0 || s.Limit > 100000000 || s.Usage && (s.Limit != 0 || len(s.Models) > 0) || !s.Usage && len(s.Models) == 0 {
 		return "", errors.New("请选择授权范围")
 	}
 	// Only the most recent invitation may be redeemed.
@@ -168,6 +170,18 @@ func (h *Host) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	h.mu.Lock()
 	g, ok := h.active[key]
+	// The admission counter belongs to the grant, independent of client tasks.
+	if ok && len(g.Scope.Models) > 0 {
+		if g.Scope.Limit > 0 && g.Used >= g.Scope.Limit && (r.URL.Path == "/model/status" || r.URL.Path == "/v1/responses") {
+			h.mu.Unlock()
+			w.WriteHeader(http.StatusTooManyRequests)
+			return
+		}
+		if r.Method == http.MethodPost && r.URL.Path == "/v1/responses" {
+			g.Used++
+			h.active[key] = g
+		}
+	}
 	lifetime := g.ctx
 	h.mu.Unlock()
 	if !ok {

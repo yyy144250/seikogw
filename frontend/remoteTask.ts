@@ -5,6 +5,7 @@ export const isDemo = (model: string) =>
   !!peerGrant(model) && model.split("/").slice(2).join("/") === demoModel;
 export const peerLabels = {
   ready: "网关就绪",
+  exhausted: "共享端授权次数已用完",
   paused: "共享端网关暂停",
   offline: "设备暂时无法连接",
   removed: "连接已移除",
