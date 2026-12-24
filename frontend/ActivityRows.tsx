@@ -1,3 +1,4 @@
+import { isDemo } from "./remoteTask";
 import type { Call } from "./history";
 import { measures, clientName, fmt, outcome, type Activity } from "./activity";
 import { ChevronRight } from "lucide-react";
@@ -48,7 +49,7 @@ export function ActivityRows({
             </small>
           </time>
           <span>
-            <b>{r.Path === "local" ? "本地 Codex" : clientName(r.Client)}</b>
+            <b>{isDemo(r.Model) ? "模拟自检" : r.Path === "local" ? "本地 Codex" : clientName(r.Client)}</b>
             <small>
               {sessions
                 ? r.Session

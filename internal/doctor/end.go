@@ -26,11 +26,12 @@ func StreamChecks(factory func(http.RoundTripper, insight.Sink) http.Handler) []
 	for _, tc := range []struct {
 		end, name string
 		want      insight.StreamEnd
+		outcome   string
 	}{
-		{"response.completed", "正常完成", insight.Completed},
-		{"", "缺少结束事件", insight.MissingEnd},
-		{"response.failed", "明确失败", insight.StreamFailed},
-		{"response.incomplete", "明确未完成", insight.Incomplete},
+		{"response.completed", "正常完成", insight.Completed, "success"},
+		{"", "缺少结束事件", insight.MissingEnd, "unknown"},
+		{"response.failed", "明确失败", insight.StreamFailed, "failure"},
+		{"response.incomplete", "明确未完成", insight.Incomplete, "failure"},
 	} {
 		body := "data: {\"type\":\"response.output_text.delta\",\"delta\":\"demo\"}\n\n"
 		if tc.end != "" {
@@ -39,7 +40,7 @@ func StreamChecks(factory func(http.RoundTripper, insight.Sink) http.Handler) []
 		o := new(observation)
 		w := request(factory(streamPeer(body), o), `{"model":"demo","stream":true,"input":"ping"}`)
 		check := Check{ID: "native-" + string(tc.want), Name: "原生 Responses · " + tc.name}
-		check.Passed = w.Code == 200 && w.Body.String() == body && o.e.Status == 200 && o.e.StreamEnd == tc.want
+		check.Passed = w.Code == 200 && w.Body.String() == body && o.e.Status == 200 && o.e.StreamEnd == tc.want && o.e.Result() == tc.outcome
 		if !check.Passed {
 			check.Hint = "核对原生事件流透传和终止记录"
 		}

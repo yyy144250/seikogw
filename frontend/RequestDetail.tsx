@@ -1,3 +1,4 @@
+import { isDemo } from "./remoteTask";
 import { useState } from "react";
 import { FollowUp } from "./FollowUp";
 import { Advice } from "./Advice";
@@ -25,6 +26,7 @@ export function RequestDetail({
   session?: (q: string) => void;
 }) {
   const [later, show] = useState<Call>();
+  const demo = isDemo(r.Model);
   const local = r.Path === "local";
   const sub = r.Provider === -2 || r.SourceKind === "subscription";
   const source = local
@@ -50,7 +52,7 @@ export function RequestDetail({
       <div className="requestStory">
         <div className="row">
           <b className="grow">
-            {local ? source : clientName(r.Client)} ·{" "}
+            {demo ? "模拟自检 · 仅验证设备连接" : local ? source : clientName(r.Client)} ·{" "}
             {new Date(r.At).toLocaleString()}
           </b>
           {!local && (
@@ -80,7 +82,7 @@ export function RequestDetail({
         )}
         {!local && !r.StreamEnd && <small>旧记录 · 未采集流式结束证据</small>}
         {!local && <Advice row={r} />}
-        {!local && !secondary && <FollowUp key={r.ID} id={r.ID} open={show} />}
+        {!local && !demo && !secondary && <FollowUp key={r.ID} id={r.ID} open={show} />}
         {later && (
           <RequestDetail secondary row={later} close={() => show(undefined)} />
         )}

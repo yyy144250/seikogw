@@ -53,7 +53,11 @@ func forwardStream(w http.ResponseWriter, body io.Reader, messages bool, rec *re
 			return parseErr
 		}
 		if ready {
-			rec.observeEnd(data)
+			// An empty read at EOF is not an SSE blank line. Keep the
+			// existing metering and conversion behavior for trailing data.
+			if e != io.EOF {
+				rec.observeEnd(data)
+			}
 			rec.observe(data)
 			rec.meter(data)
 			if bytes.Equal(bytes.TrimSpace(data), []byte("[DONE]")) {

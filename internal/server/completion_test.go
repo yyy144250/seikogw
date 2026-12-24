@@ -29,6 +29,8 @@ func TestNativeEnd(t *testing.T) {
 	for _, tc := range []struct{ path, end, want string }{
 		{responsesPath, done, "complete"}, {responsesPath, "", "missing"}, {responsesPath, failed, "failed"},
 		{responsesPath, "data: {\"type\":\"response.incomplete\"}\n\n", "incomplete"},
+		{responsesPath, strings.TrimSuffix(done, "\r\n"), "missing"},
+		{responsesPath, done + "data: {\"type\":\"response.output_text.delta\"}\n\n", "unknown"},
 		{responsesPath, done + failed, "unknown"}, {responsesPath, done + done, "unknown"},
 		{responsesPath, "data: [DONE]\n\n", "missing"}, {responsesPath, "", "canceled"},
 		{chatCompletionsPath, "data: [DONE]\n\n", "complete"},

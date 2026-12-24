@@ -43,7 +43,7 @@ export function issue(r: Call): Issue | undefined {
   if (r.Outcome === "unknown" && r.StreamRequested)
     return problem(
       "流式完成未确认",
-      "检查连接和接口格式，核对下一次正常调用。",
+      "请检查连接是否中断、上游接口是否兼容。",
       "health",
     );
   if (r.Failure || r.Status >= 400) {

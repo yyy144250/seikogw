@@ -4,7 +4,11 @@ package insight
 // A single protocol fallback is still one target. Other retries lack per-attempt accounts.
 func (e *Event) CanCompare() bool {
 	w := e.Wire
-	if e.Client == "" || (e.LauncherRevision == "" && e.Task.ID == "") || e.RelayOnly || e.AccountRef == "" || e.Provider == 0 || e.SourceKind == "" || e.Model == "" || e.Upstream == "" || e.Path == "" || e.Protocol == "" || e.StreamRequested == nil || e.StreamEnd == "" || w == nil || w.Truncated || w.Inbound == "" || w.Inbound == "unknown" || w.Inbound == "other" || len(w.Attempts) != e.Attempts || e.Attempts < 1 || e.Attempts > 2 {
+	if e.Client == "" || (e.LauncherRevision == "" && e.Task.ID == "") || e.RelayOnly ||
+		e.AccountRef == "" || e.Provider == 0 || e.SourceKind == "" || e.Model == "" || e.Upstream == "" ||
+		e.Path == "" || e.Protocol == "" || e.StreamRequested == nil || e.StreamEnd == "" ||
+		w == nil || w.Truncated || w.Inbound == "" || w.Inbound == "unknown" || w.Inbound == "other" ||
+		len(w.Attempts) != e.Attempts || e.Attempts < 1 || e.Attempts > 2 {
 		return false
 	}
 	if e.LauncherRevision != "" && e.ExpectedModel != e.Model {
@@ -29,7 +33,10 @@ func (e *Event) CompareLater(next *Event) (string, string) {
 	if !next.CanCompare() || next.Result() == "canceled" || next.Result() == "unknown" {
 		return "unknown", "最近一次调用被取消、未确认完成或缺少完整证据。"
 	}
-	same := e.Provider == next.Provider && e.AccountRef == next.AccountRef && e.SourceKind == next.SourceKind && e.Upstream == next.Upstream && e.LauncherRevision == next.LauncherRevision && e.Path == next.Path && e.Protocol == next.Protocol && *e.StreamRequested == *next.StreamRequested && e.Wire.Inbound == next.Wire.Inbound && e.Attempts == next.Attempts
+	same := e.Provider == next.Provider && e.AccountRef == next.AccountRef && e.SourceKind == next.SourceKind &&
+		e.Upstream == next.Upstream && e.LauncherRevision == next.LauncherRevision && e.Path == next.Path &&
+		e.Protocol == next.Protocol && *e.StreamRequested == *next.StreamRequested &&
+		e.Wire.Inbound == next.Wire.Inbound && e.Attempts == next.Attempts
 	if same {
 		for i, a := range e.Wire.Attempts {
 			b := next.Wire.Attempts[i]
@@ -47,6 +54,12 @@ func (e *Event) CompareLater(next *Event) (string, string) {
 	a := next.Audit
 	if next.Wire.Attempts[next.Attempts-1].Status != next.Status || next.OmittedTools != 0 || a != nil && (a.Different || a.Changed || a.Invalid || a.TotalMismatch || a.TextGap != nil) {
 		return "unknown", "后续记录存在需要核对的差异。"
+	}
+	if e.Provider != next.Provider || e.AccountRef != next.AccountRef || e.SourceKind != next.SourceKind {
+		return "changed", "其他来源或账号调用成功，原账号尚未验证。"
+	}
+	if e.LauncherRevision != next.LauncherRevision {
+		return "changed", "另一版启动器调用成功，原配置尚未验证。"
 	}
 	if !same {
 		return "changed", "更换配置、线路或请求条件后成功，原条件尚未验证。"

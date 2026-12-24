@@ -48,6 +48,11 @@ func (r *record) observeEnd(data []byte) {
 			next = insight.Completed
 		}
 	}
+	if next == "" && r.end == insight.Completed {
+		// A later payload contradicts a terminal marker. Comment heartbeats
+		// never reach this observer.
+		r.end = insight.Uncertain
+	}
 	if next != "" {
 		if r.end != insight.MissingEnd {
 			next = insight.Uncertain

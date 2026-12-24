@@ -213,6 +213,7 @@
 }
 .activityHome .attention .grow {
   flex: 1 1 240px;
+  min-width: 0;
 }
 .activityHome .incident summary {
   line-height: 1.4;
@@ -222,6 +223,14 @@
 }
 .activityHome .row small {
   line-height: 1.5;
+}
+
+.activityHome .launcherModel {
+  display: block;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  margin-bottom: 3px;
 }
 
 .row.launcherStatus {

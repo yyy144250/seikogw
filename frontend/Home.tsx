@@ -18,6 +18,7 @@ function useOverview() {
   const [data, set] = useState<Overview>(),
     [error, fail] = useState(false);
   const [revision, change] = useState(0);
+  const [checked, mark] = useState(0);
   useEffect(() => {
     let live = true,
       timer = 0,
@@ -31,6 +32,7 @@ function useOverview() {
           );
           if (live) {
             if (next) set((last = next));
+            mark(Date.now());
             fail(false);
           }
         }
@@ -45,12 +47,12 @@ function useOverview() {
       clearTimeout(timer);
     };
   }, [revision]);
-  return { data, error, reload: () => change((n) => n + 1) };
+  return { data, error, checked, reload: () => change((n) => n + 1) };
 }
 export function Home({ ui }: { ui: DesktopUI }) {
-  const { data, error, reload } = useOverview();
+  const { data, error, checked, reload } = useOverview();
   const { nav, state, rows, directory, run, running } = ui;
-  const [failures, filter] = useState(false);
+  const [outcome, filter] = useState<"failure" | "unknown">();
   const [selected, open] = useState<Call>();
   if (!state || !data)
     return (
@@ -124,8 +126,13 @@ export function Home({ ui }: { ui: DesktopUI }) {
       <article>
         <div className="row">
           <h2 className="grow">今天 · 本机网关</h2>
+          {!!data.Today.Unconfirmed && (
+            <button className="bare" onClick={() => filter("unknown")}>
+              {data.Today.Unconfirmed} 条未确认 · 查看明细
+            </button>
+          )}
           {!!data.Today.Failures && (
-            <button className="bad bare" onClick={() => filter(true)}>
+            <button className="bad bare" onClick={() => filter("failure")}>
               <AlertCircle />
               {data.Today.Failures} 条失败 · 查看明细
             </button>
@@ -134,6 +141,7 @@ export function Home({ ui }: { ui: DesktopUI }) {
             用量分析 <ArrowRight />
           </button>
         </div>
+        <small>统计更新于 {new Date(checked).toLocaleTimeString()} · 请求写入后刷新</small>
         <Metrics page={data.Today} />
       </article>
       {(clients.length > 0 ||
@@ -149,7 +157,8 @@ export function Home({ ui }: { ui: DesktopUI }) {
               <div className="row">
                 <b>{clientName(id)}</b>
                 <span className="grow">
-                  {l.Model} · {l.Paused ? "已暂停" : "启动器已配置"}
+                  <span className="launcherModel" title={l.Model}>{l.Model}</span>
+                  <small>{l.Paused ? "已暂停" : "启动器已配置"}</small>
                 </span>
                 <button
                   disabled={
@@ -194,12 +203,12 @@ export function Home({ ui }: { ui: DesktopUI }) {
           )}
         </article>
       )}
-      {failures && (
+      {outcome && (
         <ActivityPanel
           title="今日网关活动"
-          query={{ From: data.Day, Until: data.Until, Outcome: "failure" }}
+          query={{ From: data.Day, Until: data.Until, Outcome: outcome }}
           providers={rows}
-          close={() => filter(false)}
+          close={() => filter(undefined)}
         />
       )}
       {selected && (
