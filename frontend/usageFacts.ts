@@ -1,5 +1,5 @@
-import {fmt, usd, type Activity} from "./activity";
-import type {Range} from "./Explore";
+import { fmt, usd, type Activity } from "./activity";
+import type { Range } from "./Explore";
 export type Usage = Activity["Totals"] & {
   Reasoning: number;
   ReasoningKnown: number;

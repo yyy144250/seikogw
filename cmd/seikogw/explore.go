@@ -30,3 +30,11 @@ func (d *Desktop) Drivers(q store.Scope, before, until int64) (metering.DriverRe
 	defer db.Close()
 	return db.Drivers(q, before, until)
 }
+func (d *Desktop) Variants(q store.Scope, left, right string) (metering.VariantReport, error) {
+	db, err := openStore()
+	if err != nil {
+		return metering.VariantReport{}, err
+	}
+	defer db.Close()
+	return db.Variants(q, left, right)
+}

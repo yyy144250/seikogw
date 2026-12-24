@@ -1,3 +1,4 @@
+import { Variants } from "./Variants";
 import { Drivers } from "./Drivers";
 import { useState } from "react";
 import { ActivityPanel } from "./ActivityPanel";
@@ -12,7 +13,15 @@ import {
 import { clientName, usd, fmt, type Query, type Activity } from "./activity";
 import { api } from "./desktop";
 import "./styles/portfolio.css";
-import {type Usage,type Slice,money,tokens,ratio,short,when} from "./usageFacts";
+import {
+  type Usage,
+  type Slice,
+  money,
+  tokens,
+  ratio,
+  short,
+  when,
+} from "./usageFacts";
 export * from "./usageFacts";
 const measures = ["Token", "费用", "请求", "异常"];
 function amount(m: string, r: Usage) {
@@ -191,7 +200,7 @@ export function Projects({ names }: { names: Map<number, string> }) {
   return (
     <div className="explore">
       <div className="sources">
-        {["总览", "费用变化"].map((t) => (
+        {["总览", "费用变化", "配置对比"].map((t) => (
           <button key={t} onClick={() => showTab(t)} aria-pressed={t === tab}>
             {t}
           </button>
@@ -220,6 +229,9 @@ export function Projects({ names }: { names: Map<number, string> }) {
         <button onClick={() => pick("-")}>未归属</button>
       </div>
       {notice}
+      {tab === "配置对比" && data && (
+        <Variants query={query} names={names} stamp={stamp} />
+      )}
       {tab === "费用变化" && data && <Drivers query={query} stamp={stamp} />}
       {tab === "总览" && data && u && (
         <>

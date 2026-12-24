@@ -72,3 +72,12 @@ func (s *Store) Drivers(q Scope, before, until int64) (metering.DriverReport, er
 	})
 	return d.Report(), err
 }
+func (s *Store) Variants(q Scope, left, right string) (metering.VariantReport, error) {
+	var v metering.Variants
+	err := s.walk(q, func(e *insight.Event) {
+		if q.Project == "" || metering.ProjectKey(e) == q.Project {
+			v.Add(e)
+		}
+	})
+	return v.Report(left, right), err
+}
