@@ -1,3 +1,4 @@
+import {ResourcePool} from "./ResourcePool";
 import { DirectoryPicker } from "./DirectoryPicker";
 import { peerInfo, peerGrant, demoModel } from "./remoteTask";
 import { Network, RefreshCw } from "lucide-react";
@@ -93,6 +94,7 @@ export function Devices({
     .sort();
   return (
     <>
+      <ResourcePool directory={directory} remote={remote} openLinked={openLinked} />
       {note && <p role="status">{note}</p>}
       <article className="runPanel">
         <div className="row">
