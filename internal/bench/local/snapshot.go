@@ -72,6 +72,11 @@ func Prepare(ctx context.Context, repo, id string) (Snapshot, error) {
 	if err != nil {
 		return s, err
 	}
+	// Check the actual archive before any local compilation, including experiments.
+	source, err := benchmarks.Files.ReadFile(id + "/source.sha256")
+	if err != nil || strings.TrimSpace(string(source)) != fingerprint(files) {
+		return s, errors.New("历史快照与内置源码摘要不符")
+	}
 	return Snapshot{e, files}, nil
 }
 

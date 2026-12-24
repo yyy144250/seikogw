@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "mode": "synthetic",
+  "agent": "mock",
+  "agentVersion": "1",
+  "model": "gpt-5",
+  "route": "local-fixture",
+  "tasks": [
+    "stream-format",
+    "reasoning-effort"
+  ],
+  "efforts": [
+    "medium",
+    "high"
+  ],
+  "repeats": 2,
+  "order": "alternate",
+  "requestLimit": 3,
+  "timeoutSeconds": 90,
+  "parallel": 2
+}

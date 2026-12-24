@@ -40,7 +40,7 @@ func listen(h http.Handler) (string, func(), error) {
 }
 
 func (b Runner) Generate(ctx context.Context, in exp.Input) (g exp.Generation) {
-	patch := exp.Fixture(in.Trial.Task, "fixed")
+	patch := exp.Fixture(in.Trial.Task, exp.Sample(in.Config, in.Trial))
 	o := &observer{evidence: exp.Evidence{TrialID: in.Trial.ID}}
 	tracker, err := insight.NewRun(o, in.Trial.ID, in.Config.RequestLimit, 0)
 	if err != nil || in.Config.RequestLimit < 1 {
@@ -87,7 +87,7 @@ func (b Runner) Generate(ctx context.Context, in exp.Input) (g exp.Generation) {
 	switch in.Config.Mode {
 	case "codex-loopback":
 		return codex(ctx, in, url, key)
-	case "loopback":
+	case "loopback", "synthetic":
 		for range max(1, b.requests) {
 			g = simulate(ctx, in, url, key)
 			if g.Problem != "" {

@@ -18,7 +18,8 @@ import (
 	"github.com/yyy144250/seikogw/internal/bench/local"
 )
 
-const help = `seiko-bench list
+const help = `seiko-bench experiment plan|run|report [-json] FILE
+seiko-bench list
 seiko-bench show|check TASK
 seiko-bench prepare TASK NEW_DIR
 seiko-bench run [-json] [-trust-a SHA256] [-trust-b SHA256] TASK A [B]

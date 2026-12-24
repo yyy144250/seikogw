@@ -126,6 +126,17 @@ flowchart LR
 
 工具按网关的字段分类比较紧凑 JSON 字节数，仅输出数值，不执行工具。未指定上限只报告，增长超过上限时退出码为 1，输入错误为 2。可选 `-json`。这只衡量两份样例中的指令与工具声明，不能据此推算 Token、实际费用或客户端是否加载了某份规则。
 
+### SeikoBench · 重复实验
+
+在有完整历史和本地 Go 依赖缓存的可信仓库根目录，运行两道历史工程题 × Medium / High × 三次重复。模拟客户端经本机网关拿到固定补丁，每轮独立验收。
+
+```sh
+go build -o bin/seiko-bench ./cmd/seiko-bench
+bin/seiko-bench experiment run benchmarks/experiments/effort.json
+```
+
+报告分别展示网关入口、每次出站、模拟接收端的推理档位，以及生成与验收耗时。[查看计划、导出 JSON、运行真实 Codex CLI 集成验证和合成回归](benchmarks/experiments/README.md)。全部样例均使用模拟数据，无法据此评判模型能力或成本。
+
 ### SeikoBench · 同一起点对照两份补丁
 
 在可信的完整 Git 仓库根目录运行。需要本地 Go 工具链、预先缓存的历史依赖和回环 HTTP 权限。两个示例均使用本机模拟上游，无需桌面端、账号或模型调用。

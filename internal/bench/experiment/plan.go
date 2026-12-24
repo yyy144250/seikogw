@@ -69,7 +69,7 @@ func Build(c Config, id string) (Plan, error) {
 		return p, errors.New("需要有效的实验 ID、模型、版本和本地模拟线路")
 	}
 	switch c.Mode {
-	case "mock", "loopback":
+	case "mock", "loopback", "synthetic":
 		if c.Agent != "mock" || c.AgentVersion != "1" {
 			return p, errors.New("模拟执行器版本不匹配")
 		}

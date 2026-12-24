@@ -13,6 +13,8 @@ import (
 func run(args []string, out, stderr io.Writer) int {
 	if len(args) > 0 {
 		switch args[0] {
+		case "experiment":
+			return experiments(args[1:], out, stderr)
 		case "list", "show", "check", "prepare", "run", "compare":
 			return tasks(args, out, stderr)
 		}

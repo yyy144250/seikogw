@@ -53,15 +53,16 @@ const (
 )
 
 type Result struct {
-	Trial      Trial      `json:"trial"`
-	State      State      `json:"state"`
-	Generation Generation `json:"generation"`
-	Evaluation *local.Run `json:"evaluation,omitempty"`
+	ConfigDigest string     `json:"configDigest"`
+	Trial        Trial      `json:"trial"`
+	State        State      `json:"state"`
+	Generation   Generation `json:"generation"`
+	Evaluation   *local.Run `json:"evaluation,omitempty"`
 }
 type Experiment struct {
 	Plan      Plan     `json:"plan"`
 	Results   []Result `json:"results"`
-	ElapsedNS int64    `json:"elapsedNs"`
+	ElapsedNS *int64   `json:"elapsedNs"`
 }
 
 type Mock struct{}
@@ -117,14 +118,15 @@ func Execute(ctx context.Context, repo string, p Plan, runner Runner) (Experimen
 		})
 	}
 	wg.Wait()
-	exp.ElapsedNS = time.Since(start).Nanoseconds()
+	elapsed := time.Since(start).Nanoseconds()
+	exp.ElapsedNS = &elapsed
 	return exp, nil
 }
 
 func executeOne(parent context.Context, repo string, c Config, t Trial, runner Runner) (r Result) {
 	ctx, cancel := context.WithTimeout(parent, time.Duration(c.TimeoutSeconds)*time.Second)
 	defer cancel()
-	r = Result{Trial: t, State: Preparing}
+	r = Result{Trial: t, State: Preparing, ConfigDigest: configDigest(c, t)}
 	defer func() {
 		switch ctx.Err() {
 		case context.Canceled:

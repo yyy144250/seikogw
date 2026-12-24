@@ -1,6 +1,9 @@
 package experiment
 
-import "github.com/yyy144250/seikogw/internal/trace"
+import (
+	"encoding/json"
+	"github.com/yyy144250/seikogw/internal/trace"
+)
 
 // Each request describes ingress and wire attempts. Received is a separate
 // observation at the loopback destination, in arrival order.
@@ -21,6 +24,25 @@ type Usage struct {
 	Input, Output int64
 	Source        string
 }
+
+func (u *Usage) UnmarshalJSON(data []byte) error {
+	var fields struct {
+		Input, Output *int64
+		Source        string
+	}
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return err
+	}
+	*u = Usage{}
+	if fields.Input != nil && fields.Output != nil {
+		*u = Usage{*fields.Input, *fields.Output, fields.Source}
+	}
+	return nil
+}
+func (u *Usage) Known() bool {
+	return u != nil && u.Source == "fixture" && u.Input >= 0 && u.Output >= 0 && u.Input <= 1<<40 && u.Output <= 1<<40
+}
+
 type Receipt struct{ Model, Protocol, Effort string }
 
 func (e *Evidence) Gap(c Config, t Trial) string {
