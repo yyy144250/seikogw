@@ -16,7 +16,7 @@ func (s *Store) ProviderHealth(days int, now time.Time) (metering.HealthReport, 
 		return empty, errors.New("请选择 1、7 或 30 天")
 	}
 	w := metering.HealthWindow{Until: now.UnixMilli(), From: now.Add(-time.Duration(days) * 24 * time.Hour).UnixMilli()}
-	rows, err := s.db.Query("SELECT event FROM calls WHERE at>=? AND at<? ORDER BY at DESC", 2*w.From-w.Until, w.Until)
+	rows, err := s.db.Query("SELECT event FROM calls WHERE at>=? AND at<? ORDER BY at DESC,rowid DESC", 2*w.From-w.Until, w.Until)
 	if err != nil {
 		return empty, err
 	}

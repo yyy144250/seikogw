@@ -41,8 +41,7 @@ func Inspect(r io.Reader) (Report, error) {
 			return Report{}, invalid
 		}
 	}
-	report := Report{Trace: in.Trace, Incomplete: in.Truncated}
-	for i, a := range in.Attempts {
+	for _, a := range in.Attempts {
 		switch a.Protocol {
 		case "/v1/responses", "/v1/chat/completions", "/v1/messages":
 		default:
@@ -51,14 +50,23 @@ func Inspect(r io.Reader) (Report, error) {
 		if !valid(a.Effort) || (a.Status != 0 && (a.Status < 100 || a.Status > 599)) {
 			return Report{}, invalid
 		}
-		if !recognized(a.Effort) || !recognized(in.Inbound) {
+	}
+	return in.Trace.EffortReport(), nil
+}
+
+// EffortReport compares observed outbound parameters to the gateway input.
+// An incomplete path cannot establish that every attempt matched.
+func (t Trace) EffortReport() Report {
+	report := Report{Trace: t, Incomplete: t.Truncated || len(t.Attempts) == 0}
+	for i, a := range t.Attempts {
+		if !recognized(a.Effort) || !recognized(t.Inbound) {
 			report.Incomplete = true
-		} else if report.FirstChange == 0 && a.Effort != in.Inbound {
+		} else if report.FirstChange == 0 && a.Effort != t.Inbound {
 			report.FirstChange = i + 1
 		}
 		if a.Relay || a.Status == 0 {
 			report.Incomplete = true
 		}
 	}
-	return report, nil
+	return report
 }
