@@ -110,3 +110,41 @@ aside button:not(.status) {
   outline: 2px solid var(--blue);
   outline-offset: 2px;
 }
+
+.benchRecord {
+  height: auto;
+  padding: 16px 18px;
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  text-align: left;
+  white-space: normal !important;
+}
+.benchRecord:hover {
+  border-color: var(--blue);
+}
+.bench .benchFold {
+  border-top: 1px solid var(--line);
+  padding: 12px 0 2px;
+  font-size: 13px;
+}
+.benchFold > summary {
+  cursor: pointer;
+  color: var(--blue);
+  font-weight: 500;
+  list-style: none;
+}
+.benchFold > summary:before {
+  content: "＋";
+  margin-right: 7px;
+}
+.benchFold[open] > summary:before {
+  content: "−";
+}
+.benchFold[open] > :not(summary) {
+  margin-top: 12px;
+}
+.bench .benchLine small,
+.benchRecord small {
+  margin-top: 4px;
+}

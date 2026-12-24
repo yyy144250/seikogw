@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"github.com/yyy144250/seikogw/benchmarks"
 	"github.com/yyy144250/seikogw/internal/bench"
+	exp "github.com/yyy144250/seikogw/internal/bench/experiment"
 )
 
 type benchExample struct {
@@ -32,4 +33,14 @@ func (*Desktop) BenchExamples() (string, error) {
 	}
 	data, err := json.Marshal(rows)
 	return string(data), err
+}
+
+// BenchImport accepts bytes from the file picker, never a path or command.
+func (*Desktop) BenchImport(data string) (string, error) {
+	r, err := exp.Decode([]byte(data))
+	if err != nil {
+		return "", err
+	}
+	b, err := json.Marshal(r)
+	return string(b), err
 }

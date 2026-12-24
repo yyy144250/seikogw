@@ -2,9 +2,12 @@ package main
 
 import (
 	"encoding/json"
+	exp "github.com/yyy144250/seikogw/internal/bench/experiment"
 	"github.com/yyy144250/seikogw/internal/bench/local"
 	"maps"
+	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -40,5 +43,35 @@ func TestBenchExamples(t *testing.T) {
 				t.Fatal(name, got)
 			}
 		}
+	}
+}
+
+func TestBenchImport(t *testing.T) {
+	d := new(Desktop)
+	for _, data := range []string{"{}", "null", `{"version":2}`, `{"version":1,"experiment":{"plan":{"id":"../../"}}}`} {
+		if _, err := d.BenchImport(data); err == nil {
+			t.Fatal("invalid report")
+		}
+	}
+	dir := os.Getenv("SEIKO_BENCH_REPORTS")
+	if dir == "" {
+		return
+	}
+	for name, n := range map[string]int{"effort": 12, "codex": 4, "synthetic": 8} {
+		data, err := os.ReadFile(filepath.Join(dir, name+".json"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		var r exp.Report
+		if err = json.Unmarshal(data, &r); err != nil {
+			t.Fatal(err)
+		}
+		r.Summary.Passed = 999
+		data, _ = json.Marshal(r)
+		out, err := d.BenchImport(string(data))
+		if err != nil || json.Unmarshal([]byte(out), &r) != nil || r.Summary.Executed != n || r.Summary.EngineeringComparable != n || r.Summary.Passed > n || r.Summary.Independent != 0 {
+			t.Fatal(name, err, r.Summary.Executed, r.Summary.EngineeringComparable)
+		}
+		t.Log(name, r.Summary.Executed, r.Summary.Passed, r.Summary.Failed)
 	}
 }
