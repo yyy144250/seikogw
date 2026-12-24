@@ -86,6 +86,8 @@ export type Call = {
   Reasoning: number; // 推理 Token
   Priced: boolean; // 是否已按单价估算出费用
   Cost: number; // 估算美元费用
+  LauncherRevision?: string;
+  ExpectedModel?: string;
   StreamEnd?: string;
   Outcome?: string;
   Status: number; // 网关 状态

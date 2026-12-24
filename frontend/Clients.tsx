@@ -1,4 +1,5 @@
 // Clients.tsx：客户端接入页。为 Codex、Claude Code 等生成启动方式，并展示当前接入状态。
+import { LauncherStatus } from "./LauncherStatus";
 import { WorkBuddy } from "./WorkBuddy";
 import { ClientAccounts } from "./ClientAccounts";
 import { available, choicesFor } from "./clientCapabilities";
@@ -97,7 +98,7 @@ export function Clients(ui: DesktopUI & { picker: React.ReactNode }) {
                   throw e;
                 }
                 if (launch) await api().OpenClient(client);
-              }, name + " 已接入");
+              }, name + " 启动器已配置");
             }
             return (
               <div key={client} className="agentBox">
@@ -166,6 +167,7 @@ export function Clients(ui: DesktopUI & { picker: React.ReactNode }) {
                     <Switch label={name + " 接入"} on={!!l} toggle={toggle} />
                   )}
                 </div>
+                {l && <LauncherStatus entry={l} ui={ui} />}
                 {!l && ui.rows.length > 0 && (
                   <ClientAccounts ui={ui} client={client} launch={launch} />
                 )}

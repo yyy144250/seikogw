@@ -13,10 +13,14 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+	"sync/atomic"
 )
 
 // 在网关会话的私有目录中管理启动器，不覆盖用户的登录态、项目规则或全局配置。
 type launcher struct {
+	Latest   *server.LauncherResult
+	Opened   bool // Terminal accepted the launch command, not proof the CLI ran
+	latest   *atomic.Pointer[server.LauncherResult]
 	Revision string              // 本次安装版本，和临时授权分别生成。
 	Provider int64               // 独立线路绑定的供应商。共享网关时为 0
 	Account  int64               // 独立线路绑定的密钥
@@ -154,6 +158,7 @@ func (d *Desktop) installLauncher(client, model string, window int, token string
 		body = withCatalog(body, catalog)
 	}
 	shared := token == ""
+	var latest *atomic.Pointer[server.LauncherResult]
 	var revision string
 	if shared {
 		revision = uuid.NewString()
@@ -177,7 +182,8 @@ func (d *Desktop) installLauncher(client, model string, window int, token string
 		return "", e
 	}
 	if shared {
-		entry := server.Launcher{Client: client, Revision: revision, Model: model}
+		latest = new(atomic.Pointer[server.LauncherResult])
+		entry := server.Launcher{Latest: latest, Client: client, Revision: revision, Model: model}
 		d.clients.entries.Store(token, server.LauncherHandler(d.shared, entry, token, d.token))
 	}
 	content := []byte("#!/bin/sh\nset -eu\nkey=$(cat " + quote(access) + ")\n" + body)
@@ -191,7 +197,7 @@ func (d *Desktop) installLauncher(client, model string, window int, token string
 	if prev.catalog != "" {
 		os.Remove(prev.catalog)
 	}
-	l := launcher{Revision: revision, access: access, Command: quote(path), Name: client, Model: model, path: path, catalog: catalog, content: content, backup: old}
+	l := launcher{latest: latest, Revision: revision, access: access, Command: quote(path), Name: client, Model: model, path: path, catalog: catalog, content: content, backup: old}
 	if shared {
 		if d.launchKeys == nil {
 			d.launchKeys = map[string]string{}

@@ -133,6 +133,9 @@ func (g *gateway) handle(w http.ResponseWriter, r *http.Request) {
 				}
 			}
 			g.sink.Record(event)
+			if entry, ok := r.Context().Value(launcherKey{}).(Launcher); ok {
+				entry.observe(&event)
+			}
 		}()
 	}
 	if tr, ok := g.sink.(*insight.Tracker); ok {

@@ -223,3 +223,14 @@
 .activityHome .row small {
   line-height: 1.5;
 }
+
+.row.launcherStatus {
+  margin: 8px 0;
+  flex-wrap: wrap;
+  gap: 6px;
+  overflow-wrap: anywhere;
+}
+.launcherStatus > small {
+  min-width: 0;
+  line-height: 1.6;
+}

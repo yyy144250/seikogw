@@ -76,6 +76,14 @@ export function RequestDetail({
         {!local && !r.StreamEnd && <small>旧记录 · 未采集流式结束证据</small>}
         {!local && <Advice row={r} />}
         {r.Failure && <p className="bad">{r.Failure}</p>}
+        {r.LauncherRevision && (
+          <small>
+            启动器版本 {r.LauncherRevision.slice(0, 8)} · 预期入口{" "}
+            {r.ExpectedModel} ·{" "}
+            {r.Model === r.ExpectedModel ? "入口一致" : "入口模型不同"}
+            。目标模型可由路由映射。出站档位仅代表网关发出的参数。
+          </small>
+        )}
         <div className="routeLine">
           <div>
             <small>请求模型</small>

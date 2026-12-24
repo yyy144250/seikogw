@@ -2,13 +2,31 @@ package server
 
 import (
 	"context"
+	"github.com/yyy144250/seikogw/internal/insight"
 	"net/http"
+	"sync/atomic"
 )
 
 type launcherKey struct{}
 
 // Launcher describes one installed configuration, not a process or a credential.
-type Launcher struct{ Client, Revision, Model string }
+type Launcher struct {
+	Client, Revision, Model string
+	Latest                  *atomic.Pointer[LauncherResult]
+}
+
+// Last request to finish on this grant. The journal owns the full event.
+type LauncherResult struct {
+	ID, Model, Outcome string
+	StreamEnd          insight.StreamEnd
+	At                 int64
+}
+
+func (l Launcher) observe(e *insight.Event) {
+	if l.Latest != nil {
+		l.Latest.Store(&LauncherResult{ID: e.ID, Model: e.Model, Outcome: e.Result(), StreamEnd: e.StreamEnd, At: e.At})
+	}
+}
 
 // LauncherHandler gives each terminal entry an identity while keeping the
 // same shared gateway, upstream pool, rate limiter, task tracker and metrics.

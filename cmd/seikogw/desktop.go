@@ -136,6 +136,9 @@ func (d *Desktop) State() (View, error) {
 	}
 	v.Clients = map[string]launcher{}
 	for k, l := range d.launch {
+		if l.latest != nil {
+			l.Latest = l.latest.Load()
+		}
 		v.Clients[k] = l
 	}
 	if d.tracker != nil {

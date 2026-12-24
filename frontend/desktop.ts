@@ -107,6 +107,9 @@ export type State = {
   Clients: Record<
     string,
     {
+      Revision?: string;
+      Opened?: boolean;
+      Latest?: (Pick<Call, "ID" | "Model" | "Outcome" | "StreamEnd" | "At">) | null;
       Provider: number; // 独立线路绑定的供应商
       Account: number; // 独立线路绑定的密钥
       Paused: boolean; // 账号失效后暂停

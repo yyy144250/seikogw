@@ -1,3 +1,4 @@
+import { LauncherStatus } from "./LauncherStatus";
 import { recentIssues } from "./activityIssues";
 import { ActivityPanel, TaskReview } from "./ActivityPanel";
 import { useState, useEffect } from "react";
@@ -144,17 +145,22 @@ export function Home({ ui }: { ui: DesktopUI }) {
         quota?.includes("额度紧张")) && (
         <article className="attention">
           {clients.map(([id, l]) => (
-            <div className="row" key={id}>
-              <b>{clientName(id)}</b>
-              <span className="grow">
-                {l.Model} · {l.Paused ? "已暂停" : "启动器已配置"}
-              </span>
-              <button
-                disabled={ui.busy || l.Paused || (!l.Account && !state.Active)}
-                onClick={() => run(() => api().OpenClient(id))}
-              >
-                选择项目启动
-              </button>
+            <div key={id}>
+              <div className="row">
+                <b>{clientName(id)}</b>
+                <span className="grow">
+                  {l.Model} · {l.Paused ? "已暂停" : "启动器已配置"}
+                </span>
+                <button
+                  disabled={
+                    ui.busy || l.Paused || (!l.Account && !state.Active)
+                  }
+                  onClick={() => run(() => api().OpenClient(id))}
+                >
+                  选择项目启动
+                </button>
+              </div>
+              <LauncherStatus entry={l} ui={ui} />
             </div>
           ))}
           {!!managed.length && (

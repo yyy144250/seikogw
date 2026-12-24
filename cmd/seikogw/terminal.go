@@ -39,5 +39,9 @@ func (d *Desktop) OpenClient(client string) error {
 end run`, dir, l.path).Run() != nil {
 		return errors.New("无法打开终端，请检查系统自动化权限或复制启动命令")
 	}
+	if l.Revision != "" {
+		l.Opened = true
+		d.launch[client] = l
+	}
 	return nil
 }

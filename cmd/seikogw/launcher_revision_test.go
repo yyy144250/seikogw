@@ -39,6 +39,14 @@ func TestLauncherRevision(t *testing.T) {
 		}
 		keys[l.Revision] = string(k)
 	}
+	d.chooseWork = func() (string, error) { return "", nil }
+	if err := d.OpenClient("codex"); err != nil {
+		t.Fatal(err)
+	}
+	before, err := d.State()
+	if err != nil || before.Clients["codex"].Opened || before.Clients["codex"].Latest != nil {
+		t.Fatal("canceled picker", err)
+	}
 	keys[""] = d.AccessKey()
 	var wg sync.WaitGroup
 	for _, k := range keys {
@@ -60,6 +68,11 @@ func TestLauncherRevision(t *testing.T) {
 		}()
 	}
 	wg.Wait()
+	after, err := d.State()
+	current := after.Clients["codex"]
+	if err != nil || current.Latest == nil || current.Latest.Model != m || current.Latest.Outcome != "success" {
+		t.Fatal("missing latest", err)
+	}
 	d.Stop()
 	p, err := d.Activity(store.ActivityQuery{})
 	if err != nil || p.Count != 4 {
@@ -67,6 +80,9 @@ func TestLauncherRevision(t *testing.T) {
 	}
 	b, _ := json.Marshal(p)
 	for _, e := range p.Rows {
+		if e.LauncherRevision == current.Revision && e.ID != current.Latest.ID {
+			t.Fatal("another grant supplied latest request")
+		}
 		k := keys[e.LauncherRevision]
 		if k == "" || strings.Contains(string(b), k) {
 			t.Fatal("missing, duplicate or leaked grant")
