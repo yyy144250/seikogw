@@ -1,3 +1,5 @@
+import { useState } from "react";
+import { exportTrace } from "./wireExport";
 import { Route } from "lucide-react";
 import { Disclosure } from "./Disclosure";
 import type { Call } from "./history";
@@ -16,6 +18,15 @@ function label(value: string) {
 }
 
 export function WireTrace({ wire }: { wire: NonNullable<Call["Wire"]> }) {
+  const [note, show] = useState("");
+  async function copyTrace() {
+    try {
+      await window.runtime.ClipboardSetText(exportTrace(wire));
+      show("已复制路径摘要");
+    } catch {
+      show("复制失败，请检查路径与剪贴板");
+    }
+  }
   if (!wire.Attempts?.length) return null;
   return (
     <Disclosure
@@ -45,6 +56,14 @@ export function WireTrace({ wire }: { wire: NonNullable<Call["Wire"]> }) {
       })}
       {wire.Truncated && <p>仅保留前 32 次尝试。</p>}
       <small>档位来自本机请求字段，无法确认上游实际使用的推理强度。</small>
+      <div className="row">
+        <button type="button" onClick={copyTrace}>
+          复制路径摘要
+        </button>
+        <small role="status">
+          {note || "仅含协议、档位、尝试标记与状态码"}
+        </small>
+      </div>
     </Disclosure>
   );
 }

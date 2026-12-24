@@ -24,3 +24,7 @@ desktop-open: desktop
 .PHONY: package-macos
 package-macos:
 	sh scripts/package-macos.sh "$(VERSION)"
+
+.PHONY: tools
+tools:
+	go build -o bin/ ./cmd/seiko-doctor ./cmd/seiko-trace ./cmd/seiko-bench ./cmd/seiko-guard ./cmd/seiko-cost

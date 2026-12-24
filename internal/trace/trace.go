@@ -42,11 +42,18 @@ func Effort(path string, body []byte) string {
 	if v.Type == gjson.Null {
 		return "unset"
 	}
-	switch v.Str {
-	case "none", "minimal", "low", "medium", "high", "xhigh", "max", "ultra", "persistent":
+	if knownEffort(v.Str) {
 		return v.Str
+	}
+	return "other"
+}
+
+func knownEffort(value string) bool {
+	switch value {
+	case "none", "minimal", "low", "medium", "high", "xhigh", "max", "ultra", "persistent":
+		return true
 	default:
-		return "other"
+		return false
 	}
 }
 
