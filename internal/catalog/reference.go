@@ -5,10 +5,14 @@ import (
 	"errors"
 	"io"
 	"strings"
+	"time"
 )
 
 // Reference data is optional. Never infer a reseller's rates from its model name.
 var endpoints = map[string]string{
+	"https://api.anthropic.com":   "anthropic",
+	"https://openrouter.ai/api":   "openrouter",
+	"https://api.cerebras.ai":     "cerebras",
 	"https://api.openai.com":      "openai",
 	"https://api.deepseek.com":    "deepseek",
 	"https://api.mistral.ai":      "mistral",
@@ -30,6 +34,9 @@ func ReadReference(r io.Reader) (Reference, error) {
 		var data struct {
 			Models map[string]struct {
 				ID, Name   string
+				Release    string `json:"release_date"`
+				Modalities struct{ Input []string }
+
 				Reasoning  bool
 				Tools      bool `json:"tool_call"`
 				Structured bool `json:"structured_output"`
@@ -48,6 +55,15 @@ func ReadReference(r io.Reader) (Reference, error) {
 				continue
 			}
 			v := Metadata{Display: m.Name, Window: m.Limit.Context, MaxOutput: m.Limit.Output}
+			if _, err := time.Parse("2006-01-02", m.Release); err == nil {
+				v.Release = m.Release
+			}
+			for _, mod := range m.Modalities.Input {
+				switch mod {
+				case "text", "image", "audio", "video", "pdf":
+					v.Capabilities = append(v.Capabilities, mod)
+				}
+			}
 			if m.Tools {
 				v.Capabilities = append(v.Capabilities, "tools")
 			}
@@ -81,6 +97,9 @@ func (r Reference) Supplement(url, id string, m Metadata, at int64) Metadata {
 	v, ok := r[name][id]
 	if !ok || name == "" || at <= 0 {
 		return m
+	}
+	if m.Release == "" {
+		m.Release = v.Release
 	}
 	if m.Display == "" {
 		m.Display = v.Display

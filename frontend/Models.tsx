@@ -66,26 +66,33 @@ export function Models(ui: DesktopUI & { empty: React.ReactNode }) {
           >
             <p>
               从 models.dev 下载公开目录，不上传账号或模型清单。仅为
-              OpenAI、DeepSeek、Mistral、xAI、Groq 官方 API
+              OpenAI、Anthropic、OpenRouter、Cerebras、DeepSeek、Mistral、xAI、Groq
+              官方 API
               补充缺失字段。标准文本估价不含分层价格和附加费，优先使用手动和上游报价。更新仅影响后续请求。
             </p>
             <div className="row">
+              <label>
+                <input
+                  type="checkbox"
+                  checked={ui.reference.auto}
+                  disabled={ui.reference.pending}
+                  onChange={(e) => ui.reference.enable(e.target.checked)}
+                />{" "}
+                每日自动更新
+              </label>
               <button
-                disabled={ui.busy}
-                onClick={() =>
-                  ui.run(() => api().UpdateReference(false), "参考库已更新")
-                }
+                disabled={ui.busy || ui.reference.pending}
+                onClick={() => ui.reference.update(false)}
               >
                 下载或更新
               </button>
               <button
-                disabled={ui.busy}
-                onClick={() =>
-                  ui.run(() => api().UpdateReference(true), "参考库已移除")
-                }
+                disabled={ui.busy || ui.reference.pending}
+                onClick={() => ui.reference.update(true)}
               >
                 移除参考库
               </button>
+              <small role="status">{ui.reference.status}</small>
             </div>
           </Disclosure>
           {ui.planError && (

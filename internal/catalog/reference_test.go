@@ -51,3 +51,17 @@ func TestLiveReference(t *testing.T) {
 		}
 	}
 }
+
+func TestReferenceFields(t *testing.T) {
+	r, e := ReadReference(strings.NewReader(`{"openai":{"models":{"test":{"id":"test","limit":{"context":100}}}},"anthropic":{"models":{"demo":{"id":"demo","release_date":"2025-02-03","modalities":{"input":["image","unknown"]},"limit":{"context":50000},"cost":{"input":3,"output":15}}}}}`))
+	if e != nil {
+		t.Fatal(e)
+	}
+	m := r.Supplement("https://api.anthropic.com/v1", "demo", Metadata{}, 1)
+	if m.Release != "2025-02-03" || m.Window != 50000 || m.Price == nil || strings.Join(m.Capabilities, ",") != "image" {
+		t.Fatal(m)
+	}
+	if r.Supplement("https://api.anthropic.com.example/v1", "demo", Metadata{}, 1).Price != nil {
+		t.Fatal("proxy")
+	}
+}

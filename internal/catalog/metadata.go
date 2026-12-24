@@ -11,15 +11,15 @@ import (
 
 // Metadata contains only display fields. The upstream cannot directly set gateway policy.
 type Metadata struct {
-	ReferenceAt                     int64
-	ReferencePrice, ReferenceWindow bool
-	CapabilitiesReported            bool
-	Display, Version, Owner         string
-	Window, MaxOutput               int
-	Capabilities                    []string
-	Updated                         int64
-	Price                           *Price
-	Local                           bool
+	ReferenceAt                      int64
+	ReferencePrice, ReferenceWindow  bool
+	CapabilitiesReported             bool
+	Display, Version, Owner, Release string
+	Window, MaxOutput                int
+	Capabilities                     []string
+	Updated                          int64
+	Price                            *Price
+	Local                            bool
 }
 type Price struct{ Input, Cache, Output float64 }
 

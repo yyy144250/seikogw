@@ -1,3 +1,4 @@
+import { useReference } from "./useReference";
 // useDirectory.ts：读取并缓存对外模型目录，供模型库和客户端接入页共用。
 import { useEffect, useState, useCallback, useRef } from "react";
 import {
@@ -21,6 +22,7 @@ export function useDirectory(state?: State) {
     const list = await api().Directory();
     if (v === version.current) setDirectory(list);
   }, []);
+  const reference = useReference(readDirectory);
   const [queue] = useState(() =>
     syncQueue(async (s) => {
       const id = sourceKey(s);
@@ -72,6 +74,7 @@ export function useDirectory(state?: State) {
     if (s) queue.refresh(s);
   }
   return {
+    reference,
     directory,
     readDirectory,
     plans,

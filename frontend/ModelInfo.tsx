@@ -39,7 +39,7 @@ export function ModelInfo({ m, ui }: { m: PublishedModel; ui: DesktopUI }) {
       </small>
       {v.ReferenceAt > 0 && (
         <small>
-          缺失字段参考 models.dev ·{" "}
+          {v.Release && "发布于 " + v.Release + " · "}缺失字段参考 models.dev ·{" "}
           {new Date(v.ReferenceAt * 1000).toLocaleDateString()}
         </small>
       )}

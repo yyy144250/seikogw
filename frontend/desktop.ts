@@ -49,6 +49,7 @@ export type PlanModel = {
 export type Price = { Input: number; Cache: number; Output: number };
 export type PublishedModel = {
   Meta: {
+    Release?: string;
     Display: string;
     Owner: string;
     Version: string;
