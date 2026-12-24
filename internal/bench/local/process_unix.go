@@ -8,7 +8,7 @@ import (
 	"time"
 )
 
-func control(cmd *exec.Cmd) {
+func Control(cmd *exec.Cmd) {
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	cmd.Cancel = func() error { return syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL) }
 	cmd.WaitDelay = 2 * time.Second

@@ -121,7 +121,7 @@ func (s Snapshot) runGo(ctx context.Context, root, dir, pkg string) (out Outcome
 	build := exec.CommandContext(ctx, "go", "test", "-c", "-mod=readonly", "-buildvcs=false", "-o", bin, "./"+rule.Directory)
 	build.Env = env
 	build.Dir = dir
-	control(build)
+	Control(build)
 	if data, err := build.CombinedOutput(); err != nil {
 		if unavailable(data) || build.ProcessState == nil {
 			return issue(Environment, "请检查本机工具链、依赖缓存及磁盘空间")
@@ -131,7 +131,7 @@ func (s Snapshot) runGo(ctx context.Context, root, dir, pkg string) (out Outcome
 	run := exec.CommandContext(ctx, "go", "tool", "test2json", "-p", s.exercise.Suite.Package, bin, "-test.v=test2json", "-test.run=^"+rule.Test+"$")
 	run.Env = env
 	run.Dir = pkg
-	control(run)
+	Control(run)
 	data, err := run.Output()
 	if run.ProcessState == nil || err != nil && run.ProcessState.ExitCode() != 1 {
 		return issue(Infrastructure, "无法启动或完成测试进程")

@@ -7,4 +7,4 @@ import (
 	"time"
 )
 
-func control(cmd *exec.Cmd) { cmd.WaitDelay = 2 * time.Second }
+func Control(cmd *exec.Cmd) { cmd.WaitDelay = 2 * time.Second }
