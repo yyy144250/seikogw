@@ -65,10 +65,14 @@ func (h *deviceHub) persistLinks() error {
 	if e != nil {
 		return e
 	}
-	saved := []peer.SavedLink{}
+	saved := []savedConnection{}
 	for id := range h.remembered {
 		l := h.links[id]
-		saved = append(saved, l.Save(h.names[l.Address()]))
+		row := savedConnection{SavedLink: l.Save(h.names[l.Address()])}
+		if l.Grant.Scope.Usage {
+			row.Days = h.cache[id]
+		}
+		saved = append(saved, row)
 	}
 	return localfile.Write(path+".links.json", saved)
 }
@@ -79,7 +83,7 @@ func (d *Desktop) restoreLinks() error {
 	if e != nil {
 		return e
 	}
-	var saved []peer.SavedLink
+	var saved []savedConnection
 	if e = localfile.Read(path+".links.json", &saved); e != nil {
 		return e
 	}
@@ -90,6 +94,7 @@ func (d *Desktop) restoreLinks() error {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	h.links = map[string]*peer.Link{}
+	h.cache = map[string]map[string]cachedUsage{}
 	h.remembered = map[string]bool{}
 	h.names = map[string]string{}
 	for _, s := range saved {
@@ -101,6 +106,9 @@ func (d *Desktop) restoreLinks() error {
 			continue
 		}
 		h.links[l.Grant.ID] = l
+		if l.Grant.Scope.Usage && validDays(s.Days) {
+			h.cache[l.Grant.ID] = s.Days
+		}
 		h.remembered[l.Grant.ID] = true
 		h.names[l.Address()] = s.Name
 	}

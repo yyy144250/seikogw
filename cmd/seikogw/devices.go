@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"net"
 	"net/http"
 	"sort"
@@ -18,6 +17,7 @@ import (
 
 // The device listener and the inference gateway have independent lifetimes.
 type deviceHub struct {
+	cacheDirty    bool
 	persistent    bool
 	resumeProblem string
 	remembered    map[string]bool
@@ -136,8 +136,7 @@ func (d *Desktop) startHost(ip string, persistent bool, saved *peer.Checkpoint) 
 			w.WriteHeader(400)
 			return
 		}
-		w.Header().Set("Content-Type", "application/json")
-		io.WriteString(w, report.Export)
+		writeDay(w, r, report.Export)
 	}
 	var host *peer.Host
 	var e error

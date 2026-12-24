@@ -8,6 +8,7 @@ import (
 	"io"
 	"maps"
 	"net/http"
+	"strconv"
 	"time"
 
 	"github.com/yyy144250/seikogw/internal/deviceusage"
@@ -15,8 +16,8 @@ import (
 )
 
 type cachedUsage struct {
-	snapshot deviceusage.Snapshot
-	at       int64
+	Snapshot deviceusage.Snapshot
+	At       int64
 }
 type SourceStatus struct {
 	Exit, Problem string
@@ -27,15 +28,27 @@ type DeviceReport struct {
 	Sources map[string]SourceStatus
 }
 
-func fetchDay(ctx context.Context, l *peer.Link, day string) (deviceusage.Snapshot, string) {
+func fetchDay(ctx context.Context, l *peer.Link, day string, old deviceusage.Snapshot) (deviceusage.Snapshot, string) {
 	var s deviceusage.Snapshot
-	r, e := l.Do(ctx, http.MethodGet, "/usage?day="+day, nil)
+	path := "/usage?day=" + day
+	if old.Day == day {
+		path += "&known=" + dayTag(old)
+	}
+	r, e := l.Do(ctx, http.MethodGet, path, nil)
 	if e != nil {
 		return s, "无法连接"
 	}
 	defer r.Body.Close()
 	if r.StatusCode == 401 || r.StatusCode == 403 {
 		return s, "授权已失效"
+	}
+	if r.StatusCode == http.StatusNotModified && old.Day == day {
+		rev, err := strconv.ParseInt(r.Header.Get("Seiko-Revision"), 10, 64)
+		if err != nil || rev < old.Revision {
+			return s, "摘要版本无效"
+		}
+		old.Revision = rev
+		return old, ""
 	}
 	if r.StatusCode != 200 {
 		return s, "对方暂时无法提供数据"
@@ -69,7 +82,9 @@ func (d *Desktop) SyncUsage(day string) (DeviceReport, error) {
 	out.Sources = map[string]SourceStatus{}
 	h.mu.Lock()
 	links := maps.Clone(h.links)
+	previous := map[string]deviceusage.Snapshot{}
 	for id, l := range links {
+		previous[id] = h.cache[id][day].Snapshot
 		if !l.Grant.Scope.Usage {
 			delete(links, id)
 		}
@@ -85,7 +100,7 @@ func (d *Desktop) SyncUsage(day string) (DeviceReport, error) {
 	defer cancel()
 	for id, l := range links {
 		go func() {
-			s, p := fetchDay(ctx, l, day)
+			s, p := fetchDay(ctx, l, day, previous[id])
 			results <- result{id, s, p}
 		}()
 	}
@@ -98,6 +113,7 @@ func (d *Desktop) SyncUsage(day string) (DeviceReport, error) {
 	if h.cache == nil {
 		h.cache = map[string]map[string]cachedUsage{}
 	}
+	persist := h.cacheDirty
 	merged := deviceusage.Day{}
 	for _, r := range fetched {
 		if h.links[r.id] != links[r.id] {
@@ -110,7 +126,7 @@ func (d *Desktop) SyncUsage(day string) (DeviceReport, error) {
 		}
 		old := days[day]
 		for _, v := range days {
-			if r.problem == "" && v.snapshot.Exit != r.data.Exit {
+			if r.problem == "" && v.Snapshot.Exit != r.data.Exit {
 				r.problem = "设备编号已变化，请重新配对"
 			}
 			break
@@ -120,15 +136,18 @@ func (d *Desktop) SyncUsage(day string) (DeviceReport, error) {
 			case r.data.Exit == local.Local:
 				r.problem = "本机摘要已计入"
 
-			case old.snapshot.Day == day && r.data.Revision < old.snapshot.Revision:
+			case old.Snapshot.Day == day && r.data.Revision < old.Snapshot.Revision:
 				r.problem = "收到旧版本"
 			default:
+				if h.remembered[r.id] && (old.At == 0 || dayTag(old.Snapshot) != dayTag(r.data) || time.UnixMilli(old.At).UTC().Format(time.DateOnly) == day && time.Now().UTC().Format(time.DateOnly) != day) {
+					persist = true
+				}
 				old = cachedUsage{r.data, time.Now().UnixMilli()}
 				days[day] = old
 				if len(days) > 8 {
 					oldest := ""
 					for k, v := range days {
-						if k != day && (oldest == "" || v.at < days[oldest].at) {
+						if k != day && (oldest == "" || v.At < days[oldest].At) {
 							oldest = k
 						}
 					}
@@ -137,14 +156,21 @@ func (d *Desktop) SyncUsage(day string) (DeviceReport, error) {
 			}
 		}
 		status := SourceStatus{Problem: r.problem}
-		if old.snapshot.Day == day {
-			status.Exit = old.snapshot.Exit
-			status.Updated = old.at
-			if _, e = merged.Merge(day, old.snapshot); e != nil {
+		if old.Snapshot.Day == day && old.Snapshot.Exit != local.Local {
+			status.Exit = old.Snapshot.Exit
+			status.Updated = old.At
+			if _, e = merged.Merge(day, old.Snapshot); e != nil {
 				return DeviceReport{}, e
 			}
 		}
 		out.Sources[r.id] = status
+	}
+	if persist {
+		h.cacheDirty = true
+		if err := h.persistLinks(); err != nil {
+			return DeviceReport{}, errors.New("无法保存离线用量，请检查本机存储")
+		}
+		h.cacheDirty = false
 	}
 	for id, v := range merged.Report(true) {
 		total := out.Report.Origins[id]
@@ -171,7 +197,7 @@ func (d *Desktop) backfillDay(now time.Time) string {
 		date := now.UTC().AddDate(0, 0, -n).Truncate(24 * time.Hour)
 		day := date.Format(time.DateOnly)
 		for id, l := range h.links {
-			if l.Grant.Scope.Usage && h.cache[id][day].at < date.Add(24*time.Hour).UnixMilli() {
+			if l.Grant.Scope.Usage && h.cache[id][day].At < date.Add(24*time.Hour).UnixMilli() {
 				missing++
 			}
 		}
