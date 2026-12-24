@@ -125,3 +125,12 @@ func (s Suite) selected() (map[string]bool, error) {
 	}
 	return selected, nil
 }
+
+// Read requires one complete package run with all selected assertions.
+func (s Suite) Read(events io.Reader) (map[string]bool, error) {
+	selected, err := s.selected()
+	if err != nil {
+		return nil, err
+	}
+	return read(events, s.Package, selected)
+}
