@@ -57,3 +57,18 @@ func (s *Store) Portfolio(q Scope) (metering.Portfolio, error) {
 func outlet(e *insight.Event) bool {
 	return !e.RelayOnly && e.Path != "local" && !strings.HasSuffix(e.Model, "/test/0/0/seiko-check")
 }
+func (s *Store) Drivers(q Scope, before, until int64) (metering.DriverReport, error) {
+	var d metering.Drivers
+	if before < 0 || until <= before || until > q.From || q.Until <= q.From {
+		return d.Report(), errors.New("对照期应在当前周期之前")
+	}
+	start := q.From
+	q.From = before
+	err := s.walk(q, func(e *insight.Event) {
+		if q.Project != "" && metering.ProjectKey(e) != q.Project || e.At >= until && e.At < start {
+			return
+		}
+		d.Add(e, e.At >= start)
+	})
+	return d.Report(), err
+}

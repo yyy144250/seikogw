@@ -1,3 +1,4 @@
+import { Drivers } from "./Drivers";
 import { useState } from "react";
 import { ActivityPanel } from "./ActivityPanel";
 import {
@@ -11,55 +12,8 @@ import {
 import { clientName, usd, fmt, type Query, type Activity } from "./activity";
 import { api } from "./desktop";
 import "./styles/portfolio.css";
-export type Usage = Activity["Totals"] & {
-  Reasoning: number;
-  ReasoningKnown: number;
-  Issues: number;
-  Completed: number;
-  Truncated: number;
-  Canceled: number;
-  FailedCalls: number;
-  Limited: number;
-  Fallbacks: number;
-  Retries: number;
-  Last: number;
-  Latest: string;
-};
-export type Slice = Usage & Range & { Key: string; Label: string };
-type Highlight = {
-  ID: string;
-  Model: string;
-  At: number;
-  Note: string;
-  Tokens: number;
-  Known: boolean;
-};
-export type Portfolio = {
-  Summary: Usage;
-  Sessions: number;
-  Tasks: number;
-  Projects: Slice[];
-  Series: Slice[];
-  Ranks: Record<string, Slice[]>;
-  Biggest: Highlight[] | null;
-  Problems: Highlight[] | null;
-};
-export const money = (v: Usage) => (v.Priced ? usd(v.Cost) : "—");
-export const tokens = (v: Usage) => (v.Known ? fmt(v.Input + v.Output) : "—");
-export const ratio = (a: number, b: number) =>
-  b ? ((100 * a) / b).toFixed(1) + "%" : "—";
-export const short = (v: number) =>
-  Intl.NumberFormat("en", {
-    notation: "compact",
-    maximumFractionDigits: 1,
-  }).format(v);
-export const when = (at: number) =>
-  new Date(at).toLocaleString("zh-CN", {
-    month: "numeric",
-    day: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
+import {type Usage,type Slice,money,tokens,ratio,short,when} from "./usageFacts";
+export * from "./usageFacts";
 const measures = ["Token", "费用", "请求", "异常"];
 function amount(m: string, r: Usage) {
   return m === "Token"
@@ -216,6 +170,7 @@ const dims = {
 };
 export function Projects({ names }: { names: Map<number, string> }) {
   const { q, stamp, toolbar } = useRange("portfolio");
+  const [tab, showTab] = useView("projectTab", "总览");
   const [project, pick] = useView("project", "");
   const [dim, split] = useView<keyof typeof dims>("dimension", "Target");
   const [drill, open] = useState<Query>();
@@ -235,6 +190,13 @@ export function Projects({ names }: { names: Map<number, string> }) {
     });
   return (
     <div className="explore">
+      <div className="sources">
+        {["总览", "费用变化"].map((t) => (
+          <button key={t} onClick={() => showTab(t)} aria-pressed={t === tab}>
+            {t}
+          </button>
+        ))}
+      </div>
       {toolbar}
       <div className="row">
         <select
@@ -258,7 +220,8 @@ export function Projects({ names }: { names: Map<number, string> }) {
         <button onClick={() => pick("-")}>未归属</button>
       </div>
       {notice}
-      {data && u && (
+      {tab === "费用变化" && data && <Drivers query={query} stamp={stamp} />}
+      {tab === "总览" && data && u && (
         <>
           {(!u.Requests ||
             project === "-" ||

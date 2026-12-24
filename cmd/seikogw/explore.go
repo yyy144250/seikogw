@@ -22,3 +22,11 @@ func (d *Desktop) Portfolio(q store.Scope) (metering.Portfolio, error) {
 	defer db.Close()
 	return db.Portfolio(q)
 }
+func (d *Desktop) Drivers(q store.Scope, before, until int64) (metering.DriverReport, error) {
+	db, err := openStore()
+	if err != nil {
+		return metering.DriverReport{}, err
+	}
+	defer db.Close()
+	return db.Drivers(q, before, until)
+}
