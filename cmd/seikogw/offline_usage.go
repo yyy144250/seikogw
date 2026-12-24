@@ -3,7 +3,6 @@ package main
 import (
 	"encoding/json"
 	"errors"
-	"strings"
 	"sync"
 	"time"
 
@@ -50,11 +49,9 @@ func (d *Desktop) OfflineUsage(day string, others []string) (OfflineReport, erro
 	}
 	peers := deviceusage.Day{}
 	for _, raw := range others {
-		var s deviceusage.Snapshot
-		dec := json.NewDecoder(strings.NewReader(raw))
-		dec.DisallowUnknownFields()
-		if len(raw) > 1<<20 || !json.Valid([]byte(raw)) || dec.Decode(&s) != nil {
-			return report, errors.New("仅支持 SeikoGW 用量摘要，每份不超过 1 MiB")
+		s, err := deviceusage.ParseSnapshot([]byte(raw))
+		if err != nil {
+			return report, err
 		}
 		if s.Exit == device.ID {
 			return report, errors.New("本机数据已自动计入，请移除本机摘要")
