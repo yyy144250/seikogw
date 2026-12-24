@@ -1,0 +1,133 @@
+package store
+
+import (
+	"encoding/json"
+	"errors"
+	"time"
+
+	"github.com/yyy144250/seikogw/internal/insight"
+	"github.com/yyy144250/seikogw/internal/metering"
+)
+
+// ActivityQuery filters persisted gateway events. Until is exclusive.
+// Empty Client means all clients unless Shared requests unassigned traffic.
+type ActivityQuery struct {
+	ID, Task, Client, Project, Revision, Outcome string
+	Shared                                       bool
+	From, Until, Snapshot                        int64
+	Offset, Limit                                int
+}
+
+func Today(now time.Time) ActivityQuery {
+	start := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
+	return ActivityQuery{From: start.UnixMilli(), Until: start.AddDate(0, 0, 1).UnixMilli()}
+}
+
+type ActivityPage struct {
+	Rows                                                                                  []insight.Event
+	Snapshot                                                                              int64
+	Count, Successful, Failures, Relayed, Attempts, Fallbacks, OtherRetries, Unclassified int
+	Totals                                                                                metering.Totals
+	HighestID                                                                             string
+	HighestCost                                                                           float64
+}
+
+// Stream the filtered set once. Only the requested page crosses the desktop
+// bridge. Keep relays visible in activity but out of local billing totals.
+func (s *Store) Activity(q ActivityQuery) (ActivityPage, error) {
+	var p ActivityPage
+	if q.Limit == 0 {
+		q.Limit = 30
+	}
+	if q.Limit < 1 || q.Limit > 100 || q.Offset < 0 || q.Snapshot < 0 || q.From < 0 || q.Until < 0 || q.Until > 0 && q.Until <= q.From || q.Shared && q.Client != "" || q.Outcome != "" && q.Outcome != "success" && q.Outcome != "failure" {
+		return p, errors.New("无效的活动查询")
+	}
+	p.Snapshot = q.Snapshot
+	if p.Snapshot == 0 {
+		if err := s.db.QueryRow("SELECT coalesce(max(rowid),0) FROM calls").Scan(&p.Snapshot); err != nil {
+			return p, err
+		}
+	}
+	sql := "SELECT c.event,coalesce(p.project,''),coalesce(p.revision,'') FROM calls c LEFT JOIN project_links p ON p.task=json_extract(c.event,'$.Task.ID') WHERE c.rowid<=?"
+	args := []any{p.Snapshot}
+	add := func(condition string, value any) { sql += " AND " + condition + "?"; args = append(args, value) }
+	if q.From > 0 {
+		add("c.at>=", q.From)
+	}
+	if q.Until > 0 {
+		add("c.at<", q.Until)
+	}
+	if q.ID != "" {
+		add("c.id=", q.ID)
+	}
+	if q.Task != "" {
+		add("json_extract(c.event,'$.Task.ID')=", q.Task)
+	}
+	if q.Client != "" || q.Shared {
+		add("coalesce(json_extract(c.event,'$.Client'),'')=", q.Client)
+	}
+	if q.Project != "" {
+		add("p.project=", q.Project)
+	}
+	if q.Revision != "" {
+		add("p.revision=", q.Revision)
+	}
+	rows, err := s.db.Query(sql+" ORDER BY c.at DESC,c.rowid DESC", args...)
+	if err != nil {
+		return p, err
+	}
+	defer rows.Close()
+	p.Rows = []insight.Event{}
+	for rows.Next() {
+		var raw []byte
+		var project, revision string
+		if err = rows.Scan(&raw, &project, &revision); err != nil {
+			return p, err
+		}
+		var e insight.Event
+		if err = json.Unmarshal(raw, &e); err != nil {
+			return p, err
+		}
+		success := e.Status >= 200 && e.Status < 300 && e.Failure == ""
+		failed := e.Status >= 400 || e.Failure != ""
+		if q.Outcome == "success" && !success || q.Outcome == "failure" && !failed {
+			continue
+		}
+		e.Project, e.Revision = project, revision
+		if p.Count >= q.Offset && len(p.Rows) < q.Limit {
+			p.Rows = append(p.Rows, e)
+		}
+		p.Count++
+		if success {
+			p.Successful++
+		}
+		if failed {
+			p.Failures++
+		}
+		if e.RelayOnly {
+			p.Relayed++
+		}
+		p.Attempts += e.Attempts
+		if e.Wire != nil && !e.Wire.Truncated && len(e.Wire.Attempts) == e.Attempts {
+			for i, a := range e.Wire.Attempts {
+				if i > 0 {
+					if a.Fallback {
+						p.Fallbacks++
+					} else {
+						p.OtherRetries++
+					}
+				}
+			}
+		} else {
+			p.Unclassified += max(0, e.Attempts-1)
+		}
+		old := p.Totals.Priced
+		p.Totals.Add(e)
+		if p.Totals.Priced > old && (p.HighestID == "" || e.Cost > p.HighestCost) {
+			p.HighestID, p.HighestCost = e.ID, e.Cost
+		}
+	}
+	insight.Link(p.Rows)
+	insight.Diagnose(p.Rows)
+	return p, rows.Err()
+}
