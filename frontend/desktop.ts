@@ -209,6 +209,7 @@ declare global {
             limit: number,
             usd: number,
           ): Promise<string>;
+          RunHistory(): Promise<import("./RunHistory").ClosedRun[]>;
           EndRun(id: string): Action;
           ExtendRun(id: string, expected: number, delta: number): Action;
           Task(name: string, limit: number, usd: number): Action;

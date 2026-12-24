@@ -2,6 +2,7 @@ package main
 
 import (
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"sort"
@@ -161,5 +162,10 @@ func (d *Desktop) dropRun(id string) error {
 	r.closeCard()
 	d.clients.entries.Delete(l.token)
 	delete(d.runs, id)
-	return os.RemoveAll(filepath.Dir(l.path))
+	err := archiveRun(r)
+	cleanup := os.RemoveAll(filepath.Dir(l.path))
+	if err != nil {
+		return errors.Join(fmt.Errorf("入口已结束，未能记录历史：%w", err), cleanup)
+	}
+	return cleanup
 }

@@ -194,3 +194,28 @@ func TestConcurrentTaskSettlement(t *testing.T) {
 	}
 	t.Fatal("late settlement lost")
 }
+
+func TestRunHistory(t *testing.T) {
+	d, _, model := buddyFixture(t, "http://127.0.0.1:12345")
+	if e := d.StartUnified(freeCatalogPort(t)); e != nil {
+		t.Fatal(e)
+	}
+	id, e := d.CreateRun("history", "codex", model, 3, 0)
+	if e != nil {
+		t.Fatal(e)
+	}
+	l := d.runs[id].launch
+	if e = d.EndRun(id); e != nil {
+		t.Fatal(e)
+	}
+	rows, e := new(Desktop).RunHistory()
+	if e != nil || len(rows) != 1 || rows[0].Task.ID != id {
+		t.Fatal(e)
+	}
+	data, _ := json.Marshal(rows)
+	for _, s := range []string{l.token, l.path, l.access} {
+		if strings.Contains(string(data), s) {
+			t.Fatal("leaked launcher")
+		}
+	}
+}

@@ -1,3 +1,4 @@
+import { RunHistory } from "./RunHistory";
 import { peerInfo, peerLabels, peerGrant, isDemo } from "./remoteTask";
 import { Handoffs } from "./Handoffs";
 import { useState } from "react";
@@ -441,6 +442,7 @@ export function RunCenter(ui: DesktopUI) {
           <Handoffs ui={ui} />
         </>
       )}
+      <RunHistory key={runs.map((r) => r.Task.ID).join()} />
     </>
   );
 }
