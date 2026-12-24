@@ -50,8 +50,8 @@ func (s Snapshot) Record(ctx context.Context, c Candidate) Run {
 	cond := Conditions{
 		TaskID: t.ID, TaskRevision: t.Revision, Base: t.Base, SourceSHA256: fingerprint(s.files),
 		RuleRevision: t.Acceptance.Revision, RulesSHA256: fingerprint(e),
-		TimeoutSeconds: t.TimeoutSeconds, Policy: "go-test-compile-v1/offline/readonly/cgo-off",
-		Evidence: "local/go-tool-test2json",
+		TimeoutSeconds: t.TimeoutSeconds, Policy: policy,
+		Evidence: evidence,
 	}
 	start := time.Now()
 	out := s.Execute(ctx, c)
@@ -95,7 +95,7 @@ func (r Run) complete() bool {
 			expected = Failed
 		}
 	}
-	return r.Status == expected
+	return r.Status == expected && r.trustedDefinition()
 }
 
 // CompareRuns never promotes an unversioned pair of legacy logs to a verified experiment.

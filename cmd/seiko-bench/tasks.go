@@ -72,7 +72,10 @@ func tasks(args []string, out, stderr io.Writer) int {
 			if err != nil {
 				return fail(err)
 			}
-			if json.Unmarshal(b, &pair[i]) != nil || pair[i].Version != 1 {
+			if err := json.Unmarshal(b, &pair[i]); err != nil {
+				return fail(fmt.Errorf("无法核实单次记录 · %w", err))
+			}
+			if pair[i].Version != 1 {
 				return fail(errors.New("需要 run -json 生成的单次实验记录"))
 			}
 		}

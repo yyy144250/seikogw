@@ -136,10 +136,11 @@ func (s Snapshot) runGo(ctx context.Context, root, dir, pkg string) (out Outcome
 	if run.ProcessState == nil || err != nil && run.ProcessState.ExitCode() != 1 {
 		return issue(Infrastructure, "无法启动或完成测试进程")
 	}
-	if unavailable(data) {
+	out = score(s.exercise.Suite, data, err == nil)
+	if out.Status == Incomplete && err != nil && unavailable(data) {
 		return issue(Environment, "请检查回环服务权限与本地资源")
 	}
-	return score(s.exercise.Suite, data, err == nil)
+	return out
 }
 
 func unavailable(data []byte) bool {
