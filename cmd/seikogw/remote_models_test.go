@@ -206,3 +206,47 @@ func TestDemoDeviceTask(t *testing.T) {
 		t.Fatal("ended task")
 	}
 }
+
+func TestSharedCatalog(t *testing.T) {
+	a, _, one := buddyFixture(t, "http://127.0.0.1:12345")
+	check := func(e error) {
+		t.Helper()
+		if e != nil {
+			t.Fatal(e)
+		}
+	}
+	check(a.StartUnified(freeCatalogPort(t)))
+	check(a.StartSharing("127.0.0.1"))
+	defer a.StopSharing()
+	for _, ids := range [][]string{nil, {one, one}, {one, "group/all"}, {one, "api/1/1/missing"}, {one, demoModel}} {
+		if _, e := a.ModelInvitations(ids); e == nil {
+			t.Fatal(ids)
+		}
+	}
+	raw, e := a.ModelInvitations([]string{one, "api/1/1/other"})
+	check(e)
+	b := new(Desktop)
+	check(b.PairModel(raw))
+	ms := b.remoteModels()
+	if len(ms) != 2 {
+		t.Fatal(ms)
+	}
+	for _, m := range ms {
+		if b.CheckRemoteModel(m.ID) != "ready" {
+			t.Fatal(m.ID)
+		}
+	}
+	l := b.remoteLink(ms[0].ID)
+	r, e := l.Do(t.Context(), "GET", "/model/status?model=api/1/1/missing", nil)
+	check(e)
+	r.Body.Close()
+	if r.StatusCode != 403 {
+		t.Fatal(r.StatusCode)
+	}
+	a.RevokeDevice(l.Grant.ID)
+	for _, m := range ms {
+		if b.CheckRemoteModel(m.ID) != "revoked" {
+			t.Fatal("incomplete revoke")
+		}
+	}
+}

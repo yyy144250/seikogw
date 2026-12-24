@@ -52,7 +52,7 @@ func (d *Desktop) Devices() DeviceView {
 		for _, g := range h.host.Grants() {
 			v.Granted = append(v.Granted, g.ID)
 			if len(g.Scope.Models) > 0 {
-				v.Models[g.ID] = g.Scope.Models[0]
+				v.Models[g.ID] = strings.Join(g.Scope.Models, "、")
 			}
 		}
 		sort.Strings(v.Granted)

@@ -1,3 +1,4 @@
+import { DirectoryPicker } from "./DirectoryPicker";
 import { peerInfo, peerGrant, demoModel } from "./remoteTask";
 import { Network, RefreshCw } from "lucide-react";
 import { DeviceUsage } from "./DeviceUsage";
@@ -26,7 +27,8 @@ export function Devices({
   nav,
   port,
 }: DesktopUI) {
-  const [model, pick] = useState(""),
+  const [models, pick] = useState<string[]>([]),
+    [selected, select] = useState<Record<string, string>>({}),
     [purpose, choosePurpose] = useState("usage");
   const candidates = directory.filter(
     (m) =>
@@ -162,30 +164,26 @@ export function Devices({
               </div>
             )}
             <div className="row">
-              <select
-                className="grow"
-                aria-label="授权模型"
-                value={model}
+              <DirectoryPicker
+                name="授权模型"
+                models={candidates}
+                multiple
+                value={models}
                 disabled={!unified || busy}
-                onChange={(e) => pick(e.target.value)}
-              >
-                <option value="">
-                  {!unified ? "请先启动统一网关" : "选择本机 API 模型"}
-                </option>
-                {candidates.map((m) => (
-                  <option key={m.ID} value={m.ID}>
-                    {m.Source.Label} · {m.Name}
-                  </option>
-                ))}
-              </select>
+                change={pick}
+              />
               <button
                 disabled={
-                  busy || !unified || !candidates.some((m) => m.ID === model)
+                  busy ||
+                  !unified ||
+                  !models.length ||
+                  models.length > 32 ||
+                  models.some((id) => !candidates.some((m) => m.ID === id))
                 }
                 onClick={() =>
                   run(
-                    async () => copy(await api().ModelInvitation(model)),
-                    "已复制单模型邀请，调用费用由本机账号承担。",
+                    async () => copy(await api().ModelInvitations(models)),
+                    `已复制 ${models.length} 个模型的邀请，调用费用由本机账号承担。`,
                   )
                 }
               >
@@ -193,7 +191,7 @@ export function Devices({
               </button>
             </div>
             <small>
-              模型调用会消耗本机 API
+              一次最多分享 32 个模型，整组撤销。模型调用会消耗本机 API
               额度，未设置次数上限。停止统一网关会暂停转发，重启后有效授权可继续使用。
             </small>
             {view.Granted.map((id) => (
@@ -283,9 +281,10 @@ export function Devices({
         </div>
         {Object.entries(view?.Sources || {}).map(([id, address]) => {
           const mid = view?.Models[id];
-          const entry = mid
-            ? directory.find((m) => peerGrant(m.ID) === id)
-            : undefined;
+          const entries = directory.filter((m) => peerGrant(m.ID) === id);
+          const entry =
+            entries.find((m) => m.ID === (selected[id] || taskLink.model)) ||
+            entries[0];
           const info = entry && peerInfo(entry.ID, directory, remote.statuses);
           const n = entry
             ? state?.Runs?.filter((r) => r.Model === entry.ID).length || 0
@@ -338,6 +337,21 @@ export function Devices({
                   </button>
                 )}
               </div>
+              {entries.length > 1 && (
+                <select
+                  aria-label="切换授权模型"
+                  value={entry.ID}
+                  onChange={(e) =>
+                    select({ ...selected, [id]: e.target.value })
+                  }
+                >
+                  {entries.map((m) => (
+                    <option key={m.ID} value={m.ID}>
+                      {m.Upstream}
+                    </option>
+                  ))}
+                </select>
+              )}
               {editing === id && (
                 <form
                   className="row"
@@ -414,7 +428,9 @@ export function Devices({
                   )
                 )}
                 <button
-                  disabled={busy || n > 0}
+                  disabled={
+                    busy || state?.Runs?.some((r) => peerGrant(r.Model) === id)
+                  }
                   title={n ? "请先结束使用该连接的任务" : undefined}
                   onClick={() =>
                     run(async () => {

@@ -171,7 +171,7 @@ func (d *Desktop) unified() (config.Config, error) {
 		t := config.Target{ProviderID: s.Provider, AccountID: s.Key, Model: m.ID, UpstreamModel: m.Upstream}
 		if s.Provider == 0 && s.Plan == "" {
 			if link := d.remoteLink(m.ID); link != nil {
-				t.Relay = link
+				t.Relay = modelRelay{link, m.Upstream}
 				t.Source = config.SourceRef{Kind: "peer", Account: link.Grant.ID}
 				t.ResponsesOnly = true
 				plans = append(plans, t)

@@ -151,6 +151,7 @@ declare global {
           PairModel(raw: string): Action;
           DemoInvitation(): Promise<string>;
           SendDemo(id: string): Action;
+          ModelInvitations(ids: string[]): Promise<string>;
           ModelInvitation(id: string): Promise<string>;
           PairUsage(raw: string): Action;
           RememberDevice(id: string, on: boolean): Action;

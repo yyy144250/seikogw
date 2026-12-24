@@ -10,7 +10,20 @@ func validDeviceScope(s peer.Scope) bool {
 	if s.Usage {
 		return len(s.Models) == 0
 	}
-	return len(s.Models) == 1 && len(s.Models[0]) <= 118 && (s.Models[0] == demoModel || validShare.MatchString(s.Models[0]))
+	if len(s.Models) == 1 && s.Models[0] == demoModel {
+		return true
+	}
+	if len(s.Models) == 0 || len(s.Models) > 32 {
+		return false
+	}
+	seen := map[string]bool{}
+	for _, id := range s.Models {
+		if seen[id] || len(id) > 118 || !validShare.MatchString(id) {
+			return false
+		}
+		seen[id] = true
+	}
+	return true
 }
 
 func (d *Desktop) RememberDevice(id string, on bool) error {
