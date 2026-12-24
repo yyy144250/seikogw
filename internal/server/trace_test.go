@@ -3,6 +3,7 @@ package server
 import (
 	"github.com/yyy144250/seikogw/internal/config"
 	"github.com/yyy144250/seikogw/internal/insight"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -31,6 +32,9 @@ func TestGroupTrace(t *testing.T) {
 	if c.event.Inbound == nil || c.event.Adapted == nil || c.event.Adapted.Total >= c.event.Inbound.Total {
 		t.Fatal(c.event.Inbound, c.event.Adapted)
 	}
+	if w := c.event.Wire; w == nil || len(w.Attempts) != 2 || w.Attempts[0].Status != 429 || w.Attempts[1].Fallback {
+		t.Fatal(w)
+	}
 	if len(c.event.Route) != 2 || c.event.Route[0].Status != 429 {
 		t.Fatal(c.event)
 	}
@@ -43,5 +47,21 @@ func TestGrantTrace(t *testing.T) {
 	h.ServeHTTP(httptest.NewRecorder(), r)
 	if c.event.Client != "buddy" {
 		t.Fatal(c.event)
+	}
+}
+
+func TestDriverTraceNeverConsumesRequest(t *testing.T) {
+	const raw = `{"reasoning":{"effort":"medium"}}`
+	req, _ := http.NewRequest("POST", "http://localhost", strings.NewReader(raw))
+	if driverEffort(responsesPath, req) != "medium" {
+		t.Fatal("missing driver evidence")
+	}
+	req.GetBody = nil
+	if driverEffort(responsesPath, req) != "unknown" {
+		t.Fatal("guessed driver effort")
+	}
+	b, err := io.ReadAll(req.Body)
+	if err != nil || string(b) != raw {
+		t.Fatal(err, string(b))
 	}
 }

@@ -1,4 +1,5 @@
 // RequestList.tsx：列出单次请求的模型、状态、用量、重试和费用。
+import { WireTrace } from "./WireTrace";
 import { auditSignals } from "./anomaly";
 import { useState } from "react";
 import type { Call } from "./history";
@@ -71,7 +72,7 @@ export function RequestList({
                 输出<b>{fmt(r.Output)}</b>
               </div>
               <div>
-                其中推理<b>{fmt(r.Reasoning)}</b>
+                其中推理<b>{r.ReasoningReported || r.Reasoning > 0 ? fmt(r.Reasoning) : "未报告"}</b>
               </div>
             </div>
           )}
@@ -88,6 +89,7 @@ export function RequestList({
               {r.FirstMS ? r.FirstMS.toFixed(1) + " ms" : "—"}
             </p>
           )}
+          {r.Wire && <WireTrace wire={r.Wire} />}
           {!!r.Route?.length && (
             <details>
               <summary>路由过程 · 数字越小越优先，同级按权重轮询</summary>
@@ -103,7 +105,7 @@ export function RequestList({
           {r.Failure && <p className="bad">{r.Failure}</p>}
           <p>
             {r.Known
-              ? "缓存计入输入，推理计入输出。未上报的子项按 0 展示。"
+              ? "缓存计入输入，推理计入输出。"
               : "用量未知。"}{" "}
             {!!r.OmittedTools && (
               <strong>

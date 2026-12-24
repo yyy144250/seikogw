@@ -1,6 +1,8 @@
 // Package insight 只接收白名单中的计量字段，不持久化对话、请求头或代码文件。
 package insight
 
+import "github.com/yyy144250/seikogw/internal/trace"
+
 type Attempt struct {
 	Account, Model           string
 	Priority, Weight, Status int
@@ -17,10 +19,12 @@ type Audit struct {
 	Reported, Different, Changed, Invalid, TotalMismatch bool
 }
 type Event struct {
-	Audit            *Audit `json:",omitempty"`
-	Inbound, Adapted *Shape `json:",omitempty"`
-	CacheReported    bool   `json:",omitempty"`
-	CacheWrite       *int64 `json:",omitempty"` // Subset of input, never added again.
+	Wire              *trace.Trace `json:",omitempty"`
+	ReasoningReported bool         `json:",omitempty"`
+	Audit             *Audit       `json:",omitempty"`
+	Inbound, Adapted  *Shape       `json:",omitempty"`
+	CacheReported     bool         `json:",omitempty"`
+	CacheWrite        *int64       `json:",omitempty"` // Subset of input, never added again.
 
 	OriginDevice                              string `json:",omitempty"` // 仅由验证过的设备授权设置，空表示本机
 	RelayOnly                                 bool   `json:",omitempty"` // 仅中转的请求不重复汇入跨机账单

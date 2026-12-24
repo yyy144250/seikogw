@@ -48,7 +48,8 @@ func TestEffortAtReceiver(t *testing.T) {
 					t.Error("unexpected protocol")
 				}
 			}))
-			h := New(config.Config{UpstreamURL: s.URL, GatewayKey: "test"})
+			c := new(capture)
+			h, _, _ := NewTracked(config.Config{UpstreamURL: s.URL, GatewayKey: "test"}, c)
 			r := httptest.NewRequest(http.MethodPost, responsesPath, strings.NewReader(`{"model":"demo","input":"hi","reasoning":{"effort":"high"},"max_output_tokens":128,"tools":[{"type":"function","name":"read_demo"}]}`))
 			r.Header.Set("Authorization", "Bearer test")
 			w := httptest.NewRecorder()
@@ -58,6 +59,15 @@ func TestEffortAtReceiver(t *testing.T) {
 			if code == 405 || code == 501 {
 				want += "," + chatCompletionsPath
 				status = 200
+			}
+			wire := c.event.Wire
+			if wire == nil || wire.Inbound != "high" || len(wire.Attempts) != len(paths) {
+				t.Fatal(wire)
+			}
+			for i, a := range wire.Attempts {
+				if a.Effort != "high" || a.Protocol != paths[i] || a.Fallback != (i == 1) || i == 0 && a.Status != code || i == 1 && a.Status != 200 {
+					t.Fatal(i, a)
+				}
 			}
 			if strings.Join(paths, ",") != want || w.Code != status {
 				t.Fatal(paths, w.Code)

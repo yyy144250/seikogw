@@ -15,6 +15,8 @@ import (
 
 // record 只属于一次客户端请求。attempts 包含首次调用和所有重试。
 type record struct {
+	reasoningReported bool
+
 	firstModel      string
 	audit           insight.Audit
 	requested       []insight.Tool // 模型本轮提出的工具调用摘要

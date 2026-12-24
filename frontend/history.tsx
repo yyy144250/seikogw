@@ -26,6 +26,12 @@ export type Page = {
   Cost: number;
 };
 export type Call = {
+  ReasoningReported?: boolean;
+  Wire?: {
+    Inbound: string;
+    Truncated?: boolean;
+    Attempts: { Protocol: string; Effort: string; Status: number; Fallback?: boolean; Relay?: boolean }[] | null;
+  };
   Audit?: import("./anomaly").Audit;
   RelayOnly?: boolean;
   OriginDevice?: string;

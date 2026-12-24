@@ -40,3 +40,15 @@ func TestCachePresence(t *testing.T) {
 		t.Fatal(r)
 	}
 }
+
+func TestReasoningPresence(t *testing.T) {
+	var r record
+	r.meter([]byte(`{"usage":{"prompt_tokens":1,"completion_tokens":2,"completion_tokens_details":{"reasoning_tokens":0}}}`))
+	if !r.reasoningReported || r.reasoning != 0 {
+		t.Fatal("explicit zero lost")
+	}
+	r.meter([]byte(`{"usage":{"input_tokens":1,"output_tokens":2}}`))
+	if r.reasoningReported {
+		t.Fatal("missing interpreted as zero")
+	}
+}

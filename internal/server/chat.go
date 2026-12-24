@@ -12,6 +12,7 @@ import (
 	"github.com/yyy144250/seikogw/internal/insight"
 	"github.com/yyy144250/seikogw/internal/protocol"
 	"github.com/yyy144250/seikogw/internal/tokenref"
+	"github.com/yyy144250/seikogw/internal/trace"
 	"io"
 	"net/http"
 	"strconv"
@@ -86,6 +87,7 @@ func (g *gateway) handle(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("X-Seiko-Request-ID", event.ID)
 	var finalBody []byte
 	if g.sink != nil {
+		event.Wire = &trace.Trace{Inbound: trace.Effort(rec.path, data)}
 		event.Tools = insight.Tools(data)
 		event.Inbound = insight.Measure(data)
 		defer func() {
@@ -99,6 +101,7 @@ func (g *gateway) handle(w http.ResponseWriter, r *http.Request) {
 			event.Response = insight.Fingerprint(rec.responseID)
 			event.Known = rec.known
 			event.CacheReported, event.CacheWrite = rec.cacheReported, rec.cacheWrite
+			event.ReasoningReported = rec.reasoningReported
 			event.Cached, event.Reasoning = rec.cached, rec.reasoning
 			if t := rec.target; t != nil {
 				event.Price = insight.Price{Input: t.InputPerMillion, Output: t.OutputPerMillion, Cache: t.CachePerMillion}
@@ -203,8 +206,15 @@ func (g *gateway) handle(w http.ResponseWriter, r *http.Request) {
 		if t.Relay != nil {
 			event.RelayOnly = true
 			res, err = t.Relay.Forward(r.Context(), path, plan.body)
+			if event.Wire != nil {
+				a := trace.Attempt{Protocol: path, Effort: trace.Effort(path, plan.body), Relay: true}
+				if res != nil {
+					a.Status = res.StatusCode
+				}
+				event.Wire.Add(a)
+			}
 		} else {
-			res, err = g.client.Do(req)
+			res, err = g.sendAttempt(t, plan, req, event.Wire, false)
 		}
 		// 只有明确拒绝原生协议，且尚未输出时，才在同一个目标上转换一次。
 		// 订阅线路、只支持 Responses 的上游、Anthropic 官方地址，以及按金额计费的任务，都不做这次回退。
@@ -227,7 +237,7 @@ func (g *gateway) handle(w http.ResponseWriter, r *http.Request) {
 				if event.Inbound != nil {
 					event.Adapted = insight.Measure(next.body)
 				}
-				res, err = g.client.Do(retry)
+				res, err = g.sendAttempt(t, next, retry, event.Wire, true)
 			}
 		}
 		if err != nil {
@@ -249,8 +259,8 @@ func (g *gateway) handle(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		status = res.StatusCode
-		if len(event.Route) == rec.attempts {
-			event.Route[rec.attempts-1].Status = status
+		if n := len(event.Route); n > 0 && n == len(tried) {
+			event.Route[n-1].Status = status
 		}
 		if observer, ok := t.Driver.(interface{ ObserveResponse(http.Header) }); ok {
 			observer.ObserveResponse(res.Header)

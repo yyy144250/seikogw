@@ -15,7 +15,7 @@ func (r *record) meter(data []byte) {
 	}
 	type breakdown struct {
 		Cached    *int64 `json:"cached_tokens"`
-		Reasoning int64  `json:"reasoning_tokens"`
+		Reasoning *int64 `json:"reasoning_tokens"`
 	}
 	type detail struct {
 		PromptDetails     breakdown `json:"prompt_tokens_details"`
@@ -68,7 +68,13 @@ func (r *record) meter(data []byte) {
 			r.cached = min(*in, max(r.cached, *n))
 		}
 	}
-	r.reasoning = min(*out, max(0, u.CompletionDetails.Reasoning, u.OutputDetails.Reasoning))
+	r.reasoning, r.reasoningReported = 0, false
+	for _, n := range []*int64{u.CompletionDetails.Reasoning, u.OutputDetails.Reasoning} {
+		if n != nil && *n >= 0 {
+			r.reasoningReported = true
+			r.reasoning = min(*out, max(r.reasoning, *n))
+		}
+	}
 	r.known = true
 	r.input, r.output = *in, *out
 }
