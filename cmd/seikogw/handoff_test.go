@@ -1,6 +1,7 @@
 package main
 
 import (
+	"os"
 	"os/exec"
 	"path/filepath"
 	"testing"
@@ -68,5 +69,30 @@ func TestParentDependencies(t *testing.T) {
 	h.Review.Result = "pass"
 	if d.AcceptHandoff(h.ID) != nil || !h.Accepted || d.AcceptHandoff(h.ID) == nil {
 		t.Fatal("acceptance")
+	}
+}
+
+func TestCheckTrees(t *testing.T) {
+	dir := t.TempDir()
+	if exec.Command("git", "init", "-q", dir).Run() != nil || exec.Command("git", "-C", dir, "-c", "user.name=t", "-c", "user.email=t@example.org", "-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null", "commit", "--allow-empty", "-qm", "base").Run() != nil {
+		t.Fatal("fixture")
+	}
+	_, rev, _ := checkoutRevision(dir)
+	trees, e := newCheckTrees(t.Context(), dir, rev)
+	if e != nil {
+		t.Fatal(e)
+	}
+	path := filepath.Join(trees.dirs[0], "local")
+	if os.WriteFile(path, []byte("test"), 0600) != nil {
+		t.Fatal("write")
+	}
+	if _, e = os.Stat(filepath.Join(trees.dirs[1], "local")); !os.IsNotExist(e) {
+		t.Fatal("shared")
+	}
+	if trees.close() == nil || trees.dirs[1] != "" {
+		t.Fatal("dirty cleanup")
+	}
+	if os.Remove(path) != nil || trees.close() != nil {
+		t.Fatal("cleanup")
 	}
 }
