@@ -10,6 +10,8 @@ type Discrepancy struct {
 	Value, Limit float64
 }
 type Audit struct {
+	TextTokens                                           int64        `json:",omitempty"`
+	TextGap                                              *Discrepancy `json:",omitempty"`
 	Detail                                               *Discrepancy `json:",omitempty"`
 	Total                                                *Discrepancy `json:",omitempty"`
 	Reported, Different, Changed, Invalid, TotalMismatch bool

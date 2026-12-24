@@ -1,6 +1,8 @@
 import type { Call } from "./history";
 type Counter = { Field: string; Value: number; Limit: number };
 export type Audit = {
+  TextTokens?: number;
+  TextGap?: Counter;
   Detail?: Counter;
   Total?: Counter;
   Reported: boolean;
@@ -68,6 +70,14 @@ export function findings(rows: Call[]) {
 }
 export function auditSignals(a: Audit) {
   const signals: string[] = [];
+  if (a.TextGap)
+    signals.push(
+      "输入上报 " +
+        a.TextGap.Value +
+        "，本地纯文本参考 " +
+        a.TextGap.Limit +
+        "（o200k_base）",
+    );
   if (a.Invalid)
     signals.push(
       a.Detail

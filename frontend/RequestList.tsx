@@ -41,6 +41,7 @@ export function RequestList({
                 : "本地快照"}
             </span>
           </summary>
+          {!!r.Audit?.TextTokens && <p>本地纯文本参考 {fmt(r.Audit.TextTokens)} Token · o200k_base，不含消息包装和隐藏指令</p>}
           {r.Audit && auditSignals(r.Audit).map(signal => (
             <p key={signal} className="bad">上游待核对 · {signal}</p>
           ))}

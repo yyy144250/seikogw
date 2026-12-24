@@ -47,3 +47,17 @@ func TestAuditGateway(t *testing.T) {
 		t.Fatal(c.event, a)
 	}
 }
+
+func TestAuditTextReference(t *testing.T) {
+	u := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"model":"m","usage":{"prompt_tokens":4200,"completion_tokens":2}}`))
+	}))
+	defer u.Close()
+	c := new(capture)
+	h, _, _ := NewTracked(config.Config{Policy: config.Policy{Targets: []config.Target{{URL: u.URL, Model: "m", Key: "test"}}}}, c)
+	h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest("POST", "/v1/chat/completions", strings.NewReader(`{"model":"m","messages":[{"role":"user","content":"`+strings.Repeat(" hello", 1500)+`"}]}`)))
+	if a := c.event.Audit; a == nil || a.TextTokens != 1500 || a.TextGap == nil || c.event.Input != 4200 {
+		t.Fatal(a)
+	}
+}

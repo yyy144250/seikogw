@@ -10,6 +10,7 @@ import (
 
 // Health counts terminal requests, not every attempt of a retried request.
 type Health struct {
+	TextSamples, TextFlags                           int
 	Requests, Success, Retried, Limited, Measured    int
 	NameSamples, NameFlags, UsageSamples, UsageFlags int
 	FirstSamples                                     int
@@ -89,6 +90,13 @@ func (w *HealthWindow) Add(e insight.Event) {
 			h.Measured++
 		}
 		if a := e.Audit; a != nil {
+			if a.TextTokens >= 1024 {
+				h.TextSamples++
+				if a.TextGap != nil {
+					h.TextFlags++
+					problem = true
+				}
+			}
 			if a.Reported {
 				h.NameSamples++
 				if a.Changed || a.Different {

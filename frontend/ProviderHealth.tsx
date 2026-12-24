@@ -28,6 +28,7 @@ function MetricRows({ m, title }: { m: Metrics; title: string }) {
       </td>
       <td>{rate(m.Measured, m.Success)}</td>
       <td>{m.NameSamples ? m.NameFlags + " / " + m.NameSamples : "—"}</td>
+      <td>{m.TextSamples ? m.TextFlags + " / " + m.TextSamples : "—"}</td>
       <td>{m.UsageSamples ? m.UsageFlags + " / " + m.UsageSamples : "—"}</td>
     </tr>
   );
@@ -117,7 +118,9 @@ export function ProviderHealth({ names }: { names: Map<number, string> }) {
               </p>
               <p>
                 首段耗时包含重试和网络开销，非流式请求可能计到完整回复。括号内为有效样本数。用量上报率以成功请求为分母。模型名差异和计量矛盾显示异常数与可核对样本数，缺失数据用
-                — 表示。版本别名可能导致差异。
+                — 表示。版本别名可能导致差异。文本偏高指本地 o200k_base 参考至少
+                1,024 Token，且上报超出至少 50% 和 1,024
+                Token。分词与隐藏指令会影响结果。
               </p>
             </details>
           </>
@@ -145,6 +148,7 @@ export function ProviderHealth({ names }: { names: Map<number, string> }) {
                       "重试 / 429",
                       "用量上报率",
                       "模型名差异",
+                      "文本偏高",
                       "计量矛盾",
                     ].map((h) => (
                       <th key={h}>{h}</th>

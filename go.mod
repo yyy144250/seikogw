@@ -8,6 +8,7 @@ require (
 	github.com/openai/openai-go/v4 v4.12.0
 	github.com/spf13/cobra v1.9.1
 	github.com/tidwall/gjson v1.20.7
+	github.com/tiktoken-go/tokenizer v0.10.0
 	github.com/wailsapp/wails/v2 v2.17.4
 	golang.org/x/mod v0.42.0
 	modernc.org/sqlite v1.38.2
@@ -15,6 +16,7 @@ require (
 
 require (
 	github.com/coreos/go-oidc/v3 v3.17.0 // indirect
+	github.com/dlclark/regexp2/v2 v2.5.1 // indirect
 	github.com/go-jose/go-jose/v4 v4.1.3 // indirect
 	golang.org/x/oauth2 v0.30.0 // indirect
 )

@@ -5,6 +5,8 @@ export type Metrics = {
   Retried: number;
   Limited: number;
   Measured: number;
+  TextSamples: number;
+  TextFlags: number;
   NameSamples: number;
   NameFlags: number;
   UsageSamples: number;

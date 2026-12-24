@@ -8,6 +8,7 @@ if [ "$version" = dev ]; then short=0.0.0; fi
 bundle="bin/SeikoGW.app/Contents"
 mkdir -p "$bundle/MacOS" "$bundle/Resources"
 cp assets/SeikoGW.icns "$bundle/Resources/SeikoGW.icns"
+cp assets/Tokenizer-Licenses.txt "$bundle/Resources/Tokenizer-Licenses.txt"
 CGO_LDFLAGS="-framework UniformTypeIdentifiers" go build -trimpath -ldflags "-s -w -X main.version=$version" -tags desktop,production -o "$bundle/MacOS/SeikoGW" ./cmd/seikogw
 cat >"$bundle/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>

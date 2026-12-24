@@ -11,6 +11,7 @@ import (
 
 	"github.com/yyy144250/seikogw/internal/insight"
 	"github.com/yyy144250/seikogw/internal/protocol"
+	"github.com/yyy144250/seikogw/internal/tokenref"
 	"io"
 	"net/http"
 	"strconv"
@@ -83,6 +84,7 @@ func (g *gateway) handle(w http.ResponseWriter, r *http.Request) {
 		meta.Model = selected
 	}
 	w.Header().Set("X-Seiko-Request-ID", event.ID)
+	var finalBody []byte
 	if g.sink != nil {
 		event.Tools = insight.Tools(data)
 		event.Inbound = insight.Measure(data)
@@ -106,6 +108,12 @@ func (g *gateway) handle(w http.ResponseWriter, r *http.Request) {
 				}
 			}
 			event.DurationMS, event.FirstMS = time.Since(rec.start).Seconds()*1000, rec.first.Seconds()*1000
+			if a := event.Audit; a != nil && event.Known && finalBody != nil {
+				a.TextTokens = tokenref.Count(finalBody)
+				if n := a.TextTokens; n >= 1024 && event.Input-n >= 1024 && event.Input >= n+n/2+n%2 {
+					a.TextGap = discrepancy("input_tokens", float64(event.Input), float64(n))
+				}
+			}
 			g.sink.Record(event)
 		}()
 	}
@@ -265,6 +273,9 @@ func (g *gateway) handle(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		rec.target = t
+		if t.Driver == nil && t.Relay == nil && len(plan.body) <= 128<<10 {
+			finalBody = plan.body
+		}
 		rec.status = status
 		// 从这里起响应属于当前上游，任何失败都不能再进入重试循环。
 		contentType := res.Header.Get("Content-Type")
