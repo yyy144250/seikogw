@@ -43,3 +43,29 @@ test("任务报告保留未计价部分并显示缓存差价", () => {
   assert.match(text, /节省 \$0.500000/);
   assert.match(taskReport([{ ...a, Priced: false }]), /估算 未知/);
 });
+test("cache differences skip invalid and missing counts but preserve explicit zero", () => {
+  const row = {
+    Provider: 1,
+    Model: "m",
+    Known: true,
+    Priced: true,
+    Input: 200,
+    Cached: 100,
+    Price: { Input: 2, Cache: 1 },
+  };
+  const r = sessionCosts([
+    row,
+    { ...row, Provider: 2, Cached: 0, CacheReported: true },
+    ...[
+      { Cached: 0 },
+      { Audit: { Invalid: true } },
+      { Audit: { TotalMismatch: true } },
+      { SourceKind: "subscription" },
+      { RelayOnly: true },
+    ].map((x) => ({ ...row, ...x })),
+  ]);
+  assert.equal(r.comparable, 2);
+  assert.equal(r.routes.length, 2);
+  assert.equal(r.delta, 0.0001);
+  assert.equal(r.routes[1].cached, 0);
+});

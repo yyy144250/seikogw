@@ -2,13 +2,15 @@
 import { sessionCosts } from "./sessionCosts";
 import type { Call } from "./history";
 export function SessionCosts({
+  names,
   rows,
   open,
 }: {
+  names: Map<number, string>;
   rows: Call[];
   open: (id: string) => void;
 }) {
-  const { delta, comparable, top } = sessionCosts(rows);
+  const { delta, comparable, top, routes } = sessionCosts(rows);
   if (!rows.length) return null;
   return (
     <article className="insights">
@@ -19,14 +21,49 @@ export function SessionCosts({
             ? (delta < 0 ? "预计多付" : "预计节省") +
               " $" +
               Math.abs(delta).toFixed(6)
-            : "缺少可比较的输入报价"}
+            : "缺少可比报价或可靠缓存数据"}
         </b>
       </div>
       <p>
         {comparable} / {rows.length}{" "}
         条可比较。按请求时的普通输入价格与缓存价格之差测算，缓存单价为 0
-        时按免费计算。未标明命中的输入也可能包含未上报的缓存。
+        时按免费计算。只估算读取差价，不含写入附加费。跳过订阅、中转、缓存未报告和用量字段矛盾的记录。
       </p>
+      {routes.length > 0 && (
+        <details>
+          <summary>按供应商与模型查看缓存读取差价 · {routes.length} 项</summary>
+          <div className="offlineTable">
+            <table>
+              <thead>
+                <tr>
+                  <th>供应商 / 模型</th>
+                  <th>可比请求</th>
+                  <th>缓存读取 Token</th>
+                  <th>占输入</th>
+                  <th>估算节省（美元）</th>
+                </tr>
+              </thead>
+              <tbody>
+                {routes.map((g) => (
+                  <tr key={g.key}>
+                    <td>
+                      {names.get(g.provider) || "#" + g.provider} · {g.model}
+                    </td>
+                    <td>{g.requests}</td>
+                    <td>{g.cached.toLocaleString()}</td>
+                    <td>
+                      {g.input
+                        ? ((100 * g.cached) / g.input).toFixed(1) + "%"
+                        : "—"}
+                    </td>
+                    <td>{g.delta.toFixed(6)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </details>
+      )}
       {top.length > 0 && (
         <>
           <b>未标记缓存的输入最多的会话</b>

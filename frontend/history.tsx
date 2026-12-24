@@ -26,6 +26,7 @@ export type Page = {
 };
 export type Call = {
   Audit?: import("./anomaly").Audit;
+  RelayOnly?: boolean;
   OriginDevice?: string;
   Inbound?: import("./contextShape").Shape;
   Adapted?: import("./contextShape").Shape;
@@ -392,7 +393,7 @@ export function History({
           />
           {!local && <OptimizationPanel rows={rows} open={details} />}
           {!local && (
-            <SessionCosts rows={rows} open={(key) => drill(key, "上下文")} />
+            <SessionCosts names={names} rows={rows} open={(key) => drill(key, "上下文")} />
           )}
           {!local && children}
         </>

@@ -14,17 +14,53 @@ export function sessionCosts(rows: Call[]) {
       priced: number; // 已计价次数
     }
   >();
+  const routes = new Map<
+    string,
+    {
+      key: string;
+      provider: number;
+      model: string;
+      requests: number;
+      input: number;
+      cached: number;
+      delta: number;
+    }
+  >();
   let delta = 0,
     comparable = 0;
   for (const r of rows) {
     if (!r.Known) continue;
     if (
       r.Priced &&
+      !r.RelayOnly &&
+      r.Provider !== -2 &&
+      r.SourceKind !== "subscription" &&
+      !r.Audit?.Invalid &&
+      !r.Audit?.TotalMismatch &&
+      (r.CacheReported || r.Cached > 0) &&
+      r.Cached >= 0 &&
       r.Price?.Input > 0 &&
       r.Price.Cache >= 0 &&
       r.Cached <= r.Input
     ) {
-      delta += (r.Cached * (r.Price.Input - r.Price.Cache)) / 1e6;
+      const saving = (r.Cached * (r.Price.Input - r.Price.Cache)) / 1e6;
+      const model = r.Upstream || r.Model;
+      const key = JSON.stringify([r.Provider, model]);
+      const line = routes.get(key) ?? {
+        key,
+        provider: r.Provider,
+        model,
+        requests: 0,
+        input: 0,
+        cached: 0,
+        delta: 0,
+      };
+      line.requests++;
+      line.input += r.Input;
+      line.cached += r.Cached;
+      line.delta += saving;
+      routes.set(key, line);
+      delta += saving;
       comparable++;
     }
     if (!r.Session) continue;
@@ -50,6 +86,9 @@ export function sessionCosts(rows: Call[]) {
   return {
     delta,
     comparable,
+    routes: [...routes.values()].sort(
+      (a, b) => Math.abs(b.delta) - Math.abs(a.delta),
+    ),
     top: [...groups.values()]
       .sort((a, b) => b.input - b.cached - (a.input - a.cached))
       .slice(0, 5),
@@ -74,7 +113,7 @@ export function taskReport(rows: Call[]) {
       " 次 · " +
       (comparable
         ? (delta >= 0 ? "预计节省 " : "预计增加 ") + money(Math.abs(delta))
-        : "缺少可比单价"),
+        : "缺少可比报价或可靠缓存数据"),
     "以相同输入全部按普通输入单价计费为基准。只计最终响应，未计价部分不参与估算。",
   ].join("\n");
 }
