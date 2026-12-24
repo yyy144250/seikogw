@@ -4,6 +4,13 @@
 
 [English](README.en.md) · [下载 macOS 桌面版](https://github.com/yyy144250/seikogw/releases) · [安装说明](#下载与安装) · [CLI 快速开始](#快速开始) · [架构与请求流程](docs/ARCHITECTURE.md) · [开发路线](docs/ROADMAP.md)
 
+## 五分钟体验工程评测（开发版）
+
+在 Mac 上打开 **项目 → 工程评测 → 内置示例**。无需账号、网关或仓库。先看流式响应 502 的两份修复如何从 1/10 变成 10/10，再切换到推理档位丢失，看看写死 high 漏掉的 10 项行为。展开检查可查看断言名，展开补丁可核对源文件。
+
+- **实验记录** 可以只读导入 SeikoBench 的实验 JSON，查看逐轮行为、请求路径、计量缺口与耗时。
+- **任务库 → 用此任务新建实验** 可在可信的完整 SeikoGW 仓库上运行已审阅样例。使用本机模拟服务，不消耗真实模型额度。首次运行请先看[环境准备、导出和取消](benchmarks/experiments/README.md)。
+
 ## 界面预览
 
 以下截图来自 macOS 开发版，使用演示数据。预发布版可用功能以 [Releases](https://github.com/yyy144250/seikogw/releases) 为准。

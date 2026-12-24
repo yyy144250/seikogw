@@ -133,6 +133,9 @@ declare global {
         Desktop: {
           BenchChooseRepo(): Promise<string>;
           BenchPlan(config: string): Promise<string>;
+          BenchHistory(full:boolean): Promise<string>;
+          BenchCancel(id:string): Promise<void>;
+          BenchExport(id:string): Promise<boolean>;
           BenchStart(id: string, cli: boolean): Promise<string>;
           BenchImport(data: string): Promise<string>;
           BenchExamples(): Promise<string>;

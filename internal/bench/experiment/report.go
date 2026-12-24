@@ -152,6 +152,9 @@ func Summarize(e Experiment) (Report, error) {
 		case Completed, Failed:
 			v := r.Evaluation
 			verified := gap == "" && local.CompareRuns(*v, *v).Confidence == local.Comparable
+			if !verified && gap == "" {
+				s.Issues[t.ID] = "unverified_evaluation"
+			}
 			if verified {
 				tools[v.Conditions.Toolchain] = true
 				k := t.Task + ":" + v.PatchSHA256

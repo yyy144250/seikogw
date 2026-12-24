@@ -5,11 +5,15 @@ import { api } from "../desktop";
 import { taskName } from "./Compare";
 import { Report, started, mode, status, duration, reason } from "./report";
 export function Records({
+  interrupted,
+  running,
   own,
   reports,
   open,
   add,
 }: {
+  interrupted: string[];
+  running: boolean;
   own: Report[];
   reports: Report[];
   open: (r: Report) => void;
@@ -35,7 +39,7 @@ export function Records({
   return (
     <>
       <div className="benchLine">
-        <small>只读导入 · 仅本次打开期间保留，不运行报告中的内容。</small>
+        <small>导入的报告仅在本页保留，不会执行任何代码。</small>
         <input
           ref={input}
           type="file"
@@ -56,7 +60,7 @@ export function Records({
           {error}
         </div>
       )}
-      {!own.length && !reports.length && (
+      {!running && !own.length && !reports.length && (
         <article>
           暂无实验记录。可以先看「内置示例」，或导入 SeikoBench 实验报告。
         </article>
@@ -68,7 +72,14 @@ export function Records({
           <button className="benchRecord" key={i} onClick={() => open(r)}>
             <div>
               <b>
-                {own.includes(r) ? "本机" : "导入"} · {mode[c.mode]}
+                {own.includes(r)
+                  ? interrupted.includes(r.experiment.plan.id)
+                    ? "中断"
+                    : "本机"
+                  : "导入"}{" "}
+                ·{" "}
+                {s.Canceled ? "已取消" : s.Unstarted ? "未全部执行" : "已结束"}{" "}
+                · {mode[c.mode]}
               </b>
               <small>
                 {started(r)} · {c.tasks.length} 道任务 · Medium / High
@@ -101,15 +112,35 @@ export function Detail({
       <article className="benchPanel">
         <div className="benchLine">
           <h2>
+            {s.Canceled > 0 ? "已取消 · " : s.Unstarted ? "未完成 · " : ""}
             {mode[c.mode]} · {s.Passed} 轮通过，{s.Failed} 轮行为失败
           </h2>
           <small>总耗时 {duration(e.elapsedNs)}</small>
         </div>
         <small>
           已执行 {s.Executed}/{s.Planned} 轮 · 工程可比{" "}
-          {s.EngineeringComparable} 轮 · 已核实独立生成 {s.Independent}{" "}
-          次。固定模拟材料仅用于验证流程。
+          {s.EngineeringComparable} 轮 ·{" "}
+          {e.identity
+            ? "已核实独立生成 " + s.Independent + " 次"
+            : "独立生成次数未知"}
+          。
+          {c.mode === "synthetic"
+            ? "差异由预设补丁产生，与档位高低无关。"
+            : "固定模拟材料仅用于验证流程。"}
         </small>
+        {s.Unverified +
+          s.Canceled +
+          s.Unstarted +
+          s.Timeout +
+          s.BuildFailed +
+          s.Infrastructure +
+          s.Environment +
+          s.Review >
+          0 && (
+          <small className="miss">
+            部分轮次没有有效行为结论，请展开实验条件或查看逐轮记录。
+          </small>
+        )}
         {s.Warnings?.map((w) => (
           <b key={w} className="miss">
             {reason(w)}
@@ -159,7 +190,11 @@ export function Detail({
                 生成 {duration(g.elapsedNs)} · 验收 {duration(v?.elapsedNs)}
               </small>
             </div>
-            <span>{reason(s.Issues[t.id] ?? v?.status ?? state)}</span>
+            <span>
+              {state === "planned"
+                ? "未执行"
+                : reason(s.Issues[t.id] ?? v?.status ?? state)}
+            </span>
           </div>
         ))}
       </article>

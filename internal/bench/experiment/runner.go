@@ -97,6 +97,12 @@ func approved(s local.Snapshot, task string, data []byte) (local.Candidate, bool
 // Execute limits scheduling as well as in-flight work. Slots not claimed
 // before cancellation stay planned, so the report preserves the denominator.
 func Execute(ctx context.Context, repo string, p Plan, runner Runner) (Experiment, error) {
+	return ExecuteWithProgress(ctx, repo, p, runner, nil)
+}
+
+// ExecuteWithProgress notifies the caller from worker goroutines. Each emitted
+// result is immutable. An observer must synchronize its own storage.
+func ExecuteWithProgress(ctx context.Context, repo string, p Plan, runner Runner, observe func(int, Result)) (Experiment, error) {
 	if err := p.Validate(); err != nil {
 		return Experiment{}, err
 	}
@@ -119,7 +125,13 @@ func Execute(ctx context.Context, repo string, p Plan, runner Runner) (Experimen
 				if ctx.Err() != nil {
 					return
 				}
-				exp.Results[i] = executeOne(ctx, repo, p.Config, p.Trials[i], runner)
+				notify := func(r Result) {
+					if observe != nil {
+						observe(i, r)
+					}
+				}
+				exp.Results[i] = executeObserved(ctx, repo, p.Config, p.Trials[i], runner, notify)
+				notify(exp.Results[i])
 			}
 		})
 	}
@@ -129,10 +141,14 @@ func Execute(ctx context.Context, repo string, p Plan, runner Runner) (Experimen
 	return exp, nil
 }
 
-func executeOne(parent context.Context, repo string, c Config, t Trial, runner Runner) (r Result) {
+func executeOne(parent context.Context, repo string, c Config, t Trial, runner Runner) Result {
+	return executeObserved(parent, repo, c, t, runner, func(Result) {})
+}
+func executeObserved(parent context.Context, repo string, c Config, t Trial, runner Runner, notify func(Result)) (r Result) {
 	ctx, cancel := context.WithTimeout(parent, time.Duration(c.TimeoutSeconds)*time.Second)
 	defer cancel()
 	r = Result{Trial: t, State: Preparing, ConfigDigest: configDigest(c, t)}
+	notify(r)
 	defer func() {
 		switch ctx.Err() {
 		case context.Canceled:
@@ -169,6 +185,7 @@ func executeOne(parent context.Context, repo string, c Config, t Trial, runner R
 		return stop("exercise_unavailable")
 	}
 	r.State = Generating
+	notify(r)
 	start := time.Now()
 	g := runner.Generate(ctx, Input{Trial: t, Config: c, Directory: dir, Brief: e.Task.Brief, Editable: e.Task.Editable})
 	elapsed := time.Since(start).Nanoseconds()
@@ -198,6 +215,7 @@ func executeOne(parent context.Context, repo string, c Config, t Trial, runner R
 		return r
 	}
 	r.State = Evaluating
+	notify(r)
 	evaluation := s.Record(ctx, candidate)
 	evaluation.ID = rand.Text()
 	evaluation.GenerationID = g.ID

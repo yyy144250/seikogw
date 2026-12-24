@@ -31,6 +31,7 @@ export function Patch({ patch, title }: { patch?: Sample; title: string }) {
 }
 function Requests({ result: r }: { result: Result }) {
   const tr = r.generation.trace;
+  if (r.state === "planned") return <small>未执行，无请求证据</small>;
   if (!tr?.Requests?.length) return <small>未观察到请求</small>;
   let offset = 0;
   return (
@@ -40,7 +41,7 @@ function Requests({ result: r }: { result: Result }) {
         const notes = (q.Wire.Attempts ?? []).map((a) => {
           const recv = tr.Received?.[offset++];
           return (
-            "出站 " +
+            "档位" +
             observation(
               r.trial.effort,
               a.Effort,
@@ -117,6 +118,13 @@ export function Evidence({
           {pairs.map((item, i) => (
             <option key={i} value={i}>
               {taskName(item.Task)} · 第 {item.Repeat} 次
+              {item.Engineering.diff
+                ? item.Engineering.diff.regressed
+                  ? " · 有回归"
+                  : item.Engineering.diff.fixed
+                    ? " · 有修复"
+                    : " · 无变化"
+                : " · 缺少可比证据"}
             </option>
           ))}
         </select>

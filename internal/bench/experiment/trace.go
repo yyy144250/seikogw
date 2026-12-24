@@ -35,7 +35,10 @@ func (u *Usage) UnmarshalJSON(data []byte) error {
 	}
 	*u = Usage{}
 	if fields.Input != nil && fields.Output != nil {
-		*u = Usage{*fields.Input, *fields.Output, fields.Source}
+		candidate := Usage{*fields.Input, *fields.Output, fields.Source}
+		if candidate.Known() {
+			*u = candidate
+		}
 	}
 	return nil
 }

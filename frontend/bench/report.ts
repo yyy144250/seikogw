@@ -75,6 +75,7 @@ export type Plan = {
 };
 export type Report = {
   experiment: {
+    identity?: number;
     started?: string;
     plan: Plan;
     results: Result[];
@@ -119,7 +120,8 @@ export const mode: Record<string, string> = {
   "codex-loopback": "真实 Codex CLI + 模拟上游",
 };
 export const status: Record<string, string> = {
-  planned: "等待中",
+  interrupted: "运行中断",
+  planned: "未执行",
   preparing: "准备快照",
   generating: "生成中",
   evaluating: "验收中",
@@ -167,6 +169,14 @@ export const reason = (s: string) =>
           incomplete_trace: "追踪不完整",
           candidate_mismatch: "补丁不匹配",
           invalid_duration: "耗时异常",
+          unverified_evaluation: "验收条件不完整",
+          cli_version_mismatch: "CLI 版本不匹配",
+          config_mismatch: "配置不符",
+          missing_evaluation: "缺少验收",
+          state_mismatch: "状态不一致",
+          unexpected_receipt: "接收记录多余",
+          protocol_mismatch: "协议不符",
+          missing_receipt: "缺少接收记录",
           snapshot_unavailable: "快照不可用",
         })[k] ??
         status[k] ??

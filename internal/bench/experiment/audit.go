@@ -99,8 +99,10 @@ func comparePair(e Experiment, a, b Result, unstable map[string]bool, gaps map[s
 			p.Timing = "unknown"
 		}
 		tr := r.Generation.Trace
-		if c.Mode == "mock" {
-			p.GenerationGaps = append(p.GenerationGaps, "no_wire_in_mock")
+		if r.State == Planned {
+			p.GenerationGaps = append(p.GenerationGaps, r.Trial.Effort+" planned")
+		} else if c.Mode == "mock" {
+			p.GenerationGaps = []string{"no_wire_in_mock"}
 		} else if g := tr.Gap(c, r.Trial); g != "" {
 			p.GenerationGaps = append(p.GenerationGaps, r.Trial.Effort+" "+g)
 		}
@@ -108,7 +110,7 @@ func comparePair(e Experiment, a, b Result, unstable map[string]bool, gaps map[s
 			p.Metering = "unknown"
 		} else {
 			for _, q := range tr.Requests {
-				if !q.Usage.Known() {
+				if q.Wire.Truncated || !q.Usage.Known() {
 					p.Metering = "unknown"
 				}
 			}
@@ -122,6 +124,9 @@ func comparePair(e Experiment, a, b Result, unstable map[string]bool, gaps map[s
 	}
 	if e.Identity == 0 {
 		p.GenerationGaps = append(p.GenerationGaps, "legacy_identity_unknown")
+	}
+	if p.Engineering.Confidence != local.Comparable {
+		p.Timing = "unknown"
 	}
 	p.Comparison = p.Engineering
 	if len(p.GenerationGaps) > 0 {

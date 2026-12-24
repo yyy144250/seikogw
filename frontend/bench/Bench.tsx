@@ -5,12 +5,13 @@ import "./bench.css";
 import { Patch } from "./Evidence";
 import { Records, Detail } from "./Records";
 import { Report } from "./report";
-import { Create, Library } from "./Create";
+import { useJobs, ProgressView, Actions } from "./Jobs";
+import { Create, Library, Draft } from "./Create";
 export function Bench() {
-  const [initial, seed] = useState<string>();
-  const [own, remember] = useState<Report[]>([]);
+  const [initial, seed] = useState<Partial<Draft>>();
+  const { own, partial, active, error: warning, watch, follow } = useJobs();
   function create(id?: string) {
-    seed(id);
+    seed(id ? { tasks: [id] } : undefined);
     show("新建实验");
   }
   const [tab, show] = useState("内置示例");
@@ -26,7 +27,13 @@ export function Bench() {
       .then((s) => set(JSON.parse(s)))
       .catch((e) => fail(String(e)));
   }, []);
+  useEffect(() => {
+    if (!follow) return;
+    const report = own.find((r) => r.experiment.plan.id === follow);
+    if (report && tab === "实验记录" && !selected) open(report);
+  }, [own, follow]);
   const e = examples[index];
+  const local = selected && !reports.includes(selected);
   return (
     <div className="bench">
       <div className="benchLine">
@@ -46,19 +53,25 @@ export function Bench() {
         </div>
         <button
           className="primary"
-          disabled={!examples.length}
+          disabled={!examples.length || !!active || tab === "新建实验"}
           onClick={() => create()}
         >
           新建实验
         </button>
       </div>
+      {warning && (
+        <small role="alert" className="miss">
+          {warning}
+        </small>
+      )}
+      {active && <ProgressView job={active} />}
       {tab === "新建实验" ? (
         <Create
           examples={examples}
-          initial={initial ? { tasks: [initial] } : undefined}
+          initial={initial}
           done={(r) => {
-            remember([r, ...own]);
-            open(r);
+            watch(r);
+            open(undefined);
             show("实验记录");
           }}
         />
@@ -70,15 +83,25 @@ export function Bench() {
             <div className="benchLine">
               <button onClick={() => open(undefined)}>‹ 返回列表</button>
               <small>
-                {own.includes(selected)
-                  ? "本机实验"
-                  : "导入报告 · 仅核对内容一致性，无法认证来源"}
+                {local ? "本机实验" : "导入报告 · 只读 · 无法认证来源"}
               </small>
             </div>
+            {local && (
+              <Actions
+                report={selected}
+                partial={partial.includes(selected.experiment.plan.id)}
+                rerun={() => {
+                  seed(selected.experiment.plan.config);
+                  show("新建实验");
+                }}
+              />
+            )}
             <Detail examples={examples} report={selected} />
           </>
         ) : (
           <Records
+            interrupted={partial}
+            running={!!active}
             own={own}
             reports={reports}
             open={open}
@@ -96,7 +119,7 @@ export function Bench() {
             </div>
           )}
           <div className="benchLine">
-            <h2>内置示例</h2>
+            <h2>看看补丁修好了什么</h2>
             <small>
               同一个历史故障，两份补丁，使用相同检查。无需账号和网关。
             </small>

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { api } from "../desktop";
 import { Example, taskName, scenario } from "./Compare";
-import { Config, Plan, Report, mode } from "./report";
+import { Config, Plan, mode } from "./report";
 export function Library({
   examples,
   start,
@@ -33,7 +33,7 @@ export function Library({
     </>
   );
 }
-type Draft = Pick<
+export type Draft = Pick<
   Config,
   | "mode"
   | "order"
@@ -56,7 +56,7 @@ export function Create({
 }: {
   examples: Example[];
   initial?: Partial<Draft>;
-  done: (r: Report) => void;
+  done: (r: string) => void;
 }) {
   const [form, set] = useState<Draft>({
     mode: "loopback",
@@ -96,7 +96,7 @@ export function Create({
     <article className="benchPanel">
       <h2>对照 Medium 和 High</h2>
       <small>
-        各档使用相同的历史代码和检查。模拟上游返回固定补丁，不能据此判断哪一档更聪明。
+        各档使用相同的历史代码和检查。实验使用预设补丁，仅验证配置传递和验收流程。
       </small>
       <fieldset disabled={!!busy}>
         <div className="benchLine">
@@ -215,7 +215,7 @@ export function Create({
               disabled={!repo || (real && !cli)}
               onClick={() =>
                 act("正在检查环境并执行实验…", async () =>
-                  done(JSON.parse(await api().BenchStart(plan.id, cli))),
+                  done(await api().BenchStart(plan.id, cli)),
                 )
               }
             >

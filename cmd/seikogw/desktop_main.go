@@ -33,6 +33,7 @@ func main() {
 		log.Fatal(err)
 	}
 	app := &Desktop{plans: &plan.Store{Path: filepath.Join(dir, "SeikoGW", "plans.json")}}
+	app.bench.dir = filepath.Join(dir, "SeikoGW", "bench", "v1")
 	err = wails.Run(&options.App{
 		Title: "SeikoGW", Width: 1140, Height: 780, MinWidth: 900, MinHeight: 640,
 		Mac:         &mac.Options{TitleBar: mac.TitleBarHiddenInset(), Appearance: mac.NSAppearanceNameAqua},
@@ -57,12 +58,16 @@ func main() {
 			app.chooseWork = func() (string, error) {
 				return runtime.OpenDirectoryDialog(ctx, runtime.OpenDialogOptions{Title: "选择工作目录并打开终端"})
 			}
+			app.bench.save = func(name string) (string, error) {
+				return runtime.SaveFileDialog(ctx, runtime.SaveDialogOptions{Title: "导出实验报告", DefaultFilename: name, Filters: []runtime.FileFilter{{DisplayName: "JSON", Pattern: "*.json"}}})
+			}
 			app.chooseRepo = func() (string, error) {
 				return runtime.OpenDirectoryDialog(ctx, runtime.OpenDialogOptions{Title: "选择本地 Git 仓库根目录"})
 			}
 		},
 		OnDomReady: tray, HideWindowOnClose: true,
 		OnShutdown: func(context.Context) {
+			app.bench.shutdown()
 			if err := app.suspendSharing(); err != nil {
 				log.Print("未保存共享：", err)
 			}
