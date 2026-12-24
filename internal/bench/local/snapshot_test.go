@@ -76,3 +76,15 @@ func TestUnsafeArchive(t *testing.T) {
 		}
 	}
 }
+
+func TestReviewedPatch(t *testing.T) {
+	b := []byte("verified")
+	if _, err := ReviewedPatch(b, "wrong"); err == nil {
+		t.Fatal("digest mismatch")
+	}
+	c, err := ReviewedPatch(b, digest(b))
+	b[0] = '!'
+	if err != nil || string(c.patch) != "verified" {
+		t.Fatal(c, err)
+	}
+}
