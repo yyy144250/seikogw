@@ -6,6 +6,7 @@ import {
   rate,
   change,
   chooseModels,
+  warnings,
   type HealthReport,
   type Metrics,
 } from "./health";
@@ -60,6 +61,15 @@ export function ProviderHealth({ names }: { names: Map<number, string> }) {
   const data = result?.key === key ? result : undefined;
   const report = data?.report;
   const groups = chooseModels(report?.Lines ?? []);
+  const alerts = new Map(
+    (report?.Lines ?? []).map((line) => [
+      line,
+      warnings(line, report?.From ?? 0),
+    ]),
+  );
+  const flagged = groups.filter(([, list]) =>
+    list.some((line) => alerts.get(line)?.length),
+  );
   const selected = groups.find(([id]) => id === model) ?? groups[0];
   return (
     <>
@@ -91,6 +101,21 @@ export function ProviderHealth({ names }: { names: Map<number, string> }) {
             {report.AssessmentWarning && (
               <p role="alert">{report.AssessmentWarning}</p>
             )}
+            {flagged.length > 0 && (
+              <div className="sources">
+                <b>需关注</b>
+                {flagged.map(([id, list]) => (
+                  <button
+                    key={id}
+                    aria-pressed={selected?.[0] === id}
+                    onClick={() => pick(id)}
+                  >
+                    {id} ·{" "}
+                    {list.filter((line) => alerts.get(line)?.length).length} 家
+                  </button>
+                ))}
+              </div>
+            )}
             {selected ? (
               <div className="row">
                 <label htmlFor="health-model">目标模型</label>
@@ -112,6 +137,13 @@ export function ProviderHealth({ names }: { names: Map<number, string> }) {
             )}
             <details>
               <summary>样本与计算方式</summary>
+              <p>
+                两期各有至少 20 个有效样本时，成功率下降至少 10 个百分点，或首段
+                P95 达到上期的 2 倍且增加至少 500
+                ms，会提示复核。同一版本、同一题目两期各完成至少 5
+                次且通过率下降至少 20
+                个百分点时也会提示。样本不足时不提示，不自动切换线路。
+              </p>
               <p>
                 按最终路由的目标模型名精确分组。只计本机网关中有上游协议和目标的请求，跳过中转、取消和未选路记录。重试按最终线路记一次，429
                 为最终限流响应。成功率反映请求结果，不能单独代表模型质量。
@@ -137,6 +169,13 @@ export function ProviderHealth({ names }: { names: Map<number, string> }) {
               </h2>
               <span className="runNumbers">成功率变化 · {change(a, b)}</span>
             </div>
+            {!!alerts.get(l)?.length && (
+              <div role="status">
+                {alerts.get(l)?.map((note) => (
+                  <p key={note}>{note}</p>
+                ))}
+              </div>
+            )}
             <div className="offlineTable">
               <table>
                 <thead>

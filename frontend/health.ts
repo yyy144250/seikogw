@@ -58,3 +58,68 @@ export function chooseModels(lines: HealthLine[]) {
     list.reduce((n, x) => n + x.Current.Requests, 0);
   return [...groups.entries()].sort((a, b) => count(b[1]) - count(a[1]));
 }
+
+type Counts = Pick<Metrics, "Requests" | "Success">;
+function dropped(a: Counts, b: Counts, min: number, points: number) {
+  return (
+    a.Requests >= min &&
+    b.Requests >= min &&
+    100 * (b.Success * a.Requests - a.Success * b.Requests) >=
+      points * a.Requests * b.Requests
+  );
+}
+
+// The report already restricts both traffic and checks to two equal windows.
+export function warnings(line: HealthLine, from: number): string[] {
+  const { Current: a, Previous: b } = line;
+  const flags: string[] = [];
+  if (dropped(a, b, 20, 10))
+    flags.push(
+      "请求成功率下降 · " +
+        rate(b.Success, b.Requests) +
+        " → " +
+        rate(a.Success, a.Requests),
+    );
+  if (
+    a.FirstSamples >= 20 &&
+    b.FirstSamples >= 20 &&
+    b.P95 > 0 &&
+    a.P95 >= 2 * b.P95 &&
+    a.P95 - b.P95 >= 500
+  )
+    flags.push(
+      "首段 P95 变慢 · " +
+        Math.round(b.P95) +
+        " → " +
+        Math.round(a.P95) +
+        " ms",
+    );
+  const checks = new Map<string, Counts[]>();
+  for (const x of line.Checks ?? []) {
+    if (x.State !== "通过" && x.State !== "未通过") continue;
+    const key = x.Kind + " v" + x.Version;
+    const pair = checks.get(key) ?? [
+      { Success: 0, Requests: 0 },
+      { Success: 0, Requests: 0 },
+    ];
+    const period = pair[x.At >= from ? 0 : 1];
+    period.Requests++;
+    if (x.State === "通过") period.Success++;
+    checks.set(key, pair);
+  }
+  for (const [kind, [current, previous]] of checks) {
+    if (dropped(current, previous, 5, 20))
+      flags.push(
+        kind +
+          " 通过率下降 · " +
+          previous.Success +
+          "/" +
+          previous.Requests +
+          " → " +
+          current.Success +
+          "/" +
+          current.Requests,
+      );
+  }
+  return flags;
+}
