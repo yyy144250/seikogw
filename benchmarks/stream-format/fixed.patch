@@ -1,0 +1,143 @@
+diff --git a/internal/server/chat.go b/internal/server/chat.go
+index 95f4d06..2a30ca8 100644
+--- a/internal/server/chat.go
++++ b/internal/server/chat.go
+@@ -223,11 +223,26 @@ func (g *gateway) handle(w http.ResponseWriter, r *http.Request) {
+ 		rec.target = t
+ 		rec.status = status
+ 		// 从这里起响应属于当前上游，任何失败都不能再进入重试循环。
+-		sse := strings.HasPrefix(res.Header.Get("Content-Type"), "text/event-stream")
++		contentType := res.Header.Get("Content-Type")
++		sse := eventStreamType(contentType)
++		var streamBody io.Reader = res.Body
+ 		if t.RequireCompleted && !sse {
+-			rec.failure = "上游未返回事件流"
+-			err = errors.New("expected stream")
+-			fail(502, "expected stream")
++			streamBody, sse = rec.probeStream(res.Body, contentType, 60*time.Second)
++		}
++		if t.RequireCompleted && !sse {
++			rec.failure = "HTTP " + strconv.Itoa(status) + " · " + rec.failure
++			if r.Context().Err() != nil {
++				rec.status, rec.failure = 499, ""
++				routes.finish(t, 0, "")
++				return
++			}
++			code := rec.failureStatus
++			if code == 0 {
++				code = 502
++			}
++			fail(code, rec.failure)
++			routes.finish(t, code, res.Header.Get("Retry-After"))
++			return
+ 		} else if plan.kind == responsesBridge {
+ 			if sse != meta.Stream {
+ 				err = errors.New("unexpected stream mode")
+@@ -238,7 +253,7 @@ func (g *gateway) handle(w http.ResponseWriter, r *http.Request) {
+ 				fail(502, "invalid or incomplete Chat reply")
+ 			}
+ 		} else if sse {
+-			err = forwardStream(w, res.Body, messages, &rec)
++			err = forwardStream(w, streamBody, messages, &rec)
+ 			if t.RequireCompleted && !rec.completed {
+ 				if rec.failure == "" {
+ 					rec.failure = "事件流中断，未收到 response.completed"
+diff --git a/internal/server/stream_format.go b/internal/server/stream_format.go
+new file mode 100644
+index 0000000..6af8dba
+--- /dev/null
++++ b/internal/server/stream_format.go
+@@ -0,0 +1,93 @@
++package server
++
++import (
++	"bufio"
++	"bytes"
++	"encoding/json"
++	"io"
++	"mime"
++	"strings"
++	"time"
++)
++
++func eventStreamType(contentType string) bool {
++	media, _, err := mime.ParseMediaType(contentType)
++	return err == nil && media == "text/event-stream"
++}
++
++// Only the format check has a deadline. A recognized stream can run for the
++// lifetime of the client request. HTTP response bodies unblock reads on Close.
++func (r *record) probeStream(body io.ReadCloser, contentType string, timeout time.Duration) (io.Reader, bool) {
++
++	timer := time.AfterFunc(timeout, func() {
++
++		body.Close()
++	})
++
++	stream, ok := r.inspectStream(body, contentType)
++	if !timer.Stop() {
++		r.failureStatus = 504
++		r.failure = "等待上游首个有效事件超时"
++		return nil, false
++	}
++	return stream, ok
++}
++
++// A proxy can strip or replace Content-Type. Replay the inspected prefix only
++// after decoding a Responses event. Never forward a login page or raw error.
++func (r *record) inspectStream(body io.Reader, contentType string) (io.Reader, bool) {
++	const limit = 64 << 10
++	var prefix bytes.Buffer
++	reader := bufio.NewReader(io.TeeReader(io.LimitReader(body, limit), &prefix))
++	var event sseEvent
++	for firstLine := true; ; firstLine = false {
++		line, err := reader.ReadBytes('\n')
++		if firstLine {
++			line = bytes.TrimPrefix(line, []byte("\xef\xbb\xbf"))
++		}
++		trimmed := bytes.TrimSpace(line)
++		if len(trimmed) > 0 && trimmed[0] == '<' {
++			r.failure = "上游返回网页，请检查网络代理或登录拦截"
++			return nil, false
++		}
++		if len(trimmed) > 0 && trimmed[0] == '{' {
++			r.failure = "上游返回 JSON，未收到事件流"
++			var envelope struct {
++				Error          json.RawMessage
++				Status, Object string
++			}
++			if json.NewDecoder(io.MultiReader(bytes.NewReader(line), reader)).Decode(&envelope) == nil {
++				switch {
++				case len(envelope.Error) > 0 && string(envelope.Error) != "null":
++					r.terminal(append(append([]byte(`{"type":"error","error":`), envelope.Error...), '}'))
++				case envelope.Object == "response" && envelope.Status == "completed":
++					r.failure = "上游返回完整 JSON 响应，缺少流式事件"
++				}
++			}
++			return nil, false
++		}
++		data, ready, parseErr := event.feed(line)
++		if parseErr != nil {
++			break
++		}
++		if ready {
++			var first struct{ Type string }
++			if json.Unmarshal(data, &first) == nil && (strings.HasPrefix(first.Type, "response.") || first.Type == "error") {
++				return io.MultiReader(bytes.NewReader(bytes.TrimPrefix(prefix.Bytes(), []byte("\xef\xbb\xbf"))), body), true
++			}
++			break
++		}
++		if err != nil {
++			break
++		}
++	}
++	switch {
++	case prefix.Len() == 0:
++		r.failure = "上游响应体为空"
++	case contentType == "":
++		r.failure = "上游缺少 Content-Type，未识别到事件流"
++	default:
++		r.failure = "上游响应格式异常，未识别到 Responses 事件流"
++	}
++	return nil, false
++}

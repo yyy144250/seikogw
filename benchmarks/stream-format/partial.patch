@@ -1,0 +1,8 @@
+diff --git a/internal/server/chat.go b/internal/server/chat.go
+--- a/internal/server/chat.go
++++ b/internal/server/chat.go
+@@ -225,3 +225,3 @@
+ 		// 从这里起响应属于当前上游，任何失败都不能再进入重试循环。
+-		sse := strings.HasPrefix(res.Header.Get("Content-Type"), "text/event-stream")
++		sse := strings.HasPrefix(strings.ToLower(res.Header.Get("Content-Type")), "text/event-stream")
+ 		if t.RequireCompleted && !sse {
