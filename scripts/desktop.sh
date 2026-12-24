@@ -20,6 +20,8 @@ cat >"$bundle/Info.plist" <<PLIST
 <key>CFBundleShortVersionString</key><string>$short</string>
 <key>CFBundleVersion</key><string>$short</string>
 <key>CFBundleGetInfoString</key><string>SeikoGW $version</string>
+<key>NSBonjourServices</key><array><string>_seikogw._tcp</string></array>
+<key>NSLocalNetworkUsageDescription</key><string>用于发现和连接你选择的局域网 SeikoGW 共享设备。</string>
 <key>NSHighResolutionCapable</key><true/>
 </dict></plist>
 PLIST

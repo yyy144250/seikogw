@@ -15,6 +15,7 @@ func (d *Desktop) suspendSharing() error {
 		return nil
 	}
 	h.expiry.Stop()
+	h.unpublish()
 	host := h.host
 	h.host = nil
 	if !h.persistent {

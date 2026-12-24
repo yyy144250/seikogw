@@ -17,6 +17,8 @@ import (
 
 // The device listener and the inference gateway have independent lifetimes.
 type deviceHub struct {
+	withdraw      func()
+	publishing    bool
 	cacheDirty    bool
 	persistent    bool
 	resumeProblem string
@@ -30,6 +32,8 @@ type deviceHub struct {
 	links         map[string]*peer.Link
 }
 type DeviceView struct {
+	ServiceID     string
+	Advertised    bool
 	Persistent    bool
 	Until         int64
 	ResumeProblem string
@@ -58,6 +62,8 @@ func (d *Desktop) Devices() DeviceView {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	if h.host != nil {
+		v.ServiceID = h.host.ServiceID()
+		v.Advertised = h.withdraw != nil
 		v.Persistent = h.persistent
 		v.Until = h.host.Expires().Unix()
 		v.Address = h.host.Address()
@@ -159,6 +165,7 @@ func (d *Desktop) startHost(ip string, persistent bool, saved *peer.Checkpoint) 
 		h.mu.Lock()
 		defer h.mu.Unlock()
 		if h.host == host {
+			h.unpublish()
 			host.Close()
 			h.host = nil
 		}
@@ -171,6 +178,7 @@ func (d *Desktop) StopSharing() {
 	defer h.mu.Unlock()
 	if h.host != nil {
 		h.expiry.Stop()
+		h.unpublish()
 		h.host.Close()
 		h.host = nil
 	}

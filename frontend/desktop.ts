@@ -148,6 +148,9 @@ declare global {
           CheckRemoteModel(
             id: string,
           ): Promise<import("./remoteTask").PeerState>;
+          NearbyShares(): Promise<string[]>;
+          AdvertiseSharing(enabled:boolean): Action;
+          VerifyNearby(raw:string,id:string): Action;
           Devices(): Promise<import("./Devices").DeviceView>;
           StartSharing(ip: string): Action;
           StartPersistentSharing(ip: string): Action;

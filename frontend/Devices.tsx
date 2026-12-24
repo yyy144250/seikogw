@@ -1,4 +1,4 @@
-import {ResourcePool} from "./ResourcePool";
+import { ResourcePool } from "./ResourcePool";
 import { DirectoryPicker } from "./DirectoryPicker";
 import { peerInfo, peerGrant, demoModel } from "./remoteTask";
 import { Network, RefreshCw } from "lucide-react";
@@ -8,6 +8,8 @@ import { api } from "./desktop";
 import type { DesktopUI } from "./useDesktop";
 
 export type DeviceView = {
+  ServiceID: string;
+  Advertised: boolean;
   Persistent: boolean;
   Until: number;
   ResumeProblem: string;
@@ -34,6 +36,8 @@ export function Devices({
   nav,
   port,
 }: DesktopUI) {
+  const [nearby, found] = useState<string[]>([]),
+    [device, chooseDevice] = useState("");
   const [limit, cap] = useState("30");
   const [models, pick] = useState<string[]>([]),
     [selected, select] = useState<Record<string, string>>({}),
@@ -81,7 +85,7 @@ export function Devices({
     notify("");
     try {
       await action();
-      notify(msg);
+      if (msg) notify(msg);
     } catch (e) {
       notify(String(e));
     } finally {
@@ -94,7 +98,11 @@ export function Devices({
     .sort();
   return (
     <>
-      <ResourcePool directory={directory} remote={remote} openLinked={openLinked} />
+      <ResourcePool
+        directory={directory}
+        remote={remote}
+        openLinked={openLinked}
+      />
       {note && <p role="status">{note}</p>}
       <article className="runPanel">
         <div className="row">
@@ -108,6 +116,26 @@ export function Devices({
           日期的用量摘要。任务邀请可查看全部进行中的任务名称、客户端、用量和进程状态。模型邀请只允许调用指定模型。仅向可信设备发送，每次生成会替换未使用的邀请，5
           分钟内有效。默认共享 24 小时，任务授权最长 24 小时且退出失效。
         </small>
+        {addr && view && (
+          <div className="row">
+            <small className="grow">
+              发现编号 {view.ServiceID} ·
+              开启后同一局域网可看到服务编号和端口。退出后停止广播。
+            </small>
+            <button
+              disabled={busy}
+              aria-pressed={view.Advertised}
+              onClick={() =>
+                run(async () => {
+                  await api().AdvertiseSharing(!view.Advertised);
+                  set(await api().Devices());
+                })
+              }
+            >
+              {view.Advertised ? "停止广播" : "允许局域网发现"}
+            </button>
+          </div>
+        )}
         {view?.ResumeProblem && (
           <small role="alert">{view.ResumeProblem}</small>
         )}
@@ -311,9 +339,44 @@ export function Devices({
         )}
       </article>
       <article className="runPanel">
-        <h2>连接其他设备</h2>
+        <div className="row">
+          <h2 className="grow">连接其他设备</h2>
+          <button
+            disabled={busy}
+            onClick={() =>
+              run(async () => {
+                chooseDevice("");
+                found([]);
+                const ids = await api().NearbyShares();
+                found(ids);
+                if (!ids.length)
+                  notify("未发现已广播的设备，仍可直接粘贴邀请。");
+              })
+            }
+          >
+            {busy ? "请稍候…" : "发现附近设备"}
+          </button>
+        </div>
+        {!!nearby.length && (
+          <select
+            aria-label="核对发现编号"
+            disabled={busy}
+            value={device}
+            onChange={(e) => chooseDevice(e.target.value)}
+          >
+            <option value="">
+              发现 {nearby.length} 台 · 选择编号核对，或直接粘贴邀请
+            </option>
+            {nearby.map((id) => (
+              <option key={id} value={id}>
+                SeikoGW · {id}
+              </option>
+            ))}
+          </select>
+        )}
         <small>
-          选择邀请的用途，配对后核对授权编号。配对模型时会向共享端提供随机设备编号用于统计。使用远端模型时，请求内容将发送给共享设备及其供应商。默认退出后清除。勾选「记住连接」会在本机明文保存连接凭证、备注和最多 8 天的统计摘要，授权到期或共享端关闭后仍需重新配对。
+          选择邀请的用途，配对后核对授权编号。配对模型时会向共享端提供随机设备编号用于统计。使用远端模型时，请求内容将发送给共享设备及其供应商。默认退出后清除。勾选「记住连接」会在本机明文保存连接凭证、备注和最多
+          8 天的统计摘要，授权到期或共享端关闭后仍需重新配对。
         </small>
         <div className="row">
           <select
@@ -343,12 +406,14 @@ export function Devices({
             disabled={!raw.trim() || busy}
             onClick={() =>
               run(async () => {
+                if (device) await api().VerifyNearby(raw, device);
                 if (purpose === "model") await api().PairModel(raw);
                 else if (purpose === "review") await api().PairReview(raw);
                 else if (purpose === "tasks") await api().PairTasks(raw);
                 else await api().PairUsage(raw);
                 await sync();
                 paste("");
+                chooseDevice("");
               }, "配对成功")
             }
           >
