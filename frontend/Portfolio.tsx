@@ -13,12 +13,7 @@ import {
 import { fmt, type Query } from "./activity";
 import { api } from "./desktop";
 import "./styles/portfolio.css";
-import {
-  money,
-  tokens,
-  ratio,
-  when,
-} from "./usageFacts";
+import { money, tokens, ratio, when } from "./usageFacts";
 export * from "./usageFacts";
 import { Trend, Rankings } from "./UsageCharts";
 export { Trend, Rankings };
@@ -37,11 +32,19 @@ export function Projects({ names }: { names: Map<number, string> }) {
   const [dim, split] = useView<keyof typeof dims>("dimension", "Target");
   const [drill, open] = useState<Query>();
   const query = { ...q, Project: project };
+  const overview = tab === "总览";
+  const valid = q.Until > q.From;
+  const menu = useReport(
+    [stamp],
+    () => api().ProjectOptions(),
+    valid && !overview,
+  );
   const { data, notice } = useReport(
     [query, stamp],
     () => api().Portfolio(query),
-    q.Until > q.From,
+    valid && overview,
   );
+  const options = overview ? data?.Projects : menu.data;
   const u = data?.Summary;
   const view = (params: Query) =>
     open({
@@ -67,12 +70,12 @@ export function Projects({ names }: { names: Map<number, string> }) {
           onChange={(e) => pick(e.target.value)}
         >
           <option value="">全部项目</option>
-          {data?.Projects.map((s) => (
+          {options?.map((s) => (
             <option key={s.Key} value={s.Key}>
               {s.Label}
             </option>
           ))}
-          {project && !data?.Projects.some((s) => s.Key === project) && (
+          {project && !options?.some((s) => s.Key === project) && (
             <option value={project}>
               {project === "-" ? "未归属" : project}
             </option>
@@ -81,11 +84,11 @@ export function Projects({ names }: { names: Map<number, string> }) {
         <small className="grow">本机出口 · 排除纯中转与连接自检</small>
         <button onClick={() => pick("-")}>未归属</button>
       </div>
-      {notice}
-      {tab === "配置对比" && data && (
+      {overview ? notice : menu.notice}
+      {tab === "配置对比" && valid && (
         <Variants query={query} names={names} stamp={stamp} />
       )}
-      {tab === "费用变化" && data && <Drivers query={query} stamp={stamp} />}
+      {tab === "费用变化" && valid && <Drivers query={query} stamp={stamp} />}
       {tab === "总览" && data && u && (
         <>
           {(!u.Requests ||

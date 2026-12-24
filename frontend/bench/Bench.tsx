@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useView } from "../Explore";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { api } from "../desktop";
 import { Example, taskName } from "./Compare";
 import "./bench.css";
@@ -14,12 +15,41 @@ export function Bench() {
     seed(id ? { tasks: [id] } : undefined);
     show("新建实验");
   }
-  const [tab, show] = useState("内置示例");
+  const [previous, remember] = useView("bench.tab", "内置示例");
+  const [tab, show] = useState(previous);
+  const container = useRef<HTMLDivElement>(null);
+  const origin = useRef<{ top: number; index: number } | null>(null);
   const [reports, save] = useState<Report[]>([]);
   const [selected, open] = useState<Report>();
 
+  function inspect(report: Report) {
+    origin.current = {
+      top: container.current?.closest("main > section")?.scrollTop || 0,
+      index: [...own, ...reports].indexOf(report),
+    };
+    open(report);
+  }
+  useLayoutEffect(() => {
+    const list = container.current;
+    const viewport = list?.closest("main > section");
+    if (!viewport || !list) return;
+    if (tab !== "实验记录") {
+      origin.current = null;
+    } else if (selected) {
+      viewport.scrollTop = 0;
+      list
+        .querySelector<HTMLButtonElement>("[data-return]")
+        ?.focus({ preventScroll: true });
+    } else if (origin.current) {
+      viewport.scrollTop = origin.current.top;
+      list
+        .querySelectorAll<HTMLButtonElement>(".benchRecord")
+        [origin.current.index]?.focus({ preventScroll: true });
+      origin.current = null;
+    }
+  }, [tab, selected]);
   const [examples, set] = useState<Example[]>([]);
-  const [task, pick] = useState("stream-stop");
+  const [task, pick] = useView("bench.example", "stream-stop");
   const [error, fail] = useState("");
   useEffect(() => {
     api()
@@ -35,7 +65,22 @@ export function Bench() {
   const e = examples.find((item) => item.Task.id === task) ?? examples[0];
   const local = selected && !reports.includes(selected);
   return (
-    <div className="bench">
+    <div
+      className="bench"
+      ref={container}
+      onKeyDown={(event) => {
+        if (
+          event.key === "Escape" &&
+          selected &&
+          tab === "实验记录" &&
+          !event.nativeEvent.isComposing &&
+          !document.querySelector("dialog[open]")
+        ) {
+          event.preventDefault();
+          open(undefined);
+        }
+      }}
+    >
       <div className="benchLine">
         <div className="sources">
           {["内置示例", "实验记录", "任务库"].map((t) => (
@@ -43,6 +88,7 @@ export function Bench() {
               key={t}
               aria-pressed={t === tab}
               onClick={() => {
+                remember(t);
                 show(t);
                 open(undefined);
               }}
@@ -53,6 +99,13 @@ export function Bench() {
         </div>
         <button
           className="primary"
+          title={
+            active
+              ? "已有实验正在运行"
+              : !examples.length
+                ? "请先加载检查项"
+                : undefined
+          }
           disabled={!examples.length || !!active || tab === "新建实验"}
           onClick={() => create()}
         >
@@ -72,6 +125,7 @@ export function Bench() {
           done={(r) => {
             watch(r);
             open(undefined);
+            remember("实验记录");
             show("实验记录");
           }}
         />
@@ -81,7 +135,9 @@ export function Bench() {
         selected ? (
           <>
             <div className="benchLine">
-              <button onClick={() => open(undefined)}>‹ 返回列表</button>
+              <button data-return="" onClick={() => open(undefined)}>
+                ‹ 返回列表
+              </button>
               <small>
                 {local ? "本机实验" : "导入报告 · 只读 · 无法认证来源"}
               </small>
@@ -104,7 +160,7 @@ export function Bench() {
             running={!!active}
             own={own}
             reports={reports}
-            open={open}
+            open={inspect}
             add={(r) => {
               save([r, ...reports]);
               open(r);

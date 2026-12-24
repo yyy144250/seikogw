@@ -23,3 +23,19 @@ func TestVariantEvidence(t *testing.T) {
 		t.Fatal("mix")
 	}
 }
+
+func TestObservedSettings(t *testing.T) {
+	e := insight.Event{}
+	seen := map[string]bool{}
+	for _, win := range []int{0, 8192, 32768} {
+		for _, s := range []*bool{nil, new(bool)} {
+			e.StreamRequested = s
+			e.ConfiguredWindow = win
+			key := ConfigurationKey(&e)
+			if seen[key] {
+				t.Fatal("merged unknown or changed config")
+			}
+			seen[key] = true
+		}
+	}
+}

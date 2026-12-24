@@ -1,3 +1,4 @@
+import { Dialog } from "./Panel";
 // ProviderDialog.tsx：添加或补填密钥的弹窗。提交后由后端写入本机存储。
 import { buddyURL } from "./common";
 import { X } from "lucide-react";
@@ -69,16 +70,11 @@ export function ProviderDialog({
     });
   }
   return (
-    <div
-      className="shade"
-      onMouseDown={(e) => {
-        if (e.target === e.currentTarget && !busy) close();
-      }}
-    >
+    <Dialog title={modal} busy={busy} close={close} dismissOutside>
       <form onSubmit={save}>
         <div className="section">
           <h2>{modal}</h2>
-          <button type="button" disabled={busy} onClick={close}>
+          <button type="button" disabled={busy} onClick={close} aria-label="关闭">
             <X />
           </button>
         </div>
@@ -98,7 +94,7 @@ export function ProviderDialog({
               <input
                 required
                 readOnly={replacing}
-                autoFocus={!replacing}
+                data-initial-focus={!replacing}
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder={
@@ -146,7 +142,7 @@ export function ProviderDialog({
                   {env ? "变量名" : "API Key"}
                   <input
                     autoComplete="off"
-                    autoFocus={replacing}
+                    data-initial-focus={replacing}
                     type={env ? "text" : "password"}
                     placeholder={
                       env
@@ -190,6 +186,6 @@ export function ProviderDialog({
           </button>
         </div>
       </form>
-    </div>
+    </Dialog>
   );
 }

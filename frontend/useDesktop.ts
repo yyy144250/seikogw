@@ -1,3 +1,4 @@
+import { backShortcut, visit } from "./viewState";
 import { Page } from './navigation';
 import { useRemoteChecks } from "./useRemoteChecks";
 // useDesktop.ts：汇总桌面页共用状态，例如当前页、网关是否运行、供应商列表和刷新动作。
@@ -15,6 +16,8 @@ export function useDesktop() {
     [state, set] = useState<State>(),
     [error, fail] = useState(""),
     [busy, wait] = useState(false);
+  const [trail, remember] = useState<number[]>([]);
+  const backPage = trail.at(-1);
   const models = useDirectory(state);
   const remote = useRemoteChecks(models.directory, page === 8 || page === 9);
   const [taskLink, linkTask] = useState({ model: "", filter: false, create:false });
@@ -82,11 +85,18 @@ export function useDesktop() {
   }, [toast]);
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && !busy) close();
+      const inField = e.target instanceof Element &&
+        !!e.target.closest("input, textarea, select, [contenteditable]");
+      const blocked = busy || !!modal || !!document.querySelector("dialog[open]");
+      if (e.key === "Escape" && !blocked && !e.isComposing) fail("");
+      if (backPage !== undefined && backShortcut(e, blocked || inField)) {
+        e.preventDefault();
+        back();
+      }
     };
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
-  }, [busy]);
+  });
   // 写入成功后重新读取；即使换池失败，数据库中的开关也可能已经更新。
   async function run(fn: () => Promise<unknown>, message = "") {
     if (busy) return;
@@ -161,7 +171,11 @@ export function useDesktop() {
 
     search("");
   }
+  function back() {
+    if (backPage !== undefined && !busy && !modal) nav(backPage);
+  }
   function nav(i: number) {
+    remember((previous) => visit(previous, page, i));
     linkTask({ model: "", filter: false, create:false });
     go(i);
     fail("");
@@ -190,7 +204,9 @@ export function useDesktop() {
     agentModel,
     pickModel,
     page,
-    go,
+    go: nav,
+    backPage,
+    back,
     state,
     error,
     busy,

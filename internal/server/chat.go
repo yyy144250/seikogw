@@ -71,6 +71,7 @@ func (g *gateway) handle(w http.ResponseWriter, r *http.Request) {
 	if session != nil {
 		event.Client = "codex-app"
 	} else if entry, ok := r.Context().Value(launcherKey{}).(Launcher); ok {
+		event.ConfiguredWindow = entry.ConfiguredWindow
 		event.Client, event.LauncherRevision, event.ExpectedModel = entry.Client, entry.Revision, entry.Model
 	}
 	// 先保留原始请求模型用于诊断，再绑定桌面选择。别名映射仍由 adapt 完成。

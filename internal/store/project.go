@@ -144,3 +144,24 @@ func (s *Store) LinkedProject(task string) (string, error) {
 	}
 	return label, err
 }
+
+// ProjectOptions reads only the local registry for reports with their own
+// aggregation. A legacy basename cannot identify a repository.
+type ProjectOption struct{ Key, Label string }
+
+func (s *Store) ProjectOptions() ([]ProjectOption, error) {
+	out := []ProjectOption{}
+	rows, err := s.db.Query("SELECT DISTINCT substr(project,-12),project FROM project_links WHERE instr(project,' / ')>0 ORDER BY project")
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var p ProjectOption
+		if err = rows.Scan(&p.Key, &p.Label); err != nil {
+			return nil, err
+		}
+		out = append(out, p)
+	}
+	return out, rows.Err()
+}

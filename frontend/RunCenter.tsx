@@ -41,15 +41,17 @@ export function RunCenter(ui: DesktopUI) {
   const protocol = launchers.find((l) => l.ID === client)?.Protocol;
   const allowed = new Set(choicesFor(directory, protocol || ""));
   const blocked = running && state?.Route !== -3;
-  const valid =
-    name.trim() &&
-    allowed.has(model) &&
-    (!chosen || chosen.ready) &&
-    Number.isSafeInteger(+count) &&
-    +count >= 0 &&
-    +count <= 1000000000 &&
-    Number.isFinite(+money) &&
-    +money >= 0;
+  const creationHint = !name.trim()
+    ? "请填写任务名称。"
+    : !allowed.has(model)
+      ? "请选择此客户端可用的模型。"
+      : chosen && !chosen.ready
+        ? "请先在设备共享中确认连接。"
+        : !Number.isSafeInteger(+count) || +count < 0 || +count > 1_000_000_000
+          ? "请求上限须为 0 到 10 亿之间的整数。"
+          : !Number.isFinite(+money) || +money < 0
+            ? "费用阈值须为非负数。"
+            : "";
   function create() {
     run(
       async () => {
@@ -203,12 +205,14 @@ export function RunCenter(ui: DesktopUI) {
                 )}
                 <button
                   className="primary"
-                  disabled={busy || !valid}
+                  disabled={busy || !!creationHint}
+                  aria-describedby={creationHint ? "run-creation-hint" : undefined}
                   onClick={create}
                 >
                   {running ? "创建任务" : "启动网关并创建"}
                 </button>
               </div>
+              {creationHint && <small id="run-creation-hint">{creationHint}</small>}
               {chosen ? (
                 <small>远端任务仅支持请求上限，留空或 0 表示不限。</small>
               ) : (

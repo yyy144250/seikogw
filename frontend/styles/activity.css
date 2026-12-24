@@ -74,18 +74,6 @@
     display: none;
   }
 }
-@media (max-height: 875px) {
-  .shell aside label {
-    margin-block: 12px 6px;
-  }
-  .shell .brand {
-    margin-block: 44px 12px;
-  }
-  .shell aside button:not(.status) {
-    height: 36px;
-    margin-bottom: 2px;
-  }
-}
 .activityHome .hero p {
   max-width: min(420px, 55%);
   line-height: 1.7;
@@ -97,6 +85,8 @@
   margin: 12px 0;
 }
 .activityPanel {
+  overscroll-behavior: contain;
+  scroll-padding-block: 80px 18px;
   width: min(790px, 94vw);
   max-height: 90vh;
   overflow: auto;

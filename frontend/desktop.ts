@@ -206,6 +206,7 @@ declare global {
           State(): Promise<State>;
           Variants(q:import('./Explore').Range,left:string,right:string):Promise<import('./Variants').VariantsReport>;
           Drivers(q:import('./Explore').Range,before:number,until:number):Promise<import('./Drivers').DriversReport>;
+          ProjectOptions():Promise<Array<{Key:string;Label:string}>>;
           Portfolio(q:import("./Explore").Range & {Project?:string}):Promise<import("./Portfolio").Portfolio>;
           Diagnose(q:import("./Explore").Range):Promise<import("./Incidents").Diagnosis>;
           FollowUp(id:string):Promise<import("./FollowUp").FollowResult>;

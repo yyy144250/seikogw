@@ -19,6 +19,7 @@
 .body {
   --space: 12px;
   padding-inline: clamp(16px, 3vw, 36px);
+  overflow-wrap: anywhere;
 }
 .body :is(button, summary, input, select):focus-visible {
   outline: 2px solid var(--blue);
@@ -50,4 +51,83 @@
 @media (max-width: 940px) {
   .body .insights .numbers { grid-template-columns: repeat(auto-fit,minmax(112px,1fr)); }
   .body .agentBox > .row { flex-wrap: wrap; }
+}
+
+/* Shared desktop controls. Tables and result lists own their overflow,
+   rather than forcing horizontal scrolling on the whole page. */
+.body :is(.section, .row.key, .row.filters, .fields > .row) { flex-wrap: wrap; }
+.body :is(.section, .row) > :is(.grow, select, input, div, code),
+.body :is(.facets, .figures) > * {
+  min-width: 0;
+}
+.body :is(button, input, select, textarea, code, pre) { max-width: 100%; }
+.body :is(.section, .row.key) > button:not(.grow, .bare, .modelChoice) {
+  flex-shrink: 0;
+}
+.body .row > .modelChoice { min-height: var(--control-height); }
+.body .fields > input[type=number] { max-width: 220px; }
+.body .fields > :is(input, select):not([type=checkbox]) { width: min(100%, 620px); }
+.body :is(input, select, textarea):disabled { background-color: #f5f7fb; }
+.body textarea {
+  width: 100%;
+  min-height: 100px;
+  padding: 10px 12px;
+  font: 13px/1.6 Menlo, monospace;
+  color: inherit;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  resize: vertical;
+}
+.body input[type=checkbox] {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--blue);
+  vertical-align: middle;
+  flex: none;
+}
+.body pre { white-space: pre-wrap; }
+.body .sources > button { overflow-wrap: anywhere; }
+.body .fields { row-gap: 14px; }
+.body .fields :is(.sources, .row) { min-width: 0; }
+.body :is(article, .disclosureBody):not(.routeEditor, .runPanel, .requestStory) > h2 + :is(.row, .sources, button, small, .switcher) {
+  margin-top: var(--space);
+}
+.body > .sources + :is(.row, .section, div:not(.sources)) { margin-top: var(--panel-gap); }
+.body > .section.title { flex-wrap: wrap; column-gap: 16px; }
+.body > .section.title > h1 { flex: 1; }
+.body :is(.offlineTable, .spark, .numbers) { min-width: 0; max-width: 100%; }
+.offlineTable { overscroll-behavior-inline: contain; }
+.offlineTable thead th { position: sticky; top: 0; z-index: 1; background: #f4f7fc; }
+.body .offlineTable tr > :first-child {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  min-width: 98px;
+  max-width: 210px;
+}
+.modelMenu { max-height: calc(100vh - 40px); overscroll-behavior: contain; }
+.modelMenu .results { overscroll-behavior: contain; }
+.body .modelLine form {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: end;
+}
+.body .modelLine form label {
+  display: grid;
+  gap: 4px;
+  flex: 1 1 100px;
+  min-width: 0;
+}
+.body .modelLine form input { width: 100%; }
+@media (max-width: 1000px) {
+  .body > article:not(.clientHub, .controls, .insights) { padding: 16px; }
+  .body .fields { grid-template-columns: 88px minmax(0, 1fr); column-gap: 12px; }
+  .body .facets { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .body .row.key > .grow { flex-basis: 150px; }
+  .body .bindingChanges > div { grid-template-columns: 1fr 1fr; }
+  .body .bindingChanges > div > * { min-width: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .shell :is(button, [role=switch] i) { transition: none; }
+  .shell .spin { animation: none; }
 }

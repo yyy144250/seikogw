@@ -1,31 +1,40 @@
-.shade {
-  position: fixed;
-  inset: 0;
-  background: #101b384a;
-  display: grid;
-  place-items: center;
-  backdrop-filter: blur(3px);
-}
-form {
-  width: 430px;
-  padding: 24px 26px;
+.formDialog {
+  width: min(450px, calc(100vw - 32px));
+  max-height: calc(100vh - 48px);
+  overflow: auto;
+  overflow-wrap: anywhere;
+  overscroll-behavior: contain;
+  padding: 0;
+  color: inherit;
+  border: 0;
+  border-radius: 15px;
   box-shadow: 0 22px 70px #13274730;
 }
-form .section {
+.formDialog::backdrop {
+  background: #101b384a;
+  backdrop-filter: blur(3px);
+}
+.formDialog > form {
+  padding: 24px 26px;
+}
+.formDialog form .section {
   margin-top: 0;
 }
-form label {
+.formDialog label {
   display: block;
   margin-top: 16px;
 }
-form input,
-form select {
+.formDialog input,
+.formDialog select {
   display: block;
   margin-top: 7px;
   width: 100%;
 }
-form small {
-  overflow-wrap: anywhere;
+.formDialog h2 + b {
+  margin-top: 12px;
+}
+.formDialog .end {
+  flex-wrap: wrap;
 }
 .end {
   justify-content: flex-end;

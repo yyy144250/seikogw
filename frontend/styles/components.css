@@ -45,7 +45,7 @@
 }
 article,
 .cards button,
-form {
+.formDialog > form {
   background: white;
   border: 1px solid var(--line);
   box-shadow: 0 2px 5px #11244d04;
@@ -241,10 +241,6 @@ select,
 .row input {
   flex: 1;
 }
-input,
-select {
-  height: 41px;
-}
 code,
 pre {
   font:
@@ -257,7 +253,7 @@ pre {
 }
 .fields {
   display: grid;
-  grid-template-columns: 105px 1fr;
+  grid-template-columns: 105px minmax(0, 1fr);
   gap: 16px;
   align-items: center;
   margin: 24px 0;

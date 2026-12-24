@@ -23,6 +23,7 @@ type Variant = Usage & {
   Inbound: string;
   Effort: string;
   Limit: string;
+  ConfiguredWindow?: number;
   Partial: boolean;
   First: number;
   FirstSamples: number;
@@ -121,6 +122,8 @@ export function Variants({
     "来源 / 账号": (v) => provider(v) + " · " + word(v.Account),
     "入口 → 出站档位": (v) => word(v.Inbound) + " → " + word(v.Effort),
     协议: (v) => word(v.Path) + " → " + word(v.Protocol),
+    配置上下文窗口: (v) =>
+      v.ConfiguredWindow ? fmt(v.ConfiguredWindow) : "未记录",
     入口输出限制: (v) => word(v.Limit),
     观察区间: (v) => when(v.First) + " – " + when(v.Last),
     "请求 / 计量": (v) =>
@@ -245,7 +248,7 @@ export function Variants({
               <small key={n}>{n}</small>
             ))}
             <small>
-              历史窗口大小未采集。正常停止仅计有明确生成证据的请求，停止、截断及失败均以未取消请求为分母。首段耗时仅含已测样本。
+              窗口仅表示启动器的显式设置。正常停止仅计有明确生成证据的请求，停止、截断及失败均以未取消请求为分母。首段耗时仅含已测样本。
             </small>
             <div className="row">
               <button onClick={() => nav?.(Page.bench)}>

@@ -183,7 +183,7 @@ func (d *Desktop) installLauncher(client, model string, window int, token string
 	}
 	if shared {
 		latest = new(atomic.Pointer[server.LauncherResult])
-		entry := server.Launcher{Latest: latest, Client: client, Revision: revision, Model: model}
+		entry := server.Launcher{ConfiguredWindow: window, Latest: latest, Client: client, Revision: revision, Model: model}
 		d.clients.entries.Store(token, server.LauncherHandler(d.shared, entry, token, d.token))
 	}
 	content := []byte("#!/bin/sh\nset -eu\nkey=$(cat " + quote(access) + ")\n" + body)

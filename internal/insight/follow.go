@@ -33,7 +33,7 @@ func (e *Event) CompareLater(next *Event) (string, string) {
 	if !next.CanCompare() || next.Result() == "canceled" || next.Result() == "unknown" {
 		return "unknown", "最近一次调用被取消、未确认完成或缺少完整证据。"
 	}
-	same := e.Provider == next.Provider && e.AccountRef == next.AccountRef && e.SourceKind == next.SourceKind &&
+	same := e.ConfiguredWindow == next.ConfiguredWindow && e.Provider == next.Provider && e.AccountRef == next.AccountRef && e.SourceKind == next.SourceKind &&
 		e.Upstream == next.Upstream && e.LauncherRevision == next.LauncherRevision && e.Path == next.Path &&
 		e.Protocol == next.Protocol && *e.StreamRequested == *next.StreamRequested &&
 		e.Wire.OutputLimit == next.Wire.OutputLimit && e.Wire.Inbound == next.Wire.Inbound && e.Attempts == next.Attempts

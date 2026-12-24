@@ -34,6 +34,13 @@ export function UnifiedGroups({
       live = false;
     };
   }, []);
+  const creationHint = !draft.Name.trim()
+    ? "请填写组名，并选择至少两个模型。"
+    : draft.IDs.length < 2
+      ? "请选择至少两个模型。"
+      : !draft.AllowPaid && draft.IDs.some((id) => id.startsWith("api/"))
+        ? "选择了 API 线路，请先确认付费授权。"
+        : "";
   function save(g: Group, remove = false) {
     run(async () => {
       await api().ChangeGroup(g, remove);
@@ -122,18 +129,14 @@ export function UnifiedGroups({
           }
         />
         <button
-          disabled={
-            busy ||
-            (!draft.AllowPaid &&
-              draft.IDs.some((id) => id.startsWith("api/"))) ||
-            draft.IDs.length < 2 ||
-            !draft.Name
-          }
+          disabled={busy || !!creationHint}
+          aria-describedby={creationHint ? "route-creation-hint" : undefined}
           onClick={() => save(draft)}
         >
           创建组
         </button>
       </div>
+      {creationHint && <small id="route-creation-hint">{creationHint}</small>}
       {draft.IDs.filter((id) => id.startsWith("api/")).map((id) => (
         <details key={id}>
           <summary>{id} · 可选单价（美元 / 百万 Token）</summary>

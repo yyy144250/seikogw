@@ -51,6 +51,11 @@ func TestProjectAttribution(t *testing.T) {
 	}
 	check(db.LinkProject("launcher:"+launcher, a, head))
 	check(db.LinkProject(task, b, ""))
+	options, err := db.ProjectOptions()
+	check(err)
+	if len(options) != 2 || options[0].Key == options[1].Key {
+		t.Fatal(options)
+	}
 	bound := query(ActivityQuery{ID: "a"}, 1)
 	if bound.ProjectSource != "launcher" || len(bound.ProjectID) != 12 || bound.Project != a || bound.Revision != head {
 		t.Fatal(bound)

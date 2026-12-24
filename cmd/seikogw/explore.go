@@ -38,3 +38,12 @@ func (d *Desktop) Variants(q store.Scope, left, right string) (metering.VariantR
 	defer db.Close()
 	return db.Variants(q, left, right)
 }
+
+func (d *Desktop) ProjectOptions() ([]store.ProjectOption, error) {
+	db, err := openStore()
+	if err != nil {
+		return nil, err
+	}
+	defer db.Close()
+	return db.ProjectOptions()
+}

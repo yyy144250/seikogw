@@ -1,8 +1,6 @@
 import { Incidents } from "./Incidents";
 import { Home } from './Home';
 import { taskNotice } from "./runBudget";
-import { Devices } from "./Devices";
-import { RunCenter } from "./RunCenter";
 import { Disclosure } from "./Disclosure";
 import { UnifiedGroups } from "./UnifiedGroups";
 import { Updates, useUpdates } from "./Updates";
@@ -26,6 +24,8 @@ import { api } from "./desktop";
 
 import { createRoot } from "react-dom/client";
 import "./style.css";
+import { PageSection } from "./PageSection";
+import { ChevronLeft } from "lucide-react";
 import { useDesktop } from "./useDesktop";
 import { ProviderList } from "./ProviderList";
 import { QuickAdd } from "./QuickAdd";
@@ -38,11 +38,13 @@ import { ClientActivity } from "./ClientActivity";
 import { Clients } from "./Clients";
 import { BatchChecks } from "./BatchChecks";
 import { ProviderHealth } from "./ProviderHealth";
-import { Usage } from "./Usage";
 import { ProviderDialog } from "./ProviderDialog";
 import { groups, pages, Page } from "./navigation";
 import { lazy, Suspense } from "react";
 import { Navigate } from "./Advice";
+const Usage = lazy(() => import("./Usage").then(({ Usage }) => ({ default: Usage })));
+const Devices = lazy(() => import("./Devices").then(({ Devices }) => ({ default: Devices })));
+const RunCenter = lazy(() => import("./RunCenter").then(({ RunCenter }) => ({ default: RunCenter })));
 const Projects=lazy(()=>import("./Portfolio").then(({Projects})=>({default:Projects})));
 const Bench = lazy(() => import("./bench/Bench").then(({ Bench }) => ({ default: Bench })));
 function App() {
@@ -113,7 +115,7 @@ function App() {
       {primary}
     </article>
   );
-  const message = error && <div className="error">{error}</div>;
+  const message = error && <div className="error" role="alert">{error}</div>;
   return (
     <Navigate.Provider value={nav}><div className="shell">
       <aside>
@@ -156,6 +158,15 @@ function App() {
       </aside>
       <main>
         <header>
+          <button
+            aria-label="返回上一页"
+            aria-keyshortcuts="Meta+["
+            title={ui.backPage === undefined ? "暂无可返回的页面" : "返回" + pages[ui.backPage][0] + " (⌘[)"}
+            disabled={ui.backPage === undefined || busy}
+            onClick={ui.back}
+          >
+            <ChevronLeft />
+          </button>
           <span>个人空间</span>
           <ChevronRight />
           {pages[page][0]}
@@ -187,7 +198,7 @@ function App() {
             <Gear />
           </button>
         </header>
-        <section key={page}>
+        <PageSection key={page} page={page}>
           <div className="body">
             {!modal && message}
             {
@@ -249,8 +260,8 @@ function App() {
                 )}
               </>
             )}
-            {page === 9 && <Devices {...ui} />}
-            {page === 8 && <RunCenter {...ui} />}
+            {page === 9 && <Suspense fallback={<p>正在加载设备…</p>}><Devices {...ui} /></Suspense>}
+            {page === 8 && <Suspense fallback={<p>正在加载任务…</p>}><RunCenter {...ui} /></Suspense>}
             {page === 0 && (
               <>
                 <UnifiedGroups {...ui} />
@@ -287,7 +298,7 @@ function App() {
               ))}
             {page === 2 && <Models {...ui} empty={empty} />}
             {page === 3 && <Gateway {...ui} picker={picker} empty={empty} />}
-            {page === 4 && <Usage {...ui} />}
+            {page === 4 && <Suspense fallback={<p>正在加载用量…</p>}><Usage {...ui} /></Suspense>}
             {page === 6 && <Accounts {...ui} />}
             {page === 7 && (
               <>
@@ -328,11 +339,11 @@ function App() {
                 </>
               ))}
           </div>
-        </section>
+        </PageSection>
       </main>
       {modal && <ProviderDialog {...ui} initial={modal} />}
       {toast && (
-        <div className="toast">
+        <div className="toast" role="status">
           <Check />
           {toast}
         </div>

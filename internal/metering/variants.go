@@ -13,6 +13,7 @@ import (
 // ObservedConfig is a projection of an actual request, never a model catalog
 // lookup performed at report time. Missing fields stay missing.
 type ObservedConfig struct {
+	ConfiguredWindow                                                                                   int `json:",omitempty"`
 	Stream, Fallback                                                                                   string
 	Client, Launcher, Expected, Entry, Target, Account, Source, Path, Protocol, Inbound, Effort, Limit string
 	Provider                                                                                           int64
@@ -20,7 +21,7 @@ type ObservedConfig struct {
 }
 
 func configuration(e *insight.Event) ObservedConfig {
-	c := ObservedConfig{Client: e.Client, Launcher: e.LauncherRevision, Expected: e.ExpectedModel, Entry: e.Model, Target: e.Upstream, Account: e.AccountRef, Source: e.SourceKind, Path: e.Path, Protocol: e.Protocol, Provider: e.Provider}
+	c := ObservedConfig{ConfiguredWindow: e.ConfiguredWindow, Client: e.Client, Launcher: e.LauncherRevision, Expected: e.ExpectedModel, Entry: e.Model, Target: e.Upstream, Account: e.AccountRef, Source: e.SourceKind, Path: e.Path, Protocol: e.Protocol, Provider: e.Provider}
 	c.Partial = e.Client == "" || e.SourceKind == "" || e.Upstream == "" || e.AccountRef == "" || e.Protocol == "" || e.Provider == 0 || e.Wire == nil || e.Attempts != 1
 	if e.StreamRequested != nil {
 		if *e.StreamRequested {

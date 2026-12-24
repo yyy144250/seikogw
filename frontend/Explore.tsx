@@ -34,9 +34,37 @@ export function useView<T>(name: string, initial: T) {
 export function selectView(name: string, value: unknown) {
   memory.set(name, value);
 }
+// Keep nested evidence panels open until the user returns to the report.
+export function useProjectUpdates(reload: () => void) {
+  useEffect(() => {
+    let observer: MutationObserver | undefined;
+    const check = () => {
+      if (document.querySelector("dialog[open]")) return;
+      observer?.disconnect();
+      reload();
+    };
+    const changed = () => {
+      observer?.disconnect();
+      observer = new MutationObserver(check);
+      observer.observe(document.body, {
+        childList: true,
+        subtree: true,
+        attributes: true,
+        attributeFilter: ["open"],
+      });
+      check();
+    };
+    window.addEventListener("project-updated", changed);
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener("project-updated", changed);
+    };
+  }, []);
+}
 export function useRange(key: string) {
   const [span, set] = useView<Span>(key, { period: "今天" });
   const [now, tick] = useState(() => new Date());
+  useProjectUpdates(() => tick(new Date()));
   const q = bounds(span, now);
   const toolbar = (
     <div className="row rangeBar">

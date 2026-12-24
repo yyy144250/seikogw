@@ -16,6 +16,7 @@ export function RequestProject({ row }: { row: Call }) {
     setBusy(true);
     try {
       await change();
+      window.dispatchEvent(new Event("project-updated"));
       const { Rows } = await api().Activity({ ID: row.ID });
       if (!Rows[0]) throw new Error("无法读取项目，请刷新记录。");
       setCurrent(Rows[0]);

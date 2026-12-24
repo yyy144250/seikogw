@@ -1,6 +1,7 @@
 // DirectoryPicker.tsx：从已发布目录中多选模型，供 WorkBuddy 等支持多模型的客户端使用。
 import type { PublishedModel } from "./desktop";
-import { useRef, useState } from "react";
+import { pickerBounds } from "./viewState";
+import { useEffect, useRef, useState } from "react";
 import { Check, ChevronDown, Layers, Search, X } from "lucide-react";
 import { batch, move } from "./selection";
 import "./styles/directory.css";
@@ -21,6 +22,19 @@ export function DirectoryPicker({
   change,
 }: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  function place() {
+    if (dialog.current && trigger.current)
+      Object.assign(dialog.current.style,
+        pickerBounds(trigger.current.getBoundingClientRect(), innerWidth, innerHeight));
+  }
+  useEffect(() => {
+    function reposition() {
+      if (dialog.current?.open) place();
+    }
+    window.addEventListener("resize", reposition);
+    return () => window.removeEventListener("resize", reposition);
+  }, []);
   const [query, search] = useState(""),
     [ids, set] = useState<string[]>([]),
     [ordered, sort] = useState(false);
@@ -42,24 +56,18 @@ export function DirectoryPicker({
   return (
     <>
       <button
+        ref={trigger}
         className="modelChoice"
         aria-haspopup="dialog"
         aria-label={name + " 模型列表"}
         disabled={disabled}
         title={current?.Source.Label}
-        onClick={(e) => {
-          const d = dialog.current!,
-            r = e.currentTarget.getBoundingClientRect();
+        onClick={() => {
+          const d = dialog.current!;
           search("");
           sort(false);
           set(value.filter((id) => models.some((m) => m.ID === id)));
-          d.style.left =
-            Math.max(10, Math.min(innerWidth - 448, r.right - 438)) + "px";
-          const below = innerHeight - r.bottom > 300 || r.top < 300;
-          d.style.top = below ? r.bottom + 6 + "px" : "auto";
-          d.style.bottom = below ? "auto" : innerHeight - r.top + 6 + "px";
-          d.style.maxHeight =
-            (below ? innerHeight - r.bottom : r.top) - 16 + "px";
+          place();
           d.showModal();
           d.querySelector("input")?.focus();
         }}
@@ -196,6 +204,7 @@ export function DirectoryPicker({
                 选中全部匹配
               </button>
               <button
+                title={!ids.length ? "请先选择模型" : undefined}
                 disabled={!ids.length}
                 className="primary"
                 onClick={() => save(ids)}

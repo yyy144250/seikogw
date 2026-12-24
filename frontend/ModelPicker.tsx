@@ -62,6 +62,7 @@ function LegacyPicker({
     <>
       <button
         className="modelChoice"
+        title={locked ? "当前配置固定了模型" : value || "选择模型"}
         disabled={busy || locked}
         aria-haspopup="dialog"
         aria-label={name + " 模型 " + value}

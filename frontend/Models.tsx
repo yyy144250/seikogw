@@ -1,3 +1,4 @@
+import { useView } from "./Explore";
 // Models.tsx：模型库。按来源同步目录，控制显示隐藏，并可对单个模型做能力测试。
 import { Disclosure } from "./Disclosure";
 import { ModelInfo } from "./ModelInfo";
@@ -14,10 +15,10 @@ import type { DesktopUI } from "./useDesktop";
 import { api } from "./desktop";
 import { Switch } from "./common";
 export function Models(ui: DesktopUI & { empty: React.ReactNode }) {
-  const [probe, set] = useState(false),
-    [term, search] = useState("");
-  const [closed, fold] = useState<Record<string, boolean>>({});
-  const [kind, setKind] = useState("全部");
+  const [probe, set] = useView("library.tab", false),
+    [term, search] = useView("library.query", "");
+  const [closed, fold] = useView<Record<string, boolean>>("library.fold", {});
+  const [kind, setKind] = useView("library.kind", "全部");
   const matching = ui.directory.filter(
     (m) => kind === "全部" || m.Kind === kind,
   );
@@ -135,7 +136,7 @@ export function Models(ui: DesktopUI & { empty: React.ReactNode }) {
                   <button
                     className="bare grow"
                     aria-expanded={open}
-                    onClick={() => fold((old) => toggleClosed(old, key))}
+                    onClick={() => fold(toggleClosed(closed, key))}
                   >
                     <ChevronDown className={open ? "" : "folded"} />
                     {logo(source.url)}
@@ -232,9 +233,9 @@ export function Models(ui: DesktopUI & { empty: React.ReactNode }) {
 }
 export function Discovery(ui: DesktopUI & { empty: React.ReactNode }) {
   const { rows, query, search, catalog, busy, refreshModels } = ui;
-  const [closed, fold] = useState<Record<number, boolean>>({});
+  const [closed, fold] = useView<Record<number, boolean>>("library.test.fold", {});
   const [marks, mark] = useState(readMarks);
-  const [tab, filter] = useState("全部");
+  const [tab, filter] = useView("library.test.tab", "全部");
   function toggle(key: string, mode: "star" | "hide") {
     const next: Marks = { ...marks };
     if (next[key] === mode) delete next[key];
@@ -313,7 +314,7 @@ export function Discovery(ui: DesktopUI & { empty: React.ReactNode }) {
                     return;
                   }
                   if (!models) void refreshModels(p.ID);
-                  else fold((prev) => toggleClosed(prev, p.ID));
+                  else fold(toggleClosed(closed, p.ID));
                 }}
               >
                 {logo(p.URL)}

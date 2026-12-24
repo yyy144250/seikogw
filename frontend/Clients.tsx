@@ -1,3 +1,4 @@
+import { Dialog } from "./Panel";
 // Clients.tsx：客户端接入页。为 Codex、Claude Code 等生成启动方式，并展示当前接入状态。
 import { ProjectLaunch } from "./ProjectLaunch";
 import { LauncherStatus } from "./LauncherStatus";
@@ -275,10 +276,8 @@ export function Clients(ui: DesktopUI & { picker: React.ReactNode }) {
         )}{" "}
       </article>
       {off && (
-        <div className="shade">
+        <Dialog title="断开客户端" busy={busy} close={() => confirm("")}>
           <form
-            role="dialog"
-            aria-modal="true"
             onSubmit={(e) => {
               e.preventDefault();
               run(async () => {
@@ -296,7 +295,7 @@ export function Clients(ui: DesktopUI & { picker: React.ReactNode }) {
                 : "网关继续运行，已打开的终端仍可访问网关。"}
             </p>
             <div className="row end">
-              <button type="button" autoFocus onClick={() => confirm("")}>
+              <button type="button" autoFocus disabled={busy} onClick={() => confirm("")}>
                 取消
               </button>
               <button disabled={busy} style={{ color: "#bc3527" }}>
@@ -304,7 +303,7 @@ export function Clients(ui: DesktopUI & { picker: React.ReactNode }) {
               </button>
             </div>
           </form>
-        </div>
+        </Dialog>
       )}
     </>
   );

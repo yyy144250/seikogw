@@ -7,7 +7,8 @@
   border-radius: 15px;
   box-shadow: 0 14px 44px #16274626;
   color: inherit;
-  overflow: hidden;
+  overflow: auto;
+  overscroll-behavior: contain;
 }
 .directoryPopup::backdrop {
   background: transparent;
@@ -16,6 +17,7 @@
   display: flex;
   flex-direction: column;
   max-height: inherit;
+  min-width: 0;
   gap: 10px;
   padding: 12px;
 }
@@ -34,7 +36,8 @@
 }
 .directoryList {
   overflow: auto;
-  min-height: 55px;
+  min-height: 48px;
+  overscroll-behavior: contain;
   overflow-wrap: anywhere;
 }
 .directoryList summary {

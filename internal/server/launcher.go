@@ -11,6 +11,7 @@ type launcherKey struct{}
 
 // Launcher describes one installed configuration, not a process or a credential.
 type Launcher struct {
+	ConfiguredWindow        int
 	Client, Revision, Model string
 	Latest                  *atomic.Pointer[LauncherResult]
 }

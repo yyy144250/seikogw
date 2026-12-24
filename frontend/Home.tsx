@@ -36,10 +36,12 @@ import { type HomeReport, difference } from "./homeFacts";
 import "./styles/activity.css";
 import "./styles/home.css";
 
+import { useProjectUpdates } from "./Explore";
 function useHome() {
   const [data, set] = useState<HomeReport>();
   const [error, fail] = useState(false);
   const [refresh, reload] = useState(0);
+  useProjectUpdates(() => reload((v) => v + 1));
   const [devices, describe] = useState("读取中…");
   const [busy, wait] = useState(false);
   useEffect(() => {

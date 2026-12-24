@@ -1,3 +1,5 @@
+import { useView } from "./Explore";
+import { resumeCursor, type Cursor } from "./viewState";
 import { projectKey } from "./projectIdentity";
 import { ActivityPanel } from "./ActivityPanel";
 import { ProviderHealth } from "./ProviderHealth";
@@ -125,22 +127,24 @@ export function History({
 }) {
   const [exact,lookup]=useState<"ID"|"Task"|"Project"|"Client">()
   const [events, set] = useState<Call[]>([]),
-    [q, search] = useState(""),
-    [range, days] = useState(0),
+    [q, search] = useView("usage.query", ""),
+    [range, days] = useView("usage.range", 0),
     [error, fail] = useState("");
-  const [tab, show] = useState("概览"),
-    [mode, source] = useState("桌面网关"),
+  const [tab, show] = useView("usage.tab", "概览"),
+    [mode, source] = useView("usage.source", "桌面网关"),
     [snap, store] = useState<Snapshot | null>(null);
   const local=mode==="本地 Codex";
   const gateway=mode==="桌面网关";
-  const [start, begin] = useState(""),
-    [end, finish] = useState("");
-  const [status, filterStatus] = useState<number>();
-  const [focus, select] = useState<{
+  const [start, begin] = useView("usage.from", ""),
+    [end, finish] = useView("usage.to", "");
+  const [status, filterStatus] = useView<number | undefined>("usage.status", undefined);
+  const [focus, select] = useView<{
     field: "Session" | "Project" | "Client" | "AccountRef";
     key: string;
-  }>();
+  } | undefined>("usage.focus", undefined);
+  const [saved, remember] = useView<Cursor | undefined>("usage.cursor", undefined);
   function reset() {
+    remember(undefined);
     filterStatus(undefined);
     days(0);
     begin("");
@@ -162,16 +166,17 @@ export function History({
     [offset, move] = useState(0);
   const seq = useRef(0);
   const scope = useRef("");
-  async function refresh(next = 0, snapshot = 0) {
+  async function refresh(next = 0, snapshot = 0): Promise<void> {
     const current = ++seq.current;
     const key = JSON.stringify([range, start, end, local]);
     if (scope.current !== key) {
       report(undefined);
       set([]);
       move(0);
+      const cursor = resumeCursor(scope.current ? undefined : saved, key);
       scope.current = key;
-      next = 0;
-      snapshot = 0;
+      next = cursor.offset;
+      snapshot = cursor.snapshot;
     }
     try {
       const dates = period(range, start, end);
@@ -182,6 +187,8 @@ export function History({
         next,
       );
       if (current !== seq.current) return;
+      if (next > 0 && next >= data.Count) return refresh();
+      remember({scope: key, offset: next, snapshot: data.Snapshot});
       report(data);
       move(next);
       set(data.Rows);

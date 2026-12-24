@@ -19,6 +19,7 @@ type Audit struct {
 	Reported, Different, Changed, Invalid, TotalMismatch bool
 }
 type Event struct {
+	ConfiguredWindow  int          `json:",omitempty"`
 	LauncherRevision  string       `json:",omitempty"`
 	ExpectedModel     string       `json:",omitempty"`
 	Outcome           string       `json:",omitempty"` // Recomputed on read, never trust stored classifications.

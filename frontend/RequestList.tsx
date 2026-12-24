@@ -1,3 +1,4 @@
+import { useView } from "./Explore";
 import { TaskReview } from "./ActivityPanel";
 import { useState } from "react";
 import type { Call } from "./history";
@@ -14,7 +15,7 @@ export function RequestList({
   search: (q: string) => void;
   names: Map<number, string>;
 }) {
-  const [limit, more] = useState(100);
+  const [limit, more] = useView("usage.requestLimit", 100);
   const [selected, open] = useState<Call>();
   return (
     <article>

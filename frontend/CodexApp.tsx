@@ -1,3 +1,4 @@
+import { Dialog } from "./Panel";
 // CodexApp.tsx：预览、接入、还原 Codex 桌面端配置，并显示最近一次网关请求结果。
 import { identityLabel } from "./subscription";
 import { RestartCodex } from "./RestartCodex";
@@ -313,10 +314,8 @@ export function CodexApp({
         </div>
       )}
       {resume && preview && (
-        <div className="shade">
+        <Dialog title="恢复 Codex 接入" busy={busy} close={() => reconnect(false)}>
           <form
-            role="dialog"
-            aria-modal="true"
             onSubmit={(e) => {
               e.preventDefault();
               rebind(model);
@@ -344,7 +343,7 @@ export function CodexApp({
               请求将发往上述供应商，请确认密钥和数据去向。
             </p>
             <div className="row end">
-              <button type="button" autoFocus onClick={() => reconnect(false)}>
+              <button type="button" autoFocus disabled={busy} onClick={() => reconnect(false)}>
                 取消
               </button>
               <button className="primary" disabled={busy}>
@@ -352,13 +351,11 @@ export function CodexApp({
               </button>
             </div>
           </form>
-        </div>
+        </Dialog>
       )}
       {confirm && preview && (
-        <div className="shade">
+        <Dialog title={connected ? "还原 Codex 配置" : "接入 Codex 桌面端"} busy={busy} close={() => ask(false)}>
           <form
-            role="dialog"
-            aria-modal="true"
             onSubmit={(e) => {
               e.preventDefault();
               apply();
@@ -419,7 +416,7 @@ export function CodexApp({
               Codex。网关以相同端口重启后可直接恢复接入。
             </p>
             <div className="row end">
-              <button type="button" autoFocus onClick={() => ask(false)}>
+              <button type="button" autoFocus disabled={busy} onClick={() => ask(false)}>
                 取消
               </button>
               <button className="primary" disabled={busy || preview.Conflict}>
@@ -431,7 +428,7 @@ export function CodexApp({
               </button>
             </div>
           </form>
-        </div>
+        </Dialog>
       )}
     </div>
   );

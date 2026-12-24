@@ -13,6 +13,10 @@ input {
   color: #182943;
 }
 body {
+  margin: 0;
+  --control-height: 38px;
+  --panel-gap: 16px;
+  --blue-soft: #edf3ff;
   background: #fbfcfe;
   --blue: #295fd9;
   --muted: #718099;
@@ -33,7 +37,7 @@ input {
   border-radius: 9px;
   background: white;
   padding: 0 14px;
-  height: 37px;
+  height: var(--control-height);
   min-width: 0;
 }
 button,
@@ -90,6 +94,7 @@ svg {
 aside {
   overflow-y: auto;
   width: 210px;
+  flex-shrink: 0;
   background: #f2f5fa;
   border-right: 1px solid var(--line);
   display: flex;
@@ -216,10 +221,58 @@ header button,
 }
 main > section {
   overflow: auto;
+  scroll-padding-block: 12px;
   height: calc(100% - 62px);
 }
 .body {
   padding: 28px 36px;
   max-width: 1200px;
   margin: auto;
+}
+
+
+/* Reserve the traffic-light area while keeping the gateway status reachable. */
+@media (max-height: 840px) {
+  .shell > aside {
+    padding-bottom: 6px;
+  }
+  .shell > aside .brand {
+    margin-block: 38px 6px;
+  }
+  .shell > aside label {
+    margin-block: 9px 4px;
+    line-height: 14px;
+  }
+  .shell > aside button:not(.status) {
+    height: 32px;
+    margin-bottom: 1px;
+  }
+  .shell > aside .status {
+    height: 54px;
+    padding-top: 5px;
+  }
+}
+@media (max-height: 685px) {
+  .shell > aside .brand {
+    margin-block: 36px 2px;
+  }
+  .shell > aside label {
+    margin-block: 6px 2px;
+  }
+  .shell > aside button:not(.status) {
+    height: 29px;
+  }
+}
+@media (max-width: 1000px) {
+  .shell > aside {
+    padding-inline: 10px;
+  }
+  .shell > aside button {
+    gap: 8px;
+    padding-inline: 9px;
+  }
+  main > header {
+    gap: 7px;
+    padding-inline: 17px;
+  }
 }
