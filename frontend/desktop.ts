@@ -149,6 +149,7 @@ declare global {
           ): Promise<import("./remoteTask").PeerState>;
           Devices(): Promise<import("./Devices").DeviceView>;
           StartSharing(ip: string): Action;
+          StartPersistentSharing(ip: string): Action;
           StopSharing(): Action;
           ReviewInvitation(id: string): Promise<string>;
           PairReview(raw: string): Action;

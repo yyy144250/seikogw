@@ -7,6 +7,9 @@ import { api } from "./desktop";
 import type { DesktopUI } from "./useDesktop";
 
 export type DeviceView = {
+  Persistent: boolean;
+  Until: number;
+  ResumeProblem: string;
   Reviews: Record<string, boolean>;
   Tasks: Record<string, boolean>;
   Requests: Record<string, string>;
@@ -39,6 +42,7 @@ export function Devices({
       m.ID.startsWith("api/") && m.ID.length <= 118 && m.Responses && !m.Hidden,
   );
   const unified = state?.Running && state.Route === -3;
+  const [persist, keep] = useState(false);
   const [view, set] = useState<DeviceView>(),
     [ip, choose] = useState(""),
     [raw, paste] = useState(""),
@@ -100,8 +104,30 @@ export function Devices({
         <small>
           只读邀请可查询各 UTC
           日期的用量摘要。任务邀请可查看全部进行中的任务名称、客户端、用量和进程状态。模型邀请只允许调用指定模型。仅向可信设备发送，每次生成会替换未使用的邀请，5
-          分钟内有效。共享最长 24 小时，退出后需重新配对。
+          分钟内有效。默认共享 24 小时，任务授权最长 24 小时且退出失效。
         </small>
+        {view?.ResumeProblem && (
+          <small role="alert">{view.ResumeProblem}</small>
+        )}
+        {!addr && (
+          <label className="row">
+            <input
+              type="checkbox"
+              checked={persist}
+              onChange={(e) => keep(e.target.checked)}
+            />
+            长期共享 30 天 ·
+            正常退出时在本机明文保存共享凭证，重启恢复统计和模型授权。仅在可信私网开启。
+          </label>
+        )}
+        {addr && view && (
+          <small>
+            {view.Persistent
+              ? "长期共享 · 正常重启保留模型与统计授权"
+              : "临时共享 · 退出失效"}{" "}
+            · 到期 {new Date(view.Until * 1000).toLocaleString()}
+          </small>
+        )}
         {addr ? (
           <>
             <div className="row">
@@ -269,7 +295,13 @@ export function Devices({
             <button
               className="primary"
               disabled={busy || !view?.IPs.includes(ip)}
-              onClick={() => run(() => api().StartSharing(ip))}
+              onClick={() =>
+                run(() =>
+                  persist
+                    ? api().StartPersistentSharing(ip)
+                    : api().StartSharing(ip),
+                )
+              }
             >
               开启共享
             </button>

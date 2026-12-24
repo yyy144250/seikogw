@@ -42,6 +42,9 @@ func main() {
 			if err := app.resumeService(); err != nil {
 				log.Print("未恢复统一网关：", err)
 			}
+			if err := app.restoreSharing(); err != nil {
+				log.Print("未恢复共享：", err)
+			}
 			go app.backfill(ctx)
 			app.browser = func(link string) error { runtime.BrowserOpenURL(ctx, link); return nil }
 			app.chooseRollout = func() ([]string, error) {
@@ -56,7 +59,12 @@ func main() {
 			}
 		},
 		OnDomReady: tray, HideWindowOnClose: true,
-		OnShutdown: func(context.Context) { app.StopSharing(); app.Stop() },
+		OnShutdown: func(context.Context) {
+			if err := app.suspendSharing(); err != nil {
+				log.Print("未保存共享：", err)
+			}
+			app.Stop()
+		},
 	})
 	if err != nil {
 		log.Fatal(err)

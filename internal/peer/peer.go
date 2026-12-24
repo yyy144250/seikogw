@@ -32,10 +32,11 @@ type Scope struct {
 	Models []string
 }
 type Grant struct {
-	Used   int
-	Origin string // Informational pairing label only. Never used for authorization.
-	ID     string
-	Scope  Scope
+	TaskExpiry int64 `json:",omitempty"`
+	Used       int
+	Origin     string // Informational pairing label only. Never used for authorization.
+	ID         string
+	Scope      Scope
 }
 type invitation struct {
 	Address     string
@@ -43,6 +44,7 @@ type invitation struct {
 	Code        string
 }
 type Host struct {
+	key      ed25519.PrivateKey
 	mu       sync.Mutex
 	server   *http.Server
 	expires  time.Time
@@ -64,6 +66,9 @@ type offer struct {
 
 func allowed(ip netip.Addr) bool { return ip.Is4() && (ip.IsLoopback() || ip.IsPrivate()) }
 func Listen(addr string, dispatch func(Grant, http.ResponseWriter, *http.Request)) (*Host, error) {
+	return createHost(addr, dispatch, 24*time.Hour)
+}
+func createHost(addr string, dispatch Dispatch, ttl time.Duration) (*Host, error) {
 	a, e := netip.ParseAddrPort(addr)
 	if e != nil || !allowed(a.Addr()) || dispatch == nil {
 		return nil, errors.New("请选择本机私网 IPv4 地址")
@@ -73,17 +78,23 @@ func Listen(addr string, dispatch func(Grant, http.ResponseWriter, *http.Request
 		return nil, e
 	}
 	now := time.Now()
-	leaf := &x509.Certificate{SerialNumber: big.NewInt(1), NotBefore: now.Add(-5 * time.Minute), NotAfter: now.Add(24 * time.Hour), IPAddresses: []net.IP{a.Addr().AsSlice()}, KeyUsage: x509.KeyUsageDigitalSignature, ExtKeyUsage: []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth}}
+	leaf := &x509.Certificate{SerialNumber: big.NewInt(1), NotBefore: now.Add(-5 * time.Minute), NotAfter: now.Add(ttl).Truncate(time.Second), IPAddresses: []net.IP{a.Addr().AsSlice()}, KeyUsage: x509.KeyUsageDigitalSignature, ExtKeyUsage: []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth}}
 	der, e := x509.CreateCertificate(rand.Reader, leaf, leaf, pub, key)
 	if e != nil {
 		return nil, e
 	}
+	return serve(addr, dispatch, der, key, leaf.NotAfter, nil)
+}
+func serve(addr string, dispatch Dispatch, der []byte, key ed25519.PrivateKey, expires time.Time, grants map[string]Grant) (*Host, error) {
 	cfg := &tls.Config{MinVersion: tls.VersionTLS13, Certificates: []tls.Certificate{{Certificate: [][]byte{der}, PrivateKey: key}}}
 	l, e := tls.Listen("tcp4", addr, cfg)
 	if e != nil {
 		return nil, e
 	}
-	h := &Host{expires: leaf.NotAfter, addr: l.Addr().String(), cert: der, pending: map[string]offer{}, active: map[string]activeGrant{}, dispatch: dispatch}
+	h := &Host{key: key, expires: expires, addr: l.Addr().String(), cert: der, pending: map[string]offer{}, active: map[string]activeGrant{}, dispatch: dispatch}
+	for token, g := range grants {
+		h.active[token] = restoreGrant(g, expires)
+	}
 	h.server = &http.Server{Handler: h, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 45 * time.Second, IdleTimeout: 60 * time.Second, MaxHeaderBytes: 16 << 10}
 	go h.server.Serve(l)
 	return h, nil
@@ -119,7 +130,9 @@ func (h *Host) Grants() []Grant {
 	defer h.mu.Unlock()
 	out := []Grant{}
 	for _, g := range h.active {
-		out = append(out, g.Grant)
+		if g.ctx.Err() == nil {
+			out = append(out, g.Grant)
+		}
 	}
 	return out
 }
@@ -164,8 +177,12 @@ func (h *Host) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		token := uuid.NewString()
-		ctx, cancel := context.WithDeadline(context.Background(), h.expires)
-		h.active[token] = activeGrant{o.grant, ctx, cancel}
+		until := h.expires
+		if o.grant.Scope.Tasks && time.Until(until) > 24*time.Hour {
+			until = time.Now().Add(24 * time.Hour)
+			o.grant.TaskExpiry = until.Unix()
+		}
+		h.active[token] = restoreGrant(o.grant, until)
 		h.mu.Unlock()
 		json.NewEncoder(w).Encode(ticket{o.grant, token})
 		return
@@ -321,6 +338,9 @@ func (l *Link) ExpiresAt() int64 {
 	leaf, err := x509.ParseCertificate(l.certificate)
 	if err != nil {
 		return 0
+	}
+	if l.Grant.TaskExpiry > 0 {
+		return min(l.Grant.TaskExpiry, leaf.NotAfter.Unix())
 	}
 	return leaf.NotAfter.Unix()
 }

@@ -18,26 +18,31 @@ import (
 
 // The device listener and the inference gateway have independent lifetimes.
 type deviceHub struct {
-	remembered map[string]bool
-	names      map[string]string // local aliases per active sharing address
-	pull       sync.Mutex
-	cache      map[string]map[string]cachedUsage
-	expiry     *time.Timer
-	mu         sync.Mutex
-	host       *peer.Host
-	links      map[string]*peer.Link
+	persistent    bool
+	resumeProblem string
+	remembered    map[string]bool
+	names         map[string]string // local aliases per active sharing address
+	pull          sync.Mutex
+	cache         map[string]map[string]cachedUsage
+	expiry        *time.Timer
+	mu            sync.Mutex
+	host          *peer.Host
+	links         map[string]*peer.Link
 }
 type DeviceView struct {
-	Reviews      map[string]bool
-	Tasks        map[string]bool
-	Requests     map[string]string
-	Expires      map[string]int64
-	Remembered   map[string]bool
-	Names        map[string]string
-	Address      string
-	IPs, Granted []string
-	Sources      map[string]string
-	Models       map[string]string
+	Persistent    bool
+	Until         int64
+	ResumeProblem string
+	Reviews       map[string]bool
+	Tasks         map[string]bool
+	Requests      map[string]string
+	Expires       map[string]int64
+	Remembered    map[string]bool
+	Names         map[string]string
+	Address       string
+	IPs, Granted  []string
+	Sources       map[string]string
+	Models        map[string]string
 }
 
 func (d *Desktop) Devices() DeviceView {
@@ -53,6 +58,8 @@ func (d *Desktop) Devices() DeviceView {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	if h.host != nil {
+		v.Persistent = h.persistent
+		v.Until = h.host.Expires().Unix()
 		v.Address = h.host.Address()
 		for _, g := range h.host.Grants() {
 			v.Reviews[g.ID] = g.Scope.Review != ""
@@ -68,6 +75,7 @@ func (d *Desktop) Devices() DeviceView {
 		}
 		sort.Strings(v.Granted)
 	}
+	v.ResumeProblem = h.resumeProblem
 	for id, l := range h.links {
 		v.Reviews[id] = l.Grant.Scope.Review != ""
 		v.Tasks[id] = l.Grant.Scope.Tasks
@@ -82,7 +90,9 @@ func (d *Desktop) Devices() DeviceView {
 	return v
 }
 
-func (d *Desktop) StartSharing(ip string) error {
+func (d *Desktop) StartSharing(ip string) error           { return d.startHost(ip, false, nil) }
+func (d *Desktop) StartPersistentSharing(ip string) error { return d.startHost(ip, true, nil) }
+func (d *Desktop) startHost(ip string, persistent bool, saved *peer.Checkpoint) error {
 	h := &d.devices
 	h.mu.Lock()
 	defer h.mu.Unlock()
@@ -91,7 +101,7 @@ func (d *Desktop) StartSharing(ip string) error {
 	}
 	// Bound simultaneous reads independently of the gateway.
 	slot := make(chan struct{}, 1)
-	host, e := peer.Listen(net.JoinHostPort(ip, "0"), func(g peer.Grant, w http.ResponseWriter, r *http.Request) {
+	dispatch := func(g peer.Grant, w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/v1/responses" || r.URL.Path == "/model/status" {
 			d.serveSharedModel(g, w, r)
 			return
@@ -128,12 +138,25 @@ func (d *Desktop) StartSharing(ip string) error {
 		}
 		w.Header().Set("Content-Type", "application/json")
 		io.WriteString(w, report.Export)
-	})
+	}
+	var host *peer.Host
+	var e error
+	if saved != nil {
+		host, e = peer.Resume(*saved, dispatch, validDeviceScope)
+	} else {
+		listen := peer.Listen
+		if persistent {
+			listen = peer.ListenPersistent
+		}
+		host, e = listen(net.JoinHostPort(ip, "0"), dispatch)
+	}
 	if e != nil {
 		return e
 	}
+	h.persistent = persistent
+	h.resumeProblem = ""
 	h.host = host
-	h.expiry = time.AfterFunc(24*time.Hour, func() {
+	h.expiry = time.AfterFunc(time.Until(host.Expires()), func() {
 		h.mu.Lock()
 		defer h.mu.Unlock()
 		if h.host == host {
