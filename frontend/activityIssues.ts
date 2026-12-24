@@ -130,6 +130,8 @@ export function issue(r: Call): Issue | undefined {
 function scope(r: Call) {
   return JSON.stringify([
     r.Client,
+    r.LauncherRevision,
+    r.ExpectedModel,
     r.Task?.ID,
     r.OriginDevice,
     r.Provider,
@@ -145,6 +147,7 @@ function scope(r: Call) {
 function comparable(r: Call) {
   const last = observation(r);
   return !!(
+    (r.Task?.ID || (r.LauncherRevision && r.ExpectedModel === r.Model)) &&
     r.Client &&
     r.AccountRef &&
     r.Provider &&
@@ -153,6 +156,8 @@ function comparable(r: Call) {
     r.Path &&
     r.Protocol &&
     r.StreamRequested === false &&
+    r.StreamEnd === "none" &&
+    r.Outcome !== "canceled" &&
     last?.Status &&
     !last.Relay &&
     known(r.Wire?.Inbound) &&

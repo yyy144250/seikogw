@@ -5,6 +5,9 @@ const call = (status, at) => ({
   At: at,
   DurationMS: 5,
   Client: "codex",
+  LauncherRevision: "v1",
+  ExpectedModel: "m",
+  StreamEnd: "none",
   Provider: 1,
   AccountRef: "a",
   Model: "m",
@@ -24,6 +27,8 @@ test("recover only from newer, matching complete evidence", () => {
   assert.equal(group.count, 2);
   for (const diff of [
     { At: 12 },
+    { LauncherRevision: "v2" },
+    { LauncherRevision: undefined },
     { OriginDevice: "peer" },
     { Client: "other" },
     { AccountRef: "b" },

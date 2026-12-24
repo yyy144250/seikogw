@@ -1,3 +1,5 @@
+import { useState } from "react";
+import { FollowUp } from "./FollowUp";
 import { Advice } from "./Advice";
 import { Panel } from "./Panel";
 import { clientName, outcome, fmt, usd } from "./activity";
@@ -9,17 +11,20 @@ import { Disclosure } from "./Disclosure";
 import { FileCode2 } from "lucide-react";
 export function RequestDetail({
   row: r,
+  secondary = false,
   provider,
   taskAction,
   close,
   session,
 }: {
   row: Call;
+  secondary?: boolean;
   provider?: string;
   taskAction?: React.ReactNode;
   close: () => void;
   session?: (q: string) => void;
 }) {
+  const [later, show] = useState<Call>();
   const local = r.Path === "local";
   const sub = r.Provider === -2 || r.SourceKind === "subscription";
   const source = local
@@ -75,6 +80,10 @@ export function RequestDetail({
         )}
         {!local && !r.StreamEnd && <small>旧记录 · 未采集流式结束证据</small>}
         {!local && <Advice row={r} />}
+        {!local && !secondary && <FollowUp key={r.ID} id={r.ID} open={show} />}
+        {later && (
+          <RequestDetail secondary row={later} close={() => show(undefined)} />
+        )}
         {r.Failure && <p className="bad">{r.Failure}</p>}
         {r.LauncherRevision && (
           <small>

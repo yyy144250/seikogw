@@ -239,7 +239,7 @@ export function Home({ ui }: { ui: DesktopUI }) {
                     </b>
                     <small>
                       {success
-                        ? "同条件最近一次请求成功"
+                        ? "最近 8 条内有同条件成功记录"
                         : "恢复尚未验证 · " + info.hint}
                     </small>
                   </div>

@@ -234,3 +234,14 @@
   min-width: 0;
   line-height: 1.6;
 }
+
+.followUp {
+  display: grid;
+  gap: 10px;
+  padding-block: 10px;
+  border-block: 1px solid var(--line);
+}
+.followUp [role="status"] {
+  display: grid;
+  gap: 8px;
+}
