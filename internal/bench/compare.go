@@ -46,8 +46,13 @@ func Compare(manifest, before, after io.Reader) (Report, error) {
 	if err != nil {
 		return Report{}, fmt.Errorf("候选报告 · %w", err)
 	}
+	return Diff(s.Tests, a, b), nil
+}
+
+// Diff groups complete, previously validated results in manifest order.
+func Diff(tests []string, a, b map[string]bool) Report {
 	var report Report
-	for _, name := range s.Tests {
+	for _, name := range tests {
 		report.Rows = append(report.Rows, Row{name, a[name], b[name]})
 		if a[name] {
 			report.Before++
@@ -62,7 +67,7 @@ func Compare(manifest, before, after io.Reader) (Report, error) {
 			report.Regressed++
 		}
 	}
-	return report, nil
+	return report
 }
 
 // Require a complete run. A build error, skipped test, or truncated stream

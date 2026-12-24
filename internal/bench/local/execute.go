@@ -30,10 +30,11 @@ const (
 )
 
 type Outcome struct {
-	Status  Status          `json:"status"`
-	Changed []string        `json:"changed,omitempty"`
-	Checks  map[string]bool `json:"checks,omitempty"`
-	Hint    string          `json:"hint,omitempty"`
+	toolchain string
+	Status    Status          `json:"status"`
+	Changed   []string        `json:"changed,omitempty"`
+	Checks    map[string]bool `json:"checks,omitempty"`
+	Hint      string          `json:"hint,omitempty"`
 }
 
 func issue(status Status, hint string) Outcome { return Outcome{Status: status, Hint: hint} }
@@ -103,16 +104,17 @@ func goEnv() []string {
 	return env
 }
 
-func (s Snapshot) runGo(ctx context.Context, root, dir, pkg string) Outcome {
+func (s Snapshot) runGo(ctx context.Context, root, dir, pkg string) (out Outcome) {
 	env := goEnv()
-	info := exec.CommandContext(ctx, "go", "env", "GOCACHE", "GOMODCACHE")
+	info := exec.CommandContext(ctx, "go", "env", "GOCACHE", "GOMODCACHE", "GOVERSION", "GOOS", "GOARCH")
 	info.Dir = dir
 	info.Env = env
 	b, err := info.Output()
 	paths := strings.FieldsFunc(string(b), func(r rune) bool { return r == '\r' || r == '\n' })
-	if err != nil || len(paths) != 2 {
+	if err != nil || len(paths) != 5 {
 		return issue(Environment, "未找到本地 Go 工具链或缓存")
 	}
+	defer func() { out.toolchain = strings.Join(paths[2:], "/") }()
 	env = append(env, "GOCACHE="+paths[0], "GOMODCACHE="+paths[1], "HOME="+root, "USERPROFILE="+root, "GOPATH="+filepath.Join(root, "gopath"))
 	rule := s.exercise.Task.Acceptance
 	bin := filepath.Join(root, "acceptance.test")
