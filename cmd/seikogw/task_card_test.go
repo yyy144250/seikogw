@@ -46,7 +46,7 @@ func TestTaskCard(t *testing.T) {
 		}
 		defer res.Body.Close()
 		body, _ := io.ReadAll(res.Body)
-		if res.StatusCode == 200 && (!strings.Contains(string(body), "task A") || strings.Contains(string(body), "task B") || strings.Contains(string(body), "Command")) {
+		if res.StatusCode == 200 && (!strings.Contains(string(body), "task A") || strings.Contains(string(body), "task B") || !strings.Contains(string(body), "Approval") || !strings.Contains(string(body), "Tokens") || strings.Contains(string(body), "Command")) {
 			return -2
 		}
 		return res.StatusCode

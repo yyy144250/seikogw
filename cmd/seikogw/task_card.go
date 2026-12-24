@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net"
 	"net/http"
+	"path/filepath"
 	"time"
 
 	"github.com/google/uuid"
@@ -89,12 +90,22 @@ func (d *Desktop) TaskCard(id string) (string, error) {
 			c.applied = true
 		}
 		t := r.tracker.Current()
+		u := r.stats()
+		state := "可用"
+		if r.paused() {
+			state = "暂停"
+		} else if t.Used >= t.Limit {
+			state = "次数已用完"
+		}
 		result := struct {
+			Client, State      string
+			Tokens             int64
+			Process            ProcessView
 			Name               string
 			Used, Limit        int
 			Applied, Available bool
 			Expires            int64
-		}{t.Name, t.Used, t.Limit, c.applied, !c.applied && !r.paused() && t.Limit == c.expected, c.expires.UnixMilli()}
+		}{r.launch.Name, state, u.Input + u.Output, processView(filepath.Dir(r.launch.path)), t.Name, t.Used, t.Limit, c.applied, !c.applied && !r.paused() && t.Limit == c.expected, c.expires.UnixMilli()}
 		d.mu.Unlock()
 		w.Header().Set("Content-Type", "application/json")
 		json.NewEncoder(w).Encode(result)

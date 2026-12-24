@@ -51,6 +51,7 @@
   <main>
     <small>SeikoGW · 任务额度</small>
     <h1 id="name">正在连接…</h1>
+    <p id="state"></p>
     <progress id="meter" max="1" value="0"></progress>
     <p id="usage"></p>
     <p id="note" role="status"></p>
@@ -79,6 +80,11 @@
         if (!res.ok) throw Error();
         const t = await res.json();
         el("name").textContent = t.Name;
+        const p = t.Process;
+        el("state").textContent = t.Client + " · 网关" + t.State +
+          " · 已报告 " + t.Tokens.toLocaleString() + " Token。终端运行中 " +
+          p.Running + "，等待审批 " + p.Approval + "，异常退出 " + p.Failed +
+          "。审批请回到执行电脑处理。";
         el("usage").textContent = "已受理 " + t.Used + " / " + t.Limit + " 次";
         el("meter").max = t.Limit;
         el("meter").value = t.Used;
@@ -96,6 +102,7 @@
           Math.max(0, t.Expires - Date.now()),
         );
       } catch {
+        el("state").textContent = "";
         el("name").textContent = "无法确认最新状态";
         el("note").textContent =
           "请检查连接和有效期，再刷新确认。未安排自动重试。";
