@@ -1,0 +1,8 @@
+diff --git a/internal/protocol/responses.go b/internal/protocol/responses.go
+--- a/internal/protocol/responses.go
++++ b/internal/protocol/responses.go
+@@ -39,3 +39,4 @@
+ 	}
+ 	c := Object{"model": r["model"]}
++	c["reasoning_effort"] = "high"
+ 	for _, k := range []string{"stream", "temperature", "top_p", "parallel_tool_calls"} {

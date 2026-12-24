@@ -126,9 +126,17 @@ flowchart LR
 
 工具按网关的字段分类比较紧凑 JSON 字节数，仅输出数值，不执行工具。未指定上限只报告，增长超过上限时退出码为 1，输入错误为 2。可选 `-json`。这只衡量两份样例中的指令与工具声明，不能据此推算 Token、实际费用或客户端是否加载了某份规则。
 
-### SeikoBench · 复验历史修复
+### SeikoBench · 同一起点对照两份补丁
 
-在完整仓库运行 `sh benchmarks/stream-format/run.sh`，用一组固定的 HTTP 行为测试对比 502 故障修复前后的代码。也可以[使用独立命令对比自己的两份 Go 测试报告](benchmarks/stream-format/README.md)。评测器不执行外部补丁，不调用真实模型。
+在可信的完整 Git 仓库根目录运行。需要本地 Go 工具链、预先缓存的历史依赖和回环 HTTP 权限。两个示例均使用本机模拟上游，无需桌面端、账号或模型调用。
+
+```sh
+go build -o bin/seiko-bench ./cmd/seiko-bench
+bin/seiko-bench run stream-format partial fixed
+bin/seiko-bench run reasoning-effort hardcoded fixed
+```
+
+第一题对照只处理响应头大小写与完整修复的差异。第二题检查写死 high 会破坏哪些场景。每个候选单独编译、执行同一套验收。临时目录只能隔离文件改动，请仅使用审阅过的可信代码。详见[任务、补丁、结果与信任边界](benchmarks/README.md)和[旧版 Go 测试报告对比](benchmarks/stream-format/README.md)。
 
 ### SeikoDoctor · 离线检查内置网关
 

@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "package": "github.com/yyy144250/seikogw/internal/server",
+  "tests": [
+    "TestEffortContract/native",
+    "TestEffortContract/auth",
+    "TestEffortContract/405-high",
+    "TestEffortContract/501-high",
+    "TestEffortContract/405-medium",
+    "TestEffortContract/501-low",
+    "TestEffortContract/405-none",
+    "TestEffortContract/501-xhigh",
+    "TestEffortContract/405-absent",
+    "TestEffortContract/501-summary",
+    "TestEffortContract/405-null",
+    "TestEffortContract/405-number",
+    "TestEffortContract/405-blank",
+    "TestEffortContract/405-malformed"
+  ]
+}

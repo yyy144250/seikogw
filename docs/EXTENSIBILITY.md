@@ -8,7 +8,7 @@
 | --- | --- | --- |
 | seiko-doctor | [doctor.Run](../internal/doctor/doctor.go) | 命令注入内置网关工厂，检查逻辑只依赖标准库的 HTTP 接口 |
 | seiko-trace | [trace.Inspect](../internal/trace/report.go) | 网关记录路径，桌面端[按字段导出](../frontend/wireExport.ts)，命令只读导出文件或标准输入 |
-| seiko-bench | [bench.Compare](../internal/bench/compare.go) | 评测器只读清单和两份报告，历史版本提取与测试执行留在[样例脚本](../benchmarks/stream-format/run.sh) |
+| seiko-bench | [bench.Compare](../internal/bench/compare.go) 与 [local.Record](../internal/bench/local/experiment.go) | 保留只读报告比较，独立执行层只为编译时收录的[工程题](../benchmarks/README.md)准备快照和运行验收 |
 | seiko-guard | [guard.Compare](../internal/guard/guard.go) | 与用量分析共用 [requestshape.Measure](../internal/requestshape/shape.go) 的字段分类 |
 | seiko-cost | [cost.Reconcile](../internal/cost/day.go) | 复用 [deviceusage](../internal/deviceusage) 的每日摘要格式，无需连接其他设备 |
 

@@ -1,5 +1,15 @@
 # 架构
 
+## SeikoBench 离线验收
+
+[命令入口](../cmd/seiko-bench/tasks.go)读取[内置任务](../benchmarks/README.md)，与桌面、账号和网关运行状态解耦。编译候选时才使用题目指定的历史项目依赖。执行器不生成补丁。
+
+1. [Load](../internal/bench/task.go) 校验任务与断言清单。[Prepare](../internal/bench/local/snapshot.go) 只导出固定提交的指定文件，不使用关联当前 HEAD 的审查工作区。
+2. [Execute](../internal/bench/local/execute.go) 给每个候选创建独立临时副本。应用补丁后比对整个源码树，只有明确列出的实现文件可变。验收端再注入测试、编译、运行并复查文件。超时、取消、构建错误和环境缺失各自保留状态。
+3. [Suite.Read](../internal/bench/compare.go) 检查测试事件完整性。[Record 和 CompareRuns](../internal/bench/local/experiment.go) 记录运行条件、检查是否可比，再复用旧版的逐项差异逻辑。缺少实验条件的旧日志仍只做断言对比。
+
+公开样例用于回归和对照，不提供防作弊环境。Git 导出不附加提交历史，临时副本不能限制宿主访问。真实模型执行和不受信任代码的隔离执行均不在该流程内。
+
 ## 网关连接客户端和上游
 
 `seikogw` 接收客户端的 HTTP 请求，再向配置的上游发送 HTTP 请求。当前上游使用 OpenAI 兼容接口。Anthropic 客户端可通过 `/v1/messages` 接入，网关负责翻译请求和响应。

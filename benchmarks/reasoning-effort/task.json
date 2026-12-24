@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "reasoning-effort",
+  "revision": 1,
+  "brief": "Responses 请求遇到 405 或 501 时，转换到 Chat 应原样传递显式推理档位。未指定时不补默认值，不把非法参数静默降级。保持工具与输出上限，原生成功或 401 时不回退。",
+  "base": "5ccc131dbbc938d227cb0baeb8da63c9b62174ef",
+  "sources": [
+    "internal",
+    "go.mod",
+    "go.sum"
+  ],
+  "editable": [
+    "internal/protocol/responses.go"
+  ],
+  "protected": [
+    "go.mod",
+    "go.sum",
+    "internal/server/effort_test.go"
+  ],
+  "environment": "本机 Go >= 1.26、Git、go.sum 对应的本地依赖缓存、回环 HTTP",
+  "timeoutSeconds": 120,
+  "acceptance": {
+    "revision": 1,
+    "directory": "internal/server",
+    "test": "TestEffortContract"
+  }
+}
