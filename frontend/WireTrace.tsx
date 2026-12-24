@@ -20,9 +20,11 @@ export function label(value: string) {
 export function WireTrace({
   wire,
   observations,
+  expanded,
 }: {
   wire: NonNullable<Call["Wire"]>;
   observations?: string[];
+  expanded?: boolean;
 }) {
   const [note, show] = useState("");
   async function copyTrace() {
@@ -37,6 +39,7 @@ export function WireTrace({
   return (
     <Disclosure
       icon={Route}
+      open={expanded}
       title="请求路径"
       meta={"入口推理强度 · " + label(wire.Inbound)}
     >
@@ -46,9 +49,9 @@ export function WireTrace({
             (v) => v === "unknown" || v === "other",
           ) && wire.Inbound !== a.Effort;
         return (
-          <p key={i}>
+          <p className="traceStep" key={i}>
             <b>
-              {i + 1} · {a.Fallback ? "协议回退" : i ? "切换线路" : "首次尝试"}
+              {i + 1} · {a.Fallback ? "协议回退" : i ? "再次尝试" : "首次尝试"}
             </b>
             {" · "}
             {a.Protocol}
@@ -56,6 +59,13 @@ export function WireTrace({
             {a.Status ? "HTTP " + a.Status : "未收到响应"}
             {" · "}
             {a.Relay ? "交给远端" : "出站"} {label(a.Effort)}
+            {a.Fallback &&
+              [405, 501].includes(wire.Attempts?.[i - 1]?.Status ?? 0) && (
+                <small>
+                  上一次协议返回 {wire.Attempts?.[i - 1]?.Status}
+                  ，改用兼容协议再次发送。
+                </small>
+              )}
             {observations && <small>{observations[i]}</small>}
             {changed && <strong className="bad"> · 与入口不同</strong>}
           </p>

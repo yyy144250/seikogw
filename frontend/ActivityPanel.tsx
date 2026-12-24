@@ -1,43 +1,11 @@
-import { useEffect, useState, useRef, type ReactNode } from "react";
+import { useEffect, useState } from "react";
 import type { State } from "./desktop";
 import type { Call } from "./history";
 import { api } from "./desktop";
 import type { Activity, Query } from "./activity";
 import { ActivityRows, Metrics } from "./ActivityRows";
-import { RequestList } from "./RequestList";
-
-export function Panel({
-  title,
-  close,
-  children,
-}: {
-  title: string;
-  close: () => void;
-  children: ReactNode;
-}) {
-  const ref = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    const el = ref.current!;
-    el.showModal();
-    return () => el.close();
-  }, []);
-  return (
-    <dialog
-      className="activityPanel"
-      ref={ref}
-      aria-label={title}
-      onCancel={close}
-    >
-      <div className="row panelHead">
-        <h2 className="grow">{title}</h2>
-        <button autoFocus onClick={close}>
-          关闭
-        </button>
-      </div>
-      {children}
-    </dialog>
-  );
-}
+import { Panel } from "./Panel";
+import { RequestDetail } from "./RequestDetail";
 
 export function ActivityPanel({
   title,
@@ -134,13 +102,11 @@ export function ActivityPanel({
         </>
       )}
       {selected && (
-        <Panel title="请求记录" close={() => open(undefined)}>
-          <RequestList
-            rows={[selected]}
-            hasEvents
-            search={() => open(undefined)}
-          />
-        </Panel>
+        <RequestDetail
+          row={selected}
+          provider={providers?.find((p) => p.ID === selected.Provider)?.Name}
+          close={() => open(undefined)}
+        />
       )}
     </Panel>
   );

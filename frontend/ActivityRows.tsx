@@ -40,13 +40,15 @@ export function ActivityRows({
             </small>
           </time>
           <span>
-            <b>{clientName(r.Client)}</b>
-            <small>{r.Task.Name || r.Project || "未关联任务"}</small>
+            <b>{r.Path === "local" ? "本地 Codex" : clientName(r.Client)}</b>
+            <small>{r.Task?.Name || r.Project || "未关联任务"}</small>
           </span>
           <span title={r.Model}>
             {r.Upstream || r.Model}
             <small>
-              {r.Attempts} 次尝试 · {Math.round(r.DurationMS)} ms
+              {r.Path === "local"
+                ? "本地快照"
+                : r.Attempts + " 次尝试 · " + Math.round(r.DurationMS) + " ms"}
             </small>
           </span>
           <span>{r.Known ? fmt(r.Input + r.Output) + " tok" : "用量未知"}</span>
@@ -55,7 +57,7 @@ export function ActivityRows({
               outcome(r) === "失败" ? "bad" : outcome(r) === "成功" ? "ok" : ""
             }
           >
-            {outcome(r)} {r.Status || ""}
+            {r.Path === "local" ? "快照" : outcome(r) + " " + (r.Status || "")}
           </span>
           <ChevronRight />
         </button>

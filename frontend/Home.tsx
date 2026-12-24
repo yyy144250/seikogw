@@ -7,7 +7,7 @@ import { clientName, type Overview } from "./activity";
 import { Metrics, ActivityRows } from "./ActivityRows";
 import { taskNotice } from "./runBudget";
 import { quotaHint } from "./subscription";
-import { RequestList } from "./RequestList";
+import { RequestDetail } from "./RequestDetail";
 import type { Call } from "./history";
 import "./styles/activity.css";
 
@@ -162,16 +162,13 @@ export function Home({ ui }: { ui: DesktopUI }) {
         </article>
       )}
       {selected && (
-        <>
-          <button onClick={() => open(undefined)}>返回最近活动</button>
-          <RequestList
-            rows={[selected]}
-            hasEvents
-            search={() => nav(Page.usage)}
-          />
-        </>
+        <RequestDetail
+          row={selected}
+          provider={rows.find((p) => p.ID === selected.Provider)?.Name}
+          close={() => open(undefined)}
+        />
       )}
-      {!selected && data.Recent.length > 0 && (
+      {data.Recent.length > 0 && (
         <article>
           <div className="row">
             <h2 className="grow">最近活动</h2>

@@ -406,7 +406,7 @@ export function History({
         </>
       )}
       {tab === "请求" && (
-        <RequestList hasEvents={data.length > 0} rows={rows} search={details} />
+        <RequestList names={names} hasEvents={data.length > 0} rows={rows} search={details} />
       )}
       {(tab === "会话" || tab === "项目") && (
         <Groups

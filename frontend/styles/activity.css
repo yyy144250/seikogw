@@ -126,3 +126,43 @@
   color: var(--blue);
   border-color: #d2e2ff;
 }
+.requestStory {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  line-height: 1.55;
+}
+.requestStory :is(p, small, h2, details) {
+  margin: 0;
+}
+.requestStory .breakdown,
+.routeLine {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 12px;
+}
+.routeLine {
+  background: #f5f8ff;
+  padding: 16px;
+  border-radius: 12px;
+}
+.routeLine b {
+  margin-top: 4px;
+}
+.requestStory .traceStep {
+  border-left: 2px solid #97b4ef;
+  padding-left: 12px;
+}
+.requestStory .traceStep b {
+  color: #244e99;
+}
+.requestStory details summary {
+  cursor: pointer;
+}
+.requestStory details[open] > summary {
+  margin-bottom: 10px;
+}
+.requestStory h2 {
+  margin-top: 6px;
+  font-size: 15px;
+}
