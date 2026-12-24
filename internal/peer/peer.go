@@ -25,6 +25,7 @@ import (
 )
 
 type Scope struct {
+	Review string
 	Tasks  bool
 	Limit  int
 	Usage  bool
@@ -104,7 +105,7 @@ func (h *Host) Invite(s Scope) (string, error) {
 	if time.Until(h.expires) < 5*time.Minute {
 		return "", errors.New("请关闭后重新开启共享")
 	}
-	if s.Limit < 0 || s.Limit > 100000000 || s.Usage && s.Tasks || (s.Usage || s.Tasks) && (s.Limit != 0 || len(s.Models) > 0) || !s.Usage && !s.Tasks && len(s.Models) == 0 {
+	if (s.Review != "" && (!s.Tasks || uuid.Validate(s.Review) != nil)) || s.Limit < 0 || s.Limit > 100000000 || s.Usage && s.Tasks || (s.Usage || s.Tasks) && (s.Limit != 0 || len(s.Models) > 0) || !s.Usage && !s.Tasks && len(s.Models) == 0 {
 		return "", errors.New("请选择授权范围")
 	}
 	// Only the most recent invitation may be redeemed.

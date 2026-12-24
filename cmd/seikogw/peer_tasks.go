@@ -28,11 +28,17 @@ func (d *Desktop) TaskInvitation() (string, error) {
 	return h.host.Invite(peer.Scope{Tasks: true})
 }
 func (d *Desktop) PairTasks(raw string) error { return d.pairDevice(raw, "tasks") }
-func (d *Desktop) taskBriefs() []TaskBrief {
+func (d *Desktop) taskBriefs(review string) []TaskBrief {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	out := []TaskBrief{}
 	for _, v := range d.runViews() {
+		if review != "" {
+			p := d.runs[v.Task.ID].review
+			if p == nil || p.ID != review {
+				continue
+			}
+		}
 		out = append(out, TaskBrief{v.Task.ID, v.Task.Name, v.Client, v.Started, v.Task.Used, v.Task.Limit, v.Usage.Input + v.Usage.Output, v.Process})
 	}
 	return out

@@ -38,7 +38,10 @@ func (d *Desktop) selectedRevision() (string, string, error) {
 	if e != nil || root == "" {
 		return "", "", e
 	}
-	if _, e = os.Stat(filepath.Join(root, ".git")); e != nil {
+	return checkoutRevision(root)
+}
+func checkoutRevision(root string) (string, string, error) {
+	if _, e := os.Stat(filepath.Join(root, ".git")); e != nil {
 		return "", "", errors.New("请选择含 .git 的仓库根目录")
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)

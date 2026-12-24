@@ -17,6 +17,7 @@ import (
 
 // One grant per run, independent of the default launcher and its client name.
 type taskRun struct {
+	review  *reviewPermit
 	handoff *Handoff
 	card    *taskCard
 	launch  launcher
