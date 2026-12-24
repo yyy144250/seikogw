@@ -110,14 +110,17 @@ func (d *Desktop) SyncSource(provider, key int64, id string) error {
 	defer d.mu.Unlock()
 	i, path, e := readIndex()
 	if e != nil {
-		return e
+		return errors.New("无法读取本地模型目录")
 	}
 	i.Names[s.Prefix()] = names
 	i.Details[s.Prefix()] = details
 	if e = localfile.Write(path, i); e != nil {
-		return e
+		return errors.New("无法保存本地模型目录")
 	}
-	return d.reloadUnified()
+	if e = d.reloadUnified(); e != nil {
+		return errors.New("目录已保存，网关更新失败")
+	}
+	return nil
 }
 func (d *Desktop) directory() (index, []models.Model, []config.SavedProvider, error) {
 	i, _, e := readIndex()

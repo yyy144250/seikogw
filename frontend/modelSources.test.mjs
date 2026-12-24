@@ -5,6 +5,7 @@ import {
   groupModels,
   modelSources,
   syncQueue,
+  syncFailure,
   sourceKey,
   toggleClosed,
 } from "./modelSources.ts";
@@ -112,4 +113,28 @@ test("remote grants stay separate from groups and same-name API models", () => {
     "peer/a",
     "peer/b",
   ]);
+});
+
+test("catalog failures distinguish subscription, API, throttling and local reload", () => {
+  const auth = syncFailure(new Error("订阅模型目录 HTTP 401"), true);
+  assert.equal(auth.account, true);
+  assert.match(auth.message, /401.*重新授权/);
+  assert.match(
+    syncFailure("model discovery HTTP 401", false).message,
+    /API 密钥/,
+  );
+  for (const code of [429, 503]) {
+    const issue = syncFailure("订阅模型目录 HTTP " + code, true);
+    assert.equal(issue.account, false);
+    assert.equal(issue.saved, false);
+    assert.match(issue.message, new RegExp(String(code)));
+  }
+  assert.equal(syncFailure("目录已保存，网关更新失败", false).saved, true);
+  for (const reason of [
+    "model discovery HTTP 401 private",
+    new Error("https://private.example/"),
+    { secret: "private" },
+  ]) {
+    assert.doesNotMatch(syncFailure(reason, false).message, /private/);
+  }
 });

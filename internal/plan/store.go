@@ -41,6 +41,7 @@ type Store struct {
 	login   sync.Mutex
 	blocked sync.Map
 	retry   map[string]time.Time
+	renewed map[string]time.Time
 }
 
 func (s *Store) load() (state, error) {
@@ -103,6 +104,12 @@ func allowed(scope string) bool {
 	return slices.Contains(strings.Fields(scope), "chatgpt.tokens.use.direct")
 }
 func (s *Store) access(ctx context.Context, id string) (string, error) {
+	return s.accessAfter(ctx, id, "")
+}
+
+// A 401 from the read-only catalog may precede local expiry. Recheck the
+// registration under the same lock so concurrent callers share a renewal.
+func (s *Store) accessAfter(ctx context.Context, id, rejected string) (string, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	v, e := s.load()
@@ -113,30 +120,41 @@ func (s *Store) access(ctx context.Context, id string) (string, error) {
 	if p == nil || !allowed(p.Scope) || p.Access == "" {
 		return "", denied
 	}
-	if time.Until(p.Expiry) < time.Minute {
-		if time.Now().Before(s.retry[id]) {
-			return "", errors.New("订阅续期暂缓，请稍后重试或重新授权")
-		}
-		if s.retry == nil {
-			s.retry = make(map[string]time.Time)
-		}
-		// 同一账号并发请求只允许一次续期，失败后避免排队请求反复刷新。
-		s.retry[id] = time.Now().Add(30 * time.Second)
-		tok, e := exchange(ctx, p.Client, map[string]string{"grant_type": "refresh_token", "refresh_token": p.Refresh})
-		if e != nil {
-			return "", e
-		}
-		if tok.Scope != "" {
-			p.Scope = tok.Scope
-		}
-		if !allowed(p.Scope) {
-			return "", denied
-		}
-		p.update(tok)
-		if e = s.save(v); e != nil {
-			return "", errors.New("无法保存续期凭证，请重新授权")
-		}
+	if p.Access != rejected && time.Until(p.Expiry) >= time.Minute {
+		return p.Access, nil
 	}
+	if p.Refresh == "" {
+		return "", denied
+	}
+	if rejected != "" && p.Access == rejected && time.Since(s.renewed[id]) < 30*time.Second {
+		return "", catalogUnauthorized
+	}
+	if time.Now().Before(s.retry[id]) {
+		return "", errors.New("订阅续期暂缓，请稍后重试或重新授权")
+	}
+	if s.retry == nil {
+		s.retry = make(map[string]time.Time)
+	}
+	// 同一账号并发请求只允许一次续期，失败后避免排队请求反复刷新。
+	s.retry[id] = time.Now().Add(30 * time.Second)
+	tok, e := exchange(ctx, p.Client, map[string]string{"grant_type": "refresh_token", "refresh_token": p.Refresh})
+	if e != nil {
+		return "", e
+	}
+	if tok.Scope != "" {
+		p.Scope = tok.Scope
+	}
+	if !allowed(p.Scope) {
+		return "", denied
+	}
+	p.update(tok)
+	if e = s.save(v); e != nil {
+		return "", errors.New("无法保存续期凭证，请重新授权")
+	}
+	if s.renewed == nil {
+		s.renewed = make(map[string]time.Time)
+	}
+	s.renewed[id] = time.Now()
 	delete(s.retry, id)
 	return p.Access, nil
 }
@@ -153,7 +171,7 @@ func (s *Store) Profiles() ([]Profile, error) {
 	v, e := s.load()
 	var out []Profile
 	for _, p := range v.Profiles {
-		health := "本地凭证有效"
+		health := "本地凭证未过期"
 		switch {
 		case !allowed(p.Scope) || p.Access == "" || time.Until(p.Expiry) < time.Minute && p.Refresh == "":
 			health = "需重新授权"

@@ -7,15 +7,19 @@ import {
   type PublishedModel,
   type State,
 } from "./desktop";
-import { modelSources, sourceKey, syncQueue } from "./modelSources";
+import {
+  modelSources,
+  sourceKey,
+  syncQueue,
+  syncFailure,
+  type SyncStatus,
+} from "./modelSources";
 
 export function useDirectory(state?: State) {
   const [directory, setDirectory] = useState<PublishedModel[]>([]);
   const [plans, setPlans] = useState<PlanAccount[]>([]);
   const [planError, setPlanError] = useState(false);
-  const [status, setStatus] = useState<
-    Record<string, "loading" | "failed" | "ready">
-  >({});
+  const [status, setStatus] = useState<Record<string, SyncStatus>>({});
   const version = useRef(0);
   const readDirectory = useCallback(async () => {
     const v = ++version.current;
@@ -26,14 +30,29 @@ export function useDirectory(state?: State) {
   const [queue] = useState(() =>
     syncQueue(async (s) => {
       const id = sourceKey(s);
-      setStatus((old) => ({ ...old, [id]: "loading" }));
+      setStatus((old) => ({ ...old, [id]: { state: "loading" } }));
+      let result: SyncStatus = { state: "ready" };
       try {
         await api().SyncSource(s.Provider, s.Key, s.Plan);
-        await readDirectory();
-        setStatus((old) => ({ ...old, [id]: "ready" }));
-      } catch {
-        setStatus((old) => ({ ...old, [id]: "failed" }));
+      } catch (err) {
+        result = syncFailure(err, !!s.Plan);
       }
+      if (
+        result.state === "ready" ||
+        (result.state === "failed" && result.saved)
+      ) {
+        try {
+          await readDirectory();
+        } catch {
+          result = {
+            state: "failed",
+            message: "目录已保存，重新读取失败，请刷新页面。",
+            account: false,
+            saved: true,
+          };
+        }
+      }
+      setStatus((old) => ({ ...old, [id]: result }));
     }),
   );
   useEffect(() => {

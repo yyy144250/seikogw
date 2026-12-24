@@ -182,5 +182,10 @@ func (s *Store) Login(ctx context.Context, previous string, open func(string) er
 		}
 		current.Profiles = append(current.Profiles, p)
 	}
-	return s.save(current)
+	if err := s.save(current); err != nil {
+		return err
+	}
+	delete(s.retry, p.ID)
+	delete(s.renewed, p.ID)
+	return nil
 }

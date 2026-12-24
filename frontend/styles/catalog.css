@@ -332,6 +332,10 @@ select {
 .publishedGroup > small {
   margin: 6px 10px 10px;
 }
-.publishedGroup > small[role="alert"] {
+.publishedGroup > .syncIssue {
+  margin: 6px 10px 12px;
+}
+.publishedGroup > .syncIssue small {
+  margin: 0;
   color: #b54523;
 }

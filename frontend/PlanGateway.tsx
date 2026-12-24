@@ -1,3 +1,4 @@
+import { sourceKey } from "./modelSources";
 import { PlanQuota } from "./PlanQuota";
 import { accountUsage } from "./usageStats";
 import type { Call } from "./history";
@@ -10,6 +11,7 @@ export function PlanGateway({
   plans: accounts,
   planError: failed,
   refreshSource,
+  sourceStatus,
   state,
   run,
   busy,
@@ -20,6 +22,12 @@ export function PlanGateway({
   const [catalog, show] = useState<{ id: string; models: PlanModel[] }>();
   const [remove, confirm] = useState("");
   const [visible, reveal] = useState(false);
+  function catalogHealth(id: string, fallback: string) {
+    const status = sourceStatus[sourceKey({ Provider: 0, Key: 0, Plan: id })];
+    if (status?.state === "failed") return status.message;
+    if (status?.state === "ready") return "模型目录已同步";
+    return fallback;
+  }
   function authorize(id = "") {
     run(async () => {
       show(undefined);
@@ -102,7 +110,7 @@ export function PlanGateway({
             </button>
           </div>
           <small>
-            {Health} · 授权编号 {AccountRef.slice(0, 8)} ·
+            {catalogHealth(ID, Health)} · 授权编号 {AccountRef.slice(0, 8)} ·
             订阅余额以官方账号为准
           </small>
           <PlanQuota key={ID} id={ID} />

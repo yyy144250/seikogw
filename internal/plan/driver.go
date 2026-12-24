@@ -7,6 +7,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"github.com/yyy144250/seikogw/internal/catalog"
 	"io"
 	"net/http"
@@ -24,22 +25,46 @@ type Driver struct {
 	ID    string // 当前使用的本地注册 ID
 }
 
+var catalogUnauthorized = errors.New("订阅模型目录 HTTP 401")
+
 // Models 用当前订阅凭证读取可见模型目录。
 func (d Driver) Models(ctx context.Context) ([]Model, error) {
 	token, e := d.Store.access(ctx, d.ID)
 	if e != nil {
 		return nil, e
 	}
+	list, e := d.fetchModels(ctx, token)
+	if !errors.Is(e, catalogUnauthorized) {
+		return list, e
+	}
+	fresh, err := d.Store.accessAfter(ctx, d.ID, token)
+	if errors.Is(err, denied) || fresh == token {
+		return nil, catalogUnauthorized
+	}
+	if err != nil {
+		return nil, err
+	}
+	return d.fetchModels(ctx, fresh)
+}
+
+func (d Driver) fetchModels(ctx context.Context, token string) ([]Model, error) {
 	req, _ := http.NewRequestWithContext(ctx, "GET", resource+"/models", nil)
+	req.Header.Set("Accept", "application/json")
 	req.Header.Set("Authorization", "Bearer "+token)
 	res, e := client.Do(req)
 	if e != nil {
+		if errors.Is(e, context.DeadlineExceeded) {
+			return nil, errors.New("订阅模型目录请求超时")
+		}
 		return nil, errors.New("无法连接订阅模型目录")
 	}
 	defer res.Body.Close()
 	d.ObserveResponse(res.Header)
-	if res.StatusCode != 200 {
-		return nil, errors.New("订阅模型目录请求失败，请检查授权")
+	if res.StatusCode == http.StatusUnauthorized {
+		return nil, catalogUnauthorized
+	}
+	if res.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("订阅模型目录 HTTP %d", res.StatusCode)
 	}
 	return models(res.Body)
 }
@@ -53,12 +78,17 @@ func (m *Model) UnmarshalJSON(data []byte) error {
 }
 func models(r io.Reader) ([]Model, error) {
 	var catalog struct{ Models []Model }
-	if json.NewDecoder(io.LimitReader(r, 8<<20)).Decode(&catalog) != nil {
+	const limit = 8 << 20
+	data, err := io.ReadAll(io.LimitReader(r, limit+1))
+	if err != nil || len(data) > limit || json.Unmarshal(data, &catalog) != nil || catalog.Models == nil {
 		return nil, errors.New("订阅目录格式错误")
 	}
 	out := []Model{}
 	for _, m := range catalog.Models {
-		if m.Visibility == "list" && m.Slug != "" {
+		if m.Visibility == "" || strings.TrimSpace(m.Slug) == "" {
+			return nil, errors.New("订阅目录格式错误")
+		}
+		if m.Visibility == "list" {
 			out = append(out, m)
 		}
 	}

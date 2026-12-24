@@ -126,7 +126,8 @@ export function Models(ui: DesktopUI & { empty: React.ReactNode }) {
           </small>
           {groups.map(({ source, items, total }) => {
             const key = sourceKey(source);
-            const status = ui.sourceStatus[key];
+            const issue = ui.sourceStatus[key];
+            const status = issue?.state;
             const open = !closed[key];
             return (
               <section key={key} className="sourceGroup publishedGroup">
@@ -169,11 +170,16 @@ export function Models(ui: DesktopUI & { empty: React.ReactNode }) {
                     </button>
                   )}
                 </div>
-                {status === "failed" && (
-                  <small role="alert">
-                    同步失败。{total ? "已保留上次的模型列表。" : ""}
-                    请检查连接和账号授权后重试。
-                  </small>
+                {issue?.state === "failed" && (
+                  <div className="row syncIssue" role="alert">
+                    <small className="grow">
+                      {issue.message}
+                      {!issue.saved && total > 0 && " 当前显示上次同步的模型。"}
+                    </small>
+                    {issue.account && (
+                      <button onClick={() => ui.nav(1)}>管理账号</button>
+                    )}
+                  </div>
                 )}
                 {!total && status === "ready" && (
                   <small>此来源未返回可用模型。</small>
