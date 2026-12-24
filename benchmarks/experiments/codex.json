@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "mode": "codex-loopback",
+  "agent": "codex",
+  "agentVersion": "0.180.0-alpha.5.1",
+  "model": "gpt-5",
+  "route": "local-fixture",
+  "tasks": [
+    "stream-format",
+    "reasoning-effort"
+  ],
+  "efforts": [
+    "medium",
+    "high"
+  ],
+  "repeats": 1,
+  "order": "alternate",
+  "requestLimit": 3,
+  "timeoutSeconds": 90,
+  "parallel": 1
+}
