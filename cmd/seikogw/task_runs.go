@@ -26,14 +26,15 @@ type taskRun struct {
 	started int64
 }
 type RunView struct {
-	Handoff                 *Handoff
-	CardActive, CardApplied bool
-	Process                 ProcessView
-	Task                    insight.Task
-	Client, Model, Command  string
-	Paused                  bool
-	Started                 int64
-	Usage                   server.Summary
+	ReviewState, ReviewResult string
+	Handoff                   *Handoff
+	CardActive, CardApplied   bool
+	Process                   ProcessView
+	Task                      insight.Task
+	Client, Model, Command    string
+	Paused                    bool
+	Started                   int64
+	Usage                     server.Summary
 }
 
 func (d *Desktop) runViews() []RunView {
@@ -41,6 +42,10 @@ func (d *Desktop) runViews() []RunView {
 	for _, r := range d.runs {
 		l := r.launch
 		v := RunView{Process: processView(filepath.Dir(l.path)), Task: r.tracker.Current(), Client: l.Name, Model: l.Model, Command: l.Command, Paused: l.Paused, Started: r.started, Usage: r.stats()}
+		if p := r.review; p != nil {
+			v.ReviewState = p.status
+			v.ReviewResult = p.result
+		}
 		if r.card != nil {
 			v.CardActive = true
 			v.CardApplied = r.card.applied

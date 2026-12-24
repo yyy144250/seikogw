@@ -228,7 +228,7 @@ export function RunCenter(ui: DesktopUI) {
       )}
       {visible.map(
         ({
-          Process,
+          ReviewState, ReviewResult, Process,
           CardActive,
           CardApplied,
           Task: t,
@@ -378,7 +378,9 @@ export function RunCenter(ui: DesktopUI) {
                     )}
                     {Client === "codex" && t.Limit > 0 && !info && (
                       <details>
-                        <summary>远端审查</summary>
+                        <summary>远端审查{ReviewState && " · "+ReviewState}</summary>
+                        {ReviewResult && <pre style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere"}}>{ReviewResult}</pre>}
+                        <small>仅在本机当前任务中显示最近一次审查输出，最多 8 KiB。重新邀请会清空结果。</small>
                         <small>
                           先在设备共享中开启共享。选择本机仓库后，对方可以启动一次只读
                           Codex

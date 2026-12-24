@@ -83,6 +83,8 @@ export type State = {
     Handoff: import("./Handoffs").Handoff | null;
     CardActive: boolean;
     CardApplied: boolean;
+    ReviewState: string;
+    ReviewResult: string;
     Process: import("./runBudget").ProcessView;
     Task: State["Task"];
     Client: string;

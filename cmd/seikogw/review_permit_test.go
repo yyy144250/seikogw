@@ -72,3 +72,10 @@ func TestReviewPermit(t *testing.T) {
 	}
 	t.Fatal("did not stop")
 }
+
+func TestReviewOutput(t *testing.T) {
+	var o reviewOutput
+	if n, e := o.Write(make([]byte, 9000)); n != 9000 || e != nil || o.buf.Len() != 8192 || !o.truncated {
+		t.Fatal(n, e, o.buf.Len())
+	}
+}

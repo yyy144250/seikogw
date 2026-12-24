@@ -10,7 +10,7 @@ import (
 // The directory never leaves the owner. New invitations invalidate older permits for this run.
 type reviewPermit struct {
 	ID, Root, Revision string
-	status             string
+	status, result     string
 	cancel             context.CancelFunc
 }
 

@@ -55,6 +55,9 @@ func (d *Desktop) changeReview(permit string, start bool) error {
 		}
 		ctx, cancel := context.WithTimeout(lifetime, 15*time.Minute)
 		cmd := exec.CommandContext(ctx, r.launch.path, "exec", "--ephemeral", "--sandbox", "read-only", "Review Git commit "+rev+" for correctness and test gaps. Do not change files.")
+		var out reviewOutput
+		cmd.Stdout = &out
+		cmd.WaitDelay = 2 * time.Second
 		cmd.Env = []string{"HOME=" + home, "CODEX_HOME=" + home, "PATH=" + os.Getenv("PATH"), "NO_PROXY=127.0.0.1"}
 		cmd.Dir = p.Root
 		cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
@@ -77,6 +80,7 @@ func (d *Desktop) changeReview(permit string, start bool) error {
 			} else if e != nil {
 				p.status = "执行失败"
 			}
+			p.result = out.String()
 			p.cancel = nil
 			cancel()
 		}()
@@ -107,4 +111,26 @@ func (d *Desktop) PeerReview(id string, start bool) error {
 		return errors.New("请确认版本、任务额度及授权。每份邀请限启动一次")
 	}
 	return nil
+}
+
+// Consume the entire stream so the CLI never blocks on a full output buffer.
+type reviewOutput struct {
+	buf       bytes.Buffer
+	truncated bool
+}
+
+func (o *reviewOutput) Write(b []byte) (int, error) {
+	n := min(len(b), 8192-o.buf.Len())
+	o.buf.Write(b[:n])
+	if n < len(b) {
+		o.truncated = true
+	}
+	return len(b), nil
+}
+func (o *reviewOutput) String() string {
+	s := string(bytes.ToValidUTF8(o.buf.Bytes(), nil))
+	if o.truncated {
+		return s + "…（已截断）"
+	}
+	return s
 }
