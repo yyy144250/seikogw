@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math/rand/v2"
 	"reflect"
 	"strings"
 )
@@ -17,8 +18,31 @@ type Case struct {
 	answer       map[string]any
 }
 
+var longCases = map[string]int{
+	"上下文检索 · 4 千条":  4000,
+	"上下文检索 · 16 千条": 16000,
+}
+
 func Supported(kind string) bool {
-	return kind == "结构化提取" || kind == "上下文检索" || kind == "工具参数"
+	return kind == "结构化提取" || kind == "上下文检索" || kind == "工具参数" || longCases[kind] != 0
+}
+
+// Use the same synthetic records for every provider at a given tier.
+func longRetrieval(n int) Case {
+	rng := rand.New(rand.NewPCG(1, uint64(n)))
+	var b strings.Builder
+	b.Grow(n*13 + 256)
+	first, middle, last := 3, n/2+12, n-3
+	fmt.Fprintf(&b, "只输出 JSON 对象，键为 %05d、%05d、%05d，值为对应记录的六位字符串。不要输出其他字段。\n", first, middle, last)
+	answer := map[string]any{}
+	for i := range n {
+		value := rng.IntN(1000000)
+		fmt.Fprintf(&b, "%05d=%06d\n", i, value)
+		if i == first || i == middle || i == last {
+			answer[fmt.Sprintf("%05d", i)] = fmt.Sprintf("%06d", value)
+		}
+	}
+	return Case{Prompt: b.String(), answer: answer}
 }
 
 func New(kind string) (Case, bool) {
@@ -40,6 +64,9 @@ func New(kind string) (Case, bool) {
 		return Case{Prompt: b.String(), answer: answer}, true
 	case "工具参数":
 		return Case{Prompt: "请调用一次 reserve，为编号 A17 的商品预留 3 件。", Tool: "reserve", answer: map[string]any{"sku": "A17", "count": float64(3)}}, true
+	}
+	if n := longCases[kind]; n > 0 {
+		return longRetrieval(n), true
 	}
 	return Case{}, false
 }

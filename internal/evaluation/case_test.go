@@ -31,3 +31,32 @@ func TestCases(t *testing.T) {
 		}
 	}
 }
+
+func TestLongRetrieval(t *testing.T) {
+	for kind, n := range map[string]int{"上下文检索 · 4 千条": 4000, "上下文检索 · 16 千条": 16000} {
+		c, ok := New(kind)
+		again, _ := New(kind)
+		if !ok || !Supported(kind) || c.Prompt != again.Prompt || len(c.Prompt) > 13*n+256 || c.Request("demo")["max_tokens"] != 128 {
+			t.Fatal(kind)
+		}
+		lines := strings.Split(strings.TrimSpace(c.Prompt), "\n")
+		if len(lines) != n+1 {
+			t.Fatal("unexpected size", len(lines))
+		}
+		answer := map[string]string{}
+		for _, i := range []int{3, n/2 + 12, n - 3} {
+			k, v, ok := strings.Cut(lines[i+1], "=")
+			if !ok || !strings.Contains(lines[0], k) || len(k) != 5 || len(v) != 6 {
+				t.Fatal("missing target", i)
+			}
+			answer[k] = v
+		}
+		data, _ := json.Marshal(answer)
+		if !c.Matches(string(data)) || c.Matches("{}") {
+			t.Fatal("unexpected verdict")
+		}
+	}
+	if _, ok := New("上下文检索 · 99 千条"); ok || Supported("上下文检索 · 99 千条") {
+		t.Fatal("unexpected tier")
+	}
+}
