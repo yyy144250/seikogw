@@ -1,0 +1,185 @@
+import { useState, useEffect } from "react";
+import { ArrowRight, AlertCircle, Plus, Monitor } from "lucide-react";
+import { api } from "./desktop";
+import type { DesktopUI } from "./useDesktop";
+import { Page } from "./navigation";
+import { clientName, type Overview } from "./activity";
+import { Metrics, ActivityRows } from "./ActivityRows";
+import { taskNotice } from "./runBudget";
+import { quotaHint } from "./subscription";
+import { RequestList } from "./RequestList";
+import type { Call } from "./history";
+import "./styles/activity.css";
+
+function useOverview() {
+  const [data, set] = useState<Overview>(),
+    [error, fail] = useState(false);
+  useEffect(() => {
+    let live = true,
+      timer = 0,
+      last: Overview | undefined;
+    async function refresh() {
+      try {
+        if (!document.hidden) {
+          const next = await api().Overview(
+            last?.Today.Snapshot ?? 0,
+            last?.Day ?? 0,
+          );
+          if (live) {
+            if (next) set((last = next));
+            fail(false);
+          }
+        }
+      } catch {
+        if (live) fail(true);
+      }
+      if (live) timer = window.setTimeout(refresh, 12000);
+    }
+    void refresh();
+    return () => {
+      live = false;
+      clearTimeout(timer);
+    };
+  }, []);
+  return { data, error };
+}
+export function Home({ ui }: { ui: DesktopUI }) {
+  const { data, error } = useOverview();
+  const { nav, state, rows, directory, run, running } = ui;
+  const [selected, open] = useState<Call>();
+  if (!state || !data)
+    return (
+      <p>{error ? "读取活动失败，请重新打开概览。" : "正在读取本机记录…"}</p>
+    );
+  const clients = Object.entries(state.Clients ?? {});
+  const notice = state.Runs?.find(taskNotice);
+  const failed = Object.values(ui.sourceStatus).filter(
+    (v) => v.state === "failed",
+  );
+  const quota = ui.subscription && quotaHint(ui.subscription, Date.now());
+  const configured = rows.length || ui.plans.length || directory.length;
+  return (
+    <div className="activityHome">
+      {error && (
+        <div className="error" role="alert">
+          刷新失败，显示上次记录。
+        </div>
+      )}
+      <div className="row">
+        <button className="bare" onClick={() => nav(Page.gateway)}>
+          <em className={running && state.Active ? "green" : ""} />
+          网关{ui.status}
+        </button>
+        <button className="bare" onClick={() => nav(Page.models)}>
+          目录中 {directory.filter((m) => !m.Hidden).length} 个可见模型
+        </button>
+        <div className="grow" />
+        <button onClick={() => nav(Page.clients)}>
+          <Monitor />
+          客户端接入
+        </button>
+        <button className="primary" onClick={() => nav(Page.tasks)}>
+          <Plus />
+          新建任务
+        </button>
+      </div>
+      {!data.Recent.length && (
+        <div className="hero">
+          <div className="eyebrow">SEIKOGW</div>
+          <h1>
+            {!configured
+              ? "开始使用本地网关"
+              : !clients.length
+                ? "连接你的开发工具"
+                : "等待首次调用"}
+          </h1>
+          <p>
+            添加模型来源，接入开发工具，再从工具发一条消息。经过网关的请求会显示在这里。
+          </p>
+          <button
+            className="primary"
+            onClick={() => nav(configured ? Page.clients : Page.providers)}
+          >
+            {configured ? "查看客户端接入" : "添加模型来源"}
+            <ArrowRight />
+          </button>
+        </div>
+      )}
+      <article>
+        <div className="row">
+          <h2 className="grow">今天 · 本机网关</h2>
+          <button className="bare" onClick={() => nav(Page.usage)}>
+            用量分析 <ArrowRight />
+          </button>
+        </div>
+        <Metrics page={data.Today} />
+      </article>
+      {(clients.length > 0 ||
+        !!notice ||
+        !!failed.length ||
+        !!(running && !state.Active) ||
+        !!data.Today.Failures ||
+        quota?.includes("额度紧张")) && (
+        <article className="attention">
+          {clients.map(([id, l]) => (
+            <div className="row" key={id}>
+              <b>{clientName(id)}</b>
+              <span className="grow">
+                {l.Model} · {l.Paused ? "已暂停" : "启动器已配置"}
+              </span>
+              <button
+                disabled={ui.busy || l.Paused || (!l.Account && !state.Active)}
+                onClick={() => run(() => api().OpenClient(id))}
+              >
+                选择项目启动
+              </button>
+            </div>
+          ))}
+          {running && !state.Active && (
+            <button onClick={() => nav(Page.gateway)}>
+              转发暂停 · 查看网关
+            </button>
+          )}
+          {failed.length > 0 && (
+            <button onClick={() => nav(Page.models)}>
+              {failed.length} 个模型来源同步失败 · 查看模型库
+            </button>
+          )}
+          {quota?.includes("额度紧张") && (
+            <button onClick={() => nav(Page.accounts)}>{quota}</button>
+          )}
+          {notice && (
+            <button onClick={() => nav(Page.tasks)}>
+              {notice.Task.Name} · {taskNotice(notice)} · 查看任务
+            </button>
+          )}
+          {!!data.Today.Failures && (
+            <button onClick={() => nav(Page.usage)}>
+              <AlertCircle />
+              今天有 {data.Today.Failures} 条失败记录 · 查看用量
+            </button>
+          )}
+        </article>
+      )}
+      {selected && (
+        <>
+          <button onClick={() => open(undefined)}>返回最近活动</button>
+          <RequestList
+            rows={[selected]}
+            hasEvents
+            search={() => nav(Page.usage)}
+          />
+        </>
+      )}
+      {!selected && data.Recent.length > 0 && (
+        <article>
+          <div className="row">
+            <h2 className="grow">最近活动</h2>
+            <small>按请求开始时间 · 仅含已记录的网关调用</small>
+          </div>
+          <ActivityRows rows={data.Recent} open={open} />
+        </article>
+      )}
+    </div>
+  );
+}

@@ -1,3 +1,4 @@
+import { Page } from './navigation';
 import { useRemoteChecks } from "./useRemoteChecks";
 // useDesktop.ts：汇总桌面页共用状态，例如当前页、网关是否运行、供应商列表和刷新动作。
 import { useDirectory } from "./useDirectory";
@@ -10,7 +11,7 @@ export function useDesktop() {
   const loginInfo = useSubscription();
   const [login, setLogin] = useState(-1);
   const [agentModel, pickModel] = useState("");
-  const [page, go] = useState(5),
+  const [page, go] = useState<number>(Page.home),
     [state, set] = useState<State>(),
     [error, fail] = useState(""),
     [busy, wait] = useState(false);
@@ -44,7 +45,7 @@ export function useDesktop() {
     await models.readDirectory();
   }
   useEffect(() => {
-    api().OpenHealthOnLaunch().then(open=>{if(open) go(10)}).catch(()=>{});
+    api().OpenHealthOnLaunch().then(open=>{if(open) go(current => current === Page.home ? Page.health : current)}).catch(()=>{});
     models.readDirectory().catch((e) => fail(String(e)));
     api()
       .Login(-1)

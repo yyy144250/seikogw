@@ -1,3 +1,4 @@
+import { Home } from './Home';
 import { taskNotice } from "./runBudget";
 import { Devices } from "./Devices";
 import { RunCenter } from "./RunCenter";
@@ -214,6 +215,7 @@ function App() {
                 )}
               </div>
             }
+            {page === Page.home && <Home ui={ui}/>}
             {page === Page.bench && <Bench />}
             {page === 10 && (
               <>

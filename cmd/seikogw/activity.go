@@ -1,5 +1,7 @@
 package main
 
+import "time"
+import "github.com/yyy144250/seikogw/internal/insight"
 import "github.com/yyy144250/seikogw/internal/store"
 
 func (d *Desktop) Activity(q store.ActivityQuery) (store.ActivityPage, error) {
@@ -9,4 +11,41 @@ func (d *Desktop) Activity(q store.ActivityQuery) (store.ActivityPage, error) {
 	}
 	defer db.Close()
 	return db.Activity(q)
+}
+
+type Overview struct {
+	Day    int64
+	Today  store.ActivityPage
+	Recent []insight.Event
+}
+
+// The UI passes its last watermark. Idle refreshes only check the tail.
+func (d *Desktop) Overview(snapshot, day int64) (*Overview, error) {
+	db, err := openStore()
+	if err != nil {
+		return nil, err
+	}
+	defer db.Close()
+	q := store.Today(time.Now())
+	q.Snapshot, err = db.ActivitySnapshot()
+	if err != nil {
+		return nil, err
+	}
+	if snapshot == q.Snapshot && day == q.From {
+		return nil, nil
+	}
+	q.Limit = 8
+	today, err := db.Activity(q)
+	if err != nil {
+		return nil, err
+	}
+	recent := today.Rows
+	if len(recent) < q.Limit {
+		recent, err = db.History(q.Limit)
+		if err != nil {
+			return nil, err
+		}
+	}
+	today.Rows = nil
+	return &Overview{q.From, today, recent}, nil
 }

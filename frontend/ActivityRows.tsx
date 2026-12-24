@@ -1,0 +1,65 @@
+import type { Call } from "./history";
+import { measures, clientName, fmt, outcome, type Activity } from "./activity";
+import { ChevronRight } from "lucide-react";
+export function Metrics({ page }: { page: Activity }) {
+  return (
+    <>
+      <div className="activityMetrics">
+        {measures(page).map(([name, value, note]) => (
+          <div key={name}>
+            <small>{name}</small>
+            <b>{value}</b>
+            <small>{note}</small>
+          </div>
+        ))}
+      </div>
+      {!!page.Relayed && (
+        <small>含 {page.Relayed} 条纯中转，其用量在出口计入。</small>
+      )}
+    </>
+  );
+}
+export function ActivityRows({
+  rows,
+  open,
+}: {
+  rows: Call[];
+  open: (c: Call) => void;
+}) {
+  return (
+    <div className="activityList">
+      {rows.map((r) => (
+        <button key={r.ID} onClick={() => open(r)}>
+          <time title={new Date(r.At).toLocaleString()}>
+            {new Date(r.At).toLocaleTimeString("zh-CN", { hour12: false })}
+            <small>
+              {new Date(r.At).toLocaleDateString("zh-CN", {
+                month: "numeric",
+                day: "numeric",
+              })}
+            </small>
+          </time>
+          <span>
+            <b>{clientName(r.Client)}</b>
+            <small>{r.Task.Name || r.Project || "未关联任务"}</small>
+          </span>
+          <span title={r.Model}>
+            {r.Upstream || r.Model}
+            <small>
+              {r.Attempts} 次尝试 · {Math.round(r.DurationMS)} ms
+            </small>
+          </span>
+          <span>{r.Known ? fmt(r.Input + r.Output) + " tok" : "用量未知"}</span>
+          <span
+            className={
+              outcome(r) === "失败" ? "bad" : outcome(r) === "成功" ? "ok" : ""
+            }
+          >
+            {outcome(r)} {r.Status || ""}
+          </span>
+          <ChevronRight />
+        </button>
+      ))}
+    </div>
+  );
+}

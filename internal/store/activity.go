@@ -34,6 +34,11 @@ type ActivityPage struct {
 
 // Stream the filtered set once. Only the requested page crosses the desktop
 // bridge. Keep relays visible in activity but out of local billing totals.
+func (s *Store) ActivitySnapshot() (int64, error) {
+	var n int64
+	err := s.db.QueryRow("SELECT coalesce(max(rowid),0) FROM calls").Scan(&n)
+	return n, err
+}
 func (s *Store) Activity(q ActivityQuery) (ActivityPage, error) {
 	var p ActivityPage
 	if q.Limit == 0 {
@@ -44,7 +49,9 @@ func (s *Store) Activity(q ActivityQuery) (ActivityPage, error) {
 	}
 	p.Snapshot = q.Snapshot
 	if p.Snapshot == 0 {
-		if err := s.db.QueryRow("SELECT coalesce(max(rowid),0) FROM calls").Scan(&p.Snapshot); err != nil {
+		var err error
+		p.Snapshot, err = s.ActivitySnapshot()
+		if err != nil {
 			return p, err
 		}
 	}

@@ -197,6 +197,8 @@ declare global {
           CheckUpdate(): Promise<UpdateResult>;
           OpenRelease(tag: string, format: string): Action;
           State(): Promise<State>;
+          Activity(query:import('./activity').Query):Promise<import('./activity').Activity>;
+          Overview(snapshot:number,day:number):Promise<import('./activity').Overview|null>;
           RestartBuddy(client: string, revision: string): Action;
           RestartWorkBuddy(revision: string): Action;
           CodeBuddyCommand(id: string, revision: string): Promise<string>;

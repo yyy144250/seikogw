@@ -1,0 +1,90 @@
+.activityHome,
+.attention {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+}
+.activityHome article + article {
+  margin: 0;
+}
+.activityHome .row,
+.activityPanel .row {
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
+  gap: 10px;
+}
+.attention > button {
+  justify-content: flex-start;
+  height: auto;
+  min-height: 36px;
+  text-align: left;
+  overflow-wrap: anywhere;
+  color: #93520c;
+  background: #fffaef;
+  border-color: #fae5bd;
+  padding: 8px 12px;
+}
+.activityMetrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(136px, 1fr));
+  gap: 16px;
+  margin-top: 16px;
+}
+.activityMetrics b {
+  font-size: 21px;
+  font-variant-numeric: tabular-nums;
+  margin: 6px 0;
+  overflow-wrap: anywhere;
+}
+.activityList {
+  margin-top: 12px;
+}
+.activityList button {
+  height: auto;
+  display: grid;
+  grid-template-columns: 68px minmax(0, 1fr) minmax(0, 1.4fr) minmax(
+      0,
+      1fr
+    ) 75px 16px;
+  gap: 10px;
+  padding: 11px 6px;
+  width: 100%;
+  text-align: left;
+  border: 0;
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.activityList :is(span, b, small) {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.activityList small {
+  margin-top: 4px;
+}
+.activityList svg {
+  color: var(--muted);
+}
+@media (max-width: 940px) {
+  .activityList button {
+    grid-template-columns: 60px minmax(0, 1fr) minmax(0, 1.3fr) 75px 16px;
+  }
+  .activityList button span:nth-child(4) {
+    display: none;
+  }
+}
+@media (max-height: 875px) {
+  aside label {
+    margin-block: 12px 6px;
+  }
+  .brand {
+    margin-block: 44px 12px;
+  }
+  aside button {
+    height: 36px;
+    margin-bottom: 2px;
+  }
+}
+.activityHome .hero p { max-width: min(420px,55%); line-height: 1.7; color: #344e72; }
