@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"github.com/yyy144250/seikogw/internal/codebuddy"
+	"github.com/yyy144250/seikogw/internal/evaluation"
 	"github.com/yyy144250/seikogw/internal/protocol"
 	"io"
 	"net/http"
@@ -44,6 +45,7 @@ func probe(ctx context.Context, url, key, model, kind string) error {
 	base := strings.TrimSuffix(strings.TrimRight(url, "/"), "/v1")
 	path := "/v1/chat/completions"
 	body := M{"model": model, "messages": []M{{"role": "user", "content": "Reply OK"}}, "max_tokens": 64}
+	task, assess := evaluation.New(kind)
 	switch kind {
 	case "Chat":
 	case "Responses":
@@ -57,7 +59,10 @@ func probe(ctx context.Context, url, key, model, kind string) error {
 		body["tools"] = []M{{"type": "function", "function": M{"name": "ping", "parameters": M{"type": "object", "properties": M{}}}}}
 		body["tool_choice"] = M{"type": "function", "function": M{"name": "ping"}}
 	default:
-		return errors.New("未知探测类型")
+		if !assess {
+			return errors.New("未知探测类型")
+		}
+		body = task.Request(model)
 	}
 	if codebuddy.Match(url) {
 		if path != "/v1/chat/completions" || !codebuddy.ChatKey(key) {
@@ -123,12 +128,31 @@ func probe(ctx context.Context, url, key, model, kind string) error {
 			Message struct {
 				Content string
 				Calls   []struct {
+					Type     string
 					Function struct{ Name, Arguments string }
 				} `json:"tool_calls"`
 			}
 		}
 		Content []struct{ Text string }
 		Output  []struct{ Content []struct{ Text string } }
+	}
+	if assess {
+		raw, err := io.ReadAll(io.LimitReader(res.Body, (2<<20)+1))
+		if err != nil || len(raw) > 2<<20 || json.Unmarshal(raw, &obj) != nil || len(obj.Choices) != 1 {
+			return invalid
+		}
+		msg := obj.Choices[0].Message
+		if task.Tool != "" {
+			if len(msg.Calls) != 1 || msg.Calls[0].Type != "function" || msg.Calls[0].Function.Name != task.Tool {
+				return errors.New("未按要求返回一次指定工具调用")
+			}
+			if !task.Matches(msg.Calls[0].Function.Arguments) {
+				return errors.New("工具参数与预期不符")
+			}
+		} else if len(msg.Calls) != 0 || !task.Matches(msg.Content) {
+			return errors.New("输出格式或内容与预期不符")
+		}
+		return nil
 	}
 	if json.NewDecoder(data).Decode(&obj) != nil {
 		return invalid
