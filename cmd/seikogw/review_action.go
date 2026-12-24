@@ -54,14 +54,8 @@ func (d *Desktop) changeReview(permit string, start bool) error {
 			return e
 		}
 		ctx, cancel := context.WithTimeout(lifetime, 15*time.Minute)
-		cmd := exec.CommandContext(ctx, r.launch.path, "exec", "--ephemeral", "--sandbox", "read-only", "Review Git commit "+rev+" for correctness and test gaps. Do not change files.")
 		var out reviewOutput
-		cmd.Stdout = &out
-		cmd.WaitDelay = 2 * time.Second
-		cmd.Env = []string{"HOME=" + home, "CODEX_HOME=" + home, "PATH=" + os.Getenv("PATH"), "NO_PROXY=127.0.0.1"}
-		cmd.Dir = p.Root
-		cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
-		cmd.Cancel = func() error { return syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL) }
+		cmd := checkCommand(ctx, r.launch.path, home, p.Root, "Review Git commit "+rev+" for correctness and test gaps. Do not change files.", &out)
 		if e = cmd.Start(); e != nil {
 			cancel()
 			os.RemoveAll(home)
@@ -133,4 +127,16 @@ func (o *reviewOutput) String() string {
 		return s + "…（已截断）"
 	}
 	return s
+}
+
+func checkCommand(ctx context.Context, launcher, home, root, prompt string, out *reviewOutput) *exec.Cmd {
+	cmd := exec.CommandContext(ctx, launcher, "exec", "--ephemeral", "--sandbox", "read-only", prompt)
+
+	cmd.Stdout = out
+	cmd.WaitDelay = 2 * time.Second
+	cmd.Env = []string{"HOME=" + home, "CODEX_HOME=" + home, "PATH=" + os.Getenv("PATH"), "NO_PROXY=127.0.0.1"}
+	cmd.Dir = root
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	cmd.Cancel = func() error { return syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL) }
+	return cmd
 }

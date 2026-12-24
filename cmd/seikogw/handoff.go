@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"github.com/google/uuid"
 	"strings"
@@ -9,7 +10,10 @@ import (
 // A shared handoff is referenced by two independent runs. State returns a
 // value snapshot, so a UI poll cannot race a result arriving from a worktree.
 type Handoff struct {
-	Accepted              bool
+	Accepted, Running     bool
+	Status                string
+	root                  string
+	stop                  context.CancelFunc
 	ID, Project, Revision string
 	Test, Review          CheckResult
 }
@@ -21,7 +25,14 @@ func (d *Desktop) StartHandoff(test, review string) error {
 	if test == review {
 		return errors.New("测试和审查需要两个独立任务")
 	}
-	project, rev, e := d.selectedRevision()
+	if d.chooseRepo == nil {
+		return errors.New("请选择仓库")
+	}
+	root, e := d.chooseRepo()
+	if e != nil || root == "" {
+		return e
+	}
+	project, rev, e := checkoutRevision(root)
 	if e != nil || rev == "" {
 		return e
 	}
@@ -31,7 +42,7 @@ func (d *Desktop) StartHandoff(test, review string) error {
 	if a == nil || b == nil || a.handoff != nil || b.handoff != nil {
 		return errors.New("任务已结束或已加入其他交接")
 	}
-	h := &Handoff{ID: uuid.NewString(), Project: project, Revision: rev, Test: CheckResult{Run: test, Name: a.tracker.Current().Name}, Review: CheckResult{Run: review, Name: b.tracker.Current().Name}}
+	h := &Handoff{root: root, ID: uuid.NewString(), Project: project, Revision: rev, Test: CheckResult{Run: test, Name: a.tracker.Current().Name}, Review: CheckResult{Run: review, Name: b.tracker.Current().Name}}
 	a.handoff = h
 	b.handoff = h
 	return nil
@@ -55,7 +66,7 @@ func (d *Desktop) ReportCheck(id, run, result, note string) error {
 		return errors.New("交接已变化，请刷新")
 	}
 	h := r.handoff
-	if h.Revision != rev {
+	if h.Running || h.Revision != rev {
 		return errors.New("所选工作区 HEAD 与交接版本不同，请核对提交")
 	}
 	item := &h.Test
@@ -75,6 +86,9 @@ func (d *Desktop) ClearHandoff(id string) {
 	defer d.mu.Unlock()
 	for _, r := range d.runs {
 		if r.handoff != nil && r.handoff.ID == id {
+			if r.handoff.Running {
+				return
+			}
 			r.handoff = nil
 		}
 	}

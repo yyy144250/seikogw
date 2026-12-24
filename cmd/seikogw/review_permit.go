@@ -29,7 +29,7 @@ func (d *Desktop) ReviewInvitation(id string) (string, error) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	r := d.runs[id]
-	if r == nil || (r.review != nil && r.review.cancel != nil) || r.launch.Name != "codex" || r.tracker.Current().Limit <= 0 || r.paused() {
+	if r == nil || r.handoff != nil || (r.review != nil && r.review.cancel != nil) || r.launch.Name != "codex" || r.tracker.Current().Limit <= 0 || r.paused() {
 		return "", errors.New("请选择设置次数上限的可用 Codex 任务")
 	}
 	h := &d.devices

@@ -7,6 +7,8 @@ import type { DesktopUI } from "./useDesktop";
 
 type Check = { Run: string; Name: string; Result: string; Note: string };
 export type Handoff = {
+  Running: boolean;
+  Status: string;
   Accepted: boolean;
   ID: string;
   Project: string;
@@ -31,10 +33,10 @@ export function Handoffs({ ui }: { ui: DesktopUI }) {
     roles.every(([, id]) => free.some((r) => r.Task.ID === id));
   return (
     <>
-      <Disclosure icon={GitPullRequest} title="并行测试与审查" meta="手动交接">
+      <Disclosure icon={GitPullRequest} title="并行测试与审查" meta="独立工作区">
         <small>
           先创建两个独立任务，再选择仓库记录
-          HEAD。分别复制任务说明到对应终端，完成后手动回报。仅核对提交，未提交的改动不会纳入版本校验。交接记录随两个入口全部结束或网关停止而清除。
+          HEAD。可手动交接，或选择两个设有次数上限的 Codex 任务并行检查。仅核对提交，未提交的改动不会纳入版本校验。交接记录随两个入口全部结束或网关停止而清除。
         </small>
         <div className="row" style={{ flexWrap: "wrap", gap: 10 }}>
           {roles.map(([role, id, set]) => (
@@ -76,6 +78,14 @@ export function Handoffs({ ui }: { ui: DesktopUI }) {
             </strong>
           </div>
           <small>测试和审查均通过后可验收此提交 · 清除交接会移除两项结论，保留任务入口。</small>
+          <div className="row">
+            <button disabled={ui.busy || !!h.Test.Result || !!h.Review.Result}
+              onClick={() => {
+                if (h.Running || window.confirm("将使用两个独立工作区运行只读 Codex，向所选模型发送代码并消耗各自额度。最多运行 15 分钟。继续吗？"))
+                  ui.run(() => api().ParallelChecks(h.ID,h.Running))
+              }}>{h.Running ? "停止两项检查" : "并行运行 Codex"}</button>
+            <small role="status">{h.Status}</small>
+          </div>
           {[h.Test, h.Review].map((item, i) => (
             <CheckRow
               key={item.Run}
@@ -91,7 +101,7 @@ export function Handoffs({ ui }: { ui: DesktopUI }) {
           >确认验收</button>
           <button
             className="endRun"
-            disabled={ui.busy}
+            disabled={ui.busy || h.Running}
             onClick={() => ui.run(() => api().ClearHandoff(h.ID))}
           >
             清除交接
@@ -152,7 +162,7 @@ function CheckRow({
           {["pass", "fail"].map((result) => (
             <button
               key={result}
-              disabled={ui.busy || !note.trim()}
+              disabled={ui.busy || h.Running || !note.trim()}
               onClick={() =>
                 ui.run(() => api().ReportCheck(h.ID, item.Run, result, note))
               }
