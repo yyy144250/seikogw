@@ -11,6 +11,7 @@ import (
 // Health counts terminal requests, not every attempt of a retried request.
 type Health struct {
 	TextSamples, TextFlags                           int
+	Unconfirmed                                      int
 	Requests, Success, Retried, Limited, Measured    int
 	NameSamples, NameFlags, UsageSamples, UsageFlags int
 	FirstSamples                                     int
@@ -56,7 +57,7 @@ func (w *HealthWindow) Add(e insight.Event) {
 	if e.At >= w.Until || e.At < w.From-(w.Until-w.From) {
 		return
 	}
-	if e.RelayOnly || e.Path == "local" || e.Attempts <= 0 || e.Status == 499 || e.Status < 200 || e.Upstream == "" || e.Protocol == "" {
+	if e.RelayOnly || e.Path == "local" || e.Attempts <= 0 || e.Result() == "canceled" || e.Status < 200 || e.Upstream == "" || e.Protocol == "" {
 		w.skipped++
 		return
 	}
@@ -77,7 +78,10 @@ func (w *HealthWindow) Add(e insight.Event) {
 	if e.Attempts > 1 {
 		h.Retried++
 	}
-	problem := e.Status >= 300 || e.Failure != ""
+	problem := e.Result() != "success"
+	if e.Result() == "unknown" {
+		h.Unconfirmed++
+	}
 	if e.Status == 429 {
 		h.Limited++
 	}

@@ -2,6 +2,7 @@ import type { Audit } from "./anomaly";
 export type Metrics = {
   Requests: number;
   Success: number;
+  Unconfirmed: number;
   Retried: number;
   Limited: number;
   Measured: number;

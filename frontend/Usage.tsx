@@ -38,7 +38,7 @@ export function Usage({
           title="本次共享入口统计"
           meta="不受筛选影响"
         >
-          <p>不含独立任务和专用客户端入口。重启后清零，不保存对话正文。</p>
+          <p>不含独立任务和专用客户端入口。按网关状态码统计，不能确认流式结束。重启后清零，不保存对话正文。</p>
           {metrics([
             [Activity, "请求次数", usage.Requests ?? 0],
             [ArrowDownLeft, "输入 Token", usage.Input ?? 0],

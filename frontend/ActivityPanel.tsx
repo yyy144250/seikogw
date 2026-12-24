@@ -159,15 +159,17 @@ export function ActivityPanel({
         </small>
       )}
       <div className="row">
-        {(["", "failure", "success"] as const).map((key, i) => (
-          <button
-            key={key}
-            aria-pressed={(q.Outcome ?? "") === key}
-            onClick={() => set({ ...query, Outcome: key })}
-          >
-            {["全部", "失败", "成功"][i]}
-          </button>
-        ))}
+        {(["", "failure", "success", "unknown", "canceled"] as const).map(
+          (key, i) => (
+            <button
+              key={key}
+              aria-pressed={(q.Outcome ?? "") === key}
+              onClick={() => set({ ...query, Outcome: key })}
+            >
+              {["全部", "失败", "成功", "未确认", "取消"][i]}
+            </button>
+          ),
+        )}
         <div className="grow" />
         <button onClick={() => set({ ...query, Outcome: q.Outcome })}>
           刷新

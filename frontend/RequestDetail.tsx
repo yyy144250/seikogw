@@ -50,10 +50,30 @@ export function RequestDetail({
           </b>
           {!local && (
             <strong className={outcome(r) === "失败" ? "bad" : ""}>
-              {outcome(r)} {r.Status ? " · HTTP " + r.Status : ""}
+              {outcome(r)} {r.Status ? " · 网关 " + r.Status : ""}
             </strong>
           )}
         </div>
+        {!local && r.StreamEnd && r.StreamEnd !== "none" && (
+          <small>
+            {
+              (
+                {
+                  complete: "已看到流式结束事件，不代表工具或任务执行成功",
+                  missing: "未看到流式结束事件，无法确认回复完整",
+                  incomplete: "上游明确报告未完成",
+                  failed: "上游返回流内错误",
+                  unknown: "无法确认流式结束状态",
+                  canceled: "客户端取消或连接中断",
+                } as Record<string, string>
+              )[r.StreamEnd]
+            }
+            {r.Wire?.Attempts?.at(-1)?.Status
+              ? " · 上游 HTTP " + r.Wire.Attempts.at(-1)?.Status
+              : ""}
+          </small>
+        )}
+        {!local && !r.StreamEnd && <small>旧记录 · 未采集流式结束证据</small>}
         {!local && <Advice row={r} />}
         {r.Failure && <p className="bad">{r.Failure}</p>}
         <div className="routeLine">

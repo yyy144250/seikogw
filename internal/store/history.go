@@ -145,6 +145,7 @@ func (s *Store) rangeRows(limit int, from, until, snapshot int64, offset int) ([
 		if e = json.Unmarshal([]byte(data), &v); e != nil {
 			return nil, e
 		}
+		v.Outcome = v.Result()
 		v.Project, v.Revision = project, revision
 		events = append(events, v)
 	}

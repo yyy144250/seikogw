@@ -11,13 +11,15 @@ export type Query = {
   Snapshot?: number;
   Offset?: number;
   Limit?: number;
-  Outcome?: "success" | "failure" | "";
+  Outcome?: "success" | "failure" | "unknown" | "canceled" | "";
 };
 export type Activity = {
   Rows: Call[];
   Snapshot: number;
   Count: number;
   Successful: number;
+  Canceled: number;
+  Unconfirmed: number;
   Failures: number;
   Relayed: number;
   Attempts: number;
@@ -63,24 +65,29 @@ export const clientName = (id?: string) =>
       }[id || ""] ||
       id ||
       "共享 / 未识别";
-export const outcome = (r: Pick<Call, "Status" | "Failure">) =>
-  r.Failure || r.Status >= 400
-    ? "失败"
-    : r.Status >= 200 && r.Status < 300
-      ? "成功"
-      : "未知";
+export const outcome = (
+  r: Pick<Call, "Status" | "Failure" | "Outcome" | "StreamEnd">,
+) =>
+  r.Outcome === "canceled"
+    ? "已取消"
+    : r.Outcome === "unknown"
+      ? "未确认"
+      : r.Outcome === "failure"
+        ? r.StreamEnd === "incomplete"
+          ? "未完成"
+          : "失败"
+        : r.Failure || r.Status >= 400
+          ? "失败"
+          : r.Status >= 200 && r.Status < 300
+            ? "成功"
+            : "未知";
 export function measures(p: Activity) {
   const t = p.Totals;
   return [
     [
       "已记录请求",
       fmt(p.Count),
-      p.Count
-        ? "成功 " +
-          ((100 * p.Successful) / p.Count).toFixed(1) +
-          "% · 失败 " +
-          p.Failures
-        : "暂无成功率",
+      p.Count ? "成功 " + p.Successful + " · 失败 " + p.Failures : "暂无成功率",
     ],
     [
       "已上报 Token",

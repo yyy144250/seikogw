@@ -17,6 +17,7 @@ function MetricRows({ m, title }: { m: Metrics; title: string }) {
       <td>{title}</td>
       <td>
         {m.Success} / {m.Requests} · {rate(m.Success, m.Requests)}
+        {!!m.Unconfirmed && <small>含 {m.Unconfirmed} 条未确认</small>}
       </td>
       <td>
         {m.FirstSamples
@@ -146,7 +147,7 @@ export function ProviderHealth({ names }: { names: Map<number, string> }) {
               </p>
               <p>
                 按最终路由的目标模型名精确分组。只计本机网关中有上游协议和目标的请求，跳过中转、取消和未选路记录。重试按最终线路记一次，429
-                为最终限流响应。成功率反映请求结果，不能单独代表模型质量。
+                为最终限流响应。成功率分母含未确认、不含取消，旧记录沿用原口径。成功率反映请求结果，不能单独代表模型质量。
               </p>
               <p>
                 首段耗时包含重试和网络开销，非流式请求可能计到完整回复。括号内为有效样本数。用量上报率以成功请求为分母。模型名差异和计量矛盾显示异常数与可核对样本数，缺失数据用

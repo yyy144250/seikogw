@@ -28,6 +28,7 @@ type ActivityPage struct {
 	Snapshot                                                                              int64
 	Count, Successful, Failures, Relayed, Attempts, Fallbacks, OtherRetries, Unclassified int
 	Totals                                                                                metering.Totals
+	Canceled, Unconfirmed                                                                 int
 	HighestID                                                                             string
 	HighestCost                                                                           float64
 }
@@ -55,7 +56,7 @@ func (s *Store) activity(q ActivityQuery, maxPage int) (ActivityPage, error) {
 	if q.Limit == 0 {
 		q.Limit = 30
 	}
-	if q.Limit < 1 || q.Limit > maxPage || q.Offset < 0 || q.Snapshot < 0 || q.From < 0 || q.Until < 0 || q.Until > 0 && q.Until <= q.From || q.Shared && q.Client != "" || q.Outcome != "" && q.Outcome != "success" && q.Outcome != "failure" {
+	if q.Limit < 1 || q.Limit > maxPage || q.Offset < 0 || q.Snapshot < 0 || q.From < 0 || q.Until < 0 || q.Until > 0 && q.Until <= q.From || q.Shared && q.Client != "" || q.Outcome != "" && q.Outcome != "success" && q.Outcome != "failure" && q.Outcome != "canceled" && q.Outcome != "unknown" {
 		return p, errors.New("无效的活动查询")
 	}
 	p.Snapshot = q.Snapshot
@@ -106,9 +107,8 @@ func (s *Store) activity(q ActivityQuery, maxPage int) (ActivityPage, error) {
 		if err = json.Unmarshal(raw, &e); err != nil {
 			return p, err
 		}
-		success := e.Status >= 200 && e.Status < 300 && e.Failure == ""
-		failed := e.Status >= 400 || e.Failure != ""
-		if q.Outcome == "success" && !success || q.Outcome == "failure" && !failed {
+		e.Outcome = e.Result()
+		if q.Outcome != "" && e.Outcome != q.Outcome {
 			continue
 		}
 		e.Project, e.Revision = project, revision
@@ -116,11 +116,15 @@ func (s *Store) activity(q ActivityQuery, maxPage int) (ActivityPage, error) {
 			p.Rows = append(p.Rows, e)
 		}
 		p.Count++
-		if success {
+		switch e.Outcome {
+		case "success":
 			p.Successful++
-		}
-		if failed {
+		case "failure":
 			p.Failures++
+		case "canceled":
+			p.Canceled++
+		default:
+			p.Unconfirmed++
 		}
 		if e.RelayOnly {
 			p.Relayed++

@@ -13,6 +13,12 @@ export function Metrics({ page }: { page: Activity }) {
           </div>
         ))}
       </div>
+      {!!page.Count && (
+        <small>
+          共 {page.Count} 条，含取消 {page.Canceled} 条、未确认{" "}
+          {page.Unconfirmed} 条。流式成功需有结束证据，旧记录沿用原口径。
+        </small>
+      )}
       {!!page.Relayed && (
         <small>含 {page.Relayed} 条纯中转，其用量在出口计入。</small>
       )}

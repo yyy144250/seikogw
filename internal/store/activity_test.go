@@ -74,3 +74,36 @@ func TestActivity(t *testing.T) {
 		t.Fatal("invalid offset")
 	}
 }
+
+func TestCompletionCounts(t *testing.T) {
+	db, err := Open(filepath.Join(t.TempDir(), "history"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	var events []insight.Event
+	yes := true
+	for i, v := range []insight.StreamEnd{insight.Completed, insight.StreamFailed, insight.Incomplete, insight.MissingEnd, insight.Canceled, insight.Uncertain, ""} {
+		events = append(events, insight.Event{ID: fmt.Sprint(i), At: 100, Attempts: 1, Provider: 1, Upstream: "m", Protocol: "responses", StreamEnd: v, StreamRequested: &yes, Status: 200, Input: 5, Known: true})
+	}
+	if err = db.write(events); err != nil {
+		t.Fatal(err)
+	}
+	p, err := db.Activity(ActivityQuery{})
+	if err != nil || p.Count != 7 || p.Successful != 1 || p.Failures != 2 || p.Unconfirmed != 3 || p.Canceled != 1 || p.Totals.Input != 35 {
+		t.Fatal(p, err)
+	}
+	h, err := db.ProviderHealth(1, time.UnixMilli(200))
+	if err != nil || len(h.Lines) != 1 {
+		t.Fatal(h, err)
+	}
+	if c := h.Lines[0].Current; c.Requests != 6 || c.Success != 1 || c.Unconfirmed != 3 {
+		t.Fatal(c)
+	}
+	for k, n := range map[string]int{"success": 1, "failure": 2, "unknown": 3, "canceled": 1} {
+		r, err := db.Activity(ActivityQuery{Outcome: k})
+		if err != nil || r.Count != n || r.Rows[0].Outcome != k {
+			t.Fatal(k, err, r)
+		}
+	}
+}

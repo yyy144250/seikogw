@@ -19,3 +19,12 @@ test("missing measurements, unknown clients and interrupted successes", () => {
   assert.equal(outcome({ Status: 200, Failure: "stream" }), "失败");
   assert.equal(clientName(""), "共享 / 未识别");
 });
+test("gateway outcome overrides a successful HTTP code", () => {
+  for (const [Outcome, label] of Object.entries({
+    failure: "失败",
+    unknown: "未确认",
+    canceled: "已取消",
+    success: "成功",
+  }))
+    assert.equal(outcome({ Status: 200, Outcome }), label);
+});

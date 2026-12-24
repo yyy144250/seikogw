@@ -32,8 +32,20 @@ export function issue(r: Call): Issue | undefined {
     hint,
     target,
   });
-  if (r.Status === 499)
+  if (r.Status === 499 || r.Outcome === "canceled")
     return problem("请求中断", "检查客户端是否取消或断开了连接。", "clients");
+  if (r.StreamEnd === "failed" || r.StreamEnd === "incomplete")
+    return problem(
+      r.StreamEnd === "failed" ? "流内错误" : "生成未完成",
+      "请核对错误标签、输出限制和上游状态。",
+      "health",
+    );
+  if (r.Outcome === "unknown" && r.StreamRequested)
+    return problem(
+      "流式完成未确认",
+      "检查连接和接口格式，核对下一次正常调用。",
+      "health",
+    );
   if (r.Failure || r.Status >= 400) {
     if (status === 401 || status === 403)
       return problem(

@@ -86,7 +86,9 @@ export type Call = {
   Reasoning: number; // 推理 Token
   Priced: boolean; // 是否已按单价估算出费用
   Cost: number; // 估算美元费用
-  Status: number; // HTTP 状态
+  StreamEnd?: string;
+  Outcome?: string;
+  Status: number; // 网关 状态
   Failure?: string; // 失败标签
   Attempts: number; // 上游尝试次数
   DurationMS: number; // 总耗时
