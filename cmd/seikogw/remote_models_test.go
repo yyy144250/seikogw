@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"fmt"
+	"github.com/yyy144250/seikogw/internal/routegroup"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -247,6 +248,32 @@ func TestSharedCatalog(t *testing.T) {
 	for _, m := range ms {
 		if b.CheckRemoteModel(m.ID) != "revoked" {
 			t.Fatal("incomplete revoke")
+		}
+	}
+}
+
+func TestShareBoundary(t *testing.T) {
+	d, _, one := buddyFixture(t, "http://127.0.0.1:12345")
+	check := func(e error) {
+		t.Helper()
+		if e != nil {
+			t.Fatal(e)
+		}
+	}
+	g := routegroup.Group{Name: "check", Template: "ordered", AllowPaid: true, IDs: []string{one, "api/1/1/other"}}
+	check(d.ChangeGroup(g, false))
+	check(d.StartUnified(freeCatalogPort(t)))
+	check(d.StartSharing("127.0.0.1"))
+	defer d.StopSharing()
+	cfg, e := d.unified()
+	check(e)
+	targets := (clientGrant{IDs: []string{g.ID()}}).scoped(cfg).Policy.Targets
+	if len(targets) != 2 {
+		t.Fatalf("expected two group targets, got %d", len(targets))
+	}
+	for _, other := range []string{g.ID(), "chatgpt/account/demo", "peer/grant/" + one} {
+		if _, e := d.ModelInvitations([]string{one, other}); e == nil {
+			t.Fatal("unexpected grant", other)
 		}
 	}
 }
