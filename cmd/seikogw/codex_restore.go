@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"crypto/sha256"
 	"reflect"
+	"slices"
 
 	"github.com/pelletier/go-toml/v2"
 	"github.com/pelletier/go-toml/v2/unstable"
@@ -29,17 +30,26 @@ func (f appFiles) restoreConfig() ([]byte, bool) {
 	gateway, _ := providers["seikogw"].(map[string]any)
 	token, _ := gateway["experimental_bearer_token"].(string)
 	// 用当前令牌重建接入结果。只有重建后的摘要仍等于备份时，才说明托管字段没被改过。
-	data, err := appConfig(a.Original, a.Model, a.Address, token)
-	data = f.withMenu(data, a.IDs)
+	data, err := appConfig(a.Original, a.Model, a.Address, token, a.Separate)
+	if !a.Separate {
+		data = f.withMenu(data, a.IDs)
+	}
 	if err != nil || sha256.Sum256(data) != a.Applied || toml.Unmarshal(data, &applied) != nil {
 		return nil, false
 	}
 	expected, _ := applied["model_providers"].(map[string]any)
-	if len(a.IDs) > 0 && current["model_catalog_json"] != f.menuPath() {
+	if !reflect.DeepEqual(gateway, expected["seikogw"]) {
 		return nil, false
 	}
-	if current["model"] != a.Model || current["model_provider"] != "seikogw" || !reflect.DeepEqual(gateway, expected["seikogw"]) {
-		return nil, false
+	if !a.Separate {
+		if len(a.IDs) > 0 && current["model_catalog_json"] != f.menuPath() {
+			return nil, false
+		}
+		// Codex 可以把用户在托管菜单内的选择写回默认模型。菜单外的编辑仍视为冲突。
+		selected, _ := current["model"].(string)
+		if current["model_provider"] != "seikogw" || (selected != a.Model && !slices.Contains(a.IDs, selected)) {
+			return nil, false
+		}
 	}
 
 	// 按语法节点定位，避免误删多行字符串或其他表中的同名字段。
@@ -60,7 +70,8 @@ func (f appFiles) restoreConfig() ([]byte, bool) {
 			top = false
 			inside = name == "model_providers" && k.Next() && string(k.Node().Data) == "seikogw" && !k.Next()
 		}
-		if !inside && !(top && (name == "model" || name == "model_provider" || len(a.IDs) > 0 && name == "model_catalog_json") && !k.Next()) {
+		managedDefault := !a.Separate && top && (name == "model" || name == "model_provider" || len(a.IDs) > 0 && name == "model_catalog_json") && !k.Next()
+		if !inside && !managedDefault {
 			continue
 		}
 		start := int(first.Raw.Offset)
@@ -98,21 +109,26 @@ func (f appFiles) restoreConfig() ([]byte, bool) {
 	out.Write(f.data[pos:])
 	// 只有结果与预期逐项一致才允许写回。不支持的布局保留备份。
 	delete(providers, "seikogw")
-	var check map[string]any
+	check := make(map[string]any)
 	if p.Error() != nil || toml.Unmarshal(out.Bytes(), &check) != nil {
 		return nil, false
 	}
 	if len(providers) == 0 && check["model_providers"] == nil {
 		delete(current, "model_providers")
 	}
-	if len(a.IDs) > 0 {
-		delete(current, "model_catalog_json")
-	}
-	for _, key := range []string{"model", "model_provider"} {
-		delete(current, key)
-		if v, ok := original[key]; ok {
-			current[key] = v
+	if !a.Separate {
+		if len(a.IDs) > 0 {
+			delete(current, "model_catalog_json")
 		}
+		for _, key := range []string{"model", "model_provider"} {
+			delete(current, key)
+			if v, ok := original[key]; ok {
+				current[key] = v
+			}
+		}
+	}
+	if !a.Existed && len(bytes.TrimSpace(out.Bytes())) == 0 && len(current) == 0 {
+		return nil, true
 	}
 	return out.Bytes(), reflect.DeepEqual(check, current)
 }

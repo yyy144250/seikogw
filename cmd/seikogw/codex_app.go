@@ -17,10 +17,12 @@ import (
 	"github.com/yyy144250/seikogw/internal/server"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 )
 
 type AppPreview struct {
+	Separate, InUse                 bool
 	IDs                             []string
 	OriginalModel, OriginalProvider string
 	Last                            *server.CodexResult
@@ -28,6 +30,7 @@ type AppPreview struct {
 	Connected, Conflict, Current    bool
 }
 type appBackup struct {
+	Separate       bool     `json:",omitempty"`
 	IDs            []string `json:",omitempty"`
 	CatalogHash    [32]byte
 	Original       []byte
@@ -86,8 +89,8 @@ func appLoad() (appFiles, error) {
 	return f, e
 }
 
-// 只替换顶层的两个字符串值。保留注释、项目、MCP 和其他表的原始字节。
-func appConfig(src []byte, model, addr, token string) ([]byte, error) {
+// 供应商模式只追加本机供应商。接管模式还要替换顶层的默认模型和供应商。
+func appConfig(src []byte, model, addr, token string, separate bool) ([]byte, error) {
 	if !safeModel.MatchString(model) || strings.HasPrefix(model, "-") {
 		return nil, errors.New("请选择有效模型")
 	}
@@ -98,6 +101,31 @@ func appConfig(src []byte, model, addr, token string) ([]byte, error) {
 	if providers, ok := config["model_providers"].(map[string]any); ok && providers["seikogw"] != nil {
 		return nil, errors.New("已有同名 seikogw 供应商，未覆盖")
 	}
+	if separate && config["model_provider"] == "seikogw" {
+		return nil, errors.New("原配置已指定 seikogw，请先切回原供应商")
+	}
+	var result bytes.Buffer
+	if separate {
+		result.Write(src)
+	} else {
+		defaults, err := codexDefaults(src, model)
+		if err != nil {
+			return nil, err
+		}
+		result.Write(defaults)
+	}
+	fmt.Fprintf(&result, "\n[model_providers.seikogw]\nname = \"SeikoGW\"\nbase_url = \"http://%s/v1\"\nwire_api = \"responses\"\nexperimental_bearer_token = %q\n", addr, token)
+	if separate {
+		fmt.Fprintf(&result, "model_catalog_url = \"http://%s%s\"\n", addr, server.CodexCatalogPath)
+	}
+	var check map[string]any
+	if toml.Unmarshal(result.Bytes(), &check) != nil || !separate && (check["model"] != model || check["model_provider"] != "seikogw") {
+		return nil, errors.New("无法合并配置，未写入")
+	}
+	return result.Bytes(), nil
+}
+
+func codexDefaults(src []byte, model string) ([]byte, error) {
 	pending := map[string]string{"model": model, "model_provider": "seikogw"}
 	// 按 TOML 语法节点替换值，避免误改多行字符串或其他表里的同名字段。
 	var p unstable.Parser
@@ -136,11 +164,6 @@ func appConfig(src []byte, model, addr, token string) ([]byte, error) {
 		}
 	}
 	result.Write(out.Bytes())
-	fmt.Fprintf(&result, "\n[model_providers.seikogw]\nname = \"SeikoGW\"\nbase_url = \"http://%s/v1\"\nwire_api = \"responses\"\nexperimental_bearer_token = %q\n", addr, token)
-	var check map[string]any
-	if toml.Unmarshal(result.Bytes(), &check) != nil || check["model"] != model || check["model_provider"] != "seikogw" {
-		return nil, errors.New("无法合并配置，未写入")
-	}
 	return result.Bytes(), nil
 }
 
@@ -186,6 +209,16 @@ func (f appFiles) preview(addr, token string) AppPreview {
 	}
 	if a := f.saved; a != nil {
 		v.IDs = a.IDs
+		v.Separate = a.Separate
+		if a.Separate {
+			var current struct {
+				Provider string `toml:"model_provider"`
+				Model    string `toml:"model"`
+			}
+			if toml.Unmarshal(f.data, &current) == nil {
+				v.InUse = current.Provider == "seikogw" || (current.Model != v.OriginalModel && slices.Contains(a.IDs, current.Model))
+			}
+		}
 		v.Model, v.Address = a.Model, a.Address
 		if a.Override != "" {
 			v.Model = a.Override
@@ -211,12 +244,20 @@ func (d *Desktop) CodexPreview() (AppPreview, error) {
 	}
 	return v, nil
 }
-func (d *Desktop) SetCodexApp(model, revision string) error { return d.setApp(model, revision, nil) }
+func (d *Desktop) SetCodexApp(model, revision string) error {
+	return d.setApp(model, revision, nil, false)
+}
 func (d *Desktop) SetCodexList(ids []string, revision string) error {
-	if len(ids) == 0 {
+	if len(ids) == 0 || ids[0] == "" {
 		return errors.New("请选择模型")
 	}
-	return d.setApp(ids[0], revision, ids)
+	return d.setApp(ids[0], revision, ids, false)
+}
+func (d *Desktop) SetCodexProvider(ids []string, revision string) error {
+	if len(ids) == 0 || ids[0] == "" {
+		return errors.New("请选择模型")
+	}
+	return d.setApp(ids[0], revision, ids, true)
 }
 func (f appFiles) menuPath() string {
 	return filepath.Join(filepath.Dir(f.path), "seikogw-models.json")
@@ -227,7 +268,7 @@ func (f appFiles) withMenu(data []byte, ids []string) []byte {
 	}
 	return append([]byte(fmt.Sprintf("model_catalog_json = %q\n", f.menuPath())), data...)
 }
-func (d *Desktop) setApp(model, revision string, ids []string) error {
+func (d *Desktop) setApp(model, revision string, ids []string, separate bool) error {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	f, e := appLoad()
@@ -240,6 +281,9 @@ func (d *Desktop) setApp(model, revision string, ids []string) error {
 	}
 	if model == "" {
 		a := f.saved
+		if v.InUse {
+			return errors.New("请先在 Codex 切回原供应商和模型，再断开")
+		}
 		if a == nil {
 			return errors.New("没有接入备份")
 		}
@@ -265,7 +309,7 @@ func (d *Desktop) setApp(model, revision string, ids []string) error {
 			}
 		}
 		d.codexBinding.Bind("", "")
-		if len(a.IDs) > 0 {
+		if !a.Separate && len(a.IDs) > 0 {
 			if raw, ok, err := appRead(f.menuPath()); err == nil && ok && sha256.Sum256(raw) == a.CatalogHash {
 				if err = os.Remove(f.menuPath()); err != nil {
 					return err
@@ -281,11 +325,12 @@ func (d *Desktop) setApp(model, revision string, ids []string) error {
 		return errors.New("请检查网关状态和限定模型")
 	}
 	token := uuid.NewString()
-	data, e := appConfig(f.data, model, d.address, token)
+	data, e := appConfig(f.data, model, d.address, token, separate)
 	if e != nil {
 		return e
 	}
 	var digest [32]byte
+	var raw []byte
 	if len(ids) > 0 {
 		if d.route != unifiedRoute {
 			return errors.New("多模型需要统一网关")
@@ -294,35 +339,13 @@ func (d *Desktop) setApp(model, revision string, ids []string) error {
 		if toml.Unmarshal(f.data, &original) != nil || original["model_catalog_json"] != nil {
 			return errors.New("已有自定义目录，未覆盖")
 		}
-		idx, ms, _, err := d.directory()
-		if err != nil {
-			return err
+		raw, e = d.codexCatalog(ids)
+		if e != nil {
+			return e
 		}
-		var visible []models.Model
-		for _, m := range ms {
-			if !idx.Hidden[m.ID] {
-				visible = append(visible, m)
-			}
-		}
-		chosen, err := distribution.Select(agent.Spec{Protocol: "responses", Multiple: true}, visible, ids)
-		if err != nil {
-			return err
-		}
-		entries := []map[string]any{}
-		for n, m := range chosen {
-			window := m.Context
-			if window == 0 {
-				window = 8192
-			}
-			entry := catalogEntry(m.ID, window)
-			entry["display_name"] = m.Name + " · " + m.Source.Label
-			entry["priority"] = n + 1
-			entries = append(entries, entry)
-		}
-		raw, err := json.Marshal(map[string]any{"models": entries})
-		if err != nil {
-			return err
-		}
+	}
+	if len(ids) > 0 && !separate {
+		var err error
 		if err = appWrite(f.menuPath(), raw, true); err != nil {
 			return err
 		}
@@ -336,7 +359,7 @@ func (d *Desktop) setApp(model, revision string, ids []string) error {
 			}
 		}()
 	}
-	b, e := json.Marshal(appBackup{IDs: ids, CatalogHash: digest, Original: f.data, Existed: f.exists, Applied: sha256.Sum256(data), Model: model, Address: d.address})
+	b, e := json.Marshal(appBackup{Separate: separate, IDs: ids, CatalogHash: digest, Original: f.data, Existed: f.exists, Applied: sha256.Sum256(data), Model: model, Address: d.address})
 	if e != nil {
 		return e
 	}
@@ -350,7 +373,11 @@ func (d *Desktop) setApp(model, revision string, ids []string) error {
 	if e = appWrite(f.path, data, !f.exists); e != nil {
 		return e
 	}
-	d.codexBinding.BindList(token, model, ids)
+	if separate {
+		d.codexBinding.BindCatalog(token, ids, raw)
+	} else {
+		d.codexBinding.BindList(token, model, ids)
+	}
 	return nil
 }
 
@@ -408,6 +435,43 @@ func (d *Desktop) RebindCodex(model, revision string, route, account int64) erro
 			return err
 		}
 	}
-	d.codexBinding.BindList(token, model, v.IDs)
+	if v.Separate {
+		raw, err := d.codexCatalog(v.IDs)
+		if err != nil {
+			return err
+		}
+		d.codexBinding.BindCatalog(token, v.IDs, raw)
+	} else {
+		d.codexBinding.BindList(token, model, v.IDs)
+	}
 	return nil
+}
+
+func (d *Desktop) codexCatalog(ids []string) ([]byte, error) {
+	idx, ms, _, err := d.directory()
+	if err != nil {
+		return nil, err
+	}
+	var visible []models.Model
+	for _, m := range ms {
+		if !idx.Hidden[m.ID] {
+			visible = append(visible, m)
+		}
+	}
+	chosen, err := distribution.Select(agent.Spec{Protocol: "responses", Multiple: true}, visible, ids)
+	if err != nil {
+		return nil, err
+	}
+	entries := []map[string]any{}
+	for n, m := range chosen {
+		window := m.Context
+		if window == 0 {
+			window = 8192
+		}
+		entry := catalogEntry(m.ID, window)
+		entry["display_name"] = m.Name + " · " + m.Source.Label
+		entry["priority"] = n + 1
+		entries = append(entries, entry)
+	}
+	return json.Marshal(map[string]any{"models": entries})
 }

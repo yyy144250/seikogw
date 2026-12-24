@@ -307,6 +307,8 @@ declare global {
           Models(id: number): Promise<string[] | null>;
           Reload(): Action;
           CodexPreview(): Promise<{
+            Separate: boolean;
+            InUse: boolean;
             IDs?: string[];
             OriginalModel: string;
             OriginalProvider: string;
@@ -331,6 +333,7 @@ declare global {
             route: number,
             account: number,
           ): Action;
+          SetCodexProvider(ids: string[], revision: string): Action;
           SetCodexList(ids: string[], revision: string): Action;
           SetCodexApp(model: string, revision: string): Action;
           AccountModels(id: number, key: number): Promise<string[]>;

@@ -113,3 +113,18 @@
   color: #36517c;
   border-radius: 8px;
 }
+
+.codexMode {
+  display: grid;
+  gap: 8px;
+  margin: 12px 0 14px 26px;
+  font-size: 13px;
+}
+.codexMode .row { flex-wrap: wrap; gap: 6px; }
+.codexMode button { font-size: 12px; min-height: 30px; height: auto; }
+.codexMode button[aria-pressed="true"] {
+  background: #e6eeff;
+  color: #2457cd;
+  border-color: transparent;
+}
+.agentBox .codexMode small { margin: 0; line-height: 1.6; }

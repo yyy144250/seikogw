@@ -11,7 +11,11 @@ import (
 // 每次桌面接入独立发放令牌。普通网关请求仍按客户端提交的模型选路。
 // active 指向当前接入会话。未接入时为空。
 type CodexBinding struct{ active atomic.Pointer[codexSession] }
+
+const CodexCatalogPath = "/v1/seikogw/codex/models"
+
 type codexSession struct {
+	catalog      []byte
 	token, model string
 	allowed      map[string]bool
 	last         atomic.Pointer[CodexResult]
@@ -47,11 +51,20 @@ func (b *CodexBinding) BindList(token, model string, ids []string) {
 		b.Bind(token, model)
 		return
 	}
+	b.BindCatalog(token, ids, nil)
+}
+
+// BindCatalog 同时发布目录和请求白名单，避免换绑时选到另一轮的模型。
+func (b *CodexBinding) BindCatalog(token string, ids []string, catalog []byte) {
+	if token == "" || len(ids) == 0 {
+		b.active.Store(nil)
+		return
+	}
 	allowed := map[string]bool{}
 	for _, id := range ids {
 		allowed[id] = true
 	}
-	b.active.Store(&codexSession{token: token, allowed: allowed})
+	b.active.Store(&codexSession{token: token, allowed: allowed, catalog: append([]byte(nil), catalog...)})
 }
 func (b *CodexBinding) Token() string {
 	if a := b.active.Load(); a != nil {
@@ -63,7 +76,22 @@ func (b *CodexBinding) Token() string {
 // Handler 在令牌匹配时改写请求模型，其余请求交给共享网关。
 func (b *CodexBinding) Handler(next http.Handler, gatewayKey string) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if a := b.active.Load(); a != nil && r.Method == "POST" && r.URL.Path == responsesPath && r.Header.Get("Authorization") == "Bearer "+a.token {
+		a := b.active.Load()
+		if r.URL.Path == CodexCatalogPath {
+			w.Header().Set("Cache-Control", "no-store")
+			if a == nil || len(a.catalog) == 0 || r.Method != http.MethodGet {
+				http.NotFound(w, r)
+				return
+			}
+			if r.Header.Get("Authorization") != "Bearer "+a.token {
+				w.WriteHeader(http.StatusUnauthorized)
+				return
+			}
+			w.Header().Set("Content-Type", "application/json")
+			w.Write(a.catalog)
+			return
+		}
+		if a != nil && r.Method == "POST" && r.URL.Path == responsesPath && r.Header.Get("Authorization") == "Bearer "+a.token {
 			r = r.Clone(context.WithValue(r.Context(), codexModelKey{}, a))
 			r.Header.Set("Authorization", "Bearer "+gatewayKey)
 		}

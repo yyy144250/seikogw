@@ -168,6 +168,44 @@ func TestMixedSources(t *testing.T) {
 			t.Fatalf("%s: %d %s", id, w.Code, w.Body.String())
 		}
 	}
+	t.Run("Codex mixed menu", func(t *testing.T) {
+		t.Setenv("CODEX_HOME", t.TempDir())
+		if err := d.StartUnified(freeCatalogPort(t)); err != nil {
+			t.Fatal(err)
+		}
+		v, err := d.CodexPreview()
+		if err != nil {
+			t.Fatal(err)
+		}
+		ids := []string{api, prefix + "/demo"}
+		if err = d.SetCodexList(ids, v.Revision); err != nil {
+			t.Fatal(err)
+		}
+		f, err := appLoad()
+		if err != nil {
+			t.Fatal(err)
+		}
+		raw, err := os.ReadFile(f.menuPath())
+		var menu struct {
+			Models []struct {
+				Slug string
+				Name string `json:"display_name"`
+			}
+		}
+		if err != nil || json.Unmarshal(raw, &menu) != nil || len(menu.Models) != 2 || menu.Models[0].Slug != api || menu.Models[1].Slug != ids[1] || menu.Models[0].Name == menu.Models[1].Name {
+			t.Fatal("lost identity in Codex menu", err)
+		}
+		bound := d.codexBinding.Handler(gw, cfg.GatewayKey)
+		for id, want := range map[string]string{api: "resp_api", ids[1]: "resp_subscription"} {
+			req := httptest.NewRequest("POST", "/v1/responses", strings.NewReader(`{"model":"`+id+`","stream":true,"input":"hello"}`))
+			req.Header.Set("Authorization", "Bearer "+d.codexBinding.Token())
+			w := httptest.NewRecorder()
+			bound.ServeHTTP(w, req)
+			if w.Code != 200 || !strings.Contains(w.Body.String(), want) {
+				t.Fatalf("wrong route for %s: %d", id, w.Code)
+			}
+		}
+	})
 }
 
 func TestWorkBuddyLocalRoundTrip(t *testing.T) {
