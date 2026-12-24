@@ -148,3 +148,20 @@ aside button:not(.status) {
 .benchRecord small {
   margin-top: 4px;
 }
+.bench pre {
+  max-height: 360px;
+  overflow: auto;
+  background: #f6f8fc;
+  padding: 12px;
+  border-radius: 9px;
+  font:
+    12px/1.6 ui-monospace,
+    monospace;
+  user-select: text;
+}
+.bench .benchFold .disclosure {
+  margin: 12px 0;
+}
+.bench .benchFold p {
+  line-height: 1.65;
+}

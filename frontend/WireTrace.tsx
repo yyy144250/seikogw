@@ -4,7 +4,7 @@ import { Route } from "lucide-react";
 import { Disclosure } from "./Disclosure";
 import type { Call } from "./history";
 
-function label(value: string) {
+export function label(value: string) {
   switch (value) {
     case "unknown":
       return "无法观察";
@@ -17,7 +17,13 @@ function label(value: string) {
   }
 }
 
-export function WireTrace({ wire }: { wire: NonNullable<Call["Wire"]> }) {
+export function WireTrace({
+  wire,
+  observations,
+}: {
+  wire: NonNullable<Call["Wire"]>;
+  observations?: string[];
+}) {
   const [note, show] = useState("");
   async function copyTrace() {
     try {
@@ -50,6 +56,7 @@ export function WireTrace({ wire }: { wire: NonNullable<Call["Wire"]> }) {
             {a.Status ? "HTTP " + a.Status : "未收到响应"}
             {" · "}
             {a.Relay ? "交给远端" : "出站"} {label(a.Effort)}
+            {observations && <small>{observations[i]}</small>}
             {changed && <strong className="bad"> · 与入口不同</strong>}
           </p>
         );

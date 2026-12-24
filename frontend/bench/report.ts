@@ -178,3 +178,14 @@ export function started(r: Report) {
     ? new Date(r.experiment.started).toLocaleString()
     : "开始时间未知";
 }
+
+export function observation(
+  expected: string,
+  value?: string,
+  converted = false,
+) {
+  if (!value || ["unknown", "other"].includes(value)) return "未观察到";
+  if (value === "unset") return "参数缺失";
+  if (value !== expected) return "参数变化";
+  return converted ? "协议字段等价转换" : "保留";
+}

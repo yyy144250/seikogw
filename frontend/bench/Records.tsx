@@ -1,3 +1,5 @@
+import { Evidence } from "./Evidence";
+import { Example } from "./Compare";
 import { useRef, useState } from "react";
 import { api } from "../desktop";
 import { taskName } from "./Compare";
@@ -81,7 +83,13 @@ export function Records({
     </>
   );
 }
-export function Detail({ report: r }: { report: Report }) {
+export function Detail({
+  report: r,
+  examples,
+}: {
+  report: Report;
+  examples: Example[];
+}) {
   const { experiment: e, summary: s } = r,
     c = e.plan.config;
   return (
@@ -134,6 +142,7 @@ export function Detail({ report: r }: { report: Report }) {
           <code>{e.plan.id}</code>
         </details>
       </article>
+      <Evidence report={r} examples={examples} />
       <h2>逐轮记录</h2>
       <article className="benchPanel">
         {e.results.map(({ trial: t, state, generation: g, evaluation: v }) => (

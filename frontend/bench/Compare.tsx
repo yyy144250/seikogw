@@ -6,7 +6,9 @@ export type Diff = {
   regressed: number;
   rows: { test: string; before: boolean; after: boolean }[];
 };
+export type Sample = { SHA256: string; Body: string; Files: string[] };
 export type Example = {
+  Patches: Record<string, Sample>;
   Task: {
     id: string;
     brief: string;

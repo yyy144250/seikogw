@@ -1,16 +1,25 @@
 package main
 
 import (
+	"crypto/sha256"
 	"encoding/json"
+	"fmt"
+	"strings"
+
 	"github.com/yyy144250/seikogw/benchmarks"
 	"github.com/yyy144250/seikogw/internal/bench"
 	exp "github.com/yyy144250/seikogw/internal/bench/experiment"
 )
 
+type samplePatch struct {
+	SHA256, Body string
+	Files        []string
+}
 type benchExample struct {
 	Task     bench.Task
 	Baseline string
 	Diff     bench.Report
+	Patches  map[string]samplePatch
 }
 
 // Expected checks of reviewed fixtures, not a run or part of local history.
@@ -29,7 +38,18 @@ func (*Desktop) BenchExamples() (string, error) {
 			a[name] = i < spec.passed
 			b[name] = true
 		}
-		rows = append(rows, benchExample{e.Task, spec.name, bench.Diff(e.Suite.Tests, a, b)})
+		patches := map[string]samplePatch{}
+		for _, name := range []string{spec.name, "fixed"} {
+			data := exp.Fixture(spec.id, name)
+			patch := samplePatch{SHA256: fmt.Sprintf("%x", sha256.Sum256(data)), Body: string(data)}
+			for line := range strings.SplitSeq(string(data), "\n") {
+				if after, ok := strings.CutPrefix(line, "+++ b/"); ok {
+					patch.Files = append(patch.Files, after)
+				}
+			}
+			patches[name] = patch
+		}
+		rows = append(rows, benchExample{e.Task, spec.name, bench.Diff(e.Suite.Tests, a, b), patches})
 	}
 	data, err := json.Marshal(rows)
 	return string(data), err

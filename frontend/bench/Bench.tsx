@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { api } from "../desktop";
 import { Compare, Example, patchName, taskName } from "./Compare";
 import "./bench.css";
+import { Patch } from "./Evidence";
 import { Records, Detail } from "./Records";
 import { Report } from "./report";
 export function Bench() {
@@ -44,7 +45,7 @@ export function Bench() {
               <button onClick={() => open(undefined)}>‹ 返回列表</button>
               <small>导入报告 · 仅核对内容一致性，无法认证来源</small>
             </div>
-            <Detail report={selected} />
+            <Detail examples={examples} report={selected} />
           </>
         ) : (
           <Records
@@ -93,6 +94,8 @@ export function Bench() {
                 left={"A · " + patchName(e.Baseline)}
                 right="B · 完整修复"
               />
+              <Patch title="A" patch={e.Patches[e.Baseline]} />
+              <Patch title="B" patch={e.Patches.fixed} />
               <small>来自已审阅补丁的预期结果 · 不计入本机实验</small>
             </article>
           ) : (
