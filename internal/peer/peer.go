@@ -186,6 +186,7 @@ func (h *Host) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 }
 
 type Link struct {
+	certificate    []byte
 	Grant          Grant
 	address, token string
 	client         *http.Client
@@ -200,18 +201,10 @@ func Pair(ctx context.Context, raw string) (*Link, error) {
 	if e != nil || json.Unmarshal(b, &i) != nil || uuid.Validate(i.Code) != nil {
 		return nil, errors.New("无效邀请")
 	}
-	a, e := netip.ParseAddrPort(i.Address)
-	if e != nil || !allowed(a.Addr()) || a.Port() < 1024 {
-		return nil, errors.New("无效共享地址")
+	l, e := connect(i)
+	if e != nil {
+		return nil, e
 	}
-	leaf, e := x509.ParseCertificate(i.Certificate)
-	if e != nil || leaf.IsCA || leaf.VerifyHostname(a.Addr().String()) != nil {
-		return nil, errors.New("设备证书不匹配")
-	}
-	roots := x509.NewCertPool()
-	roots.AddCert(leaf)
-	tr := &http.Transport{TLSClientConfig: &tls.Config{MinVersion: tls.VersionTLS13, RootCAs: roots}, ResponseHeaderTimeout: 60 * time.Second, IdleConnTimeout: 60 * time.Second}
-	l := &Link{address: a.String(), token: i.Code, client: &http.Client{Transport: tr, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}}
 	res, e := l.Do(ctx, http.MethodPost, "/pair", nil)
 	if e != nil {
 		return nil, e
@@ -242,4 +235,48 @@ func (l *Link) Forward(ctx context.Context, path string, data []byte) (*http.Res
 		return nil, errors.New("invalid model scope")
 	}
 	return l.Do(ctx, http.MethodPost, path, data)
+}
+
+func connect(i invitation) (*Link, error) {
+	a, e := netip.ParseAddrPort(i.Address)
+	if e != nil || !allowed(a.Addr()) || a.Port() < 1024 {
+		return nil, errors.New("无效共享地址")
+	}
+	leaf, e := x509.ParseCertificate(i.Certificate)
+	if e != nil || leaf.IsCA || leaf.VerifyHostname(a.Addr().String()) != nil {
+		return nil, errors.New("设备证书不匹配")
+	}
+	roots := x509.NewCertPool()
+	roots.AddCert(leaf)
+	tr := &http.Transport{TLSClientConfig: &tls.Config{MinVersion: tls.VersionTLS13, RootCAs: roots}, ResponseHeaderTimeout: 60 * time.Second, IdleConnTimeout: 60 * time.Second}
+	l := &Link{certificate: i.Certificate, address: a.String(), token: i.Code, client: &http.Client{Transport: tr, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}}
+	return l, nil
+}
+
+// SavedLink is private application state. Never expose it through desktop bindings.
+type SavedLink struct {
+	Address     string
+	Certificate []byte
+	Token       string
+	Grant       Grant
+	Name        string
+}
+
+func (l *Link) Save(name string) SavedLink {
+	return SavedLink{l.address, l.certificate, l.token, l.Grant, name}
+}
+func (s SavedLink) Restore() (*Link, error) {
+	if uuid.Validate(s.Token) != nil || uuid.Validate(s.Grant.ID) != nil {
+		return nil, errors.New("无效连接")
+	}
+	l, e := connect(invitation{s.Address, s.Certificate, s.Token})
+	if e != nil {
+		return nil, e
+	}
+	cert, e := x509.ParseCertificate(s.Certificate)
+	if e != nil || !time.Now().Before(cert.NotAfter) {
+		return nil, errors.New("连接到期")
+	}
+	l.Grant = s.Grant
+	return l, nil
 }

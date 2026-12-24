@@ -155,3 +155,44 @@ func TestDeviceName(t *testing.T) {
 		t.Fatal("stale name")
 	}
 }
+
+func TestRememberDevice(t *testing.T) {
+	tempDB(t)
+	a, b := new(Desktop), new(Desktop)
+	must := func(e error) {
+		t.Helper()
+		if e != nil {
+			t.Fatal(e)
+		}
+	}
+	must(a.StartSharing("127.0.0.1"))
+	defer a.StopSharing()
+	raw, e := a.DemoInvitation()
+	must(e)
+	must(b.PairModel(raw))
+	id := a.Devices().Granted[0]
+	must(b.RememberDevice(id, true))
+	must(b.NameDevice(id, "mini"))
+	raw, e = a.UsageInvitation()
+	must(e)
+	must(b.PairUsage(raw))
+	c := new(Desktop)
+	must(c.restoreLinks())
+	if v := c.Devices(); len(v.Sources) != 1 || v.Names[id] != "mini" || !v.Remembered[id] {
+		t.Fatal(v)
+	}
+	m := c.remoteModels()[0]
+	if c.CheckRemoteModel(m.ID) != "ready" {
+		t.Fatal("not restored")
+	}
+	a.RevokeDevice(id)
+	if c.CheckRemoteModel(m.ID) != "revoked" {
+		t.Fatal("revoked grant reused")
+	}
+	must(c.ForgetDevice(id))
+	d := new(Desktop)
+	must(d.restoreLinks())
+	if len(d.Devices().Sources) != 0 {
+		t.Fatal("forgotten grant restored")
+	}
+}

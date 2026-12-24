@@ -10,6 +10,7 @@ export type DeviceView = {
   IPs: string[];
   Granted: string[];
   Models: Record<string, string>;
+  Remembered: Record<string, boolean>;
   Names: Record<string, string>;
   Sources: Record<string, string>;
 };
@@ -241,7 +242,7 @@ export function Devices({
       <article className="runPanel">
         <h2>连接其他设备</h2>
         <small>
-          选择邀请的用途，配对后核对授权编号。使用远端模型时，请求内容将发送给共享设备及其供应商。退出后连接清除。
+          选择邀请的用途，配对后核对授权编号。使用远端模型时，请求内容将发送给共享设备及其供应商。默认退出后清除。勾选「记住连接」会在本机明文保存连接凭证与备注，授权到期或共享端关闭后仍需重新配对。
         </small>
         <div className="row">
           <select
@@ -363,7 +364,7 @@ export function Devices({
                     {alias.trim() ? "保存备注" : "清除备注"}
                   </button>
                   <small>
-                    仅在本机显示，同一共享地址的连接共用。移除全部连接或退出应用后清除。
+                    仅在本机显示，同一共享地址的连接共用。记住连接时同时保存备注。
                   </small>
                 </form>
               )}
@@ -375,6 +376,18 @@ export function Devices({
                       ? "模型调用由共享端计费 · 检查连接不调用模型"
                       : "仅同步计量摘要"}
                 </small>
+                <label>
+                  <input
+                    type="checkbox"
+                    disabled={busy}
+                    checked={!!view?.Remembered[id]}
+                    onChange={(e) => {
+                      const on = e.target.checked;
+                      run(() => api().RememberDevice(id, on));
+                    }}
+                  />{" "}
+                  记住连接
+                </label>
                 {n > 0 && entry && (
                   <button onClick={() => openLinked(8, entry.ID, true)}>
                     查看任务 · {n}

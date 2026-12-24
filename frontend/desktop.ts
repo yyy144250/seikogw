@@ -153,6 +153,7 @@ declare global {
           SendDemo(id: string): Action;
           ModelInvitation(id: string): Promise<string>;
           PairUsage(raw: string): Action;
+          RememberDevice(id: string, on: boolean): Action;
           NameDevice(id: string, name: string): Action;
           ForgetDevice(id: string): Action;
           OfflineUsage(

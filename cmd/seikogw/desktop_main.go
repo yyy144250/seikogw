@@ -36,6 +36,9 @@ func main() {
 		AssetServer: &assetserver.Options{Assets: assets},
 		Bind:        []interface{}{app},
 		OnStartup: func(ctx context.Context) {
+			if err := app.restoreLinks(); err != nil {
+				log.Print("部分设备连接未恢复：", err)
+			}
 			if err := app.resumeService(); err != nil {
 				log.Print("未恢复统一网关：", err)
 			}

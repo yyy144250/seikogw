@@ -16,15 +16,17 @@ import (
 
 // The device listener and the inference gateway have independent lifetimes.
 type deviceHub struct {
-	names  map[string]string // local aliases per active sharing address
-	pull   sync.Mutex
-	cache  map[string]cachedUsage
-	expiry *time.Timer
-	mu     sync.Mutex
-	host   *peer.Host
-	links  map[string]*peer.Link
+	remembered map[string]bool
+	names      map[string]string // local aliases per active sharing address
+	pull       sync.Mutex
+	cache      map[string]cachedUsage
+	expiry     *time.Timer
+	mu         sync.Mutex
+	host       *peer.Host
+	links      map[string]*peer.Link
 }
 type DeviceView struct {
+	Remembered   map[string]bool
 	Names        map[string]string
 	Address      string
 	IPs, Granted []string
@@ -33,7 +35,7 @@ type DeviceView struct {
 }
 
 func (d *Desktop) Devices() DeviceView {
-	v := DeviceView{Names: map[string]string{}, Models: map[string]string{}, IPs: []string{}, Granted: []string{}, Sources: map[string]string{}}
+	v := DeviceView{Remembered: map[string]bool{}, Names: map[string]string{}, Models: map[string]string{}, IPs: []string{}, Granted: []string{}, Sources: map[string]string{}}
 	addresses, _ := net.InterfaceAddrs()
 	for _, a := range addresses {
 		if p, ok := a.(*net.IPNet); ok && p.IP.To4() != nil && p.IP.IsPrivate() {
@@ -55,6 +57,7 @@ func (d *Desktop) Devices() DeviceView {
 		sort.Strings(v.Granted)
 	}
 	for id, l := range h.links {
+		v.Remembered[id] = h.remembered[id]
 		v.Sources[id] = l.Address()
 		v.Names[id] = h.names[l.Address()]
 		if len(l.Grant.Scope.Models) > 0 {
@@ -160,10 +163,7 @@ func (d *Desktop) pairDevice(raw string, model bool) error {
 	defer d.mu.Unlock()
 	h.mu.Lock()
 	scope := l.Grant.Scope
-	valid := scope.Usage && len(scope.Models) == 0
-	if model {
-		valid = !scope.Usage && len(scope.Models) == 1 && (scope.Models[0] == demoModel || validShare.MatchString(scope.Models[0])) && len(scope.Models[0]) <= 118
-	}
+	valid := validDeviceScope(scope) && model != scope.Usage
 	if len(h.links) >= 32 || !valid || h.links[l.Grant.ID] != nil ||
 		(h.host != nil && h.host.Address() == l.Address()) {
 		h.mu.Unlock()
@@ -192,6 +192,12 @@ func (d *Desktop) ForgetDevice(id string) error {
 	h.mu.Lock()
 	l := h.links[id]
 	if l != nil {
+		if h.remembered[id] {
+			if e := h.remember(id, false); e != nil {
+				h.mu.Unlock()
+				return e
+			}
+		}
 		l.Close()
 		delete(h.links, id)
 		delete(h.cache, id)
@@ -230,6 +236,13 @@ func (d *Desktop) NameDevice(id, name string) error {
 	if h.names == nil {
 		h.names = map[string]string{}
 	}
+	old := h.names[l.Address()]
 	h.names[l.Address()] = name
+	if len(h.remembered) > 0 {
+		if e := h.persistLinks(); e != nil {
+			h.names[l.Address()] = old
+			return e
+		}
+	}
 	return nil
 }
