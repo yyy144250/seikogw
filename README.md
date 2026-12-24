@@ -104,6 +104,12 @@ flowchart LR
 
 回到健康报告并刷新，展开「质量抽查」查看结果。抽查与网关请求分开统计，网络错误、协议错误或明确截断列为未完成。固定题只能反映特定场景，无法证明模型身份。本机数据库旁的 `.evaluations.json` 文件保留最近 500 次的供应商编号、模型名、检查项、版本、状态、时间与耗时，不写入请求或响应正文。
 
+### SeikoGuard · 比较指令和工具定义的体积
+
+运行 `go build -o bin/seiko-guard ./cmd/seiko-guard`，再运行 `bin/seiko-guard -max-growth 256 before.json after.json`。两个文件均为不超过 2 MiB 的本地合成请求，例如 `{"model":"demo","input":"ping","instructions":"请简答","tools":[]}`。保持模型、协议、任务和客户端版本一致，仅改变想检查的指令或工具。请勿将真实对话和密钥提交到仓库。
+
+工具按网关的字段分类比较紧凑 JSON 字节数，仅输出数值，不执行工具。未指定上限只报告，增长超过上限时退出码为 1，输入错误为 2。可选 `-json`。这只衡量两份样例中的指令与工具声明，不能据此推算 Token、实际费用或客户端是否加载了某份规则。
+
 ### SeikoBench · 复验历史修复
 
 在完整仓库运行 `sh benchmarks/stream-format/run.sh`，用一组固定的 HTTP 行为测试对比 502 故障修复前后的代码。也可以[使用独立命令对比自己的两份 Go 测试报告](benchmarks/stream-format/README.md)。评测器不执行外部补丁，不调用真实模型。
