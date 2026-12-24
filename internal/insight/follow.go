@@ -36,7 +36,7 @@ func (e *Event) CompareLater(next *Event) (string, string) {
 	same := e.Provider == next.Provider && e.AccountRef == next.AccountRef && e.SourceKind == next.SourceKind &&
 		e.Upstream == next.Upstream && e.LauncherRevision == next.LauncherRevision && e.Path == next.Path &&
 		e.Protocol == next.Protocol && *e.StreamRequested == *next.StreamRequested &&
-		e.Wire.Inbound == next.Wire.Inbound && e.Attempts == next.Attempts
+		e.Wire.OutputLimit == next.Wire.OutputLimit && e.Wire.Inbound == next.Wire.Inbound && e.Attempts == next.Attempts
 	if same {
 		for i, a := range e.Wire.Attempts {
 			b := next.Wire.Attempts[i]
@@ -47,6 +47,9 @@ func (e *Event) CompareLater(next *Event) (string, string) {
 	}
 	if next.Result() == "failure" {
 		if same {
+			if e.Incident() != next.Incident() {
+				return "failed", "后续异常类型变化 · " + next.Incident()
+			}
 			return "failed", "相同条件下的最近一次调用仍异常，请查看具体原因。"
 		}
 		return "unknown", "最近一次调用条件已变化，且未成功。"
@@ -56,6 +59,9 @@ func (e *Event) CompareLater(next *Event) (string, string) {
 	}
 	if e.Generation != "" && next.Generation == "" {
 		return "unknown", "后续记录缺少生成停止原因。"
+	}
+	if next.Incident() != "" || next.Wire.OutputLimit == "unknown" {
+		return "unknown", "后续请求仍有待核对的证据。"
 	}
 	a := next.Audit
 	if next.Wire.Attempts[next.Attempts-1].Status != next.Status || next.OmittedTools != 0 || a != nil && (a.Different || a.Changed || a.Invalid || a.TotalMismatch || a.TextGap != nil) {

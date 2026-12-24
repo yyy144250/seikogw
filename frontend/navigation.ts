@@ -1,4 +1,5 @@
 import {
+  Stethoscope,
   LayoutDashboard,
   Activity,
   Boxes,
@@ -29,9 +30,11 @@ export const Page = {
   health: 10,
   bench: 11,
   home: 12,
+  diagnostics: 13,
 } as const;
 const p = Page;
 export const pages: Record<number, [string, LucideIcon]> = {
+  [p.diagnostics]: ["请求诊断", Stethoscope],
   [p.home]: ["概览", LayoutDashboard],
   [p.clients]: ["客户端接入", Monitor],
   [p.tasks]: ["任务中心", ListChecks],
@@ -50,5 +53,5 @@ export const groups: [string, number[]][] = [
   ["工作台", [p.home, p.clients]],
   ["项目", [p.tasks, p.bench]],
   ["资源", [p.providers, p.accounts, p.models, p.routes, p.gateway, p.devices]],
-  ["记录", [p.usage, p.health]],
+  ["记录", [p.usage, p.diagnostics, p.health]],
 ];

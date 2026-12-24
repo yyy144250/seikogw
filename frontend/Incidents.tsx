@@ -1,0 +1,180 @@
+import { api } from "./desktop";
+import { clientName } from "./activity";
+import { useView, useRange, useReport, Sample, Figures } from "./Explore";
+const fields = {
+  Kind: "故障类型",
+  Outcome: "请求结果",
+  Client: "客户端",
+  Project: "项目",
+  Model: "入口模型",
+  Provider: "供应商",
+  Account: "账号",
+};
+type Filters = Partial<Record<keyof typeof fields, string>>;
+type Group = Required<Filters> & {
+  First: number;
+  Last: number;
+  Samples: string[];
+  Count: number;
+  Reason: string;
+  State: string;
+};
+export type Diagnosis = {
+  Choices: Record<string, string[]>;
+  Groups: Group[] | null;
+  Total: number;
+  Count: number;
+  Verified: number;
+  Recurring: number;
+  Canceled: number;
+};
+const date = (t: number) => new Date(t).toLocaleString();
+export function Incidents({ names }: { names: Map<number, string> }) {
+  const { q, stamp, toolbar } = useRange("incidents");
+  const [filters, set] = useView<Filters & { Offset: number }>(
+    "incidentFilters",
+    { Offset: 0 },
+  );
+  const args = { ...q, ...filters };
+  const { data: d, notice } = useReport(
+    [args, stamp],
+    () => api().Diagnose(args),
+    q.Until > q.From,
+  );
+  function label(k: string, v: string) {
+    return k === "Client"
+      ? clientName(v)
+      : k === "Provider"
+        ? names.get(+v) ||
+          (+v === -2 ? "订阅" : +v ? "供应商 #" + v : "未选线路")
+        : k === "Outcome"
+          ? {
+              canceled: "取消",
+              success: "成功伴随提示",
+              failure: "失败",
+              unknown: "未确认",
+            }[v] || v
+          : v;
+  }
+  return (
+    <div className="explore">
+      <div
+        onChange={() => set({ ...filters, Offset: 0 })}
+        onClick={(e) => {
+          if ((e.target as HTMLElement).closest("button"))
+            set({ ...filters, Offset: 0 });
+        }}
+      >
+        {toolbar}
+      </div>
+      <div className="facets">
+        {(Object.keys(fields) as (keyof Filters)[]).map((k) => (
+          <select
+            key={k}
+            value={filters[k] || ""}
+            aria-label={fields[k]}
+            onChange={(e) =>
+              set({ ...filters, [k]: e.target.value, Offset: 0 })
+            }
+          >
+            <option value="">{fields[k]}</option>
+            {Array.from(new Set([filters[k], ...(d?.Choices[k] || [])])).map(
+              (v) =>
+                v && (
+                  <option key={v} value={v}>
+                    {label(k, v)}
+                  </option>
+                ),
+            )}
+          </select>
+        ))}
+        <button onClick={() => set({ Offset: 0 })}>重置</button>
+      </div>
+      {notice}
+      {d && (
+        <>
+          <article>
+            <Figures
+              items={[
+                ["匹配请求", d.Count, "每条只计主要信号"],
+                ["问题组", d.Total],
+                ["多次出现", d.Recurring, "按相同入口和条件"],
+                [
+                  "后续正常",
+                  d.Verified + " / " + (d.Groups?.length || 0),
+                  "本页 · 后续 7 天",
+                ],
+              ]}
+            />
+          </article>
+          <small>
+            本机出口 · 按最近出现排序。取消 {d.Canceled}{" "}
+            次，默认单列。点开查看最近 6 条样本及处理建议。
+          </small>
+          <article>
+            {!d.Groups?.length && <p>当前筛选下暂无待核对的请求。</p>}
+            {d.Groups?.map((g) => (
+              <details className="issueRow" key={g.Samples[0]}>
+                <summary>
+                  <div>
+                    <b>
+                      {g.Kind} · {g.Count} 次
+                    </b>
+                    <small>
+                      {clientName(g.Client)} · {g.Model} ·{" "}
+                      {label("Provider", g.Provider)} {g.Account}
+                    </small>
+                  </div>
+                  <span
+                    className={
+                      g.State === "completed"
+                        ? "ok"
+                        : g.State === "failed"
+                          ? "bad"
+                          : ""
+                    }
+                  >
+                    {{
+                      completed: "后续正常",
+                      changed: "条件变化",
+                      failed: "仍有异常",
+                      handoff: "工具交接",
+                    }[g.State] || "待核对"}
+                  </span>
+                </summary>
+                <div className="evidence">
+                  <small>
+                    首次 {date(g.First)}　最近 {date(g.Last)}　{g.Project}
+                  </small>
+                  <p>{g.Reason}</p>
+                  <div className="row">
+                    {g.Samples.map((id) => (
+                      <Sample key={id} id={id} />
+                    ))}
+                  </div>
+                </div>
+              </details>
+            ))}
+          </article>
+          {d.Total > 30 && (
+            <div className="row">
+              <button
+                disabled={!filters.Offset}
+                onClick={() => set({ ...filters, Offset: filters.Offset - 30 })}
+              >
+                上一页
+              </button>
+              {filters.Offset / 30 + 1} / {Math.ceil(d.Total / 30)}
+              <button
+                disabled={filters.Offset + 30 >= d.Total}
+                onClick={() => set({ ...filters, Offset: filters.Offset + 30 })}
+              >
+                下一页
+              </button>
+            </div>
+          )}
+        </>
+      )}
+    </div>
+  );
+}

@@ -19,3 +19,14 @@ func TestEvidence(t *testing.T) {
 		t.Fatal(v)
 	}
 }
+
+func TestNumericLimitsOnly(t *testing.T) {
+	for input, want := range map[string]string{`{}`: "unset", `{"max_output_tokens":500}`: "500", `{"max_output_tokens":"private"}`: "unknown"} {
+		if got := OutputLimit("/v1/responses", []byte(input)); got != want {
+			t.Fatal(got)
+		}
+	}
+	if _, err := Inspect(strings.NewReader(`{"Version":1,"OutputLimit":"text","Inbound":"high","Attempts":[{"Protocol":"/v1/responses","Effort":"high","Status":200}]}`)); err == nil {
+		t.Fatal("unexpected output label")
+	}
+}

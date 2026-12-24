@@ -1,0 +1,12 @@
+package main
+
+import "github.com/yyy144250/seikogw/internal/store"
+
+func (d *Desktop) Diagnose(q store.Scope) (store.Diagnosis, error) {
+	db, err := openStore()
+	if err != nil {
+		return store.Diagnosis{}, err
+	}
+	defer db.Close()
+	return db.Diagnose(q)
+}

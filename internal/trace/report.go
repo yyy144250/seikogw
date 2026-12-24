@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"strconv"
 )
 
 type Report struct {
@@ -33,6 +34,12 @@ func Inspect(r io.Reader) (Report, error) {
 	d.DisallowUnknownFields()
 	if d.Decode(&in) != nil || in.Version != 1 || !valid(in.Inbound) || len(in.Attempts) == 0 || len(in.Attempts) > maxAttempts {
 		return Report{}, invalid
+	}
+	if v := in.OutputLimit; v != "" && v != "unknown" && v != "unset" {
+		n, err := strconv.ParseInt(v, 10, 64)
+		if err != nil || n <= 0 || strconv.FormatInt(n, 10) != v {
+			return Report{}, invalid
+		}
 	}
 	report := Report{Trace: in.Trace, Incomplete: in.Truncated}
 	for i, a := range in.Attempts {

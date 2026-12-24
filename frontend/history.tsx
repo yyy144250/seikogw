@@ -30,6 +30,7 @@ export type Call = {
   StreamRequested?: boolean;
   ReasoningReported?: boolean;
   Wire?: {
+    OutputLimit?: string;
     Inbound: string;
     Truncated?: boolean;
     Attempts: { Protocol: string; Effort: string; Status: number; Fallback?: boolean; Relay?: boolean }[] | null;

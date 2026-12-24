@@ -1,3 +1,4 @@
+import { Incidents } from "./Incidents";
 import { Home } from './Home';
 import { taskNotice } from "./runBudget";
 import { Devices } from "./Devices";
@@ -218,6 +219,7 @@ function App() {
                 )}
               </div>
             }
+            {page===Page.diagnostics&&<Incidents names={new Map(rows.map(p=>[p.ID,p.Name]))}/>}
             {page === Page.home && <Home ui={ui}/>}
             {page === Page.bench && <Suspense fallback={<p>读取评测工具…</p>}><Bench /></Suspense>}
             {page === 10 && (

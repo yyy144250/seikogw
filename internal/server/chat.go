@@ -93,7 +93,7 @@ func (g *gateway) handle(w http.ResponseWriter, r *http.Request) {
 	var finalBody []byte
 	if g.sink != nil {
 		event.StreamRequested = &meta.Stream
-		event.Wire = &trace.Trace{Inbound: trace.Effort(rec.path, data)}
+		event.Wire = &trace.Trace{OutputLimit: trace.OutputLimit(rec.path, data), Inbound: trace.Effort(rec.path, data)}
 		event.Tools = insight.Tools(data)
 		event.Inbound = insight.Measure(data)
 		defer func() {

@@ -1,0 +1,45 @@
+package store
+
+import (
+	"encoding/json"
+	"errors"
+	"github.com/yyy144250/seikogw/internal/insight"
+	"strings"
+)
+
+type Scope struct {
+	From, Until                                              int64
+	Project, Client, Model, Account, Provider, Kind, Outcome string
+	Offset                                                   int
+}
+
+// walk reads a consistent time window newest first. The caller only publishes
+// aggregates and bounded evidence. No conversation or credential data is read.
+func (s *Store) walk(q Scope, visit func(*insight.Event)) error {
+	if q.From < 0 || q.Until <= q.From || q.Offset < 0 {
+		return errors.New("请选择有效时间范围")
+	}
+	rows, err := s.db.Query("SELECT c.event,coalesce(p.project,'') FROM calls c LEFT JOIN project_links p ON p.task=json_extract(c.event,'$.Task.ID') WHERE c.at>=? AND c.at<? ORDER BY c.at DESC,c.rowid DESC", q.From, q.Until)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var raw []byte
+		var project string
+		if err := rows.Scan(&raw, &project); err != nil {
+			return err
+		}
+		var e insight.Event
+		if err := json.Unmarshal(raw, &e); err != nil {
+			return err
+		}
+		if e.RelayOnly || e.Path == "local" || strings.HasSuffix(e.Model, "/test/0/0/seiko-check") {
+			continue
+		}
+		e.Project = project
+		e.Outcome = e.Result()
+		visit(&e)
+	}
+	return rows.Err()
+}

@@ -111,7 +111,7 @@ export function RequestDetail({
         )}
         {!local && <Advice row={r} />}
         {!local && !demo && !secondary && (
-          <FollowUp key={r.ID} id={r.ID} open={show} />
+          <FollowUp key={r.ID} row={r} open={show} />
         )}
         {later && (
           <RequestDetail secondary row={later} close={() => show(undefined)} />

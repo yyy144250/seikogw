@@ -4,15 +4,17 @@ package trace
 import (
 	"encoding/json"
 	"github.com/tidwall/gjson"
+	"strconv"
 )
 
 const MaxBytes = 2 << 20
 const maxAttempts = 32
 
 type Trace struct {
-	Inbound   string
-	Attempts  []Attempt
-	Truncated bool `json:",omitempty"`
+	OutputLimit string `json:",omitempty"`
+	Inbound     string
+	Attempts    []Attempt
+	Truncated   bool `json:",omitempty"`
 }
 
 type Attempt struct {
@@ -63,4 +65,31 @@ func (t *Trace) Add(a Attempt) {
 		return
 	}
 	t.Attempts = append(t.Attempts, a)
+}
+
+// OutputLimit records only valid numeric bounds, never arbitrary values.
+func OutputLimit(path string, body []byte) string {
+	if len(body) > MaxBytes || !json.Valid(body) {
+		return "unknown"
+	}
+	field := "max_tokens"
+	switch path {
+	case "/v1/responses":
+		field = "max_output_tokens"
+	case "/v1/chat/completions":
+		if gjson.GetBytes(body, "max_completion_tokens").Exists() {
+			field = "max_completion_tokens"
+		}
+	case "/v1/messages":
+	default:
+		return "unknown"
+	}
+	v := gjson.GetBytes(body, field)
+	if !v.Exists() {
+		return "unset"
+	}
+	if v.Type != gjson.Number || v.Int() <= 0 || v.Float() != float64(v.Int()) {
+		return "unknown"
+	}
+	return strconv.FormatInt(v.Int(), 10)
 }

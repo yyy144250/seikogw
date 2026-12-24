@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { api } from "./desktop";
 import type { Call } from "./history";
-import { outcome } from "./activity";
+import { outcome, generationLabel, transportLabel } from "./activity";
 
 export type FollowResult = {
   State: string;
@@ -10,10 +10,10 @@ export type FollowResult = {
   Later?: Call | null;
 };
 export function FollowUp({
-  id,
+  row,
   open,
 }: {
-  id: string;
+  row: Call;
   open: (row: Call) => void;
 }) {
   const [result, set] = useState<FollowResult>();
@@ -24,7 +24,7 @@ export function FollowUp({
     fail(false);
     set(undefined);
     try {
-      set(await api().FollowUp(id));
+      set(await api().FollowUp(row.ID));
     } catch {
       fail(true);
     } finally {
@@ -55,6 +55,28 @@ export function FollowUp({
             {result.Reason}
           </b>
           {r && (
+            <div>
+              <div className="pair">
+                <b>核对条件</b>
+                <b>原请求</b>
+                <b>后续请求</b>
+              </div>
+              {Object.entries(facts(row)).map(([key, v]) => {
+                const after = facts(r)[key];
+                return (
+                  <div
+                    key={key}
+                    className={"pair" + (v !== after ? " changed" : "")}
+                  >
+                    <small>{key}</small>
+                    <span>{v || "—"}</span>
+                    <span>{after || "—"}</span>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+          {r && (
             <div className="row">
               <small className="grow">
                 {new Date(r.At).toLocaleString()} · {r.Upstream || r.Model} ·{" "}
@@ -67,4 +89,25 @@ export function FollowUp({
       )}
     </div>
   );
+}
+function facts(e: Call): Record<string, string | undefined> {
+  return {
+    客户端: e.Client,
+    启动器: e.LauncherRevision?.slice(0, 8),
+    入口模型: e.Model,
+    实际目标: e.Upstream,
+    账号: e.AccountRef,
+    供应商: e.Provider ? String(e.Provider) : undefined,
+    协议: e.Wire?.Attempts?.map((a) => a.Protocol).join(" → ") || e.Protocol,
+    推理: [
+      e.Wire?.Inbound,
+      ...(e.Wire?.Attempts || []).map((a) => a.Effort),
+    ].join(" → "),
+    入口输出限制: e.Wire?.OutputLimit,
+    协议结束: transportLabel(e),
+    生成原因: generationLabel(e.Generation),
+    耗时: Math.round(e.DurationMS) + " ms",
+    Token: e.Known ? String(e.Input + e.Output) : undefined,
+    结果: outcome(e) + " · " + e.Status,
+  };
 }

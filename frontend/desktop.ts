@@ -201,6 +201,7 @@ declare global {
           CheckUpdate(): Promise<UpdateResult>;
           OpenRelease(tag: string, format: string): Action;
           State(): Promise<State>;
+          Diagnose(q:import("./Explore").Range):Promise<import("./Incidents").Diagnosis>;
           FollowUp(id:string):Promise<import("./FollowUp").FollowResult>;
           Activity(query:import('./activity').Query):Promise<import('./activity').Activity>;
           Overview(snapshot:number,day:number):Promise<import('./activity').Overview|null>;
