@@ -240,3 +240,39 @@ func TestBackfill(t *testing.T) {
 		}
 	}
 }
+
+func TestTaskSharing(t *testing.T) {
+	a, _, m := buddyFixture(t, "http://127.0.0.1:12345")
+	must := func(e error) {
+		t.Helper()
+		if e != nil {
+			t.Fatal(e)
+		}
+	}
+	must(a.StartUnified(freeCatalogPort(t)))
+	must(a.StartSharing("127.0.0.1"))
+	defer a.StopSharing()
+	id, e := a.CreateRun("check", "codex", m, 3, 0)
+	must(e)
+	b := new(Desktop)
+	raw, e := a.TaskInvitation()
+	must(e)
+	must(b.PairTasks(raw))
+	grant := a.Devices().Granted[0]
+	tasks, e := b.PeerTasks(grant)
+	must(e)
+	if len(tasks) != 1 || tasks[0].ID != id {
+		t.Fatal(tasks)
+	}
+	l := b.devices.links[grant]
+	res, e := l.Do(t.Context(), "GET", "/usage", nil)
+	must(e)
+	res.Body.Close()
+	if res.StatusCode != 403 {
+		t.Fatal("unexpected access")
+	}
+	a.RevokeDevice(grant)
+	if _, e = b.PeerTasks(grant); e == nil {
+		t.Fatal("revoked")
+	}
+}

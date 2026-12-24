@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -27,6 +28,7 @@ type deviceHub struct {
 	links      map[string]*peer.Link
 }
 type DeviceView struct {
+	Tasks        map[string]bool
 	Requests     map[string]string
 	Expires      map[string]int64
 	Remembered   map[string]bool
@@ -38,7 +40,7 @@ type DeviceView struct {
 }
 
 func (d *Desktop) Devices() DeviceView {
-	v := DeviceView{Requests: map[string]string{}, Expires: map[string]int64{}, Remembered: map[string]bool{}, Names: map[string]string{}, Models: map[string]string{}, IPs: []string{}, Granted: []string{}, Sources: map[string]string{}}
+	v := DeviceView{Tasks: map[string]bool{}, Requests: map[string]string{}, Expires: map[string]int64{}, Remembered: map[string]bool{}, Names: map[string]string{}, Models: map[string]string{}, IPs: []string{}, Granted: []string{}, Sources: map[string]string{}}
 	addresses, _ := net.InterfaceAddrs()
 	for _, a := range addresses {
 		if p, ok := a.(*net.IPNet); ok && p.IP.To4() != nil && p.IP.IsPrivate() {
@@ -52,6 +54,7 @@ func (d *Desktop) Devices() DeviceView {
 	if h.host != nil {
 		v.Address = h.host.Address()
 		for _, g := range h.host.Grants() {
+			v.Tasks[g.ID] = g.Scope.Tasks
 			v.Granted = append(v.Granted, g.ID)
 			if len(g.Scope.Models) > 0 {
 				v.Requests[g.ID] = fmt.Sprintf("已受理 %d 次", g.Used)
@@ -64,6 +67,7 @@ func (d *Desktop) Devices() DeviceView {
 		sort.Strings(v.Granted)
 	}
 	for id, l := range h.links {
+		v.Tasks[id] = l.Grant.Scope.Tasks
 		v.Remembered[id] = h.remembered[id]
 		v.Expires[id] = l.ExpiresAt()
 		v.Sources[id] = l.Address()
@@ -87,6 +91,10 @@ func (d *Desktop) StartSharing(ip string) error {
 	host, e := peer.Listen(net.JoinHostPort(ip, "0"), func(g peer.Grant, w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/v1/responses" || r.URL.Path == "/model/status" {
 			d.serveSharedModel(g, w, r)
+			return
+		}
+		if g.Scope.Tasks && r.URL.Path == "/tasks" {
+			json.NewEncoder(w).Encode(d.taskBriefs())
 			return
 		}
 		if !g.Scope.Usage || r.URL.Path != "/usage" {
@@ -151,9 +159,10 @@ func (d *Desktop) RevokeDevice(id string) {
 		h.host.Revoke(id)
 	}
 }
-func (d *Desktop) PairUsage(raw string) error { return d.pairDevice(raw, false) }
-func (d *Desktop) PairModel(raw string) error { return d.pairDevice(raw, true) }
-func (d *Desktop) pairDevice(raw string, model bool) error {
+func (d *Desktop) PairUsage(raw string) error { return d.pairDevice(raw, "usage") }
+func (d *Desktop) PairModel(raw string) error { return d.pairDevice(raw, "model") }
+func (d *Desktop) pairDevice(raw string, purpose string) error {
+	model := purpose == "model"
 	h := &d.devices
 	h.mu.Lock()
 	full := len(h.links) >= 32
@@ -179,7 +188,7 @@ func (d *Desktop) pairDevice(raw string, model bool) error {
 	defer d.mu.Unlock()
 	h.mu.Lock()
 	scope := l.Grant.Scope
-	valid := validDeviceScope(scope) && model != scope.Usage
+	valid := validDeviceScope(scope) && (scope.Usage == (purpose == "usage") && scope.Tasks == (purpose == "tasks"))
 	if len(h.links) >= 32 || !valid || h.links[l.Grant.ID] != nil ||
 		(h.host != nil && h.host.Address() == l.Address()) {
 		h.mu.Unlock()

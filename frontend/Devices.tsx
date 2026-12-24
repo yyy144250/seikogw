@@ -7,6 +7,7 @@ import { api } from "./desktop";
 import type { DesktopUI } from "./useDesktop";
 
 export type DeviceView = {
+  Tasks: Record<string, boolean>;
   Requests: Record<string, string>;
   Address: string;
   IPs: string[];
@@ -83,7 +84,7 @@ export function Devices({
   }
   const addr = view?.Address;
   const ids = Object.keys(view?.Sources || {})
-    .filter((id) => !view?.Models[id])
+    .filter((id) => !view?.Models[id] && !view?.Tasks[id])
     .sort();
   return (
     <>
@@ -97,7 +98,7 @@ export function Devices({
         </div>
         <small>
           只读邀请可查询各 UTC
-          日期的用量摘要。模型邀请只允许调用指定模型。仅向可信设备发送，每次生成会替换未使用的邀请，5
+          日期的用量摘要。任务邀请可查看全部进行中的任务名称、客户端、用量和进程状态。模型邀请只允许调用指定模型。仅向可信设备发送，每次生成会替换未使用的邀请，5
           分钟内有效。共享最长 24 小时，退出后需重新配对。
         </small>
         {addr ? (
@@ -125,6 +126,17 @@ export function Devices({
                 }
               >
                 复制只读邀请
+              </button>
+              <button
+                disabled={busy}
+                onClick={() =>
+                  run(
+                    async () => copy(await api().TaskInvitation()),
+                    "已复制只读任务邀请",
+                  )
+                }
+              >
+                复制任务邀请
               </button>
             </div>
             <div className="row deviceLink">
@@ -219,7 +231,8 @@ export function Devices({
                 <span className="grow">
                   {view.Models[id] === demoModel
                     ? "模拟验收"
-                    : view.Models[id] || "只读统计"}{" "}
+                    : view.Models[id] ||
+                      (view.Tasks[id] ? "只读任务" : "只读统计")}{" "}
                   · {id.slice(0, 8)} {view.Requests[id]}
                 </span>
                 <button
@@ -271,6 +284,7 @@ export function Devices({
             disabled={busy}
           >
             <option value="usage">只读统计</option>
+            <option value="tasks">只读任务</option>
             <option value="model">调用模型</option>
           </select>
           <input
@@ -290,6 +304,7 @@ export function Devices({
             onClick={() =>
               run(async () => {
                 if (purpose === "model") await api().PairModel(raw);
+                else if (purpose === "tasks") await api().PairTasks(raw);
                 else await api().PairUsage(raw);
                 await sync();
                 paste("");
@@ -320,7 +335,11 @@ export function Devices({
                 <div className="grow">
                   <b>
                     {view?.Names[id] || "远端设备"} ·{" "}
-                    {info?.demo ? "模拟验收" : entry?.Name || mid || "只读统计"}
+                    {info?.demo
+                      ? "模拟验收"
+                      : entry?.Name ||
+                        mid ||
+                        (view?.Tasks[id] ? "只读任务" : "只读统计")}
                   </b>
                   <small>
                     {address} · 授权 {id.slice(0, 8)}
@@ -415,7 +434,9 @@ export function Devices({
                     ? "模拟验收 · 无需 API 密钥或 CLI"
                     : mid
                       ? "模型调用由共享端计费 · 检查连接不调用模型"
-                      : "仅同步计量摘要"}
+                      : view?.Tasks[id]
+                        ? "在任务中心查看远端任务"
+                        : "仅同步计量摘要"}
                 </small>
                 <label>
                   <input

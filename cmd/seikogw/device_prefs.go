@@ -7,8 +7,8 @@ import (
 )
 
 func validDeviceScope(s peer.Scope) bool {
-	if s.Usage {
-		return len(s.Models) == 0
+	if s.Usage || s.Tasks {
+		return s.Tasks != s.Usage && len(s.Models) == 0 && s.Limit == 0
 	}
 	if len(s.Models) == 1 && s.Models[0] == demoModel {
 		return true

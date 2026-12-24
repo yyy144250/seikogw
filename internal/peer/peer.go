@@ -25,6 +25,7 @@ import (
 )
 
 type Scope struct {
+	Tasks  bool
 	Limit  int
 	Usage  bool
 	Models []string
@@ -103,7 +104,7 @@ func (h *Host) Invite(s Scope) (string, error) {
 	if time.Until(h.expires) < 5*time.Minute {
 		return "", errors.New("请关闭后重新开启共享")
 	}
-	if s.Limit < 0 || s.Limit > 100000000 || s.Usage && (s.Limit != 0 || len(s.Models) > 0) || !s.Usage && len(s.Models) == 0 {
+	if s.Limit < 0 || s.Limit > 100000000 || s.Usage && s.Tasks || (s.Usage || s.Tasks) && (s.Limit != 0 || len(s.Models) > 0) || !s.Usage && !s.Tasks && len(s.Models) == 0 {
 		return "", errors.New("请选择授权范围")
 	}
 	// Only the most recent invitation may be redeemed.
@@ -153,7 +154,7 @@ func (h *Host) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			w.WriteHeader(401)
 			return
 		}
-		if !o.grant.Scope.Usage {
+		if len(o.grant.Scope.Models) > 0 {
 			origin, err := uuid.Parse(r.Header.Get("Seiko-Origin"))
 			if err == nil && origin != uuid.Nil {
 				o.grant.Origin = origin.String()
@@ -189,6 +190,7 @@ func (h *Host) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	switch {
+	case r.Method == "GET" && r.URL.Path == "/tasks" && g.Scope.Tasks:
 	case r.Method == "GET" && r.URL.Path == "/usage" && g.Scope.Usage:
 	case r.Method == "GET" && r.URL.Path == "/model/status" && len(g.Scope.Models) > 0:
 	case r.Method == "POST" && r.URL.Path == "/v1/responses" && len(g.Scope.Models) > 0:
