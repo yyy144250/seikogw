@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync"
 	"testing"
 )
 
@@ -20,6 +21,29 @@ func TestPinnedClients(t *testing.T) {
 			t.Fatal(e)
 		}
 	}
+	// Release both workers together and wait before testing independent disconnects.
+	var wg sync.WaitGroup
+	start := make(chan struct{})
+	for _, name := range []string{"claude", "codex"} {
+		token := d.launch[name].token
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			<-start
+			for i := 0; i < 8; i++ {
+				w := httptest.NewRecorder()
+				req := httptest.NewRequest("POST", "/v1/chat/completions", strings.NewReader(`{"model":"x"}`))
+				req.Header.Set("Authorization", "Bearer "+token)
+				h.ServeHTTP(w, req)
+				if w.Code != 200 || !strings.Contains(w.Body.String(), name) {
+					t.Errorf("wrong route for %s: %d", name, w.Code)
+					return
+				}
+			}
+		}()
+	}
+	close(start)
+	wg.Wait()
 	for _, name := range []string{"claude", "codex"} {
 		token := d.launch[name].token
 		send := func() *httptest.ResponseRecorder {
