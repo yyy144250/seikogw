@@ -187,6 +187,7 @@ declare global {
           PairUsage(raw: string): Action;
           RememberDevice(id: string, on: boolean): Action;
           NameDevice(id: string, name: string): Action;
+          PauseDevice(id: string, paused: boolean): Action;
           ForgetDevice(id: string): Action;
           OfflineUsage(
             day: string,

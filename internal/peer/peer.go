@@ -17,6 +17,7 @@ import (
 	"net"
 	"net/http"
 	"net/netip"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -32,13 +33,16 @@ type Scope struct {
 	Models []string
 }
 type Grant struct {
-	TaskExpiry int64 `json:",omitempty"`
-	Used       int
-	Origin     string // Informational pairing label only. Never used for authorization.
-	ID         string
-	Scope      Scope
+	PairedAt, SeenAt, LastCall int64 `json:",omitempty"`
+	Paused                     bool  `json:",omitempty"`
+	TaskExpiry                 int64 `json:",omitempty"`
+	Used                       int
+	Origin                     string // Informational pairing label only. Never used for authorization.
+	ID                         string
+	Scope                      Scope
 }
 type invitation struct {
+	Purpose     string `json:",omitempty"`
 	Address     string
 	Certificate []byte
 	Code        string
@@ -122,7 +126,16 @@ func (h *Host) Invite(s Scope) (string, error) {
 	// Only the most recent invitation may be redeemed.
 	code := uuid.NewString()
 	h.pending = map[string]offer{code: {time.Now().Add(5 * time.Minute), Grant{ID: uuid.NewString(), Scope: s}}}
-	b, e := json.Marshal(invitation{h.addr, h.cert, code})
+	purpose := "model"
+	switch {
+	case s.Review != "":
+		purpose = "review"
+	case s.Tasks:
+		purpose = "tasks"
+	case s.Usage:
+		purpose = "usage"
+	}
+	b, e := json.Marshal(invitation{purpose, h.addr, h.cert, code})
 	return base64.RawURLEncoding.EncodeToString(b), e
 }
 func (h *Host) Grants() []Grant {
@@ -182,6 +195,8 @@ func (h *Host) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			until = time.Now().Add(24 * time.Hour)
 			o.grant.TaskExpiry = until.Unix()
 		}
+		o.grant.PairedAt = time.Now().UnixMilli()
+		o.grant.SeenAt = o.grant.PairedAt
 		h.active[token] = restoreGrant(o.grant, until)
 		h.mu.Unlock()
 		json.NewEncoder(w).Encode(ticket{o.grant, token})
@@ -189,8 +204,23 @@ func (h *Host) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	h.mu.Lock()
 	g, ok := h.active[key]
+	if ok && g.ctx.Err() != nil {
+		ok = false
+	}
+	if ok {
+		g.SeenAt = time.Now().UnixMilli()
+		h.active[key] = g
+	}
 	// The admission counter belongs to the grant, independent of client tasks.
 	if ok && len(g.Scope.Models) > 0 {
+		if r.Method == http.MethodGet && r.URL.Path == "/model/status" {
+			w.Header().Set("Seiko-Grant-Used", strconv.Itoa(g.Used))
+		}
+		if g.Paused && (r.URL.Path == "/model/status" || r.URL.Path == "/v1/responses") {
+			h.mu.Unlock()
+			w.WriteHeader(http.StatusLocked)
+			return
+		}
 		if g.Scope.Limit > 0 && g.Used >= g.Scope.Limit && (r.URL.Path == "/model/status" || r.URL.Path == "/v1/responses") {
 			h.mu.Unlock()
 			w.WriteHeader(http.StatusTooManyRequests)
@@ -198,6 +228,7 @@ func (h *Host) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		if r.Method == http.MethodPost && r.URL.Path == "/v1/responses" {
 			g.Used++
+			g.LastCall = g.SeenAt
 			h.active[key] = g
 		}
 	}
@@ -230,6 +261,9 @@ func (h *Host) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 }
 
 type Link struct {
+	mu             sync.Mutex
+	previous       time.Time
+	observed       Connection
 	certificate    []byte
 	Grant          Grant
 	address, token string
@@ -254,7 +288,8 @@ func PairFrom(ctx context.Context, raw, origin string) (*Link, error) {
 	}
 	res, e := l.send(ctx, http.MethodPost, "/pair", nil, origin)
 	if e != nil {
-		return nil, e
+		l.Close()
+		return nil, errors.New("未连接到共享端，请确认两台电脑在同一私网、共享已开启并重新获取邀请")
 	}
 	defer res.Body.Close()
 	var t ticket
@@ -279,7 +314,10 @@ func (l *Link) send(ctx context.Context, method, path string, data []byte, origi
 		r.Header.Set("Seiko-Origin", origin)
 	}
 	r.Header.Set("Authorization", "Bearer "+l.token)
-	return l.client.Do(r)
+	start := time.Now()
+	res, err := l.client.Do(r)
+	l.observe(start, r, res, err)
+	return res, err
 }
 
 // Forward sends only the normalized inference body over the pinned connection.
@@ -322,7 +360,7 @@ func (s SavedLink) Restore() (*Link, error) {
 	if uuid.Validate(s.Token) != nil || uuid.Validate(s.Grant.ID) != nil {
 		return nil, errors.New("无效连接")
 	}
-	l, e := connect(invitation{s.Address, s.Certificate, s.Token})
+	l, e := connect(invitation{"", s.Address, s.Certificate, s.Token})
 	if e != nil {
 		return nil, e
 	}

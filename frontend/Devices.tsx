@@ -1,47 +1,41 @@
 import { ResourcePool } from "./ResourcePool";
 import { DirectoryPicker } from "./DirectoryPicker";
-import { peerInfo, peerGrant, demoModel } from "./remoteTask";
-import { Network, RefreshCw } from "lucide-react";
+import { peerGrant } from "./remoteTask";
+import {
+  ArrowDownLeft,
+  ArrowUpRight,
+  Monitor,
+  ChevronDown,
+} from "lucide-react";
+import { NameEditor, Issued, ProviderCard } from "./DeviceCards";
+import { providers, invitationHint, type DeviceView } from "./deviceCenter";
+import "./styles/devices.css";
 import { DeviceUsage } from "./DeviceUsage";
 import { useEffect, useState } from "react";
 import { api } from "./desktop";
 import type { DesktopUI } from "./useDesktop";
 
-export type DeviceView = {
-  ServiceID: string;
-  Advertised: boolean;
-  Persistent: boolean;
-  Until: number;
-  ResumeProblem: string;
-  Reviews: Record<string, boolean>;
-  Tasks: Record<string, boolean>;
-  Requests: Record<string, string>;
-  Address: string;
-  IPs: string[];
-  Granted: string[];
-  Models: Record<string, string>;
-  Expires: Record<string, number>;
-  Remembered: Record<string, boolean>;
-  Names: Record<string, string>;
-  Sources: Record<string, string>;
-};
-export function Devices({
-  copy,
-  directory,
-  state,
-  sync,
-  taskLink,
-  openLinked,
-  remote,
-  nav,
-  port,
-}: DesktopUI) {
+export type { DeviceView } from "./deviceCenter";
+export function Devices(ui: DesktopUI) {
+  const {
+    copy,
+    directory,
+    state,
+    sync,
+    taskLink,
+    openLinked,
+    remote,
+    nav,
+    port,
+  } = ui;
+  const [panel, toggle] = useState<"share" | "connect" | "">("");
+  const [section, switchTo] = useState("设备与授权");
+  const [confirmStop, askStop] = useState(false);
   const [nearby, found] = useState<string[]>([]),
     [device, chooseDevice] = useState("");
   const [limit, cap] = useState("30");
   const [models, pick] = useState<string[]>([]),
-    [selected, select] = useState<Record<string, string>>({}),
-    [purpose, choosePurpose] = useState("usage");
+    [purpose, choosePurpose] = useState("model");
   const candidates = directory.filter(
     (m) =>
       m.ID.startsWith("api/") && m.ID.length <= 118 && m.Responses && !m.Hidden,
@@ -53,8 +47,6 @@ export function Devices({
     [raw, paste] = useState(""),
     [busy, lock] = useState(false),
     [note, notify] = useState("");
-  const [editing, edit] = useState(""),
-    [alias, rename] = useState("");
   const focus = peerGrant(taskLink.model);
   useEffect(() => {
     if (focus && view?.Sources[focus])
@@ -85,6 +77,7 @@ export function Devices({
     notify("");
     try {
       await action();
+      set(await api().Devices());
       if (msg) notify(msg);
     } catch (e) {
       notify(String(e));
@@ -92,514 +85,484 @@ export function Devices({
       lock(false);
     }
   }
-  const addr = view?.Address;
+  if (!view)
+    return (
+      <article className="runPanel">
+        <small role="status">{note || "正在读取本机设备…"}</small>
+      </article>
+    );
+  const addr = view.Address;
+  const grouped = providers(view);
+  const peers = directory.filter((m) => peerGrant(m.ID));
+  const common = { busy, run, view };
+  function show(next: "share" | "connect") {
+    if (panel === "connect") {
+      paste("");
+      chooseDevice("");
+    }
+    askStop(false);
+    notify("");
+    toggle(panel === next ? "" : next);
+  }
+
   const ids = Object.keys(view?.Sources || {})
     .filter((id) => !view?.Models[id] && !view?.Tasks[id])
     .sort();
   return (
-    <>
-      <ResourcePool
-        directory={directory}
-        remote={remote}
-        openLinked={openLinked}
-      />
-      {note && <p role="status">{note}</p>}
+    <div className="deviceCenter">
       <article className="runPanel">
         <div className="row">
-          <h2 className="grow">共享本机资源</h2>
-          <span className={addr ? "runReady" : "runNumbers"}>
-            {addr || "未开启"}
-          </span>
-        </div>
-        <small>
-          只读邀请可查询各 UTC
-          日期的用量摘要。任务邀请可查看全部进行中的任务名称、客户端、用量和进程状态。模型邀请只允许调用指定模型。仅向可信设备发送，每次生成会替换未使用的邀请，5
-          分钟内有效。默认共享 24 小时，任务授权最长 24 小时且退出失效。
-        </small>
-        {addr && view && (
-          <div className="row">
-            <small className="grow">
-              发现编号 {view.ServiceID} ·
-              开启后同一局域网可看到服务编号和端口。退出后停止广播。
+          <Monitor size={20} />
+          <div className="grow">
+            <h2>{view.LocalName || "本机"}</h2>
+            <small>
+              {addr ? "正在提供资源 · " + addr : "本机共享未开启"} ·{" "}
+              {view.Granted.length} 项已发授权 · {grouped.length} 个远端来源
             </small>
-            <button
-              disabled={busy}
-              aria-pressed={view.Advertised}
-              onClick={() =>
-                run(async () => {
-                  await api().AdvertiseSharing(!view.Advertised);
-                  set(await api().Devices());
-                })
-              }
-            >
-              {view.Advertised ? "停止广播" : "允许局域网发现"}
-            </button>
           </div>
-        )}
-        {view?.ResumeProblem && (
-          <small role="alert">{view.ResumeProblem}</small>
-        )}
-        {!addr && (
-          <label className="row">
-            <input
-              type="checkbox"
-              checked={persist}
-              onChange={(e) => keep(e.target.checked)}
-            />
-            长期共享 30 天 ·
-            正常退出时在本机明文保存共享凭证，重启恢复统计和模型授权。仅在可信私网开启。
-          </label>
-        )}
-        {addr && view && (
+          <NameEditor id="local" {...common} />
+        </div>
+        <div className="devicePaths">
+          <button
+            disabled={busy}
+            aria-expanded={panel === "share"}
+            onClick={() => show("share")}
+          >
+            <ArrowUpRight />
+            <span>
+              共享本机资源
+              <small>
+                {addr ? "发出邀请或管理共享" : "让另一台电脑使用本机模型"}
+              </small>
+            </span>
+            <ChevronDown />
+          </button>
+          <button
+            disabled={busy}
+            aria-expanded={panel === "connect"}
+            onClick={() => show("connect")}
+          >
+            <ArrowDownLeft />
+            <span>
+              使用其他电脑的模型<small>粘贴邀请，也可配对用量与任务</small>
+            </span>
+            <ChevronDown />
+          </button>
+        </div>
+        {note && <p role="status">{note}</p>}
+        {view.ResumeProblem && <small role="alert">{view.ResumeProblem}</small>}
+      </article>
+      {panel === "share" && (
+        <article className="runPanel">
+          <div className="row">
+            <h2 className="grow">共享本机资源</h2>
+            <span className={addr ? "runReady" : "runNumbers"}>
+              {addr || "未开启"}
+            </span>
+          </div>
           <small>
-            {view.Persistent
-              ? "长期共享 · 正常重启保留模型与统计授权"
-              : "临时共享 · 退出失效"}{" "}
-            · 到期 {new Date(view.Until * 1000).toLocaleString()}
+            {addr
+              ? "私下发送邀请，对方在「使用其他电脑的模型」粘贴。每次仅最新邀请有效，5 分钟内可用一次。"
+              : "在可信私网选择本机地址，开启后再决定共享内容。默认 24 小时，退出即失效。"}
           </small>
-        )}
-        {addr ? (
-          <>
+          {addr && view && (
             <div className="row">
-              <button
-                disabled={busy}
-                onClick={() =>
-                  run(
-                    () => api().StopSharing(),
-                    "共享已关闭，所有邀请和授权已失效",
-                  )
-                }
-              >
-                关闭共享并撤销全部
-              </button>
-              <button
-                disabled={busy}
-                className="primary"
-                onClick={() =>
-                  run(
-                    async () => copy(await api().UsageInvitation()),
-                    "邀请已复制，请私下发送。仅最新一份有效，5 分钟内可使用一次。",
-                  )
-                }
-              >
-                复制只读邀请
-              </button>
-              <button
-                disabled={busy}
-                onClick={() =>
-                  run(
-                    async () => copy(await api().TaskInvitation()),
-                    "已复制只读任务邀请",
-                  )
-                }
-              >
-                复制任务邀请
-              </button>
-            </div>
-            <div className="row deviceLink">
               <small className="grow">
-                首次验收可用模拟响应，无需配置供应商。另一台电脑选择「调用模型」配对。
+                发现编号 {view.ServiceID} ·
+                开启后同一局域网可看到服务编号和端口。退出后停止广播。
               </small>
               <button
                 disabled={busy}
+                aria-pressed={view.Advertised}
                 onClick={() =>
-                  run(
-                    async () => copy(await api().DemoInvitation()),
-                    "已复制模拟邀请，5 分钟内在另一台电脑选择「调用模型」配对。",
-                  )
+                  run(async () => {
+                    await api().AdvertiseSharing(!view.Advertised);
+                    set(await api().Devices());
+                  })
                 }
               >
-                复制模拟邀请
+                {view.Advertised ? "停止广播" : "允许局域网发现"}
               </button>
             </div>
-            {!unified && (
-              <div className="row">
-                <small className="grow">
-                  分享模型需要统一网关，只读统计不受影响。
-                </small>
-                {state?.Running ? (
-                  <button onClick={() => nav(3)}>网关设置</button>
-                ) : (
-                  <button
-                    disabled={busy || !candidates.length}
-                    onClick={() =>
-                      run(async () => {
-                        await api().StartUnified(Number(port));
-                        await sync();
-                      })
-                    }
-                  >
-                    启动统一网关
-                  </button>
-                )}
-              </div>
-            )}
-            <div className="row">
-              <label>
-                授权总次数{" "}
-                <input
-                  style={{ width: 110 }}
-                  type="number"
-                  min={0}
-                  max={100000000}
-                  value={limit}
-                  disabled={busy || !unified}
-                  onChange={(e) => cap(e.target.value)}
-                />
-              </label>
-              <DirectoryPicker
-                name="授权模型"
-                models={candidates}
-                multiple
-                value={models}
-                disabled={!unified || busy}
-                change={pick}
+          )}
+
+          {!addr && (
+            <label className="row">
+              <input
+                type="checkbox"
+                checked={persist}
+                disabled={busy}
+                onChange={(e) => keep(e.target.checked)}
               />
-              <button
-                disabled={
-                  busy ||
-                  !unified ||
-                  !limit ||
-                  !Number.isSafeInteger(+limit) ||
-                  +limit < 0 ||
-                  +limit > 100000000 ||
-                  !models.length ||
-                  models.length > 32 ||
-                  models.some((id) => !candidates.some((m) => m.ID === id))
-                }
-                onClick={() =>
-                  run(
-                    async () =>
-                      copy(await api().LimitedInvitation(models, +limit)),
-                    `已复制 ${models.length} 个模型的邀请，调用费用由本机账号承担。`,
-                  )
-                }
-              >
-                复制模型邀请
-              </button>
-            </div>
+              长期共享 30 天 ·
+              正常退出时在本机明文保存共享凭证，重启恢复统计和模型授权。仅在可信私网开启。
+            </label>
+          )}
+          {addr && view && (
             <small>
-              一次最多分享 32 个模型，整组撤销。模型调用会消耗本机 API
-              额度。同一邀请的所有任务共用次数，失败也计入，0
-              表示不限。停止统一网关会暂停转发，重启后有效授权可继续使用。
+              {view.Persistent
+                ? "长期共享 · 正常重启保留模型与统计授权"
+                : "临时共享 · 退出失效"}{" "}
+              · 到期 {new Date(view.Until * 1000).toLocaleString()}
             </small>
-            {view.Granted.map((id) => (
-              <div key={id} className="row">
-                <span className="grow">
-                  {view.Models[id] === demoModel
-                    ? "模拟验收"
-                    : view.Models[id] ||
-                      (view.Reviews[id]
-                        ? "单次审查"
-                        : view.Tasks[id]
-                          ? "只读任务"
-                          : "只读统计")}{" "}
-                  · {id.slice(0, 8)} {view.Requests[id]}
-                </span>
+          )}
+          {addr ? (
+            <>
+              <div className="row">
+                <small>
+                  只读邀请提供 UTC
+                  日用量摘要。任务邀请可见全部进行中的任务名称、客户端、用量和进程状态，最长
+                  24 小时，退出失效。
+                </small>
+                <button
+                  disabled={busy}
+                  className="primary"
+                  onClick={() =>
+                    run(
+                      async () => copy(await api().UsageInvitation()),
+                      "邀请已复制，请私下发送。仅最新一份有效，5 分钟内可使用一次。",
+                    )
+                  }
+                >
+                  复制只读邀请
+                </button>
                 <button
                   disabled={busy}
                   onClick={() =>
-                    run(() => api().RevokeDevice(id), "已撤销此授权。")
+                    run(
+                      async () => copy(await api().TaskInvitation()),
+                      "已复制只读任务邀请",
+                    )
                   }
                 >
-                  撤销
+                  复制任务邀请
                 </button>
               </div>
-            ))}
-          </>
-        ) : (
-          <div className="row">
-            <select
-              aria-label="本机私网地址"
-              className="grow"
-              value={ip}
-              onChange={(e) => choose(e.target.value)}
-            >
-              <option value="">
-                {view?.IPs.length ? "选择本机私网 IPv4 地址" : "暂无私网地址"}
-              </option>
-              {view?.IPs.map((x) => (
-                <option key={x}>{x}</option>
-              ))}
-            </select>
-            <button
-              className="primary"
-              disabled={busy || !view?.IPs.includes(ip)}
-              onClick={() =>
-                run(() =>
-                  persist
-                    ? api().StartPersistentSharing(ip)
-                    : api().StartSharing(ip),
-                )
-              }
-            >
-              开启共享
-            </button>
-          </div>
-        )}
-      </article>
-      <article className="runPanel">
-        <div className="row">
-          <h2 className="grow">连接其他设备</h2>
-          <button
-            disabled={busy}
-            onClick={() =>
-              run(async () => {
-                chooseDevice("");
-                found([]);
-                const ids = await api().NearbyShares();
-                found(ids);
-                if (!ids.length)
-                  notify("未发现已广播的设备，仍可直接粘贴邀请。");
-              })
-            }
-          >
-            {busy ? "请稍候…" : "发现附近设备"}
-          </button>
-        </div>
-        {!!nearby.length && (
-          <select
-            aria-label="核对发现编号"
-            disabled={busy}
-            value={device}
-            onChange={(e) => chooseDevice(e.target.value)}
-          >
-            <option value="">
-              发现 {nearby.length} 台 · 选择编号核对，或直接粘贴邀请
-            </option>
-            {nearby.map((id) => (
-              <option key={id} value={id}>
-                SeikoGW · {id}
-              </option>
-            ))}
-          </select>
-        )}
-        <small>
-          选择邀请的用途，配对后核对授权编号。配对模型时会向共享端提供随机设备编号用于统计。使用远端模型时，请求内容将发送给共享设备及其供应商。默认退出后清除。勾选「记住连接」会在本机明文保存连接凭证、备注和最多
-          8 天的统计摘要，授权到期或共享端关闭后仍需重新配对。
-        </small>
-        <div className="row">
-          <select
-            value={purpose}
-            aria-label="邀请用途"
-            onChange={(e) => choosePurpose(e.target.value)}
-            disabled={busy}
-          >
-            <option value="usage">只读统计</option>
-            <option value="review">单次审查</option>
-            <option value="tasks">只读任务</option>
-            <option value="model">调用模型</option>
-          </select>
-          <input
-            className="grow"
-            type="password"
-            autoComplete="off"
-            placeholder="粘贴一次性邀请"
-            aria-label="一次性邀请"
-            value={raw}
-            maxLength={8192}
-            disabled={busy}
-            onChange={(e) => paste(e.target.value)}
-          />
-          <button
-            className="primary"
-            disabled={!raw.trim() || busy}
-            onClick={() =>
-              run(async () => {
-                if (device) await api().VerifyNearby(raw, device);
-                if (purpose === "model") await api().PairModel(raw);
-                else if (purpose === "review") await api().PairReview(raw);
-                else if (purpose === "tasks") await api().PairTasks(raw);
-                else await api().PairUsage(raw);
-                await sync();
-                paste("");
-                chooseDevice("");
-              }, "配对成功")
-            }
-          >
-            配对
-          </button>
-        </div>
-        {Object.entries(view?.Sources || {}).map(([id, address]) => {
-          const mid = view?.Models[id];
-          const entries = directory.filter((m) => peerGrant(m.ID) === id);
-          const entry =
-            entries.find((m) => m.ID === (selected[id] || taskLink.model)) ||
-            entries[0];
-          const info = entry && peerInfo(entry.ID, directory, remote.statuses);
-          const n = entry
-            ? state?.Runs?.filter((r) => r.Model === entry.ID).length || 0
-            : 0;
-          return (
-            <div
-              className={"deviceLink" + (focus === id ? " focused" : "")}
-              key={id}
-              id={"grant-" + id}
-            >
-              <div className="row">
-                <Network size={17} />
-                <div className="grow">
-                  <b>
-                    {view?.Names[id] || "远端设备"} ·{" "}
-                    {info?.demo
-                      ? "模拟验收"
-                      : entry?.Name ||
-                        mid ||
-                        (view?.Reviews[id]
-                          ? "单次审查"
-                          : view?.Tasks[id]
-                            ? "只读任务"
-                            : "只读统计")}
-                  </b>
-                  <small>
-                    {address} · 授权 {id.slice(0, 8)}
-                    {view?.Expires[id]
-                      ? view.Expires[id] * 1000 <= Date.now()
-                        ? " · 已到期，请重新配对"
-                        : " · 有效至 " +
-                          new Date(view.Expires[id] * 1000).toLocaleString()
-                      : ""}
-                  </small>
-                </div>
-                <button
-                  className="bare"
-                  disabled={busy}
-                  onClick={() => {
-                    edit(id);
-                    rename(view?.Names[id] || "");
-                  }}
-                >
-                  设备备注
-                </button>
-                {info && (
-                  <span className={info.ready ? "runReady" : "runBlocked"}>
-                    {entry?.Hidden ? "模型库已隐藏" : info.text}
-                  </span>
-                )}
-                {info && (
-                  <button
-                    className="bare"
-                    aria-label="重新检查远端网关"
-                    onClick={remote.recheck}
-                  >
-                    <RefreshCw size={15} />
-                  </button>
-                )}
-              </div>
-              {entries.length > 1 && (
-                <select
-                  aria-label="切换授权模型"
-                  value={entry.ID}
-                  onChange={(e) =>
-                    select({ ...selected, [id]: e.target.value })
-                  }
-                >
-                  {entries.map((m) => (
-                    <option key={m.ID} value={m.ID}>
-                      {m.Upstream}
-                    </option>
-                  ))}
-                </select>
-              )}
-              {editing === id && (
-                <form
-                  className="row"
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    run(async () => {
-                      await api().NameDevice(id, alias);
-                      await sync();
-                      edit("");
-                    });
-                  }}
-                >
-                  <input
-                    autoFocus
-                    className="grow"
-                    aria-label="本机设备备注"
-                    maxLength={32}
-                    placeholder="例如 家里的 Mac mini"
-                    value={alias}
-                    disabled={busy}
-                    onChange={(e) => rename(e.target.value)}
-                  />
-                  <button
-                    type="button"
-                    disabled={busy}
-                    onClick={() => edit("")}
-                  >
-                    取消
-                  </button>
-                  <button type="submit" disabled={busy}>
-                    {alias.trim() ? "保存备注" : "清除备注"}
-                  </button>
-                  <small>
-                    仅在本机显示，同一共享地址的连接共用。记住连接时同时保存备注。
-                  </small>
-                </form>
-              )}
-              <div className="row">
+              <div className="row deviceLink">
                 <small className="grow">
-                  {info?.demo
-                    ? "模拟验收 · 无需 API 密钥或 CLI"
-                    : mid
-                      ? "模型调用由共享端计费 · 检查连接不调用模型"
-                      : view?.Tasks[id]
-                        ? "在任务中心查看远端任务"
-                        : "仅同步计量摘要"}
+                  首次验收可用模拟响应，无需配置供应商。另一台电脑选择「调用模型」配对。
                 </small>
-                <label>
-                  <input
-                    type="checkbox"
-                    disabled={busy}
-                    checked={!!view?.Remembered[id]}
-                    onChange={(e) => {
-                      const on = e.target.checked;
-                      run(() => api().RememberDevice(id, on));
-                    }}
-                  />{" "}
-                  记住连接
-                </label>
-                {n > 0 && entry && (
-                  <button onClick={() => openLinked(8, entry.ID, true)}>
-                    查看任务 · {n}
-                  </button>
-                )}
-                {entry?.Hidden ? (
-                  <button onClick={() => nav(2)}>前往模型库</button>
-                ) : (
-                  mid && (
+                <button
+                  disabled={busy}
+                  onClick={() =>
+                    run(
+                      async () => copy(await api().DemoInvitation()),
+                      "已复制模拟邀请，5 分钟内在另一台电脑选择「调用模型」配对。",
+                    )
+                  }
+                >
+                  复制模拟邀请
+                </button>
+              </div>
+              {!unified && (
+                <div className="row">
+                  <small className="grow">
+                    分享模型需要统一网关，只读统计不受影响。
+                  </small>
+                  {state?.Running ? (
+                    <button onClick={() => nav(3)}>网关设置</button>
+                  ) : (
                     <button
-                      disabled={busy || !info?.ready}
-                      className="primary"
-                      onClick={() => entry && openLinked(8, entry.ID)}
+                      disabled={busy || !candidates.length}
+                      onClick={() =>
+                        run(async () => {
+                          await api().StartUnified(Number(port));
+                          await sync();
+                        })
+                      }
                     >
-                      新建任务
+                      启动统一网关
                     </button>
-                  )
-                )}
+                  )}
+                </div>
+              )}
+              {!candidates.length && (
+                <small>
+                  未找到可分享的本机 API 模型。请到模型库启用支持 Responses 的
+                  API 模型，或先发送模拟邀请。
+                </small>
+              )}
+              <div className="row">
+                <label>
+                  授权总次数{" "}
+                  <input
+                    style={{ width: 110 }}
+                    type="number"
+                    min={0}
+                    max={100000000}
+                    value={limit}
+                    disabled={busy || !unified}
+                    onChange={(e) => cap(e.target.value)}
+                  />
+                </label>
+                <DirectoryPicker
+                  name="授权模型"
+                  models={candidates}
+                  multiple
+                  value={models}
+                  disabled={!unified || busy || !candidates.length}
+                  change={pick}
+                />
                 <button
                   disabled={
-                    busy || state?.Runs?.some((r) => peerGrant(r.Model) === id)
+                    busy ||
+                    !unified ||
+                    !limit ||
+                    !Number.isSafeInteger(+limit) ||
+                    +limit < 0 ||
+                    +limit > 100000000 ||
+                    !models.length ||
+                    models.length > 32 ||
+                    models.some((id) => !candidates.some((m) => m.ID === id))
                   }
-                  title={n ? "请先结束使用该连接的任务" : undefined}
                   onClick={() =>
-                    run(async () => {
-                      await api().ForgetDevice(id);
-                      await sync();
-                    })
+                    run(
+                      async () =>
+                        copy(await api().LimitedInvitation(models, +limit)),
+                      `已复制 ${models.length} 个模型的邀请，调用费用由本机账号承担。`,
+                    )
                   }
                 >
-                  移除连接
+                  复制模型邀请
                 </button>
               </div>
+              <small>
+                一次最多分享 32 个模型，整组撤销。模型调用会消耗本机 API
+                额度。同一邀请的所有任务共用次数，失败也计入，0
+                表示不限。停止统一网关会暂停转发，重启后有效授权可继续使用。
+              </small>
+              <div className="row">
+                {confirmStop && (
+                  <>
+                    <small>
+                      将断开全部使用方并撤销所有邀请，恢复需要重新配对。
+                    </small>
+                    <button disabled={busy} onClick={() => askStop(false)}>
+                      取消
+                    </button>
+                  </>
+                )}
+                <button
+                  disabled={busy}
+                  onClick={() =>
+                    confirmStop
+                      ? run(async () => {
+                          await api().StopSharing();
+                          askStop(false);
+                          toggle("");
+                        }, "共享已关闭，所有邀请和授权已失效")
+                      : askStop(true)
+                  }
+                >
+                  {confirmStop ? "确认关闭共享" : "关闭共享并撤销全部"}
+                </button>
+              </div>
+            </>
+          ) : (
+            <div className="row">
+              <select
+                aria-label="本机私网地址"
+                className="grow"
+                value={ip}
+                onChange={(e) => choose(e.target.value)}
+              >
+                <option value="">
+                  {view?.IPs.length ? "选择本机私网 IPv4 地址" : "暂无私网地址"}
+                </option>
+                {view?.IPs.map((x) => (
+                  <option key={x}>{x}</option>
+                ))}
+              </select>
+              <button
+                className="primary"
+                disabled={busy || !view?.IPs.includes(ip)}
+                onClick={() =>
+                  run(() =>
+                    persist
+                      ? api().StartPersistentSharing(ip)
+                      : api().StartSharing(ip),
+                  )
+                }
+              >
+                开启共享
+              </button>
             </div>
-          );
-        })}
-      </article>
-      {ids.length > 0 && (
-        <DeviceUsage key={ids.join()} names={view?.Names || {}} />
+          )}
+        </article>
       )}
-    </>
+      {panel === "connect" && (
+        <article className="runPanel">
+          <div className="row">
+            <h2 className="grow">连接其他设备</h2>
+            <button
+              disabled={busy}
+              onClick={() =>
+                run(async () => {
+                  chooseDevice("");
+                  found([]);
+                  const ids = await api().NearbyShares();
+                  found(ids);
+                  if (!ids.length)
+                    notify("未发现已广播的设备，仍可直接粘贴邀请。");
+                })
+              }
+            >
+              {busy ? "请稍候…" : "发现附近设备"}
+            </button>
+          </div>
+          {!!nearby.length && (
+            <select
+              aria-label="核对发现编号"
+              disabled={busy}
+              value={device}
+              onChange={(e) => chooseDevice(e.target.value)}
+            >
+              <option value="">
+                发现 {nearby.length} 台 · 选择编号核对，或直接粘贴邀请
+              </option>
+              {nearby.map((id) => (
+                <option key={id} value={id}>
+                  SeikoGW · {id}
+                </option>
+              ))}
+            </select>
+          )}
+          <small>
+            无需在本机开启共享。粘贴最新的一次性邀请并核对用途，旧版邀请请手选。配对模型会发送随机设备编号，调用时请求内容将发往对方设备及其供应商，请只连接可信设备。
+          </small>
+          <div className="row">
+            <select
+              value={purpose}
+              aria-label="邀请用途"
+              onChange={(e) => choosePurpose(e.target.value)}
+              disabled={busy}
+            >
+              <option value="usage">只读统计</option>
+              <option value="review">单次审查</option>
+              <option value="tasks">只读任务</option>
+              <option value="model">调用模型</option>
+            </select>
+            <input
+              className="grow"
+              type="password"
+              autoComplete="off"
+              placeholder="粘贴一次性邀请"
+              aria-label="一次性邀请"
+              value={raw}
+              maxLength={8192}
+              disabled={busy}
+              onChange={(e) => {
+                const text = e.target.value;
+                paste(text);
+                const hint = invitationHint(text);
+                if (hint) choosePurpose(hint);
+              }}
+            />
+            <button
+              className="primary"
+              disabled={!raw.trim() || busy}
+              onClick={() =>
+                run(async () => {
+                  if (device) await api().VerifyNearby(raw, device);
+                  if (purpose === "model") await api().PairModel(raw);
+                  else if (purpose === "review") await api().PairReview(raw);
+                  else if (purpose === "tasks") await api().PairTasks(raw);
+                  else await api().PairUsage(raw);
+                  paste("");
+                  chooseDevice("");
+                  toggle("");
+                  switchTo("设备与授权");
+                  await sync();
+                }, "配对成功，请核对双方授权编号。")
+              }
+            >
+              配对
+            </button>
+          </div>
+        </article>
+      )}
+      <div className="sources deviceTabs">
+        {["设备与授权", "远端模型", "用量与出口"].map((tab) => (
+          <button
+            key={tab}
+            aria-pressed={section === tab}
+            onClick={() => switchTo(tab)}
+          >
+            {tab}
+            {tab === "远端模型" ? " · " + peers.length : ""}
+          </button>
+        ))}
+      </div>
+      {section === "设备与授权" && (
+        <>
+          {grouped.length === 0 && view.Granted.length === 0 && (
+            <article className="runPanel">
+              <h2>还没有配对设备</h2>
+              <p>
+                想用 Mac mini 的模型？在 Mac mini
+                上选择「共享本机资源」，先复制模拟邀请。回到本机选择「使用其他电脑的模型」，配对后可在任务中心发送固定测试，不消耗模型额度。
+              </p>
+              <small>
+                用量汇总需要另配只读邀请。局域网发现可选，默认不广播。
+              </small>
+            </article>
+          )}
+          {grouped.length > 0 && (
+            <>
+              <h2>提供资源给我的设备 · {grouped.length}</h2>
+              {grouped.map((group) => (
+                <ProviderCard
+                  key={view.Details[group[0]].ServiceID}
+                  ui={ui}
+                  ids={group}
+                  {...common}
+                />
+              ))}
+            </>
+          )}
+          {view.Granted.length > 0 && (
+            <article className="runPanel">
+              <h2>本机已发授权 · {view.Granted.length}</h2>
+              <small>
+                同一电脑可有多条授权。通过授权编号核对使用方。最近连接含状态检查，只有受理次数表示模型请求，不能证明模型已完成。
+              </small>
+              {view.Granted.map((id) => (
+                <Issued key={id} id={id} {...common} unified={!!unified} />
+              ))}
+            </article>
+          )}
+          {(grouped.length > 0 || view.Granted.length > 0) && (
+            <small>
+              近期在线或近期有连接表示过去两分钟内有通信。没有新记录时显示未知，休眠、断网或共享关闭都会影响连接。
+            </small>
+          )}
+        </>
+      )}
+      {section === "远端模型" &&
+        (peers.length ? (
+          <ResourcePool
+            directory={directory}
+            remote={remote}
+            openLinked={openLinked}
+          />
+        ) : (
+          <article className="runPanel">
+            <h2>还没有远端模型</h2>
+            <small>
+              只读用量和任务授权不包含模型。请在对方电脑创建模拟或模型邀请后配对。
+            </small>
+            <div>
+              <button onClick={() => toggle("connect")}>粘贴邀请</button>
+            </div>
+          </article>
+        ))}
+      {section === "用量与出口" && (
+        <DeviceUsage
+          key={ids.join()}
+          names={view.Names}
+          localName={view.LocalName}
+        />
+      )}
+    </div>
   );
 }

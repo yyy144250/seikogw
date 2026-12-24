@@ -12,6 +12,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/yyy144250/seikogw/internal/localfile"
 	"github.com/yyy144250/seikogw/internal/peer"
 )
 
@@ -23,7 +24,8 @@ type deviceHub struct {
 	persistent    bool
 	resumeProblem string
 	remembered    map[string]bool
-	names         map[string]string // local aliases per active sharing address
+	names         map[string]string // local aliases per sharing service
+	guests        map[string]string // local labels for grants issued this session
 	pull          sync.Mutex
 	cache         map[string]map[string]cachedUsage
 	expiry        *time.Timer
@@ -32,6 +34,8 @@ type deviceHub struct {
 	links         map[string]*peer.Link
 }
 type DeviceView struct {
+	LocalName     string
+	Details       map[string]DeviceGrant
 	ServiceID     string
 	Advertised    bool
 	Persistent    bool
@@ -50,7 +54,12 @@ type DeviceView struct {
 }
 
 func (d *Desktop) Devices() DeviceView {
-	v := DeviceView{Reviews: map[string]bool{}, Tasks: map[string]bool{}, Requests: map[string]string{}, Expires: map[string]int64{}, Remembered: map[string]bool{}, Names: map[string]string{}, Models: map[string]string{}, IPs: []string{}, Granted: []string{}, Sources: map[string]string{}}
+	v := DeviceView{
+		LocalName: localDeviceName(), Details: map[string]DeviceGrant{},
+		Reviews: map[string]bool{}, Tasks: map[string]bool{}, Requests: map[string]string{},
+		Expires: map[string]int64{}, Remembered: map[string]bool{}, Names: map[string]string{},
+		Models: map[string]string{}, IPs: []string{}, Granted: []string{}, Sources: map[string]string{},
+	}
 	addresses, _ := net.InterfaceAddrs()
 	for _, a := range addresses {
 		if p, ok := a.(*net.IPNet); ok && p.IP.To4() != nil && p.IP.IsPrivate() {
@@ -71,6 +80,16 @@ func (d *Desktop) Devices() DeviceView {
 			v.Reviews[g.ID] = g.Scope.Review != ""
 			v.Tasks[g.ID] = g.Scope.Tasks
 			v.Granted = append(v.Granted, g.ID)
+			v.Expires[g.ID] = v.Until
+			if g.TaskExpiry > 0 {
+				v.Expires[g.ID] = min(v.Until, g.TaskExpiry)
+			}
+			v.Names[g.ID] = h.guests[g.ID]
+			v.Details[g.ID] = DeviceGrant{
+				Connection: peer.Connection{SeenAt: g.SeenAt, Used: &g.Used},
+				Origin:     g.Origin, Models: g.Scope.Models, Limit: g.Scope.Limit,
+				PairedAt: g.PairedAt, LastCall: g.LastCall, Paused: g.Paused,
+			}
 			if len(g.Scope.Models) > 0 {
 				v.Requests[g.ID] = fmt.Sprintf("已受理 %d 次", g.Used)
 				if g.Scope.Limit > 0 {
@@ -88,7 +107,8 @@ func (d *Desktop) Devices() DeviceView {
 		v.Remembered[id] = h.remembered[id]
 		v.Expires[id] = l.ExpiresAt()
 		v.Sources[id] = l.Address()
-		v.Names[id] = h.names[l.Address()]
+		v.Details[id] = h.remoteGrant(l)
+		v.Names[id] = h.names[l.ServiceID()]
 		if len(l.Grant.Scope.Models) > 0 {
 			v.Models[id] = l.Grant.Scope.Models[0]
 		}
@@ -161,6 +181,7 @@ func (d *Desktop) startHost(ip string, persistent bool, saved *peer.Checkpoint) 
 	h.persistent = persistent
 	h.resumeProblem = ""
 	h.host = host
+	h.guests = map[string]string{}
 	h.expiry = time.AfterFunc(time.Until(host.Expires()), func() {
 		h.mu.Lock()
 		defer h.mu.Unlock()
@@ -198,6 +219,7 @@ func (d *Desktop) RevokeDevice(id string) {
 	defer h.mu.Unlock()
 	if h.host != nil {
 		h.host.Revoke(id)
+		delete(h.guests, id)
 	}
 }
 func (d *Desktop) PairUsage(raw string) error { return d.pairDevice(raw, "usage") }
@@ -269,13 +291,13 @@ func (d *Desktop) ForgetDevice(id string) error {
 		delete(h.cache, id)
 		remaining := false
 		for _, link := range h.links {
-			if link.Address() == l.Address() {
+			if link.ServiceID() == l.ServiceID() {
 				remaining = true
 				break
 			}
 		}
 		if !remaining {
-			delete(h.names, l.Address())
+			delete(h.names, l.ServiceID())
 		}
 	}
 	h.mu.Unlock()
@@ -285,16 +307,32 @@ func (d *Desktop) ForgetDevice(id string) error {
 	return nil
 }
 
-// NameDevice changes only the presentation of existing grants. Do not reuse
+// NameDevice changes local presentation only. Do not reuse
 // a friendly name as a routing key or write it into an invitation.
 func (d *Desktop) NameDevice(id, name string) error {
 	name = strings.TrimSpace(name)
-	if len([]rune(name)) > 32 || strings.ContainsAny(name, "\r\n\t") {
+	if !validAlias(name) {
 		return errors.New("设备备注最多 32 个字符，请使用单行文本")
 	}
 	h := &d.devices
 	h.mu.Lock()
 	defer h.mu.Unlock()
+	if id == "local" {
+		path, err := databasePath()
+		if err != nil || localfile.Write(path+".device-name.json", name) != nil {
+			return errors.New("无法保存本机名称，请检查本机存储")
+		}
+		return nil
+	}
+	if grant, ok := strings.CutPrefix(id, "guest/"); ok && h.host != nil {
+		for _, g := range h.host.Grants() {
+			if g.ID == grant {
+				h.guests[grant] = name
+				return nil
+			}
+		}
+		return errors.New("此授权已失效")
+	}
 	l := h.links[id]
 	if l == nil {
 		return errors.New("连接已移除")
@@ -302,11 +340,11 @@ func (d *Desktop) NameDevice(id, name string) error {
 	if h.names == nil {
 		h.names = map[string]string{}
 	}
-	old := h.names[l.Address()]
-	h.names[l.Address()] = name
+	old := h.names[l.ServiceID()]
+	h.names[l.ServiceID()] = name
 	if len(h.remembered) > 0 {
 		if e := h.persistLinks(); e != nil {
-			h.names[l.Address()] = old
+			h.names[l.ServiceID()] = old
 			return e
 		}
 	}

@@ -68,7 +68,7 @@ func (h *deviceHub) persistLinks() error {
 	saved := []savedConnection{}
 	for id := range h.remembered {
 		l := h.links[id]
-		row := savedConnection{SavedLink: l.Save(h.names[l.Address()])}
+		row := savedConnection{SavedLink: l.Save(h.names[l.ServiceID()])}
 		if l.Grant.Scope.Usage {
 			row.Days = h.cache[id]
 		}
@@ -110,7 +110,7 @@ func (d *Desktop) restoreLinks() error {
 			h.cache[l.Grant.ID] = s.Days
 		}
 		h.remembered[l.Grant.ID] = true
-		h.names[l.Address()] = s.Name
+		h.names[l.ServiceID()] = s.Name
 	}
 	if len(h.links) != len(saved) {
 		return h.persistLinks()

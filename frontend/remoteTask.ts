@@ -7,6 +7,7 @@ export const peerLabels = {
   ready: "网关就绪",
   exhausted: "共享端授权次数已用完",
   paused: "共享端网关暂停",
+  suspended: "提供方已暂停此授权",
   offline: "设备暂时无法连接",
   removed: "连接已移除",
   unavailable: "模型已停用或版本不兼容",

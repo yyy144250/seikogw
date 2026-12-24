@@ -1,0 +1,109 @@
+.deviceCenter,
+.deviceCenter .deviceLink {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  overflow-wrap: anywhere;
+}
+.deviceCenter article,
+.deviceCenter article + article,
+.deviceCenter .deviceLink .row + .row,
+.deviceCenter .deviceLink small {
+  margin: 0;
+}
+.deviceCenter small {
+  display: block;
+  line-height: 1.6;
+}
+.deviceCenter .row .grow {
+  min-width: 0;
+}
+.deviceCenter button {
+  max-width: 100%;
+}
+.deviceCenter .devicePaths {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 215px), 1fr));
+  gap: 12px;
+}
+.devicePaths button {
+  height: auto;
+  text-align: left;
+  white-space: normal;
+  justify-content: flex-start;
+  gap: 12px;
+  padding: 15px;
+  border-radius: 12px;
+  font-size: 14px;
+}
+.devicePaths button > svg:first-child {
+  box-sizing: content-box;
+  border-radius: 9px;
+  padding: 7px;
+  height: 18px;
+  width: 18px;
+  color: var(--blue);
+  background: #e9f0ff;
+}
+.devicePaths button > svg:last-child {
+  margin-left: auto;
+  flex-shrink: 0;
+  color: var(--muted);
+}
+.devicePaths button[aria-expanded="true"] {
+  border-color: #aac5ff;
+  background: #f3f7ff;
+  color: var(--blue);
+}
+.devicePaths button[aria-expanded="true"] > svg:last-child {
+  transform: rotate(180deg);
+}
+.devicePaths button small {
+  font-weight: 400;
+  margin-top: 4px;
+}
+.deviceCenter .deviceTabs,
+.deviceCenter .deviceModels {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.deviceFacts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr));
+  gap: 12px;
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
+  margin: 0;
+}
+.deviceFacts dt {
+  color: var(--muted);
+}
+.deviceFacts dd {
+  margin: 4px 0 0;
+}
+.deviceModels code {
+  background: white;
+  border: 1px solid var(--line);
+  padding: 4px 8px;
+  border-radius: 6px;
+  max-width: 100%;
+}
+.deviceRoute {
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.deviceCenter .deviceEdit {
+  flex-basis: 100%;
+  padding: 12px;
+}
+.deviceCenter .deviceEdit small {
+  flex-basis: 100%;
+}
+.deviceCenter .deviceLink .grow {
+  flex-basis: 160px;
+}
+.deviceCenter .deviceLink .runReady,
+.deviceCenter .deviceLink .runBlocked {
+  max-width: 100%;
+}

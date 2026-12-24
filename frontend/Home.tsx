@@ -16,6 +16,7 @@ import {
   AlertCircle,
 } from "lucide-react";
 import { api } from "./desktop";
+import { sharingSummary } from "./deviceCenter";
 import type { DesktopUI } from "./useDesktop";
 import { Page } from "./navigation";
 import { clientName, fmt, usd, type Query } from "./activity";
@@ -66,15 +67,7 @@ function useHome() {
         if (live) {
           try {
             const d = await api().Devices();
-            if (live)
-              describe(
-                d.ResumeProblem
-                  ? "共享待检查"
-                  : (d.Address ? "本机共享中" : "未开启共享") +
-                      " · " +
-                      Object.keys(d.Sources ?? {}).length +
-                      " 条连接",
-              );
+            if (live) describe(sharingSummary(d, Date.now()));
           } catch {
             if (live) describe("共享状态未知");
           }

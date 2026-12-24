@@ -68,7 +68,7 @@ func (d *Desktop) remoteModels() []models.Model {
 	for id, l := range h.links {
 		for _, mid := range l.Grant.Scope.Models {
 			name := strings.SplitN(mid, "/", 4)[3]
-			label := h.names[l.Address()]
+			label := h.names[l.ServiceID()]
 			if label == "" {
 				label = l.Address()
 			}
@@ -161,6 +161,8 @@ func (d *Desktop) CheckRemoteModel(model string) string {
 	switch res.StatusCode {
 	case http.StatusNoContent:
 		return "ready"
+	case http.StatusLocked:
+		return "suspended"
 	case http.StatusTooManyRequests:
 		return "exhausted"
 	case http.StatusUnauthorized:

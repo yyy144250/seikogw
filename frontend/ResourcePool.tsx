@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { nextStep } from "./deviceCenter";
 import type { DesktopUI } from "./useDesktop";
 import { peerGrant, peerLabels, isDemo } from "./remoteTask";
 export function ResourcePool({
@@ -60,7 +61,17 @@ export function ResourcePool({
                   {m.Name}
                   {isDemo(m.ID) ? " · 模拟验收" : ""}
                 </b>
-                <small>{m.Source.Label}</small>
+                <small>
+                  {m.Source.Label} ·{" "}
+                  {isDemo(m.ID)
+                    ? "模拟验收，无费用"
+                    : "通过该远端设备连接供应商"}
+                </small>
+                {m.Hidden ? (
+                  <small>到模型库重新显示此模型。</small>
+                ) : (
+                  c && nextStep(c.status) && <small>{nextStep(c.status)}</small>
+                )}
               </div>
               <div>
                 <span className={ready(m) ? "runReady" : "runBlocked"}>
@@ -71,9 +82,13 @@ export function ResourcePool({
                 {c && (
                   <small>
                     {new Date(c.at).toLocaleTimeString()}
-                    {["ready", "paused", "exhausted", "unavailable"].includes(
-                      c.status,
-                    )
+                    {[
+                      "ready",
+                      "paused",
+                      "suspended",
+                      "exhausted",
+                      "unavailable",
+                    ].includes(c.status)
                       ? " · " + c.ms + " ms"
                       : ""}
                   </small>

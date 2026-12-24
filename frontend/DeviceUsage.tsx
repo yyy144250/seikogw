@@ -1,8 +1,10 @@
 import { useEffect, useState } from "react";
 import { api } from "./desktop";
+import { usageBreakdown } from "./deviceCenter";
 import { UsageTable, type Report } from "./OfflineUsage";
 
 export type DeviceReport = {
+  LocalName: string;
   Report: Report;
   Sources: Record<
     string,
@@ -12,8 +14,10 @@ export type DeviceReport = {
 
 export function DeviceUsage({
   names = {},
+  localName,
 }: {
   names?: Record<string, string>;
+  localName?: string;
 }) {
   const [day, date] = useState(() => new Date().toISOString().slice(0, 10));
   const [revision, refresh] = useState(0);
@@ -59,6 +63,9 @@ export function DeviceUsage({
   const labels: Record<string, string> = {};
   for (const [id, s] of rows)
     if (s.Exit && (names[id] || s.Name)) labels[s.Exit] = names[id] || s.Name;
+  if (data && (localName || data.LocalName))
+    labels[data.Report.Local] = localName || data.LocalName;
+  const breakdown = data && usageBreakdown(data.Report);
   const current = rows.filter(([, s]) => !s.Problem).length;
   const [origin, byOrigin] = useState(false);
   const exits = (origin ? data?.Report.Origins : data?.Report.Exits) || {};
@@ -99,8 +106,19 @@ export function DeviceUsage({
           )}
           <div className="row runNumbers" style={{ flexWrap: "wrap", gap: 12 }}>
             <strong>
-              全部设备 · {data.Report.Total.Requests.toLocaleString()} 次请求
+              已汇总 · {data.Report.Total.Requests.toLocaleString()} 次请求
             </strong>
+            {breakdown && (
+              <>
+                <span>本机出口 · {breakdown.local.toLocaleString()} 次</span>
+                <span>
+                  远端出口 ·{" "}
+                  {breakdown.remote === undefined
+                    ? "暂无摘要"
+                    : breakdown.remote.toLocaleString() + " 次"}
+                </span>
+              </>
+            )}
             <span>用量已报告 {data.Report.Total.Known} 次</span>
             <span>
               未计价 {data.Report.Total.Requests - data.Report.Total.Priced} 次

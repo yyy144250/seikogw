@@ -24,8 +24,9 @@ type SourceStatus struct {
 	Updated             int64
 }
 type DeviceReport struct {
-	Report  OfflineReport
-	Sources map[string]SourceStatus
+	LocalName string // UI only, never included in the exchanged day snapshot.
+	Report    OfflineReport
+	Sources   map[string]SourceStatus
 }
 
 func fetchDay(ctx context.Context, l *peer.Link, day string, old deviceusage.Snapshot) (deviceusage.Snapshot, string) {
@@ -77,6 +78,7 @@ func (d *Desktop) SyncUsage(day string) (DeviceReport, error) {
 		return out, e
 	}
 	out.Report = local
+	out.LocalName = localDeviceName()
 	out.Sources = map[string]SourceStatus{}
 	h.mu.Lock()
 	links := maps.Clone(h.links)
@@ -153,7 +155,7 @@ func (d *Desktop) SyncUsage(day string) (DeviceReport, error) {
 				}
 			}
 		}
-		status := SourceStatus{Problem: r.problem, Name: h.names[links[r.id].Address()]}
+		status := SourceStatus{Problem: r.problem, Name: h.names[links[r.id].ServiceID()]}
 		if old.Snapshot.Day == day && old.Snapshot.Exit != local.Local {
 			status.Exit = old.Snapshot.Exit
 			status.Updated = old.At
