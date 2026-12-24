@@ -6,7 +6,9 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+	"github.com/google/uuid"
 	"github.com/yyy144250/seikogw/internal/config"
+	"github.com/yyy144250/seikogw/internal/server"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -128,10 +130,6 @@ func (d *Desktop) installLauncher(client, model string, window int, token string
 		if e != nil {
 			return "", e
 		}
-		if e = os.WriteFile(filepath.Join(dir, "access"), []byte(d.token), 0600); e != nil {
-			os.RemoveAll(dir)
-			return "", e
-		}
 		d.dir = dir
 	}
 	path := filepath.Join(d.dir, client)
@@ -154,16 +152,22 @@ func (d *Desktop) installLauncher(client, model string, window int, token string
 		}
 		body = withCatalog(body, catalog)
 	}
-	access := filepath.Join(d.dir, "access")
-	if token != "" {
-		access = filepath.Join(d.dir, client+".key")
+	access := filepath.Join(d.dir, client+".key")
+	shared := token == ""
+	if shared {
+		token = d.launchKeys[client]
+		if token == "" {
+			token = uuid.NewString()
+		}
+	}
+	if !exists {
 		if e = os.WriteFile(access, []byte(token), 0600); e != nil {
 			return "", e
 		}
 	}
 	content := []byte("#!/bin/sh\nset -eu\nkey=$(cat " + quote(access) + ")\n" + body)
 	if e = atomicWrite(path, content); e != nil {
-		if token != "" {
+		if !exists {
 			os.Remove(access)
 		}
 		if catalog != "" {
@@ -175,6 +179,13 @@ func (d *Desktop) installLauncher(client, model string, window int, token string
 		os.Remove(prev.catalog)
 	}
 	l := launcher{access: access, Command: quote(path), Name: client, Model: model, path: path, catalog: catalog, content: content, backup: old}
+	if shared && d.launchKeys[client] == "" {
+		if d.launchKeys == nil {
+			d.launchKeys = map[string]string{}
+		}
+		d.launchKeys[client] = token
+		d.clients.entries.Store(token, server.LauncherHandler(d.shared, client, token, d.token))
+	}
 	d.launch[client] = l
 	return l.Command, nil
 }
@@ -223,21 +234,25 @@ func (d *Desktop) Disconnect(client string) error {
 		}
 		if l.token != "" {
 			d.clients.entries.Delete(l.token)
-			os.Remove(l.access)
 		}
+		os.Remove(l.access)
 		delete(d.launch, client)
 	}
 	return e
 }
 func (d *Desktop) clearClients() {
 	if d.dir != "" {
-		os.Remove(filepath.Join(d.dir, "access"))
+		// Existing terminal sessions retain their shared grant until gateway shutdown.
+		for _, key := range d.launchKeys {
+			d.clients.entries.Delete(key)
+		}
+		d.launchKeys = nil
 		for _, l := range d.launch {
 			os.Remove(l.path)
 			if l.token != "" {
 				d.clients.entries.Delete(l.token)
-				os.Remove(l.access)
 			}
+			os.Remove(l.access)
 			if l.catalog != "" {
 				os.Remove(l.catalog)
 			}

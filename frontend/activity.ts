@@ -47,11 +47,17 @@ export const usd = (v: number) =>
     ? "< $0.000001"
     : "$" + v.toFixed(6).replace(/0{1,4}$/, "");
 export const clientName = (id?: string) =>
-  ({ codex: "Codex CLI", claude: "Claude Code", "codex-app": "Codex 桌面端" })[
-    id || ""
-  ] ||
-  id ||
-  "共享 / 未识别";
+  id?.startsWith("peer/")
+    ? "远端授权"
+    : {
+        workbuddy: "WorkBuddy",
+        codebuddy: "CodeBuddy IDE / CLI",
+        codex: "Codex CLI",
+        claude: "Claude Code",
+        "codex-app": "Codex 桌面端",
+      }[id || ""] ||
+      id ||
+      "共享 / 未识别";
 export const outcome = (r: Pick<Call, "Status" | "Failure">) =>
   r.Failure || r.Status >= 400
     ? "失败"

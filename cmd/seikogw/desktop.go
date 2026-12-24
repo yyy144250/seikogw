@@ -24,6 +24,8 @@ import (
 // Desktop 的公开方法可由 WebView 调用。只返回展示字段，不把密钥和引用序列化到页面。
 type Desktop struct {
 	bench         benchmarkSession
+	launchKeys    map[string]string
+	shared        http.Handler
 	devices       deviceHub
 	runs          map[string]*taskRun
 	grants        map[string]func(config.Config) // 统一网关下各客户端令牌对应的热更新函数
@@ -339,6 +341,7 @@ func (d *Desktop) serve(cfg config.Config, id int64, model string, port int, cha
 	h, replace, stats := server.NewTracked(cfg, d.tracker)
 	// 请求先按客户端令牌分流，再检查 Codex 桌面接入令牌，最后进入共享网关。
 	srv := &http.Server{Handler: d.clients.handler(d.codexBinding.Handler(h, cfg.GatewayKey)), ReadHeaderTimeout: 10 * time.Second}
+	d.shared = h
 	d.srv, d.replace, d.stats = srv, replace, stats
 	d.route, d.model, d.address, d.token, d.active = id, model, l.Addr().String(), cfg.GatewayKey, len(cfg.Policy.Targets)
 	go func() {
@@ -365,6 +368,7 @@ func (d *Desktop) clear() {
 	d.tracker = nil
 	d.applyGrants(serviceProfile{}, config.Config{})
 	d.clearClients()
+	d.shared = nil
 	d.strategy = ""
 	d.planID = ""
 	d.account = 0

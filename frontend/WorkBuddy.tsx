@@ -77,7 +77,7 @@ export function WorkBuddy({
                   view?.IDs?.length +
                   " 个模型" +
                   (ui.state?.Route === -3 && ui.running
-                    ? " · 统一网关运行中"
+                    ? " · 网关运行中，改动后请重启"
                     : " · 网关未连接")
                 : "选择要出现在原生菜单中的模型")}
           </small>

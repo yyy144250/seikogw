@@ -176,7 +176,7 @@ export function CodexApp({
                           last.Status +
                           " · " +
                           new Date(last.At).toLocaleTimeString()
-                        : "等待请求 · 若无记录请重开 Codex"
+                        : "已配置 · 等待请求，改动后请重开 Codex"
                       : !running
                         ? "已保留配置 · 网关未启动"
                         : sameAddress

@@ -1,3 +1,4 @@
+import { ClientActivity } from "./ClientActivity";
 // Clients.tsx：客户端接入页。为 Codex、Claude Code 等生成启动方式，并展示当前接入状态。
 import { WorkBuddy } from "./WorkBuddy";
 import { ClientAccounts } from "./ClientAccounts";
@@ -32,6 +33,7 @@ export function Clients(ui: DesktopUI & { picker: React.ReactNode }) {
   const fixed = running ? state?.Model : "";
   return (
     <>
+      <ClientActivity ui={ui}/>
       <article className="clientHub">
         <WorkBuddy ui={ui} />
         <WorkBuddy ui={ui} ide />
@@ -114,7 +116,7 @@ export function Clients(ui: DesktopUI & { picker: React.ReactNode }) {
                             (pinned?.Keys.find((k) => k.ID === l.Account)
                               ?.Name || "#" + l.Account)
                         : l
-                          ? "已接入 · 可启动"
+                          ? "已配置 · 仅新终端"
                           : supportsDefault
                             ? "未接入"
                             : "请单独指定 API 账号"}{" "}
