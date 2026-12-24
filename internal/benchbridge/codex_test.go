@@ -33,6 +33,9 @@ func TestCodexLoopback(t *testing.T) {
 	}
 	for _, r := range run.Results {
 		t.Log(r.Trial.Task, r.Trial.Effort, r.State, r.Generation.Problem)
+		if gap := r.Generation.Trace.Gap(p.Config, r.Trial); gap != "" {
+			t.Errorf("%s %+v", gap, r.Generation.Trace)
+		}
 		if r.State != exp.Completed || r.Generation.SHA256 != r.Evaluation.PatchSHA256 {
 			t.Fail()
 		}

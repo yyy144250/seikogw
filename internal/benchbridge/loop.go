@@ -5,8 +5,11 @@ import (
 	"crypto/rand"
 	"encoding/json"
 	"fmt"
+	"github.com/yyy144250/seikogw/internal/insight"
+	"io"
 	"net"
 	"net/http"
+	"strings"
 	"time"
 
 	exp "github.com/yyy144250/seikogw/internal/bench/experiment"
@@ -14,7 +17,10 @@ import (
 	"github.com/yyy144250/seikogw/internal/server"
 )
 
-type Runner struct{}
+type Runner struct {
+	nativeStatus, requests int
+	omitUsage              bool
+}
 
 // Neither the gateway nor its destination is supplied by the experiment file.
 func listen(h http.Handler) (string, func(), error) {
@@ -33,30 +39,90 @@ func listen(h http.Handler) (string, func(), error) {
 	}, nil
 }
 
-func (Runner) Generate(ctx context.Context, in exp.Input) exp.Generation {
+func (b Runner) Generate(ctx context.Context, in exp.Input) (g exp.Generation) {
 	patch := exp.Fixture(in.Trial.Task, "fixed")
+	o := &observer{evidence: exp.Evidence{TrialID: in.Trial.ID}}
+	tracker, err := insight.NewRun(o, in.Trial.ID, in.Config.RequestLimit, 0)
+	if err != nil || in.Config.RequestLimit < 1 {
+		return exp.Generation{Problem: "invalid_limit"}
+	}
+	defer func() { g.Trace = o.finish(tracker.Current().Used) }()
 	up, closeUp, err := listen(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != "/v1/responses" {
-			w.WriteHeader(400)
+		o.receive(r)
+		chat := r.URL.Path == "/v1/chat/completions"
+		if !chat && b.nativeStatus != 0 {
+			w.WriteHeader(b.nativeStatus)
 			return
 		}
-		respond(w, patch)
+		if in.Config.Mode == "codex-loopback" {
+			respond(w, patch)
+			return
+		}
+		msg, _ := json.Marshal(map[string]string{"patch": string(patch)})
+		w.Header().Set("Content-Type", "application/json")
+		usage := `,"usage":{"input_tokens":7,"output_tokens":3}`
+		if chat {
+			usage = `,"usage":{"prompt_tokens":7,"completion_tokens":3}`
+		}
+		if b.omitUsage {
+			usage = ""
+		}
+		if chat {
+			fmt.Fprintf(w, `{"choices":[{"message":{"role":"assistant","content":%q},"finish_reason":"stop"}]%s}`, msg, usage)
+		} else {
+			fmt.Fprintf(w, `{"object":"response","status":"completed","output":[{"type":"message","role":"assistant","content":[{"type":"output_text","text":%q}]}]%s}`, msg, usage)
+		}
 	}))
 	if err != nil {
 		return exp.Generation{Problem: "loopback_unavailable"}
 	}
 	defer closeUp()
 	key := rand.Text()
-	h := server.New(config.Config{UpstreamURL: up, GatewayKey: key})
+	h, _, _ := server.NewTracked(config.Config{UpstreamURL: up, GatewayKey: key}, tracker)
 	url, closeGateway, err := listen(h)
 	if err != nil {
 		return exp.Generation{Problem: "loopback_unavailable"}
 	}
 	defer closeGateway()
-	if in.Config.Mode != "codex-loopback" {
+	switch in.Config.Mode {
+	case "codex-loopback":
+		return codex(ctx, in, url, key)
+	case "loopback":
+		for range max(1, b.requests) {
+			g = simulate(ctx, in, url, key)
+			if g.Problem != "" {
+				break
+			}
+		}
+		return g
+	default:
 		return exp.Generation{Problem: "unsupported_mode"}
 	}
-	return codex(ctx, in, url, key)
+}
+
+func simulate(ctx context.Context, in exp.Input, url, key string) exp.Generation {
+	body := fmt.Sprintf(`{"model":%q,"input":"fixture","reasoning":{"effort":%q}}`, in.Config.Model, in.Trial.Effort)
+	r, err := http.NewRequestWithContext(ctx, "POST", url+"/v1/responses", strings.NewReader(body))
+	if err != nil {
+		return exp.Generation{Problem: "request_invalid"}
+	}
+	r.Header.Set("Authorization", "Bearer "+key)
+	r.Header.Set("Content-Type", "application/json")
+	resp, err := http.DefaultClient.Do(r)
+	if err != nil {
+		return exp.Generation{Problem: "transport_error"}
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != 200 {
+		return exp.Generation{Problem: fmt.Sprintf("gateway_%d", resp.StatusCode)}
+	}
+	var m struct {
+		Output []struct{ Content []struct{ Text string } }
+	}
+	if json.NewDecoder(io.LimitReader(resp.Body, 6*exp.MaxPatch)).Decode(&m) != nil || len(m.Output) != 1 || len(m.Output[0].Content) != 1 {
+		return exp.Generation{Problem: "invalid_response"}
+	}
+	return capture(strings.NewReader(m.Output[0].Content[0].Text))
 }
 func respond(w http.ResponseWriter, patch []byte) {
 	msg, _ := json.Marshal(map[string]string{"patch": string(patch)})

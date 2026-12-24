@@ -32,10 +32,11 @@ type Runner interface {
 	Generate(context.Context, Input) Generation
 }
 type Generation struct {
-	Patch     []byte `json:"-"`
-	SHA256    string `json:"sha256,omitempty"`
-	ElapsedNS *int64 `json:"elapsedNs"`
-	Problem   string `json:"problem,omitempty"`
+	Trace     *Evidence `json:"trace,omitempty"`
+	Patch     []byte    `json:"-"`
+	SHA256    string    `json:"sha256,omitempty"`
+	ElapsedNS *int64    `json:"elapsedNs"`
+	Problem   string    `json:"problem,omitempty"`
 }
 type State string
 
