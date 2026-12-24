@@ -131,6 +131,7 @@ declare global {
     go: {
       main: {
         Desktop: {
+          ProviderHealth(days:number):Promise<import("./health").HealthReport>;
           CompareUsage(before:string,after:string,dimension:string):Promise<import("./CostComparison").Comparison>;
           SyncUsage(day: string): Promise<import("./DeviceUsage").DeviceReport>;
           StartHandoff(test: string, review: string): Action;

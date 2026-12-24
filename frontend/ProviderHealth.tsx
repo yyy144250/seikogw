@@ -1,0 +1,181 @@
+import { useState, useEffect } from "react";
+import { RefreshCw } from "lucide-react";
+import { api } from "./desktop";
+import { auditSignals } from "./anomaly";
+import {
+  rate,
+  change,
+  chooseModels,
+  type HealthReport,
+  type Metrics,
+} from "./health";
+
+function MetricRows({ m, title }: { m: Metrics; title: string }) {
+  return (
+    <tr>
+      <td>{title}</td>
+      <td>
+        {m.Success} / {m.Requests} · {rate(m.Success, m.Requests)}
+      </td>
+      <td>
+        {m.FirstSamples
+          ? Math.round(m.P50) + " / " + Math.round(m.P95) + " ms"
+          : "—"}{" "}
+        ({m.FirstSamples})
+      </td>
+      <td>
+        {m.Retried} / {m.Limited}
+      </td>
+      <td>{rate(m.Measured, m.Success)}</td>
+      <td>{m.NameSamples ? m.NameFlags + " / " + m.NameSamples : "—"}</td>
+      <td>{m.UsageSamples ? m.UsageFlags + " / " + m.UsageSamples : "—"}</td>
+    </tr>
+  );
+}
+export function ProviderHealth({ names }: { names: Map<number, string> }) {
+  const [days, period] = useState(7),
+    [model, pick] = useState(""),
+    [rev, reload] = useState(0);
+  const [result, set] = useState<{
+    key: string;
+    report?: HealthReport;
+    error?: string;
+  }>();
+  const key = days + "-" + rev;
+  useEffect(() => {
+    let active = true;
+    api()
+      .ProviderHealth(days)
+      .then((report) => {
+        if (active) set({ key, report });
+      })
+      .catch((e) => {
+        if (active) set({ key, error: String(e) });
+      });
+    return () => {
+      active = false;
+    };
+  }, [days, key]);
+  const data = result?.key === key ? result : undefined;
+  const report = data?.report;
+  const groups = chooseModels(report?.Lines ?? []);
+  const selected = groups.find(([id]) => id === model) ?? groups[0];
+  return (
+    <>
+      <article className="runPanel">
+        <div className="row">
+          <h2 className="grow">供应商健康报告</h2>
+          {[1, 7, 30].map((d) => (
+            <button key={d} onClick={() => period(d)} aria-pressed={days === d}>
+              {d === 1 ? "24 小时" : d + " 天"}
+            </button>
+          ))}
+          <button
+            aria-label="刷新健康报告"
+            disabled={!data}
+            onClick={() => reload((n) => n + 1)}
+          >
+            <RefreshCw size={16} />
+          </button>
+        </div>
+        {!report ? (
+          <p role="status">{data?.error || "正在读取网关记录…"}</p>
+        ) : (
+          <>
+            <small>
+              {new Date(report.From).toLocaleString()} 至{" "}
+              {new Date(report.Until).toLocaleString()} · 与此前等长时段对比 ·
+              两期跳过 {report.Skipped} 条
+            </small>
+            {selected ? (
+              <div className="row">
+                <label htmlFor="health-model">目标模型</label>
+                <select
+                  id="health-model"
+                  className="grow"
+                  value={selected[0]}
+                  onChange={(e) => pick(e.target.value)}
+                >
+                  {groups.map(([id, list]) => (
+                    <option key={id} value={id}>
+                      {id} · {list.length} 家供应商
+                    </option>
+                  ))}
+                </select>
+              </div>
+            ) : (
+              <p>这两个时段内没有可统计的上游请求。</p>
+            )}
+            <details>
+              <summary>样本与计算方式</summary>
+              <p>
+                按最终路由的目标模型名精确分组。只计本机网关中有上游协议和目标的请求，跳过中转、取消和未选路记录。重试按最终线路记一次，429
+                为最终限流响应。成功率反映请求结果，不能单独代表模型质量。
+              </p>
+              <p>
+                首段耗时包含重试和网络开销，非流式请求可能计到完整回复。括号内为有效样本数。用量上报率以成功请求为分母。模型名差异和计量矛盾显示异常数与可核对样本数，缺失数据用
+                — 表示。版本别名可能导致差异。
+              </p>
+            </details>
+          </>
+        )}
+      </article>
+      {selected?.[1].map((l) => {
+        const a = l.Current,
+          b = l.Previous;
+        return (
+          <article key={l.Provider} className="runPanel">
+            <div className="row">
+              <h2 className="grow">
+                {names.get(l.Provider) || "供应商 #" + l.Provider}
+              </h2>
+              <span className="runNumbers">成功率变化 · {change(a, b)}</span>
+            </div>
+            <div className="offlineTable">
+              <table>
+                <thead>
+                  <tr>
+                    {[
+                      "时段",
+                      "成功 / 请求",
+                      "首段 P50 / P95",
+                      "重试 / 429",
+                      "用量上报率",
+                      "模型名差异",
+                      "计量矛盾",
+                    ].map((h) => (
+                      <th key={h}>{h}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  <MetricRows title="本期" m={a} />
+                  <MetricRows title="上期" m={b} />
+                </tbody>
+              </table>
+            </div>
+            {!!l.Recent?.length && (
+              <details>
+                <summary>本期待核对记录 · 最近 {l.Recent.length} 条</summary>
+                {l.Recent.map((e) => (
+                  <div className="row key" key={e.ID}>
+                    <div className="grow">
+                      <b>
+                        {e.Audit
+                          ? auditSignals(e.Audit).join(" · ") || "请求未完成"
+                          : "HTTP " + e.Status}
+                      </b>
+                      <small>
+                        {new Date(e.At).toLocaleString()} · {e.ID}
+                      </small>
+                    </div>
+                  </div>
+                ))}
+              </details>
+            )}
+          </article>
+        );
+      })}
+    </>
+  );
+}

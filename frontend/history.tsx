@@ -1,3 +1,4 @@
+import { ProviderHealth } from "./ProviderHealth";
 import { Anomalies } from "./Anomalies";
 import { CostComparison } from "./CostComparison";
 import { DeviceUsage } from "./DeviceUsage";
@@ -226,7 +227,7 @@ export function History({
   return (
     <div className="analysis">
       <div className="row switcher">
-        {["桌面网关", "本地 Codex","跨设备","费用变化"].map((text) => (
+        {["桌面网关", "本地 Codex","跨设备","费用变化","供应商健康"].map((text) => (
           <button
             key={text}
             aria-pressed={mode === text}
@@ -252,7 +253,7 @@ export function History({
           </>
         )}
       </div>
-      {mode==="跨设备" ? <DeviceUsage/> : mode==="费用变化" ? <CostComparison/> : <>
+      {mode==="跨设备" ? <DeviceUsage/> : mode==="费用变化" ? <CostComparison/> : mode==="供应商健康" ? <ProviderHealth names={names}/> : <>
       {local ? (
         <LocalUsage
           snap={snap}
