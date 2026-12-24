@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "package": "github.com/yyy144250/seikogw/internal/server",
+  "tests": [
+    "TestPlanStreamFormat/TEXT/Event-Stream;_charset=UTF-8",
+    "TestPlanStreamFormat/application/json",
+    "TestPlanStreamFormat/#00",
+    "TestPlanStreamFormat/text/plain",
+    "TestPlanStreamFormat/text/html网页",
+    "TestPlanStreamFormat/application/json参数",
+    "TestPlanStreamFormat/application/json额度",
+    "TestPlanStreamFormat/application/jsonJSON",
+    "TestPlanStreamFormat/text/plain格式异常",
+    "TestPlanStreamFormat/为空"
+  ]
+}
