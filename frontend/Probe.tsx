@@ -47,6 +47,10 @@ export function Probe({ id, model }: { id: number; model: string }) {
         每项单独发送 1 次请求，设置输出上限 128
         Token，可能计费。仅使用固定合成数据。协议不兼容、输出截断也会导致未通过，结果无法证明模型身份。
       </p>
+      <small>
+        结果可在「用量分析 → 供应商健康」查看。本机保留最近 500
+        次抽查摘要，不保存提示词或回复。
+      </small>
       {checks.map(([name, description]) => (
         <div key={name} className="row key">
           <div className="grow">

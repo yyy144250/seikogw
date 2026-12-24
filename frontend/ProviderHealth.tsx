@@ -87,6 +87,9 @@ export function ProviderHealth({ names }: { names: Map<number, string> }) {
               {new Date(report.Until).toLocaleString()} · 与此前等长时段对比 ·
               两期跳过 {report.Skipped} 条
             </small>
+            {report.AssessmentWarning && (
+              <p role="alert">{report.AssessmentWarning}</p>
+            )}
             {selected ? (
               <div className="row">
                 <label htmlFor="health-model">目标模型</label>
@@ -154,6 +157,43 @@ export function ProviderHealth({ names }: { names: Map<number, string> }) {
                 </tbody>
               </table>
             </div>
+            {!!l.Checks?.length && report && (
+              <details>
+                <summary>
+                  质量抽查 · {l.Checks.length} 次 · 最近一次{l.Checks[0].State}
+                </summary>
+                <small>
+                  仅保留本机最近 500
+                  次抽查。未完成包括协议、网络错误或输出截断。单次结果无法证明模型身份。
+                </small>
+                <div className="offlineTable" style={{ maxHeight: 300 }}>
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>检查项</th>
+                        <th>时间</th>
+                        <th>时段</th>
+                        <th>耗时</th>
+                        <th>结果</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {l.Checks.map((x, i) => (
+                        <tr key={i}>
+                          <td>
+                            {x.Kind} v{x.Version}
+                          </td>
+                          <td>{new Date(x.At).toLocaleString()}</td>
+                          <td>{x.At >= report.From ? "本期" : "上期"}</td>
+                          <td>{x.MS} ms</td>
+                          <td>{x.State}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </details>
+            )}
             {!!l.Recent?.length && (
               <details>
                 <summary>本期待核对记录 · 最近 {l.Recent.length} 条</summary>

@@ -22,16 +22,23 @@ type Evidence struct {
 	Status int
 	Audit  *insight.Audit
 }
+type Assessment struct {
+	At, MS      int64
+	Version     int
+	Kind, State string
+}
 type Line struct {
+	Checks            []Assessment `json:",omitempty"`
 	Provider          int64
 	Model             string
 	Current, Previous Health
 	Recent            []Evidence
 }
 type HealthReport struct {
-	From, Until int64
-	Skipped     int
-	Lines       []*Line
+	AssessmentWarning string `json:",omitempty"`
+	From, Until       int64
+	Skipped           int
+	Lines             []*Line
 }
 type RouteKey struct {
 	Provider int64

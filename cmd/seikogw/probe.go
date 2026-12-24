@@ -32,6 +32,12 @@ func (d *Desktop) Probe(id int64, model, kind string) (string, error) {
 			}
 			start := time.Now()
 			e = probe(context.Background(), p.URL, key, model, kind)
+			if evaluation.Supported(kind) && saveAssessment(id, model, kind, start, e) != nil {
+				if e != nil {
+					return "", fmt.Errorf("%w · 历史未保存", e)
+				}
+				return kind + " 通过 · 历史未保存", nil
+			}
 			if e != nil {
 				return "", e
 			}
@@ -125,6 +131,7 @@ func probe(ctx context.Context, url, key, model, kind string) error {
 	}
 	var obj struct {
 		Choices []struct {
+			Finish  string `json:"finish_reason"`
 			Message struct {
 				Content string
 				Calls   []struct {
@@ -141,16 +148,22 @@ func probe(ctx context.Context, url, key, model, kind string) error {
 		if err != nil || len(raw) > 2<<20 || json.Unmarshal(raw, &obj) != nil || len(obj.Choices) != 1 {
 			return invalid
 		}
+		if reason := obj.Choices[0].Finish; reason == "length" || reason == "content_filter" {
+			return errors.New("输出已截断或过滤，未完成评测")
+		}
 		msg := obj.Choices[0].Message
+		if len(msg.Calls) == 0 && strings.TrimSpace(msg.Content) == "" {
+			return invalid
+		}
 		if task.Tool != "" {
 			if len(msg.Calls) != 1 || msg.Calls[0].Type != "function" || msg.Calls[0].Function.Name != task.Tool {
-				return errors.New("未按要求返回一次指定工具调用")
+				return fmt.Errorf("%w · 未按要求返回一次指定工具调用", evaluation.Incorrect)
 			}
 			if !task.Matches(msg.Calls[0].Function.Arguments) {
-				return errors.New("工具参数与预期不符")
+				return fmt.Errorf("%w · 工具参数与预期不符", evaluation.Incorrect)
 			}
 		} else if len(msg.Calls) != 0 || !task.Matches(msg.Content) {
-			return errors.New("输出格式或内容与预期不符")
+			return fmt.Errorf("%w · 输出格式或内容与预期不符", evaluation.Incorrect)
 		}
 		return nil
 	}

@@ -4,14 +4,21 @@ package evaluation
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"reflect"
 	"strings"
 )
 
+var Incorrect = errors.New("未通过")
+
 type Case struct {
 	Prompt, Tool string
 	answer       map[string]any
+}
+
+func Supported(kind string) bool {
+	return kind == "结构化提取" || kind == "上下文检索" || kind == "工具参数"
 }
 
 func New(kind string) (Case, bool) {

@@ -13,7 +13,15 @@ export type Metrics = {
   P50: number;
   P95: number;
 };
+export type Assessment = {
+  At: number;
+  Kind: string;
+  State: string;
+  Version: number;
+  MS: number;
+};
 export type HealthLine = {
+  Checks?: Assessment[];
   Provider: number;
   Model: string;
   Current: Metrics;
@@ -21,6 +29,7 @@ export type HealthLine = {
   Recent: { ID: string; At: number; Status: number; Audit?: Audit }[] | null;
 };
 export type HealthReport = {
+  AssessmentWarning?: string;
   From: number;
   Until: number;
   Skipped: number;

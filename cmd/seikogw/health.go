@@ -11,5 +11,9 @@ func (d *Desktop) ProviderHealth(days int) (metering.HealthReport, error) {
 		return metering.HealthReport{}, err
 	}
 	defer db.Close()
-	return db.ProviderHealth(days, time.Now())
+	r, err := db.ProviderHealth(days, time.Now())
+	if err == nil {
+		attachAssessments(&r)
+	}
+	return r, err
 }
