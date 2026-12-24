@@ -109,7 +109,7 @@ export function Evidence({
   return (
     <article className="benchPanel">
       <div className="benchLine">
-        <h2>候选对比</h2>
+        <h2>补丁验收对比</h2>
         <select
           aria-label="选择配对轮次"
           value={index}
@@ -129,6 +129,15 @@ export function Evidence({
           ))}
         </select>
       </div>
+      <p>
+        {p.Task === "stream-format"
+          ? "当上游标错响应类型时，网关能否识别有效的流，避免误报 502？"
+          : "切换到 Chat 协议后，网关能否保留指定档位，同时避免给未指定的请求强加 high？"}
+      </p>
+      {runs[0].evaluation?.patchSha256 &&
+        runs[0].evaluation.patchSha256 === runs[1].evaluation?.patchSha256 && (
+          <b>两组验收的是同一份补丁，Medium / High 仅表示请求配置。</b>
+        )}
       {diff ? (
         <Compare key={index} diff={diff} left={title(0)} right={title(1)} />
       ) : (
@@ -137,11 +146,15 @@ export function Evidence({
           {p.Engineering.reasons?.map(reason).join(" · ")}
         </p>
       )}
-      <small>
-        {p.GenerationGaps?.map(reason).join(" · ") || "两边请求档位与配置一致"}{" "}
-        · 计量{p.Metering === "complete" ? "完整" : "不完整"} ·
-        耗时仅供参考。请求字段无法证明模型身份和内部计算量。
-      </small>
+      <details className="benchFold">
+        <summary>请求与计量说明</summary>
+        <small>
+          {p.GenerationGaps?.map(reason).join(" · ") ||
+            "两边请求档位与配置一致"}{" "}
+          · 计量{p.Metering === "complete" ? "完整" : "不完整"} ·
+          耗时仅供参考。请求字段无法证明模型身份和内部计算量。
+        </small>
+      </details>
       {runs.map((result, i) => {
         const { evaluation: v, generation: g, trial: t } = result;
         const patch = examples.find((e) => e.Task.id === p.Task)?.Patches[

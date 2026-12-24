@@ -92,6 +92,7 @@ func (g *gateway) handle(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("X-Seiko-Request-ID", event.ID)
 	var finalBody []byte
 	if g.sink != nil {
+		event.StreamRequested = &meta.Stream
 		event.Wire = &trace.Trace{Inbound: trace.Effort(rec.path, data)}
 		event.Tools = insight.Tools(data)
 		event.Inbound = insight.Measure(data)
@@ -341,6 +342,9 @@ func (g *gateway) handle(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		if err != nil {
+			if rec.failure == "" && (meta.Stream || sse) {
+				rec.failure = "流式请求处理异常，请核对响应格式或连接状态"
+			}
 			rec.status = 502
 			if (t.RequireCompleted || reverse) && rec.failureStatus != 0 {
 				rec.status = rec.failureStatus

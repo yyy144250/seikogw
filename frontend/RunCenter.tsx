@@ -33,7 +33,7 @@ export function RunCenter(ui: DesktopUI) {
   const launchers = state?.Launchers || [],
     runs = state?.Runs || [];
   const [expanded, expand] = useState(
-    !!ui.taskLink.model && !ui.taskLink.filter,
+    ui.taskLink.create,
   );
   const creating = !runs.length || expanded;
   const visible = filter ? runs.filter((r) => r.Model === filter) : runs;

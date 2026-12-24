@@ -15,7 +15,7 @@ export function Library({
         <article className="benchPanel" key={t.id}>
           <div className="benchLine">
             <h2>{taskName(t.id)}</h2>
-            <button onClick={() => start(t.id)}>用此任务新建实验</button>
+            <button onClick={() => start(t.id)}>用此任务模拟</button>
           </div>
           <p>{t.brief}</p>
           <details className="benchFold">
@@ -94,7 +94,11 @@ export function Create({
   const real = form.mode === "codex-loopback";
   return (
     <article className="benchPanel">
-      <h2>对照 Medium 和 High</h2>
+      <h2>用预设补丁模拟工程验收</h2>
+      <p>
+        用 Medium 和 High
+        标记两组请求，检查参数传递和补丁验收。不会让真实模型写代码，结果不能用来选档位。
+      </p>
       <small>
         各档使用相同的历史代码和检查。实验使用预设补丁，仅验证配置传递和验收流程。
       </small>

@@ -32,19 +32,30 @@ type ActivityPage struct {
 	HighestCost                                                                           float64
 }
 
-// Stream the filtered set once. Only the requested page crosses the desktop
-// bridge. Keep relays visible in activity but out of local billing totals.
+func (s *Store) Recent(limit int, snapshot int64) ([]insight.Event, error) {
+	rows, err := s.rangeRows(limit, 0, 1<<62, snapshot, 0)
+	insight.Diagnose(rows)
+	return rows, err
+}
+
 func (s *Store) ActivitySnapshot() (int64, error) {
 	var n int64
 	err := s.db.QueryRow("SELECT coalesce(max(rowid),0) FROM calls").Scan(&n)
 	return n, err
 }
+
+// Activity streams the filtered set once. Only the requested page crosses the bridge.
 func (s *Store) Activity(q ActivityQuery) (ActivityPage, error) {
+	return s.activity(q, 100)
+}
+
+// Usage retains its legacy page size but shares the same billing and relay rules.
+func (s *Store) activity(q ActivityQuery, maxPage int) (ActivityPage, error) {
 	var p ActivityPage
 	if q.Limit == 0 {
 		q.Limit = 30
 	}
-	if q.Limit < 1 || q.Limit > 100 || q.Offset < 0 || q.Snapshot < 0 || q.From < 0 || q.Until < 0 || q.Until > 0 && q.Until <= q.From || q.Shared && q.Client != "" || q.Outcome != "" && q.Outcome != "success" && q.Outcome != "failure" {
+	if q.Limit < 1 || q.Limit > maxPage || q.Offset < 0 || q.Snapshot < 0 || q.From < 0 || q.Until < 0 || q.Until > 0 && q.Until <= q.From || q.Shared && q.Client != "" || q.Outcome != "" && q.Outcome != "success" && q.Outcome != "failure" {
 		return p, errors.New("无效的活动查询")
 	}
 	p.Snapshot = q.Snapshot

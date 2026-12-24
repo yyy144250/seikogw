@@ -118,22 +118,11 @@ type UsagePage struct {
 }
 
 func (s *Store) Usage(from, until, snapshot int64, offset int) (UsagePage, error) {
-	var p UsagePage
-	if snapshot == 0 {
-		if e := s.db.QueryRow("SELECT coalesce(max(rowid),0) FROM calls").Scan(&snapshot); e != nil {
-			return p, e
-		}
+	a, err := s.activity(ActivityQuery{From: from, Until: until, Snapshot: snapshot, Offset: offset, Limit: 1000}, 1000)
+	if err != nil {
+		return UsagePage{}, err
 	}
-	p.Snapshot = snapshot
-	e := s.db.QueryRow(`SELECT count(*),coalesce(sum(json_extract(event,'$.Known')),0),
-coalesce(sum(CASE WHEN json_extract(event,'$.Known') THEN json_extract(event,'$.Input')+json_extract(event,'$.Output') END),0),
-coalesce(sum(json_extract(event,'$.Priced')),0),coalesce(sum(CASE WHEN json_extract(event,'$.Priced') THEN json_extract(event,'$.Cost') END),0)
-FROM calls WHERE at>=? AND at<? AND rowid<=?`, from, until, snapshot).Scan(&p.Count, &p.Known, &p.Tokens, &p.Priced, &p.Cost)
-	if e != nil {
-		return p, e
-	}
-	p.Rows, e = s.rangeRows(1000, from, until, snapshot, offset)
-	return p, e
+	return UsagePage{Rows: a.Rows, Snapshot: a.Snapshot, Count: int64(a.Count), Known: a.Totals.Known, Tokens: a.Totals.Input + a.Totals.Output, Priced: a.Totals.Priced, Cost: a.Totals.Cost}, nil
 }
 func (s *Store) rangeRows(limit int, from, until, snapshot int64, offset int) ([]insight.Event, error) {
 	rows, e := s.db.Query(`SELECT c.event,coalesce(p.project,''),coalesce(p.revision,'') FROM

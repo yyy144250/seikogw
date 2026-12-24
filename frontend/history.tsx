@@ -1,3 +1,4 @@
+import { ActivityPanel } from "./ActivityPanel";
 import { ProviderHealth } from "./ProviderHealth";
 import { Anomalies } from "./Anomalies";
 import { CostComparison } from "./CostComparison";
@@ -26,6 +27,7 @@ export type Page = {
   Cost: number;
 };
 export type Call = {
+  StreamRequested?: boolean;
   ReasoningReported?: boolean;
   Wire?: {
     Inbound: string;
@@ -112,6 +114,7 @@ export function History({
   running: boolean;
   run: (fn: () => Promise<unknown>, message?: string) => unknown;
 }) {
+  const [exact,lookup]=useState<"ID"|"Task"|"Project"|"Client">()
   const [events, set] = useState<Call[]>([]),
     [q, search] = useState(""),
     [range, days] = useState(0),
@@ -294,9 +297,12 @@ export function History({
             <Search aria-hidden="true" />
             <input
               type="search"
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
               aria-label="搜索模型、会话、任务、项目"
               value={q}
-              placeholder="搜索模型、会话、任务、项目"
+              placeholder={gateway?"本页搜索或输入 ID 跨页查找":"搜索模型、会话、任务、项目"}
               onChange={(e) => search(e.target.value)}
             />
           </label>
@@ -321,6 +327,12 @@ export function History({
             ))}
           </div>
         </div>
+        {gateway && q.trim() && from < until && <div className="row switcher">
+          <small>按所选时间跨页精确查找</small>
+          {(["ID","Task","Project","Client"] as const).map((field,i)=>
+          <button key={field} onClick={()=>lookup(field)}>{["请求 ID","任务 ID","项目","客户端标识"][i]}</button>)}
+        </div>}
+        {exact && <ActivityPanel title={"精确匹配 · "+q.trim()} query={{[exact]:exact==="Client"?q.trim().toLowerCase():q.trim(),From:from,Until:Number.isFinite(until)?until:0}} close={()=>lookup(undefined)}/>}
         {range === -2 && (
           <div className="row usageDates">
             <input

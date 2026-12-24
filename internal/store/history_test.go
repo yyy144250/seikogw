@@ -54,3 +54,27 @@ func TestUsageSnapshot(t *testing.T) {
 		t.Fatal(e, v.Count)
 	}
 }
+
+func TestUsageAndActivityAgree(t *testing.T) {
+	db, err := Open(filepath.Join(t.TempDir(), "db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	rows := []insight.Event{
+		{ID: "relay", At: 1, RelayOnly: true, Known: true, Input: 40, Priced: true, Cost: 5},
+		{ID: "subscription", At: 2, Provider: -2, Known: true, Output: 6, Priced: true, Cost: 2},
+		{ID: "api", At: 3, Known: true, Input: 10, Output: 1, Priced: true, Cost: 1},
+	}
+	if err = db.write(rows); err != nil {
+		t.Fatal(err)
+	}
+	p, err := db.Usage(0, 4, 0, 0)
+	if err != nil || p.Count != 3 || p.Known != 2 || p.Tokens != 17 || p.Priced != 1 || p.Cost != 1 {
+		t.Fatal(p, err)
+	}
+	recent, err := db.Recent(8, p.Snapshot-1)
+	if err != nil || len(recent) != 2 || recent[0].ID != "subscription" {
+		t.Fatal(recent, err)
+	}
+}

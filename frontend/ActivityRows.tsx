@@ -56,7 +56,12 @@ export function ActivityRows({
             <small>
               {r.Path === "local"
                 ? "本地快照"
-                : r.Attempts + " 次尝试 · " + Math.round(r.DurationMS) + " ms"}
+                : r.Attempts +
+                  " 次尝试 · " +
+                  (r.DurationMS > 0 && r.DurationMS < 1
+                    ? "<1"
+                    : Math.round(r.DurationMS)) +
+                  " ms"}
             </small>
           </span>
           <span>{r.Known ? fmt(r.Input + r.Output) + " tok" : "用量未知"}</span>

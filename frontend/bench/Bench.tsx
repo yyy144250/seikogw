@@ -56,7 +56,7 @@ export function Bench() {
           disabled={!examples.length || !!active || tab === "新建实验"}
           onClick={() => create()}
         >
-          新建实验
+          新建模拟实验
         </button>
       </div>
       {warning && (
@@ -121,7 +121,7 @@ export function Bench() {
           <div className="benchLine">
             <h2>看看补丁修好了什么</h2>
             <small>
-              同一个历史故障，两份补丁，使用相同检查。无需账号和网关。
+              用相同检查比较两份预设补丁。这里展示已知结果，没有调用真实模型。
             </small>
           </div>
           <div className="sources">

@@ -117,16 +117,16 @@ export function Detail({
           </h2>
           <small>总耗时 {duration(e.elapsedNs)}</small>
         </div>
+        <p>
+          已执行 {s.Executed}/{s.Planned} 轮 ·{" "}
+          {c.tasks.map(taskName).join("、")}
+        </p>
         <small>
-          已执行 {s.Executed}/{s.Planned} 轮 · 工程可比{" "}
-          {s.EngineeringComparable} 轮 ·{" "}
-          {e.identity
-            ? "已核实独立生成 " + s.Independent + " 次"
-            : "独立生成次数未知"}
-          。
+          未调用真实模型。
           {c.mode === "synthetic"
-            ? "差异由预设补丁产生，与档位高低无关。"
-            : "固定模拟材料仅用于验证流程。"}
+            ? "补丁差异由示例预设。"
+            : "两组使用预设补丁。"}
+          结果反映补丁通过了哪些检查，无法判断哪种推理档位编程更强。
         </small>
         {s.Unverified +
           s.Canceled +
@@ -150,6 +150,12 @@ export function Detail({
           <summary>
             实验条件与计量 · {c.tasks.length} 道任务 · Medium / High
           </summary>
+          <p>
+            工程可比 {s.EngineeringComparable} 轮 ·{" "}
+            {e.identity
+              ? "独立执行 " + s.Independent + " 次"
+              : "独立执行次数未知"}
+          </p>
           <p>
             {started(r)} · {c.agent} {c.agentVersion} · {c.model} · {c.route}
           </p>

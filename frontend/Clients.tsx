@@ -1,4 +1,3 @@
-import { ClientActivity } from "./ClientActivity";
 // Clients.tsx：客户端接入页。为 Codex、Claude Code 等生成启动方式，并展示当前接入状态。
 import { WorkBuddy } from "./WorkBuddy";
 import { ClientAccounts } from "./ClientAccounts";
@@ -33,7 +32,6 @@ export function Clients(ui: DesktopUI & { picker: React.ReactNode }) {
   const fixed = running ? state?.Model : "";
   return (
     <>
-      <ClientActivity ui={ui}/>
       <article className="clientHub">
         <WorkBuddy ui={ui} />
         <WorkBuddy ui={ui} ide />

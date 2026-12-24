@@ -75,13 +75,13 @@
   }
 }
 @media (max-height: 875px) {
-  aside label {
+  .shell aside label {
     margin-block: 12px 6px;
   }
-  .brand {
+  .shell .brand {
     margin-block: 44px 12px;
   }
-  aside button {
+  .shell aside button:not(.status) {
     height: 36px;
     margin-bottom: 2px;
   }
@@ -165,4 +165,61 @@
 .requestStory h2 {
   margin-top: 6px;
   font-size: 15px;
+}
+.attention button.managed {
+  color: var(--blue);
+  background: #f6f9ff;
+  border-color: var(--line);
+}
+.guidance,
+.incident {
+  background: #fffaef;
+  border-radius: 10px;
+  padding: 12px;
+}
+.incident {
+  margin: 14px 0;
+}
+.incident summary {
+  cursor: pointer;
+  color: #874709;
+  font-weight: 600;
+}
+.incident .row {
+  margin-top: 10px;
+  border-top: 1px solid #f5e7cd;
+  padding-top: 10px;
+}
+:is(.guidance, .incident) .grow {
+  flex: 1 1 260px;
+  min-width: 0;
+}
+:is(.guidance, .incident) small {
+  margin-top: 5px;
+  line-height: 1.5;
+}
+.activityPanel :focus-visible,
+.activityHome :focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}
+
+.requestStory .disclosureBody {
+  display: grid;
+  gap: 12px;
+}
+.requestStory .traceStep b {
+  margin-bottom: 3px;
+}
+.activityHome .attention .grow {
+  flex: 1 1 240px;
+}
+.activityHome .incident summary {
+  line-height: 1.4;
+}
+.activityHome .bare.bad {
+  color: #b94b24;
+}
+.activityHome .row small {
+  line-height: 1.5;
 }

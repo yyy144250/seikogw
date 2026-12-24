@@ -33,13 +33,16 @@ import { Settings } from "./Settings";
 import { Routes } from "./routes";
 import { Models, Discovery } from "./Models";
 import { Gateway } from "./Gateway";
+import { ClientActivity } from "./ClientActivity";
 import { Clients } from "./Clients";
 import { BatchChecks } from "./BatchChecks";
 import { ProviderHealth } from "./ProviderHealth";
 import { Usage } from "./Usage";
 import { ProviderDialog } from "./ProviderDialog";
 import { groups, pages, Page } from "./navigation";
-import { Bench } from "./bench/Bench";
+import { lazy, Suspense } from "react";
+import { Navigate } from "./Advice";
+const Bench = lazy(() => import("./bench/Bench").then(({ Bench }) => ({ default: Bench })));
 function App() {
   const ui = useDesktop();
   const updates = useUpdates();
@@ -110,7 +113,7 @@ function App() {
   );
   const message = error && <div className="error">{error}</div>;
   return (
-    <div className="shell">
+    <Navigate.Provider value={nav}><div className="shell">
       <aside>
         <div className="brand">
           <span>
@@ -216,7 +219,7 @@ function App() {
               </div>
             }
             {page === Page.home && <Home ui={ui}/>}
-            {page === Page.bench && <Bench />}
+            {page === Page.bench && <Suspense fallback={<p>读取评测工具…</p>}><Bench /></Suspense>}
             {page === 10 && (
               <>
                 <div className="sources">
@@ -305,6 +308,7 @@ function App() {
               </>
             )}
 
+            {page === Page.clients && <ClientActivity ui={ui} />}
             {page === 5 &&
               (rows.length || running || ui.directory.length ? (
                 <Clients {...ui} picker={picker} />
@@ -329,7 +333,7 @@ function App() {
           {toast}
         </div>
       )}
-    </div>
+    </div></Navigate.Provider>
   );
 }
 createRoot(document.getElementById("root")!).render(<App />);

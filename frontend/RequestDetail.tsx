@@ -1,3 +1,4 @@
+import { Advice } from "./Advice";
 import { Panel } from "./Panel";
 import { clientName, outcome, fmt, usd } from "./activity";
 import { WireTrace } from "./WireTrace";
@@ -53,6 +54,7 @@ export function RequestDetail({
             </strong>
           )}
         </div>
+        {!local && <Advice row={r} />}
         {r.Failure && <p className="bad">{r.Failure}</p>}
         <div className="routeLine">
           <div>
@@ -78,18 +80,25 @@ export function RequestDetail({
         {!local && (
           <small>
             {r.Path}
-            {r.Protocol && r.Protocol !== r.Path
-              ? " → " + r.Protocol
-              : ""} · {r.Attempts} 次尝试{fallback ? " · 含协议回退" : ""} ·
-            总耗时 {Math.round(r.DurationMS)} ms · 首段{" "}
+            {r.StreamRequested === undefined
+              ? ""
+              : r.StreamRequested
+                ? "（请求流式）"
+                : "（请求非流式）"}
+            {r.Protocol && r.Protocol !== r.Path ? " → " + r.Protocol : ""} ·{" "}
+            {r.Attempts} 次尝试{fallback ? " · 含协议回退" : ""} · 总耗时{" "}
+            {r.DurationMS.toFixed(1)} ms · 首段{" "}
             {r.FirstMS ? r.FirstMS.toFixed(1) + " ms" : "未记录"}
           </small>
         )}
         {r.Task?.ID && (
-          <small>
-            {taskAction} 任务 · {r.Task.Name} · {r.Task.ID.slice(0, 8)}{" "}
-            {r.Project} {r.Revision?.slice(0, 8)}
-          </small>
+          <div className="row">
+            <small className="grow">
+              任务 · {r.Task.Name} · {r.Task.ID.slice(0, 8)} {r.Project}{" "}
+              {r.Revision?.slice(0, 8)}
+            </small>
+            {taskAction}
+          </div>
         )}
         {!local &&
           (r.Wire?.Attempts?.length ? (
@@ -203,6 +212,7 @@ export function RequestDetail({
             {r.Tools.map((t) => t.Name + " (" + t.Bytes + " B)").join("，")}
           </p>
         )}
+        {r.Alert && <p className="bad">{r.Alert}</p>}
         {r.Growth !== 0 && (
           <p>
             相对上次输入 {r.Growth > 0 ? "+" : ""}

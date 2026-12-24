@@ -36,7 +36,5 @@ func (d *Desktop) UsagePage(from, until, snapshot int64, offset int) (store.Usag
 		return store.UsagePage{}, e
 	}
 	defer db.Close()
-	page, e := db.Usage(from, until, snapshot, offset)
-	insight.Diagnose(page.Rows)
-	return page, e
+	return db.Usage(from, until, snapshot, offset)
 }

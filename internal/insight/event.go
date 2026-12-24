@@ -19,6 +19,7 @@ type Audit struct {
 	Reported, Different, Changed, Invalid, TotalMismatch bool
 }
 type Event struct {
+	StreamRequested   *bool        `json:",omitempty"` // nil for records predating capture
 	Wire              *trace.Trace `json:",omitempty"`
 	ReasoningReported bool         `json:",omitempty"`
 	Audit             *Audit       `json:",omitempty"`

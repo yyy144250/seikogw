@@ -1,5 +1,15 @@
 # 架构
 
+## 日常活动
+
+请求从已授权的启动器、任务或客户端入口进入网关。专属启动器基于本次进程内的授权关联到客户端，共享请求保留未知身份。网关把协议尝试、计量和可选的 StreamRequested 写入同一条 insight.Event。Journal 批量写入 calls，队列满或存储异常时可能缺记录。
+
+[Store.Activity](../internal/store/activity.go) 以最大 rowid 固定追加边界，按时间和 rowid 倒序，联结当前 project_links。先匹配范围、标识和结果，再通过 metering.Totals.Add 汇总全部命中项。只返回指定页，页面内再串联会话、分析上下文变化。Usage 保留原有千条分页，复用同一统计实现。快照不冻结以后更改的项目关联。
+
+[Desktop.Overview](../cmd/seikogw/activity.go) 按本机日历确定起止时间。前端页面可见时每 12 秒检查一次，日期和尾序号均未变化则跳过聚合。近期记录不足八条时按同一写入边界向前补齐。时间索引支持日期范围，按 JSON 字段跨全部历史查找仍有扫描成本。
+
+[Home](../frontend/Home.tsx)、ActivityPanel 和 RequestList 共用 RequestDetail。activityIssues 只对结构化记录做展示分类和有限的后续匹配。查看诊断不会触发外部模型调用。评测模块按需加载。
+
 ## SeikoBench 离线验收
 
 [命令入口](../cmd/seiko-bench/tasks.go)读取[内置任务](../benchmarks/README.md)，与桌面、账号和网关运行状态解耦。编译候选时才使用题目指定的历史项目依赖。执行器不生成补丁。

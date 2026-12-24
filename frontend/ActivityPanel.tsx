@@ -154,8 +154,8 @@ export function ActivityPanel({
       )}
       {query.Task && (
         <small>
-          以下按任务 ID
-          汇总全部已落库记录。受理后可能延迟写入，请刷新核对。请求结果不代表代码验收结果。
+          按任务 ID 汇总{query.From || query.Until ? "所选日期内" : "全部"}
+          已落库记录。受理后可能延迟写入，请刷新核对。请求结果不代表代码验收结果。
         </small>
       )}
       <div className="row">

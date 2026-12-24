@@ -40,7 +40,12 @@ export type Activity = {
     Cost: number;
   };
 };
-export type Overview = { Today: Activity; Recent: Call[]; Day: number };
+export type Overview = {
+  Today: Activity;
+  Recent: Call[];
+  Day: number;
+  Until: number;
+};
 export const fmt = (n: number) => n.toLocaleString();
 export const usd = (v: number) =>
   v > 0 && v < 0.000001

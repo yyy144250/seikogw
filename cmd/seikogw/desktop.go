@@ -76,6 +76,7 @@ type View struct {
 	PlanID    string              // 当前订阅账号。非订阅模式为空
 	ChatOnly  bool                // 是否强制 Chat
 	Task      insight.Task        // 当前任务
+	Managed   []string            // 仅提供已配置入口的标识
 	Clients   map[string]launcher // 已接入客户端
 	Routes    []store.Route       // 已保存的别名路由
 	Providers []ProviderView      // 供应商清单
@@ -124,6 +125,14 @@ func (d *Desktop) State() (View, error) {
 	v.Routes, e = db.Routes()
 	if e != nil {
 		return View{}, e
+	}
+	if p, _, err := loadService(); err == nil {
+		for k := range p.Clients {
+			v.Managed = append(v.Managed, k)
+		}
+	}
+	if d.codexBinding.Token() != "" {
+		v.Managed = append(v.Managed, "codex-app")
 	}
 	v.Clients = map[string]launcher{}
 	for k, l := range d.launch {

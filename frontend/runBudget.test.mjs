@@ -50,3 +50,12 @@ test("explicit approvals take precedence over quota notices", () => {
   r.Task.Limit = 7;
   assert.equal(taskNotice(r), "");
 });
+
+test("warn near entry limits with no invented budget", () => {
+  const r = { Process: {}, Task: { Used: 8, Limit: 10 } };
+  assert.equal(taskNotice(r), "剩余 2 次请求");
+  r.Task = { Used: 8, Limit: 0, Spent: 4, USD: 5 };
+  assert.match(taskNotice(r), /80%/);
+  r.Task.USD = 0;
+  assert.equal(taskNotice(r), "");
+});

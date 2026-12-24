@@ -63,6 +63,7 @@ export function Compare({
   right: string;
 }) {
   const [all, setAll] = useState(false);
+  const remaining = d.rows.filter((r) => !r.after).map((r) => scenario(r.test));
   const changed = d.fixed + d.regressed > 0;
   return (
     <>
@@ -88,6 +89,9 @@ export function Compare({
           </button>
         )}
       </div>
+      {!!remaining.length && (
+        <p className="miss">B 仍未通过 · {remaining.join("、")}</p>
+      )}
       {d.rows
         .filter((r) => !changed || all || r.before !== r.after)
         .map((r) => (

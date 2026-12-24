@@ -19,7 +19,11 @@ export function Panel({
       className="activityPanel"
       ref={ref}
       aria-label={title}
-      onCancel={close}
+      onCancel={(e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        close();
+      }}
     >
       <div className="row panelHead">
         <h2 className="grow">{title}</h2>

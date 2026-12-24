@@ -103,6 +103,7 @@ export type State = {
     USD: number; // 金额上限。0 表示不限制
     Uncertain: boolean; // 费用无法准确结算后停止按金额放行
   };
+  Managed?: string[];
   Clients: Record<
     string,
     {

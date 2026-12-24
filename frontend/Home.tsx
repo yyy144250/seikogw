@@ -1,4 +1,5 @@
-import { TaskReview } from "./ActivityPanel";
+import { recentIssues } from "./activityIssues";
+import { ActivityPanel, TaskReview } from "./ActivityPanel";
 import { useState, useEffect } from "react";
 import { ArrowRight, AlertCircle, Plus, Monitor } from "lucide-react";
 import { api } from "./desktop";
@@ -15,6 +16,7 @@ import "./styles/activity.css";
 function useOverview() {
   const [data, set] = useState<Overview>(),
     [error, fail] = useState(false);
+  const [revision, change] = useState(0);
   useEffect(() => {
     let live = true,
       timer = 0,
@@ -41,18 +43,27 @@ function useOverview() {
       live = false;
       clearTimeout(timer);
     };
-  }, []);
-  return { data, error };
+  }, [revision]);
+  return { data, error, reload: () => change((n) => n + 1) };
 }
 export function Home({ ui }: { ui: DesktopUI }) {
-  const { data, error } = useOverview();
+  const { data, error, reload } = useOverview();
   const { nav, state, rows, directory, run, running } = ui;
+  const [failures, filter] = useState(false);
   const [selected, open] = useState<Call>();
   if (!state || !data)
     return (
-      <p>{error ? "读取活动失败，请重新打开概览。" : "正在读取本机记录…"}</p>
+      <p>
+        {error ? "读取活动失败。" : "正在读取本机记录…"}
+        {error && <button onClick={reload}>重试</button>}
+      </p>
     );
   const clients = Object.entries(state.Clients ?? {});
+  const issues = recentIssues(data.Recent);
+  const managed = state.Managed ?? [];
+  const disabled = rows.filter(
+    (p) => p.Enabled && p.Keys?.length && !p.Keys.some((k) => k.Enabled),
+  );
   const notice = state.Runs?.find(taskNotice);
   const failed = Object.values(ui.sourceStatus).filter(
     (v) => v.state === "failed",
@@ -79,7 +90,10 @@ export function Home({ ui }: { ui: DesktopUI }) {
           <Monitor />
           客户端接入
         </button>
-        <button className="primary" onClick={() => nav(Page.tasks)}>
+        <button
+          className="primary"
+          onClick={() => ui.openLinked(Page.tasks, "")}
+        >
           <Plus />
           新建任务
         </button>
@@ -90,7 +104,7 @@ export function Home({ ui }: { ui: DesktopUI }) {
           <h1>
             {!configured
               ? "开始使用本地网关"
-              : !clients.length
+              : !clients.length && !managed.length
                 ? "连接你的开发工具"
                 : "等待首次调用"}
           </h1>
@@ -109,6 +123,12 @@ export function Home({ ui }: { ui: DesktopUI }) {
       <article>
         <div className="row">
           <h2 className="grow">今天 · 本机网关</h2>
+          {!!data.Today.Failures && (
+            <button className="bad bare" onClick={() => filter(true)}>
+              <AlertCircle />
+              {data.Today.Failures} 条失败 · 查看明细
+            </button>
+          )}
           <button className="bare" onClick={() => nav(Page.usage)}>
             用量分析 <ArrowRight />
           </button>
@@ -116,10 +136,11 @@ export function Home({ ui }: { ui: DesktopUI }) {
         <Metrics page={data.Today} />
       </article>
       {(clients.length > 0 ||
+        !!managed.length ||
+        !!disabled.length ||
         !!notice ||
         !!failed.length ||
         !!(running && !state.Active) ||
-        !!data.Today.Failures ||
         quota?.includes("额度紧张")) && (
         <article className="attention">
           {clients.map(([id, l]) => (
@@ -136,6 +157,17 @@ export function Home({ ui }: { ui: DesktopUI }) {
               </button>
             </div>
           ))}
+          {!!managed.length && (
+            <button className="managed" onClick={() => nav(Page.clients)}>
+              已配置 · {managed.map(clientName).join("、")} · 管理接入
+            </button>
+          )}
+          {!!disabled.length && (
+            <button onClick={() => nav(Page.providers)}>
+              {disabled.map((p) => p.Name).join("、")} ·
+              账号均已停用，查看供应商
+            </button>
+          )}
           {running && !state.Active && (
             <button onClick={() => nav(Page.gateway)}>
               转发暂停 · 查看网关
@@ -154,13 +186,15 @@ export function Home({ ui }: { ui: DesktopUI }) {
               {notice.Task.Name} · {taskNotice(notice)} · 查看任务
             </button>
           )}
-          {!!data.Today.Failures && (
-            <button onClick={() => nav(Page.usage)}>
-              <AlertCircle />
-              今天有 {data.Today.Failures} 条失败记录 · 查看用量
-            </button>
-          )}
         </article>
+      )}
+      {failures && (
+        <ActivityPanel
+          title="今日网关活动"
+          query={{ From: data.Day, Until: data.Until, Outcome: "failure" }}
+          providers={rows}
+          close={() => filter(false)}
+        />
       )}
       {selected && (
         <RequestDetail
@@ -177,7 +211,40 @@ export function Home({ ui }: { ui: DesktopUI }) {
           <div className="row">
             <h2 className="grow">最近活动</h2>
             <small>按请求开始时间 · 仅含已记录的网关调用</small>
+            <button className="bare" onClick={reload}>
+              刷新活动
+            </button>
           </div>
+          {issues.length > 0 && (
+            <details className="incident">
+              <summary>
+                最近 {data.Recent.length} 条中的异常 · {issues.length} 组 ·{" "}
+                {issues[0].info.title}
+              </summary>
+              {issues.map(({ row, info, count, success }) => (
+                <div className="row" key={row.ID}>
+                  <div className="grow">
+                    <b>
+                      {info.title} · {row.Upstream || row.Model} ·{" "}
+                      {row.Task?.ID
+                        ? row.Task.Name + " " + row.Task.ID.slice(0, 8)
+                        : clientName(row.Client)}{" "}
+                      {count > 1 ? "× " + count : ""}
+                    </b>
+                    <small>
+                      {success
+                        ? "同条件最近一次请求成功"
+                        : "恢复尚未验证 · " + info.hint}
+                    </small>
+                  </div>
+                  {success && (
+                    <button onClick={() => open(success)}>成功记录</button>
+                  )}
+                  <button onClick={() => open(row)}>查看异常</button>
+                </div>
+              ))}
+            </details>
+          )}
           <ActivityRows rows={data.Recent} open={open} />
         </article>
       )}

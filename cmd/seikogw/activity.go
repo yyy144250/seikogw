@@ -14,9 +14,9 @@ func (d *Desktop) Activity(q store.ActivityQuery) (store.ActivityPage, error) {
 }
 
 type Overview struct {
-	Day    int64
-	Today  store.ActivityPage
-	Recent []insight.Event
+	Day, Until int64
+	Today      store.ActivityPage
+	Recent     []insight.Event
 }
 
 // The UI passes its last watermark. Idle refreshes only check the tail.
@@ -41,11 +41,11 @@ func (d *Desktop) Overview(snapshot, day int64) (*Overview, error) {
 	}
 	recent := today.Rows
 	if len(recent) < q.Limit {
-		recent, err = db.History(q.Limit)
+		recent, err = db.Recent(q.Limit, q.Snapshot)
 		if err != nil {
 			return nil, err
 		}
 	}
 	today.Rows = nil
-	return &Overview{q.From, today, recent}, nil
+	return &Overview{q.From, q.Until, today, recent}, nil
 }

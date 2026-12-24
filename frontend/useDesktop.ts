@@ -17,10 +17,10 @@ export function useDesktop() {
     [busy, wait] = useState(false);
   const models = useDirectory(state);
   const remote = useRemoteChecks(models.directory, page === 8 || page === 9);
-  const [taskLink, linkTask] = useState({ model: "", filter: false });
+  const [taskLink, linkTask] = useState({ model: "", filter: false, create:false });
   function openLinked(page: 8 | 9, model: string, filter = false) {
     nav(page);
-    linkTask({ model, filter });
+    linkTask({ model, filter, create:page === Page.tasks && !filter });
   }
   const [modal, show] = useState<{
     kind: string;
@@ -162,7 +162,7 @@ export function useDesktop() {
     search("");
   }
   function nav(i: number) {
-    linkTask({ model: "", filter: false });
+    linkTask({ model: "", filter: false, create:false });
     go(i);
     fail("");
     if (!current && rows.length)
