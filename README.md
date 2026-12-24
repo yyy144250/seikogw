@@ -67,7 +67,7 @@ flowchart LR
 
 ### 从源码构建
 
-使用 Node.js 22.22 或更新的 22.x 版本，执行 `make package-macos VERSION=v0.1.0-beta.2` 可从当前 Git 提交构建本机架构的 DMG、ZIP 和校验文件，产物位于 `dist/`。未提交的更改不会进入安装包。
+使用 Node.js 22.22 或更新的 22.x 版本，执行 `make package-macos VERSION=v0.1.0-beta.3` 可从当前 Git 提交构建本机架构的 DMG、ZIP 和校验文件，产物位于 `dist/`。未提交的更改不会进入安装包。
 
 维护者推送版本标签（如 `v1.2.3` 或 `v1.2.3-beta.1`）后，GitHub Actions 会在 Apple 芯片上测试、构建、挂载验签并发布。带 `alpha.N`、`beta.N` 或 `rc.N` 后缀的版本标为预发布，普通分支推送不会触发发布。
 
