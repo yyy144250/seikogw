@@ -1,0 +1,294 @@
+diff --git a/internal/insight/completion.go b/internal/insight/completion.go
+--- a/internal/insight/completion.go
++++ b/internal/insight/completion.go
+@@ -15,4 +15,29 @@
+ )
+
++// Generation is a closed set of labels, never a provider's raw reason or refusal.
++// An empty value records no usable reason, including historical events.
++const (
++	GenContextLimit = "context_limit"
++	GenConflict     = "conflict"
++	GenTruncated    = "truncated"
++	GenFiltered     = "filtered"
++	GenRefused      = "refused"
++	GenFailed       = "failed"
++	GenIncomplete   = "incomplete"
++	GenStop         = "stop"
++	GenTools        = "tools"
++	GenUnknown      = "unknown"
++)
++
++// GenerationLimited groups requests stopped by a known constraint or policy.
++// These outcomes do not establish an outage of the provider.
++func (e *Event) GenerationLimited() bool {
++	switch e.Generation {
++	case GenTruncated, GenContextLimit, GenFiltered, GenRefused, GenIncomplete:
++		return true
++	}
++	return false
++}
++
+ // Result preserves historical transport counts when stream mode wasn't recorded.
+ // Calls known to request a stream need positive terminal evidence.
+@@ -23,4 +48,8 @@
+ 	case e.Status >= 400 || e.Failure != "" || e.StreamEnd == StreamFailed || e.StreamEnd == Incomplete:
+ 		return "failure"
++	case e.GenerationLimited() || e.Generation == GenFailed:
++		return "failure"
++	case e.Generation != "" && e.Generation != GenStop && e.Generation != GenTools:
++		return "unknown"
+ 	case e.Status < 200 || e.Status >= 300:
+ 		return "unknown"
+diff --git a/internal/insight/event.go b/internal/insight/event.go
+--- a/internal/insight/event.go
++++ b/internal/insight/event.go
+@@ -23,4 +23,5 @@
+ 	ExpectedModel     string       `json:",omitempty"`
+ 	Outcome           string       `json:",omitempty"` // Recomputed on read, never trust stored classifications.
++	Generation        string       `json:",omitempty"` // Normalized provider stop reason, independent of stream framing.
+ 	StreamEnd         StreamEnd    `json:",omitempty"`
+ 	StreamRequested   *bool        `json:",omitempty"` // nil for records predating capture
+diff --git a/internal/server/audit.go b/internal/server/audit.go
+--- a/internal/server/audit.go
++++ b/internal/server/audit.go
+@@ -9,4 +9,11 @@
+ func (r *record) observe(data []byte) {
+ 	v := gjson.ParseBytes(data)
++	if r.protocol != "" && v.IsObject() {
++		r.observeGeneration(v)
++	}
++	r.observeAudit(v)
++}
++
++func (r *record) observeAudit(v gjson.Result) {
+ 	if !v.IsObject() {
+ 		return
+diff --git a/internal/server/chat.go b/internal/server/chat.go
+--- a/internal/server/chat.go
++++ b/internal/server/chat.go
+@@ -104,4 +104,5 @@
+ 			event.Failure = rec.failure
+ 			event.StreamEnd = rec.end
++			event.Generation = rec.generation
+ 			switch {
+ 			case rec.status == 499 || r.Context().Err() != nil && rec.end == insight.MissingEnd:
+@@ -314,6 +315,9 @@
+ 			streamBody, sse = rec.probeStream(res.Body, contentType, 60*time.Second)
+ 		}
+-		if sse && g.sink != nil {
+-			rec.end, rec.protocol = insight.MissingEnd, event.Protocol
++		if g.sink != nil {
++			rec.protocol = event.Protocol
++			if sse {
++				rec.end = insight.MissingEnd
++			}
+ 		}
+ 		if (t.RequireCompleted || reverse) && !sse {
+diff --git a/internal/server/completion.go b/internal/server/completion.go
+--- a/internal/server/completion.go
++++ b/internal/server/completion.go
+@@ -26,5 +26,5 @@
+ 		}
+ 		if json.Unmarshal(data, &v) != nil {
+-			r.end = insight.Uncertain
++			r.end, r.generation = insight.Uncertain, insight.GenUnknown
+ 			return
+ 		}
+@@ -52,5 +52,5 @@
+ 		// A later payload contradicts a terminal marker. Comment heartbeats
+ 		// never reach this observer.
+-		r.end = insight.Uncertain
++		next = insight.Uncertain
+ 	}
+ 	if next != "" {
+@@ -58,4 +58,7 @@
+ 			next = insight.Uncertain
+ 		}
++		if next == insight.Uncertain {
++			r.generation = insight.GenConflict
++		}
+ 		r.end = next
+ 	}
+diff --git a/internal/server/generation.go b/internal/server/generation.go
+new file mode 100644
+--- /dev/null
++++ b/internal/server/generation.go
+@@ -0,0 +1,151 @@
++package server
++
++import (
++	"github.com/tidwall/gjson"
++	"github.com/yyy144250/seikogw/internal/insight"
++)
++
++// Read only structured fields of original upstream messages, before conversion.
++// A protocol terminal ([DONE], message_stop) can follow a truncated generation.
++func (r *record) observeGeneration(v gjson.Result) {
++	if r.end == insight.Uncertain {
++		return
++	}
++	if r.end == insight.StreamFailed || v.Get("type").Str == "error" || v.Get("error").IsObject() {
++		r.generation = insight.GenFailed
++		for _, key := range []string{"code", "error.code", "error.type", "response.error.code", "response.error.type"} {
++			switch v.Get(key).Str {
++			case "context_length_exceeded", "model_context_window_exceeded":
++				r.generation = insight.GenContextLimit
++				return
++			case "content_filter":
++				r.generation = insight.GenFiltered
++				return
++			}
++		}
++		return
++	}
++	switch r.protocol {
++	case chatCompletionsPath:
++		v.Get("choices").ForEach(func(_, choice gjson.Result) bool {
++			if choice.Get("message.refusal").Str != "" || choice.Get("delta.refusal").Str != "" {
++				r.markGeneration(insight.GenRefused)
++			}
++			reason := choice.Get("finish_reason")
++			if reason.Type == gjson.Null {
++				return true
++			}
++			switch reason.Str {
++			case "length":
++				r.markGeneration(insight.GenTruncated)
++			case "content_filter":
++				r.markGeneration(insight.GenFiltered)
++			case "tool_calls", "function_call":
++				r.markGeneration(insight.GenTools)
++			case "stop":
++				r.markGeneration(insight.GenStop)
++			default:
++				r.markGeneration(insight.GenUnknown)
++			}
++			return true
++		})
++	case messagesPath:
++		reason := v.Get("stop_reason")
++		if v.Get("type").Str == "message_delta" {
++			reason = v.Get("delta.stop_reason")
++		}
++		if reason.Type == gjson.Null {
++			return
++		}
++		switch reason.Str {
++		case "end_turn", "stop_sequence":
++			r.markGeneration(insight.GenStop)
++		case "tool_use":
++			r.markGeneration(insight.GenTools)
++		case "model_context_window_exceeded":
++			r.markGeneration(insight.GenContextLimit)
++		case "max_tokens":
++			r.markGeneration(insight.GenTruncated)
++		case "refusal":
++			r.markGeneration(insight.GenRefused)
++		case "pause_turn":
++			r.markGeneration(insight.GenIncomplete)
++		default:
++			r.markGeneration(insight.GenUnknown)
++		}
++	case responsesPath:
++		r.observeResponsesGeneration(v)
++	}
++}
++
++// Multiple Chat choices or conflicting upstream signals must not be flattened
++// to the last choice. A normal stop can also accompany a structured refusal.
++func (r *record) markGeneration(reason string) {
++	switch {
++	case r.generation == "" || r.generation == reason:
++		r.generation = reason
++	case r.generation == insight.GenRefused && reason == insight.GenStop:
++	case r.generation == insight.GenStop && reason == insight.GenRefused:
++		r.generation = insight.GenRefused
++	default:
++		r.generation = insight.GenConflict
++	}
++}
++
++func (r *record) observeResponsesGeneration(v gjson.Result) {
++	status := v.Get("status").Str
++	if r.end != "" {
++		switch v.Get("type").Str {
++		case "response.refusal.delta", "response.refusal.done":
++			r.markGeneration(insight.GenRefused)
++			return
++		case "response.output_item.done":
++			r.observeOutput(v.Get("item"))
++			return
++		case "response.incomplete":
++			status = "incomplete"
++		case "response.completed":
++			status = "completed"
++		default:
++			return
++		}
++		v = v.Get("response")
++	}
++	switch status {
++	case "failed":
++		r.generation = insight.GenFailed
++	case "incomplete":
++		switch v.Get("incomplete_details.reason").Str {
++		case "context_length_exceeded", "model_context_window_exceeded":
++			r.generation = insight.GenContextLimit
++		case "max_output_tokens":
++			r.generation = insight.GenTruncated
++		case "content_filter":
++			r.generation = insight.GenFiltered
++		default:
++			r.generation = insight.GenIncomplete
++		}
++	case "completed":
++		v.Get("output").ForEach(func(_, item gjson.Result) bool {
++			r.observeOutput(item)
++			return true
++		})
++		if r.generation == "" {
++			r.generation = insight.GenStop
++		}
++	case "":
++	default:
++		r.markGeneration(insight.GenUnknown)
++	}
++}
++
++func (r *record) observeOutput(item gjson.Result) {
++	switch item.Get("type").Str {
++	case "function_call", "custom_tool_call":
++		r.markGeneration(insight.GenTools)
++	case "message":
++		if item.Get(`content.#(type=="refusal")`).Exists() {
++			r.markGeneration(insight.GenRefused)
++		}
++	}
++}
+diff --git a/internal/server/messages.go b/internal/server/messages.go
+--- a/internal/server/messages.go
++++ b/internal/server/messages.go
+@@ -8,4 +8,5 @@
+ 	"encoding/json"
+ 	"github.com/openai/openai-go/v4"
++	"github.com/tidwall/gjson"
+ 	"github.com/yyy144250/seikogw/internal/protocol"
+ 	"io"
+@@ -58,6 +59,8 @@
+ 			if e != io.EOF {
+ 				rec.observeEnd(data)
++				rec.observe(data)
++			} else {
++				rec.observeAudit(gjson.ParseBytes(data))
+ 			}
+-			rec.observe(data)
+ 			rec.meter(data)
+ 			if bytes.Equal(bytes.TrimSpace(data), []byte("[DONE]")) {
+diff --git a/internal/server/metrics.go b/internal/server/metrics.go
+--- a/internal/server/metrics.go
++++ b/internal/server/metrics.go
+@@ -19,2 +19,3 @@
+ 	protocol          string
++	generation        string
+ 	reasoningReported bool

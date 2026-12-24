@@ -1,0 +1,46 @@
+diff --git a/internal/insight/completion.go b/internal/insight/completion.go
+--- a/internal/insight/completion.go
++++ b/internal/insight/completion.go
+@@ -21,4 +21,6 @@
+ 	case e.Status == 499 || e.StreamEnd == Canceled:
+ 		return "canceled"
++	case e.Generation == "truncated":
++		return "failure"
+ 	case e.Status >= 400 || e.Failure != "" || e.StreamEnd == StreamFailed || e.StreamEnd == Incomplete:
+ 		return "failure"
+diff --git a/internal/insight/event.go b/internal/insight/event.go
+--- a/internal/insight/event.go
++++ b/internal/insight/event.go
+@@ -23,4 +23,5 @@
+ 	ExpectedModel     string       `json:",omitempty"`
+ 	Outcome           string       `json:",omitempty"` // Recomputed on read, never trust stored classifications.
++	Generation        string       `json:",omitempty"` // Normalized provider stop reason, independent of stream framing.
+ 	StreamEnd         StreamEnd    `json:",omitempty"`
+ 	StreamRequested   *bool        `json:",omitempty"` // nil for records predating capture
+diff --git a/internal/server/audit.go b/internal/server/audit.go
+--- a/internal/server/audit.go
++++ b/internal/server/audit.go
+@@ -9,4 +9,7 @@
+ func (r *record) observe(data []byte) {
+ 	v := gjson.ParseBytes(data)
++	if r.protocol == chatCompletionsPath && v.Get("choices.0.finish_reason").Str == "length" {
++		r.generation = "truncated"
++	}
+ 	if !v.IsObject() {
+ 		return
+diff --git a/internal/server/chat.go b/internal/server/chat.go
+--- a/internal/server/chat.go
++++ b/internal/server/chat.go
+@@ -104,4 +104,5 @@
+ 			event.Failure = rec.failure
+ 			event.StreamEnd = rec.end
++			event.Generation = rec.generation
+ 			switch {
+ 			case rec.status == 499 || r.Context().Err() != nil && rec.end == insight.MissingEnd:
+diff --git a/internal/server/metrics.go b/internal/server/metrics.go
+--- a/internal/server/metrics.go
++++ b/internal/server/metrics.go
+@@ -19,2 +19,3 @@
+ 	protocol          string
++	generation        string
+ 	reasoningReported bool

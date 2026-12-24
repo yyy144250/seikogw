@@ -143,6 +143,7 @@ declare global {
           BenchStart(id: string, cli: boolean): Promise<string>;
           BenchImport(data: string): Promise<string>;
           BenchExamples(): Promise<string>;
+          BenchRecheck(id: string): Promise<string>;
           ProviderHealth(days:number):Promise<import("./health").HealthReport>;
           CompareUsage(before:string,after:string,dimension:string):Promise<import("./CostComparison").Comparison>;
           SyncUsage(day: string): Promise<import("./DeviceUsage").DeviceReport>;

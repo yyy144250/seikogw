@@ -18,15 +18,15 @@ import (
 )
 
 type benchmarkSession struct {
-	dir, warning string
-	job          checkpoint
-	cancel       context.CancelFunc
-	done         chan struct{}
-	stopping     bool
-	save         func(string) (string, error)
-	mu           sync.Mutex
-	repo         string
-	plan         exp.Plan
+	dir, warning         string
+	job                  checkpoint
+	cancel               context.CancelFunc
+	done                 chan struct{}
+	stopping, rechecking bool
+	save                 func(string) (string, error)
+	mu                   sync.Mutex
+	repo                 string
+	plan                 exp.Plan
 }
 
 const codexVersion = "0.180.0-alpha.5.1"

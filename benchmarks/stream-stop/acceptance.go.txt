@@ -1,0 +1,114 @@
+package server
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"net/http/httptest"
+	"strings"
+	"testing"
+
+	"github.com/yyy144250/seikogw/internal/config"
+	"github.com/yyy144250/seikogw/internal/insight"
+)
+
+// Every stream travels through the real gateway with an in-process transport.
+// The stored generation reason is separate from both HTTP status and StreamEnd.
+func TestStopContract(t *testing.T) {
+	const chat = "/v1/chat/completions"
+	const messages = "/v1/messages"
+	const responses = "/v1/responses"
+	const text = "data: {\"choices\":[{\"index\":0,\"delta\":{\"content\":\"hello\"},\"finish_reason\":null}]}\r\n\r\n"
+	finish := func(reason string) string {
+		return text + fmt.Sprintf("data: {\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":%q}]}\n\n", reason) +
+			": keep-alive\n\ndata: {\"choices\":[],\"usage\":{\"prompt_tokens\":3,\"completion_tokens\":2,\"total_tokens\":5}}\n\ndata: [DONE]\n\n"
+	}
+	message := func(reason string) string {
+		return fmt.Sprintf("event: message_delta\ndata: {\"type\":\"message_delta\",\"delta\":{\"stop_reason\":%q},\"usage\":{\"output_tokens\":2}}\n\n", reason) +
+			"event: message_stop\ndata: {\"type\":\"message_stop\"}\n\n"
+	}
+	const delta = "data: {\"type\":\"response.output_text.delta\",\"delta\":\"hello\"}\n\n"
+	const completed = "data: {\"type\":\"response.completed\",\"response\":{\"status\":\"completed\"}}\n\n"
+	const failed = "data: {\"type\":\"response.failed\"}\n\n"
+	run := func(t *testing.T, path, raw string, canceled bool) insight.Event {
+		t.Helper()
+		addr := "http://diagnostic.invalid"
+		if path == messages {
+			addr = "https://api.anthropic.com"
+		}
+		ctx, cancel := context.WithCancel(t.Context())
+		defer cancel()
+		transport := chunks{body: raw}
+		if canceled {
+			transport.cancel = cancel
+		}
+		sink := new(capture)
+		h, _, _ := newGateway(config.Config{UpstreamURL: addr}, sink, "", transport)
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, httptest.NewRequestWithContext(ctx, "POST", path, strings.NewReader(`{"model":"demo","stream":true,"input":"ping","messages":[{"role":"user","content":"ping"}]}`)))
+		e := sink.event
+		if w.Code != 200 || w.Body.String() != raw || e.Status != 200 || e.Protocol != path || e.Attempts != 1 {
+			t.Fatal("transmission mismatch")
+		}
+		if path == chat && strings.Contains(raw, "prompt_tokens") && (!e.Known || e.Input != 3 || e.Output != 2) {
+			t.Fatal("lost usage after finish_reason")
+		}
+		return e
+	}
+	for _, c := range []struct {
+		name, path, raw     string
+		end                 insight.StreamEnd
+		outcome, generation string
+	}{
+		{"chat-stop", chat, finish("stop"), insight.Completed, "success", ""},
+		{"chat-length", chat, finish("length"), insight.Completed, "failure", "truncated"},
+		{"chat-filter", chat, finish("content_filter"), insight.Completed, "failure", "filtered"},
+		{"chat-tools", chat, finish("tool_calls"), insight.Completed, "success", "tools"},
+		{"chat-conflict", chat, strings.Replace(finish("length"), "null", "\"stop\"", 1), insight.Completed, "unknown", "conflict"},
+		{"chat-cut", chat, text, insight.MissingEnd, "unknown", ""},
+		{"messages-limit", messages, message("max_tokens"), insight.Completed, "failure", "truncated"},
+		{"messages-tools", messages, message("tool_use"), insight.Completed, "success", "tools"},
+		{"messages-context", messages, message("model_context_window_exceeded"), insight.Completed, "failure", "context_limit"},
+		{"messages-stop", messages, message("end_turn"), insight.Completed, "success", ""},
+		{"responses-done", responses, delta + completed, insight.Completed, "success", ""},
+		{"responses-incomplete", responses, delta + "data: {\"type\":\"response.incomplete\",\"response\":{\"status\":\"incomplete\"}}\n\n", insight.Incomplete, "failure", ""},
+		{"responses-failed", responses, delta + failed, insight.StreamFailed, "failure", ""},
+		{"responses-conflict", responses, delta + completed + failed, insight.Uncertain, "unknown", ""},
+		{"responses-cancel", responses, delta, insight.Canceled, "canceled", ""},
+		{"responses-cut", responses, delta, insight.MissingEnd, "unknown", ""},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			e := run(t, c.path, c.raw, c.end == insight.Canceled)
+			if e.StreamEnd != c.end || e.Result() != c.outcome {
+				t.Fatal("incorrect transport end or result")
+			}
+			if c.generation != "" {
+				var record struct{ Generation string }
+				b, err := json.Marshal(e)
+				if err != nil || json.Unmarshal(b, &record) != nil || record.Generation != c.generation {
+					t.Fatal("missing generation reason")
+				}
+			}
+		})
+	}
+
+	t.Run("recheck", func(t *testing.T) {
+		// Attach only the missing local launcher and routing identity. Use
+		// the actual observed status, stream, wire trace and generation.
+		call := func(reason string) insight.Event {
+			e := run(t, chat, finish(reason), false)
+			e.Client, e.LauncherRevision, e.ExpectedModel = "codex", "example", e.Model
+			e.Provider, e.AccountRef, e.SourceKind, e.Upstream = 1, "test", "api", "demo"
+			return e
+		}
+		original := call("length")
+		original.At = 1
+		for _, tc := range []struct{ reason, want string }{{"length", "failed"}, {"stop", "completed"}} {
+			next := call(tc.reason)
+			next.At = original.At + int64(original.DurationMS) + 10
+			if state, _ := original.CompareLater(&next); state != tc.want {
+				t.Fatalf("later %s reported as %s", tc.reason, state)
+			}
+		}
+	})
+}

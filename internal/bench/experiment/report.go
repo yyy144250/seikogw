@@ -17,6 +17,8 @@ func Sample(c Config, t Trial) string {
 		switch t.Task {
 		case "stream-format":
 			return "partial"
+		case "stream-stop":
+			return "length-only"
 		case "reasoning-effort":
 			return "hardcoded"
 		}

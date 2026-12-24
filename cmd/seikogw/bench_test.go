@@ -3,11 +3,10 @@ package main
 import (
 	"encoding/json"
 	exp "github.com/yyy144250/seikogw/internal/bench/experiment"
-	"github.com/yyy144250/seikogw/internal/bench/local"
-	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 )
@@ -16,33 +15,42 @@ func TestBenchExamples(t *testing.T) {
 	d := new(Desktop)
 	s, err := d.BenchExamples()
 	var examples []benchExample
-	if err != nil || json.Unmarshal([]byte(s), &examples) != nil || len(examples) != 2 {
+	if err != nil || json.Unmarshal([]byte(s), &examples) != nil || len(examples) != 3 {
 		t.Fatal(err)
 	}
 	if b, _ := exec.Command("git", "rev-parse", "--is-shallow-repository").Output(); strings.TrimSpace(string(b)) == "true" {
 		t.Skip("full history required")
 	}
+	d.bench.repo = "../.."
 	for _, e := range examples {
-		snap, err := local.Prepare(t.Context(), "../..", e.Task.ID)
-		if err != nil {
-			t.Fatal(err)
+		out, err := d.BenchRecheck(e.Task.ID)
+		var got benchRecheck
+		if err != nil || json.Unmarshal([]byte(out), &got) != nil || !reflect.DeepEqual(e.Diff, got.Diff) || got.Toolchain == "" || got.ElapsedNS[0] <= 0 || got.ElapsedNS[1] <= 0 {
+			t.Fatal(e.Task.ID, err, got)
 		}
-		for _, name := range []string{e.Baseline, "fixed"} {
-			c, err := snap.Candidate(name)
-			if err != nil {
-				t.Fatal(err)
-			}
-			want := map[string]bool{}
-			for _, row := range e.Diff.Rows {
-				want[row.Test] = row.Before
-				if name == "fixed" {
-					want[row.Test] = row.After
-				}
-			}
-			if got := snap.Execute(t.Context(), c); !maps.Equal(want, got.Checks) {
-				t.Fatal(name, got)
-			}
+		if d.bench.cancel != nil || d.bench.rechecking || d.bench.job.Version != 0 {
+			t.Fatal("recheck mutated experiment state")
 		}
+	}
+}
+
+func TestBenchExpectedNames(t *testing.T) {
+	spec := exampleSpec{"demo", map[string]string{"one": "pass", "two": "fail"}}
+	got, err := spec.expected([]string{"two", "one"})
+	if err != nil || got.Rows[0].Before || !got.Rows[1].Before {
+		t.Fatal("display depended on suite order")
+	}
+	for _, names := range [][]string{{"two"}, {"one", "three"}, {"one", "one"}} {
+		if _, err := spec.expected(names); err == nil {
+			t.Fatal("stale example accepted", names)
+		}
+	}
+	d := new(Desktop)
+	if _, err := d.BenchRecheck("stream-stop"); err == nil {
+		t.Fatal("missing repository")
+	}
+	if _, err := d.BenchRecheck("../custom"); err == nil {
+		t.Fatal("unknown task")
 	}
 }
 

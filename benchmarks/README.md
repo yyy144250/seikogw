@@ -2,7 +2,7 @@
 
 想重复验证生成参数和验收行为，请看[推理档位实验](experiments/README.md)。下列单次命令继续支持已有补丁。新版比较会核对内置任务、源码摘要、规则版本与断言全集，缺少耗时或断言为 null 的单次记录不能用于已核实对照。
 
-在可信的 SeikoGW 完整 Git 仓库根目录运行。需要 Git、本机 Go 1.26 或更高版本、两个历史快照所需的 Go 模块缓存和本机回环 HTTP 权限。首次构建 CLI 也需要本项目依赖。若使用浅克隆，先补齐题目所需的提交。验收启用本地工具链、禁止在线取模块。未准备好的缓存可能导致环境不可用。
+在可信的 SeikoGW 完整 Git 仓库根目录运行。需要 Git、本机 Go 1.26 或更高版本、指定历史快照所需的 Go 模块缓存和本机回环 HTTP 权限。首次构建 CLI 也需要本项目依赖。若使用浅克隆，先补齐题目所需的提交。验收启用本地工具链、禁止在线取模块。未准备好的缓存可能导致环境不可用。
 
 ```sh
 go build -o bin/seiko-bench ./cmd/seiko-bench
@@ -11,14 +11,24 @@ bin/seiko-bench check stream-format
 bin/seiko-bench show reasoning-effort
 bin/seiko-bench run stream-format partial fixed
 bin/seiko-bench run reasoning-effort hardcoded fixed
+bin/seiko-bench run stream-stop length-only fixed
 ```
 
 | 题目与起点 | base（无改动） | 部分修复 | fixed（历史修复的实现文件） |
 | --- | --- | --- | --- |
 | [流式响应 502](stream-format/README.md) · `af4c9f9` | 0/10 | `partial` 只处理大小写，1/10 | `96b4fc7`，10/10 |
 | [推理档位](reasoning-effort/task.json) · `5ccc131` | 5/14 | `hardcoded` 一律写 high，4/14 | `91177c7`，14/14 |
+| [输出截断误报](stream-stop/task.json) · `c9d1b12` | 9/17 | `length-only` 只识别 Chat 的 length，11/17 | `dc36b0e` 中的相关实现，17/17 |
 
 每行是一道题，分数是通过的断言数量。用 `bin/seiko-bench run reasoning-effort base hardcoded` 查看表面修复的代价。它修好了 405 和 501 的 high，但给未指定档位、只有 summary 和空档位的请求强加了 high。B 未通过全部验收，预期退出码为 1。
+
+## 复验一次截断误报
+
+运行 `bin/seiko-bench run stream-stop base length-only`（预期退出码 1）。即便 HTTP 200 且收到了结束标记，生成仍可能因长度上限而停止。局部修复识别了 Chat 的 length，复查也不再把下一次同样的截断当成恢复。再运行 `bin/seiko-bench run stream-stop length-only fixed`，查看内容过滤、工具交接、相互矛盾的结束原因和 Messages 的两种限制如何改变结果。检查通过只说明这些模拟输入符合约定，不能证明线上请求恢复或工具已经执行。
+
+桌面端进入「工程评测 → 内置示例 → 输出截断误报」。页面按各题 `example.json` 的完整断言名展示 A 的预期结果，B 必须通过整套检查。点「选择仓库并复验 A / B」后，程序从所选仓库读取固定提交，在独立临时副本中编译、执行两份内置补丁，再使用实测结果替换预期。单次复验只在本页显示，不计入实验历史。维护示例时运行 `go test ./cmd/seikogw -run '^TestBenchExamples$' -count=1` 核对每项预期与实际行为。
+
+「新建模拟实验」另行验证固定补丁、模拟客户端或真实 Codex CLI 与模拟上游的集成。这些模式都不让真实模型生成代码，无法用于模型排名。
 
 ## 操作与报告
 

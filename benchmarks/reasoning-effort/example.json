@@ -1,0 +1,19 @@
+{
+  "baseline": "hardcoded",
+  "before": {
+    "TestEffortContract/native": "pass",
+    "TestEffortContract/auth": "pass",
+    "TestEffortContract/405-high": "pass",
+    "TestEffortContract/501-high": "pass",
+    "TestEffortContract/405-medium": "fail",
+    "TestEffortContract/501-low": "fail",
+    "TestEffortContract/405-none": "fail",
+    "TestEffortContract/501-xhigh": "fail",
+    "TestEffortContract/405-absent": "fail",
+    "TestEffortContract/501-summary": "fail",
+    "TestEffortContract/405-null": "fail",
+    "TestEffortContract/405-number": "fail",
+    "TestEffortContract/405-blank": "fail",
+    "TestEffortContract/405-malformed": "fail"
+  }
+}

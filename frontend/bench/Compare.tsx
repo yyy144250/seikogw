@@ -20,39 +20,8 @@ export type Example = {
   Baseline: string;
   Diff: Diff;
 };
-export const taskName = (id: string) =>
-  id === "stream-format" ? "流式响应 502" : "推理档位丢失";
-export const patchName = (id: string) =>
-  ({ partial: "仅兼容大小写", hardcoded: "写死 high", fixed: "完整修复" })[
-    id
-  ] ?? id;
-const scenarios: Record<string, string> = {
-  native: "原生 Responses 保留参数",
-  auth: "401 鉴权失败时不回退",
-  "TEXT/Event-Stream;_charset=UTF-8": "兼容大小写与字符集",
-  "application/json": "识别误标为 JSON 的流",
-  "#00": "识别缺失类型的流",
-  "text/plain": "长流式响应保持完整",
-  "text/html网页": "识别网页错误",
-  "application/json参数": "返回参数错误 400",
-  "application/json额度": "返回额度错误 429",
-  "application/jsonJSON": "拒绝非流式 JSON",
-  "text/plain格式异常": "拒绝损坏的流",
-  为空: "识别空响应",
-  absent: "未指定时不补默认值",
-  summary: "仅有摘要时保留空档位",
-  null: "空值不补档位",
-  number: "拒绝数字档位",
-  blank: "拒绝空白档位",
-  malformed: "拒绝错误结构",
-};
-export function scenario(test: string) {
-  const name = test.slice(test.indexOf("/") + 1);
-  const match = name.match(/^(405|501)-(.+)$/);
-  return match
-    ? match[1] + " 回退 · " + (scenarios[match[2]] ?? "保留 " + match[2])
-    : (scenarios[name] ?? name);
-}
+import { scenario } from "./tasks";
+export { scenario, taskName, patchName } from "./tasks";
 export function Compare({
   diff: d,
   left,

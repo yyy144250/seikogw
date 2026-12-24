@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "id": "stream-stop",
+  "revision": 1,
+  "brief": "HTTP 200 且流已结束时，仍要区分正常停止、输出上限和内容过滤。检查 Chat、Messages 与 Responses 的结束原因，保留原始字节、计量和传输状态，避免把截断当成恢复。",
+  "base": "c9d1b12747003814f77d2cfe901c5bd6c6aaa1b5",
+  "sources": [
+    "go.mod", "go.sum", "internal/codebuddy", "internal/config", "internal/insight",
+    "internal/protocol", "internal/requestshape", "internal/server", "internal/tokenref", "internal/trace"
+  ],
+  "editable": [
+    "internal/server/chat.go", "internal/server/metrics.go", "internal/server/messages.go",
+    "internal/server/generation.go", "internal/server/completion.go", "internal/server/audit.go", "internal/insight/event.go", "internal/insight/completion.go"
+  ],
+  "protected": ["go.mod", "go.sum", "internal/server/completion_test.go", "internal/server/seikobench_acceptance_test.go"],
+  "environment": "Go >= 1.26、Git、go.sum 对应的本地依赖缓存，进程内模拟上游",
+  "timeoutSeconds": 120,
+  "acceptance": {
+    "revision": 1,
+    "directory": "internal/server",
+    "test": "TestStopContract"
+  }
+}

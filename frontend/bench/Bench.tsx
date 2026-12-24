@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 import { api } from "../desktop";
-import { Compare, Example, patchName, taskName } from "./Compare";
+import { Example, taskName } from "./Compare";
 import "./bench.css";
-import { Patch } from "./Evidence";
+import { ExamplePanel } from "./ExamplePanel";
 import { Records, Detail } from "./Records";
 import { Report } from "./report";
 import { useJobs, ProgressView, Actions } from "./Jobs";
@@ -19,7 +19,7 @@ export function Bench() {
   const [selected, open] = useState<Report>();
 
   const [examples, set] = useState<Example[]>([]);
-  const [index, pick] = useState(0);
+  const [task, pick] = useState("stream-stop");
   const [error, fail] = useState("");
   useEffect(() => {
     api()
@@ -32,7 +32,7 @@ export function Bench() {
     const report = own.find((r) => r.experiment.plan.id === follow);
     if (report && tab === "实验记录" && !selected) open(report);
   }, [own, follow]);
-  const e = examples[index];
+  const e = examples.find((item) => item.Task.id === task) ?? examples[0];
   const local = selected && !reports.includes(selected);
   return (
     <div className="bench">
@@ -119,39 +119,25 @@ export function Bench() {
             </div>
           )}
           <div className="benchLine">
-            <h2>看看补丁修好了什么</h2>
+            <h2>同一个历史故障，两种修法</h2>
             <small>
-              用相同检查比较两份预设补丁。这里展示已知结果，没有调用真实模型。
+              教学示例可在本机复验。新建模拟实验可另测客户端和网关，支持真实
+              Codex CLI 连接模拟上游。
             </small>
           </div>
           <div className="sources">
-            {examples.map(({ Task: t }, i) => (
+            {examples.map(({ Task: t }) => (
               <button
                 key={t.id}
-                aria-pressed={index === i}
-                onClick={() => pick(i)}
+                aria-pressed={t.id === e?.Task.id}
+                onClick={() => pick(t.id)}
               >
                 {taskName(t.id)}
               </button>
             ))}
           </div>
           {e ? (
-            <article className="benchPanel">
-              <h2>
-                {index
-                  ? "写死 high 会漏掉哪些请求？"
-                  : "只修正响应头大小写，能解决 502 吗？"}
-              </h2>
-              <Compare
-                key={e.Task.id}
-                diff={e.Diff}
-                left={"A · " + patchName(e.Baseline)}
-                right="B · 完整修复"
-              />
-              <Patch title="A" patch={e.Patches[e.Baseline]} />
-              <Patch title="B" patch={e.Patches.fixed} />
-              <small>来自已审阅补丁的预期结果 · 不计入本机实验</small>
-            </article>
+            <ExamplePanel key={e.Task.id} example={e} disabled={!!active} />
           ) : (
             !error && <p>正在读取内置检查…</p>
           )}

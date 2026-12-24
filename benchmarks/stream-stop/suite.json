@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "package": "github.com/yyy144250/seikogw/internal/server",
+  "tests": [
+    "TestStopContract/chat-stop",
+    "TestStopContract/chat-length",
+    "TestStopContract/chat-filter",
+    "TestStopContract/chat-tools",
+    "TestStopContract/chat-conflict",
+    "TestStopContract/chat-cut",
+    "TestStopContract/messages-limit",
+    "TestStopContract/messages-tools",
+    "TestStopContract/messages-context",
+    "TestStopContract/messages-stop",
+    "TestStopContract/responses-done",
+    "TestStopContract/responses-incomplete",
+    "TestStopContract/responses-failed",
+    "TestStopContract/responses-conflict",
+    "TestStopContract/responses-cancel",
+    "TestStopContract/responses-cut",
+    "TestStopContract/recheck"
+  ]
+}

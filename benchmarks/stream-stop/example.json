@@ -1,0 +1,22 @@
+{
+  "baseline": "length-only",
+  "before": {
+    "TestStopContract/chat-stop": "pass",
+    "TestStopContract/chat-length": "pass",
+    "TestStopContract/chat-filter": "fail",
+    "TestStopContract/chat-tools": "fail",
+    "TestStopContract/chat-conflict": "fail",
+    "TestStopContract/chat-cut": "pass",
+    "TestStopContract/messages-limit": "fail",
+    "TestStopContract/messages-tools": "fail",
+    "TestStopContract/messages-context": "fail",
+    "TestStopContract/messages-stop": "pass",
+    "TestStopContract/responses-done": "pass",
+    "TestStopContract/responses-incomplete": "pass",
+    "TestStopContract/responses-failed": "pass",
+    "TestStopContract/responses-conflict": "pass",
+    "TestStopContract/responses-cancel": "pass",
+    "TestStopContract/responses-cut": "pass",
+    "TestStopContract/recheck": "pass"
+  }
+}

@@ -103,6 +103,12 @@ func (d *Desktop) BenchCancel(id string) {
 	b := &d.bench
 	b.mu.Lock()
 	defer b.mu.Unlock()
+	if b.rechecking {
+		if id == "recheck" {
+			b.cancel()
+		}
+		return
+	}
 	if b.cancel != nil && id == b.job.Experiment.Plan.ID {
 		b.stopping = true
 		b.cancel()
@@ -123,7 +129,7 @@ func (b *benchmarkSession) shutdown() {
 	}
 }
 func (b *benchmarkSession) progress() *progress {
-	if b.cancel == nil {
+	if b.cancel == nil || b.rechecking {
 		return nil
 	}
 	e := b.job.Experiment

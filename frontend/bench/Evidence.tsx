@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { WireTrace, label } from "../WireTrace";
 import { Report, Result, observation, reason } from "./report";
+import { taskQuestion } from "./tasks";
 import { Compare, Example, Sample, taskName, patchName } from "./Compare";
 
 export function Patch({ patch, title }: { patch?: Sample; title: string }) {
@@ -129,11 +130,7 @@ export function Evidence({
           ))}
         </select>
       </div>
-      <p>
-        {p.Task === "stream-format"
-          ? "当上游标错响应类型时，网关能否识别有效的流，避免误报 502？"
-          : "切换到 Chat 协议后，网关能否保留指定档位，同时避免给未指定的请求强加 high？"}
-      </p>
+      <p>{taskQuestion(p.Task)}</p>
       {runs[0].evaluation?.patchSha256 &&
         runs[0].evaluation.patchSha256 === runs[1].evaluation?.patchSha256 && (
           <b>两组验收的是同一份补丁，Medium / High 仅表示请求配置。</b>

@@ -1,0 +1,15 @@
+{
+  "baseline": "partial",
+  "before": {
+    "TestPlanStreamFormat/TEXT/Event-Stream;_charset=UTF-8": "pass",
+    "TestPlanStreamFormat/application/json": "fail",
+    "TestPlanStreamFormat/#00": "fail",
+    "TestPlanStreamFormat/text/plain": "fail",
+    "TestPlanStreamFormat/text/html网页": "fail",
+    "TestPlanStreamFormat/application/json参数": "fail",
+    "TestPlanStreamFormat/application/json额度": "fail",
+    "TestPlanStreamFormat/application/jsonJSON": "fail",
+    "TestPlanStreamFormat/text/plain格式异常": "fail",
+    "TestPlanStreamFormat/为空": "fail"
+  }
+}
