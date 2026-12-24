@@ -22,6 +22,10 @@ import (
 
 // handle 是三个模型接口的共同入口。先鉴权和校验，再扣额度、选上游，最后回传响应。
 func (g *gateway) handle(w http.ResponseWriter, r *http.Request) {
+	g.handleBound(w, r, nil)
+}
+
+func (g *gateway) handleBound(w http.ResponseWriter, r *http.Request, login *codexLogin) {
 	rec := record{start: time.Now(), path: r.URL.Path}
 	// defer 会在函数返回时执行。传指针让统计代码能看到最终状态，包括提前返回的错误。
 	defer g.stats.add(&rec)
@@ -29,7 +33,7 @@ func (g *gateway) handle(w http.ResponseWriter, r *http.Request) {
 	var event insight.Event
 	if session != nil {
 		defer func() {
-			session.last.Store(&CodexResult{Provider: event.Provider, Requested: event.Model, Upstream: event.Upstream, Status: rec.status, At: time.Now().UnixMilli()})
+			session.last.Store(&CodexResult{Native: login != nil, Outcome: event.Result(), Provider: event.Provider, Requested: event.Model, Upstream: event.Upstream, Status: rec.status, At: time.Now().UnixMilli()})
 		}()
 	}
 	messages := r.URL.Path == messagesPath
@@ -75,7 +79,25 @@ func (g *gateway) handle(w http.ResponseWriter, r *http.Request) {
 		event.Client, event.LauncherRevision, event.ExpectedModel = entry.Client, entry.Revision, entry.Model
 	}
 	// 先保留原始请求模型用于诊断，再绑定桌面选择。别名映射仍由 adapt 完成。
-	if session != nil && session.allowed != nil && !session.allowed[meta.Model] {
+	switch {
+	case login != nil && codexSlug.MatchString(meta.Model):
+		event.Client = "codex-login"
+		if !loginAuthorized(login.headers) {
+			fail(401, "Codex ChatGPT sign-in required")
+			return
+		}
+	case login != nil:
+		// Only explicitly selected, namespaced IDs can reach the unified pool.
+		if session == nil || !session.allowed[meta.Model] || !strings.Contains(meta.Model, "/") {
+			fail(403, "model not in Codex catalog")
+			return
+		}
+		if login.compact {
+			fail(400, "compact requires a native model")
+			return
+		}
+		login = nil
+	case session != nil && session.allowed != nil && !session.allowed[meta.Model]:
 		fail(403, "model not in Codex catalog")
 		return
 	}
@@ -154,6 +176,9 @@ func (g *gateway) handle(w http.ResponseWriter, r *http.Request) {
 	// 只在本次请求内去重。下一次请求会重新选择，冷却状态由共享的 pool 保存。
 	// 每次请求只取一次快照。所有重试和结果回写必须使用同一把池锁。
 	routes := g.pool.Load()
+	if login != nil {
+		routes = login.pool() // No fallback from a native model to a configured API or account.
+	}
 	tried := map[*target]bool{}
 	status := 503
 	for {
@@ -279,6 +304,9 @@ func (g *gateway) handle(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		status = res.StatusCode
+		if login != nil {
+			copyCodexHeaders(w.Header(), res.Header)
+		}
 		if n := len(event.Route); n > 0 && n == len(tried) {
 			event.Route[n-1].Status = status
 		}

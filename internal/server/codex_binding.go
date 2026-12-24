@@ -15,12 +15,15 @@ type CodexBinding struct{ active atomic.Pointer[codexSession] }
 const CodexCatalogPath = "/v1/seikogw/codex/models"
 
 type codexSession struct {
+	login        bool
 	catalog      []byte
 	token, model string
 	allowed      map[string]bool
 	last         atomic.Pointer[CodexResult]
 }
 type CodexResult struct {
+	Native    bool
+	Outcome   string
 	Requested string // 客户端原本请求的模型
 	Upstream  string // 实际发给上游的模型
 	Provider  int64  // 实际供应商 ID
@@ -77,9 +80,15 @@ func (b *CodexBinding) Token() string {
 func (b *CodexBinding) Handler(next http.Handler, gatewayKey string) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		a := b.active.Load()
+		if a != nil && a.login && r.Header.Get(CodexLoginHeader) == a.token && (r.URL.Path == CodexLoginPath+"/models" || r.URL.Path == CodexLoginPath+"/responses" || r.URL.Path == CodexLoginPath+"/responses/compact") {
+			r = r.Clone(context.WithValue(r.Context(), codexModelKey{}, a))
+			r.Header.Del(CodexLoginHeader)
+			next.ServeHTTP(w, r)
+			return
+		}
 		if r.URL.Path == CodexCatalogPath {
 			w.Header().Set("Cache-Control", "no-store")
-			if a == nil || len(a.catalog) == 0 || r.Method != http.MethodGet {
+			if a == nil || a.login || len(a.catalog) == 0 || r.Method != http.MethodGet {
 				http.NotFound(w, r)
 				return
 			}
@@ -91,7 +100,7 @@ func (b *CodexBinding) Handler(next http.Handler, gatewayKey string) http.Handle
 			w.Write(a.catalog)
 			return
 		}
-		if a != nil && r.Method == "POST" && r.URL.Path == responsesPath && r.Header.Get("Authorization") == "Bearer "+a.token {
+		if a != nil && !a.login && r.Method == "POST" && r.URL.Path == responsesPath && r.Header.Get("Authorization") == "Bearer "+a.token {
 			r = r.Clone(context.WithValue(r.Context(), codexModelKey{}, a))
 			r.Header.Set("Authorization", "Bearer "+gatewayKey)
 		}

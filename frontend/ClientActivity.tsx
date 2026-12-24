@@ -11,6 +11,7 @@ export function ClientActivity({ ui }: { ui: DesktopUI }) {
     "codex",
     "claude",
     "codex-app",
+    "codex-login",
     "workbuddy",
     "codebuddy",
     "",

@@ -109,6 +109,9 @@ func newGateway(cfg config.Config, sink insight.Sink, name string, peer http.Rou
 	replace(cfg)
 	// ServeMux 按请求方法和路径选择 handler。这里注册三类入口。
 	mux := http.NewServeMux()
+	mux.HandleFunc("GET "+CodexLoginPath+"/models", g.codexLoginRequest)
+	mux.HandleFunc("POST "+CodexLoginPath+"/responses", g.codexLoginRequest)
+	mux.HandleFunc("POST "+CodexLoginPath+"/responses/compact", g.codexLoginRequest)
 
 	// GET /healthz 用于探测网关进程是否能接收请求，直接返回 200 和 {"status":"ok"}。
 	// 无需 Key，也不检查模型上游是否可用。

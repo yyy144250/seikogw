@@ -69,6 +69,7 @@ export const clientName = (id?: string) =>
         codex: "Codex CLI",
         claude: "Claude Code",
         "codex-app": "Codex 桌面端",
+        "codex-login": "Codex 原生 · 经网关",
       }[id || ""] ||
       id ||
       "共享 / 未识别";

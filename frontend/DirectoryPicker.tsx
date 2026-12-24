@@ -10,6 +10,7 @@ type Props = {
   models: PublishedModel[];
   value: string[];
   multiple?: boolean;
+  emptyLabel?: string;
   disabled?: boolean;
   change: (ids: string[]) => void;
 };
@@ -18,6 +19,7 @@ export function DirectoryPicker({
   models,
   value,
   multiple,
+  emptyLabel,
   disabled,
   change,
 }: Props) {
@@ -25,8 +27,14 @@ export function DirectoryPicker({
   const trigger = useRef<HTMLButtonElement>(null);
   function place() {
     if (dialog.current && trigger.current)
-      Object.assign(dialog.current.style,
-        pickerBounds(trigger.current.getBoundingClientRect(), innerWidth, innerHeight));
+      Object.assign(
+        dialog.current.style,
+        pickerBounds(
+          trigger.current.getBoundingClientRect(),
+          innerWidth,
+          innerHeight,
+        ),
+      );
   }
   useEffect(() => {
     function reposition() {
@@ -77,7 +85,7 @@ export function DirectoryPicker({
           {multiple
             ? value.length
               ? "已选 " + value.length + " 个模型"
-              : "选择模型列表"
+              : emptyLabel || "选择模型列表"
             : current?.Name || value[0] || "选择模型"}
         </span>
         <ChevronDown />

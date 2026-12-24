@@ -260,14 +260,17 @@ bin/seiko-bench run reasoning-effort hardcoded fixed
 
 ### Codex 桌面端如何保留原生模型
 
-使用统一网关，在「客户端接入 → Codex 桌面端」选择接入方式。如果已接入旧版，先点「断开并还原」，在同一页重新接入时会保留仍可用的勾选。
+在「客户端接入 → Codex 桌面端」选择接入方式。若已使用旧版接入，先点「断开并还原」。分开切换模式下若 SeikoGW 仍为默认供应商，先在 Codex 切回 OpenAI 和原生模型。同页重新接入时保留仍可用的勾选项。
 
 | 想要的效果 | 选择方式 | 请求去向 |
 | --- | --- | --- |
-| 保留原来的模型列表和默认供应商 | **保留原生 · 切换供应商**。选好自定义模型并接入，完全退出并重开 Codex，在设置的 Model Providers 中切换到 SeikoGW，开新对话。 | OpenAI 仍按原配置工作。只有选用 SeikoGW 的对话才使用网关目录。需要 Codex 支持供应商切换和 `model_catalog_url`。 |
-| 在一个下拉菜单选择 ChatGPT 和自定义模型 | **同一菜单 · 统一网关**。选择自定义模型，再加入已授权的 ChatGPT 账号模型，确认排序后接入并重开 Codex。 | 默认菜单只包含勾选项，首项为默认。所有这些选项均经本机网关，按来源使用订阅或 API 额度。网关目录只包括已同步且支持 Responses 的模型，工具、输入类型和推理档位可能与原生不同。 |
+| 使用 Codex 当前的 ChatGPT 登录，同时统计原生模型用量 | **原生融合 · Codex 登录**。先在 Codex 登录，按需追加 HY 等模型，确认接入。允许只使用原生模型。 | 新对话默认使用 SeikoGW。官方目录和原生 Responses 经本机网关发往 OpenAI，追加项使用各自的供应商或路由组。官方请求失败不会切到 API。 |
+| 保留原来的默认供应商 | **分开切换**。在统一网关中勾选自定义模型并接入，在 Codex 的 Model Providers 中切换。 | OpenAI 按原配置工作。只有选用 SeikoGW 的对话才走网关。 |
+| 只显示选定清单 | **仅勾选的模型**。统一网关按所选顺序生成默认菜单。 | 勾选项全部经网关，首项为默认。订阅模型使用在 SeikoGW 另行授权的账号。 |
 
-两种方式均会备份 `config.toml`，共享该配置的 CLI 也会读到变化。保留原生时只追加供应商配置，目录由本机网关提供，使用单独的接入令牌。若已将 SeikoGW 设为默认，请先在 Codex 切回原供应商和模型，再断开。接入不会导入 Codex 的登录凭证或自动授权订阅。
+接入会备份并修改 `config.toml`，共享该配置的 CLI 也受影响。完全退出并重开 Codex，使用新对话验证，旧会话可能仍绑定原供应商。原生融合需要支持 `requires_openai_auth` 和 `model_catalog_url` 的 Codex。网关使用 HTTP/SSE，未代理 WebSocket。Codex 会把登录凭证随请求发到本机，只在转发至 `https://chatgpt.com/backend-api/codex` 时使用，不在网关保存，也不转发给追加的供应商。切换到其他来源前注意对话上下文的接收方和计费方式。停用网关前请先断开并还原。
+
+验证时选原生模型正常发一条消息，在接入行核对「Codex 登录 · OpenAI 官方」及响应结果。可在「客户端接入 → 各入口最近调用 → Codex 原生 · 经网关」查看请求和上报的 Token。仅加载目录不计为模型调用，网关用量不能推算订阅剩余额度。
 
 ### 查看用量与诊断
 
@@ -473,6 +476,8 @@ python3 -m venv /tmp/seikogw-sdk
 `seikogw models 1` 使用第一把启用的凭证请求该供应商的 GET /v1/models，输出排序去重的模型 ID，不修改策略。无凭证记录时免密查询，全部停用则拒绝查询。列表不能证明 Responses 或工具调用兼容。
 
 ### 用 Codex 验证本地链路
+
+用 `SEIKOGW_TEST_CODEX=1 go test -v -count=1 ./cmd/seikogw -run '^TestCodexLoginCLI$'` 验证原生融合。真实 Codex CLI 使用临时配置与模拟凭证，读取合并菜单，分别请求模拟官方模型和追加模型，重开临时数据库检查分流与用量。该测试不验证真实 ChatGPT 登录和付费上游。
 
 用 `SEIKOGW_TEST_CODEX=1 go test -v -count=1 ./cmd/seikogw -run '^TestCodexProviderCLI$'` 在临时环境检查本机 Codex app-server 是否分别读到默认目录、独立供应商目录和全局菜单。它不启动桌面窗口，也不请求模型生成。
 

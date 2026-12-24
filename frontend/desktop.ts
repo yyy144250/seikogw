@@ -229,6 +229,7 @@ declare global {
           Directory(): Promise<PublishedModel[]>;
           SetVisible(id: string, on: boolean): Action;
           StartUnified(port: number): Action;
+          StartCodexGateway(port: number): Action;
           Groups(): Promise<import("./UnifiedGroups").Group[]>;
           ChangeGroup(
             g: import("./UnifiedGroups").Group,
@@ -307,6 +308,8 @@ declare global {
           Models(id: number): Promise<string[] | null>;
           Reload(): Action;
           CodexPreview(): Promise<{
+            Login: boolean;
+            Switched: boolean;
             Separate: boolean;
             InUse: boolean;
             IDs?: string[];
@@ -319,6 +322,8 @@ declare global {
             Conflict: boolean;
             Current: boolean;
             Last: {
+              Native: boolean;
+              Outcome: string;
               Provider: number; // 实际供应商 ID
               Requested: string; // 客户端原本请求的模型
               Upstream: string; // 实际发给上游的模型
@@ -333,6 +338,7 @@ declare global {
             route: number,
             account: number,
           ): Action;
+          SetCodexLogin(ids: string[], revision: string): Action;
           SetCodexProvider(ids: string[], revision: string): Action;
           SetCodexList(ids: string[], revision: string): Action;
           SetCodexApp(model: string, revision: string): Action;

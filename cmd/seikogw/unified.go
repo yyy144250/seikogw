@@ -230,7 +230,12 @@ func (d *Desktop) reloadUnified() error {
 }
 
 // StartUnified 按当前模型目录启动统一网关。目录为空时拒绝启动。
-func (d *Desktop) StartUnified(port int) error {
+func (d *Desktop) StartUnified(port int) error { return d.startUnified(port, false) }
+
+// 登录模式的上游来自 Codex 当前请求，不必先添加 API 供应商。
+func (d *Desktop) StartCodexGateway(port int) error { return d.startUnified(port, true) }
+
+func (d *Desktop) startUnified(port int, login bool) error {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	if d.srv != nil && d.route == unifiedRoute {
@@ -243,7 +248,7 @@ func (d *Desktop) StartUnified(port int) error {
 	if e != nil {
 		return e
 	}
-	if len(cfg.Policy.Targets) == 0 {
+	if len(cfg.Policy.Targets) == 0 && !login {
 		return errors.New("请先在供应商同步模型并检查模型可见性")
 	}
 	p, _, e := loadService()
@@ -253,7 +258,7 @@ func (d *Desktop) StartUnified(port int) error {
 	if e = checkServicePort(p, port); e != nil {
 		return e
 	}
-	if e = d.serve(cfg, unifiedRoute, "", port, false, 0); e != nil {
+	if e = d.serveGateway(cfg, unifiedRoute, "", port, false, 0, login); e != nil {
 		return e
 	}
 	d.applyGrants(p, cfg)

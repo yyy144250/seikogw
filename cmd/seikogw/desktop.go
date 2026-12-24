@@ -161,6 +161,9 @@ func (d *Desktop) State() (View, error) {
 	}
 	v.Runs = d.runViews()
 	v.Active = d.active
+	if d.codexBinding.UsesLogin() {
+		v.Active++
+	}
 	return v, nil
 }
 
@@ -337,13 +340,16 @@ func (d *Desktop) start(id int64, model string, port int, chatOnly bool, key int
 // serve 启动只监听回环地址的桌面网关。调用方必须持有 d.mu。
 // 所有来源共用一个监听端口和同一条记账路径。
 func (d *Desktop) serve(cfg config.Config, id int64, model string, port int, chatOnly bool, key int64) error {
+	return d.serveGateway(cfg, id, model, port, chatOnly, key, false)
+}
+func (d *Desktop) serveGateway(cfg config.Config, id int64, model string, port int, chatOnly bool, key int64, allowLogin bool) error {
 	if d.srv != nil {
 		return errors.New("请先停止桌面网关")
 	}
 	if port < 1024 || port > 65535 {
 		return errors.New("端口范围 1024–65535")
 	}
-	if len(cfg.Policy.Targets) == 0 {
+	if len(cfg.Policy.Targets) == 0 && !allowLogin {
 		return errors.New("供应商或全部 Key 已停用")
 	}
 	l, err := net.Listen("tcp", fmt.Sprintf("127.0.0.1:%d", port))

@@ -22,14 +22,15 @@ import (
 )
 
 type AppPreview struct {
-	Separate, InUse                 bool
-	IDs                             []string
-	OriginalModel, OriginalProvider string
-	Last                            *server.CodexResult
-	Path, Model, Address, Revision  string
-	Connected, Conflict, Current    bool
+	Login, Separate, InUse, Switched bool
+	IDs                              []string
+	OriginalModel, OriginalProvider  string
+	Last                             *server.CodexResult
+	Path, Model, Address, Revision   string
+	Connected, Conflict, Current     bool
 }
 type appBackup struct {
+	Login          bool     `json:",omitempty"`
 	Separate       bool     `json:",omitempty"`
 	IDs            []string `json:",omitempty"`
 	CatalogHash    [32]byte
@@ -80,7 +81,7 @@ func appLoad() (appFiles, error) {
 	}
 	if ok {
 		var a appBackup
-		if json.Unmarshal(b, &a) != nil || a.Model == "" {
+		if json.Unmarshal(b, &a) != nil || (a.Model == "" && !a.Login) || (a.Login && a.Separate) {
 			return f, errors.New("备份异常，未修改配置")
 		}
 		f.saved = &a
@@ -108,7 +109,7 @@ func appConfig(src []byte, model, addr, token string, separate bool) ([]byte, er
 	if separate {
 		result.Write(src)
 	} else {
-		defaults, err := codexDefaults(src, model)
+		defaults, err := codexDefaults(src, map[string]string{"model": model, "model_provider": "seikogw"})
 		if err != nil {
 			return nil, err
 		}
@@ -125,8 +126,7 @@ func appConfig(src []byte, model, addr, token string, separate bool) ([]byte, er
 	return result.Bytes(), nil
 }
 
-func codexDefaults(src []byte, model string) ([]byte, error) {
-	pending := map[string]string{"model": model, "model_provider": "seikogw"}
+func codexDefaults(src []byte, pending map[string]string) ([]byte, error) {
 	// 按 TOML 语法节点替换值，避免误改多行字符串或其他表里的同名字段。
 	var p unstable.Parser
 	p.Reset(src)
@@ -210,13 +210,15 @@ func (f appFiles) preview(addr, token string) AppPreview {
 	if a := f.saved; a != nil {
 		v.IDs = a.IDs
 		v.Separate = a.Separate
-		if a.Separate {
+		v.Login = a.Login
+		if a.Separate || a.Login {
 			var current struct {
 				Provider string `toml:"model_provider"`
 				Model    string `toml:"model"`
 			}
 			if toml.Unmarshal(f.data, &current) == nil {
-				v.InUse = current.Provider == "seikogw" || (current.Model != v.OriginalModel && slices.Contains(a.IDs, current.Model))
+				v.InUse = a.Separate && (current.Provider == "seikogw" || (current.Model != v.OriginalModel && slices.Contains(a.IDs, current.Model)))
+				v.Switched = a.Login && current.Provider != "seikogw"
 			}
 		}
 		v.Model, v.Address = a.Model, a.Address
@@ -245,19 +247,19 @@ func (d *Desktop) CodexPreview() (AppPreview, error) {
 	return v, nil
 }
 func (d *Desktop) SetCodexApp(model, revision string) error {
-	return d.setApp(model, revision, nil, false)
+	return d.setApp(revision, appBackup{Model: model})
 }
 func (d *Desktop) SetCodexList(ids []string, revision string) error {
 	if len(ids) == 0 || ids[0] == "" {
 		return errors.New("请选择模型")
 	}
-	return d.setApp(ids[0], revision, ids, false)
+	return d.setApp(revision, appBackup{Model: ids[0], IDs: ids})
 }
 func (d *Desktop) SetCodexProvider(ids []string, revision string) error {
 	if len(ids) == 0 || ids[0] == "" {
 		return errors.New("请选择模型")
 	}
-	return d.setApp(ids[0], revision, ids, true)
+	return d.setApp(revision, appBackup{Model: ids[0], IDs: ids, Separate: true})
 }
 func (f appFiles) menuPath() string {
 	return filepath.Join(filepath.Dir(f.path), "seikogw-models.json")
@@ -268,7 +270,14 @@ func (f appFiles) withMenu(data []byte, ids []string) []byte {
 	}
 	return append([]byte(fmt.Sprintf("model_catalog_json = %q\n", f.menuPath())), data...)
 }
-func (d *Desktop) setApp(model, revision string, ids []string, separate bool) error {
+
+// SetCodexLogin keeps the signed-in model as the default. Additional IDs are opt-in.
+func (d *Desktop) SetCodexLogin(ids []string, revision string) error {
+	return d.setApp(revision, appBackup{Login: true, IDs: ids})
+}
+
+func (d *Desktop) setApp(revision string, a appBackup) error {
+	model, ids := a.Model, a.IDs
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	f, e := appLoad()
@@ -279,7 +288,7 @@ func (d *Desktop) setApp(model, revision string, ids []string, separate bool) er
 	if v.Revision != revision {
 		return errors.New("配置已变化，请刷新预览")
 	}
-	if model == "" {
+	if !a.Login && model == "" {
 		a := f.saved
 		if v.InUse {
 			return errors.New("请先在 Codex 切回原供应商和模型，再断开")
@@ -309,7 +318,7 @@ func (d *Desktop) setApp(model, revision string, ids []string, separate bool) er
 			}
 		}
 		d.codexBinding.Bind("", "")
-		if !a.Separate && len(a.IDs) > 0 {
+		if !a.Separate && !a.Login && len(a.IDs) > 0 {
 			if raw, ok, err := appRead(f.menuPath()); err == nil && ok && sha256.Sum256(raw) == a.CatalogHash {
 				if err = os.Remove(f.menuPath()); err != nil {
 					return err
@@ -321,11 +330,15 @@ func (d *Desktop) setApp(model, revision string, ids []string, separate bool) er
 	if v.Connected {
 		return errors.New("请先断开原接入")
 	}
-	if d.srv == nil || d.active == 0 || d.token == "" || d.model != "" && model != d.model {
+	if d.srv == nil || d.active == 0 && !a.Login || d.token == "" || d.model != "" && model != d.model {
 		return errors.New("请检查网关状态和限定模型")
 	}
 	token := uuid.NewString()
-	data, e := appConfig(f.data, model, d.address, token, separate)
+	a.Original, a.Existed, a.Address = f.data, f.exists, d.address
+	if a.Login && d.route != unifiedRoute {
+		return errors.New("原生融合需要统一网关")
+	}
+	data, e := a.render(token)
 	if e != nil {
 		return e
 	}
@@ -344,7 +357,7 @@ func (d *Desktop) setApp(model, revision string, ids []string, separate bool) er
 			return e
 		}
 	}
-	if len(ids) > 0 && !separate {
+	if len(ids) > 0 && !a.Separate && !a.Login {
 		var err error
 		if err = appWrite(f.menuPath(), raw, true); err != nil {
 			return err
@@ -359,7 +372,8 @@ func (d *Desktop) setApp(model, revision string, ids []string, separate bool) er
 			}
 		}()
 	}
-	b, e := json.Marshal(appBackup{Separate: separate, IDs: ids, CatalogHash: digest, Original: f.data, Existed: f.exists, Applied: sha256.Sum256(data), Model: model, Address: d.address})
+	a.CatalogHash, a.Applied = digest, sha256.Sum256(data)
+	b, e := json.Marshal(a)
 	if e != nil {
 		return e
 	}
@@ -373,7 +387,9 @@ func (d *Desktop) setApp(model, revision string, ids []string, separate bool) er
 	if e = appWrite(f.path, data, !f.exists); e != nil {
 		return e
 	}
-	if separate {
+	if a.Login {
+		d.codexBinding.BindLogin(token, ids, raw)
+	} else if a.Separate {
 		d.codexBinding.BindCatalog(token, ids, raw)
 	} else {
 		d.codexBinding.BindList(token, model, ids)
@@ -393,7 +409,7 @@ func (d *Desktop) RebindCodex(model, revision string, route, account int64) erro
 	if !v.Connected || v.Conflict || v.Revision != revision {
 		return errors.New("配置已变化，请重新检查接入")
 	}
-	if d.srv == nil || d.active == 0 || d.token == "" || d.route != route || d.account != account || d.model != "" && d.model != model {
+	if d.srv == nil || d.active == 0 && !v.Login || d.token == "" || d.route != route || d.account != account || d.model != "" && d.model != model {
 		return errors.New("网关或账号已变化，请重新选择模型")
 	}
 	if d.address != v.Address {
@@ -401,15 +417,30 @@ func (d *Desktop) RebindCodex(model, revision string, route, account int64) erro
 	}
 	var cfg struct {
 		Providers map[string]struct {
-			Token string `toml:"experimental_bearer_token"`
+			Token   string            `toml:"experimental_bearer_token"`
+			Headers map[string]string `toml:"http_headers"`
 		} `toml:"model_providers"`
 	}
 	if toml.Unmarshal(f.data, &cfg) != nil {
 		return errors.New("无法读取 Codex 配置")
 	}
 	token := cfg.Providers["seikogw"].Token
+	if v.Login {
+		token = cfg.Providers["seikogw"].Headers[server.CodexLoginHeader]
+	}
 	if _, err = uuid.Parse(token); err != nil || token == d.token {
 		return errors.New("无效的接入令牌")
+	}
+	if v.Login {
+		if d.route != unifiedRoute || model != "" {
+			return errors.New("请使用统一网关，在 Codex 内切换模型")
+		}
+		raw, err := d.codexCatalog(v.IDs)
+		if err != nil {
+			return err
+		}
+		d.codexBinding.BindLogin(token, v.IDs, raw)
+		return nil
 	}
 	if !safeModel.MatchString(model) || strings.HasPrefix(model, "-") {
 		return errors.New("请选择有效模型")
@@ -448,6 +479,9 @@ func (d *Desktop) RebindCodex(model, revision string, route, account int64) erro
 }
 
 func (d *Desktop) codexCatalog(ids []string) ([]byte, error) {
+	if len(ids) == 0 {
+		return nil, nil
+	}
 	idx, ms, _, err := d.directory()
 	if err != nil {
 		return nil, err
@@ -474,4 +508,43 @@ func (d *Desktop) codexCatalog(ids []string) ([]byte, error) {
 		entries = append(entries, entry)
 	}
 	return json.Marshal(map[string]any{"models": entries})
+}
+
+// Render deterministically so restoration can verify the initial file even
+// after Codex saves a different model. No Codex login data is read here.
+func (a appBackup) render(token string) ([]byte, error) {
+	if !a.Login {
+		return appConfig(a.Original, a.Model, a.Address, token, a.Separate)
+	}
+	var config map[string]any
+	if toml.Unmarshal(a.Original, &config) != nil {
+		return nil, errors.New("原配置 TOML 无效")
+	}
+	providers, _ := config["model_providers"].(map[string]any)
+	if providers["seikogw"] != nil || config["model_provider"] == "seikogw" || config["model_catalog_json"] != nil || config["openai_base_url"] != nil {
+		return nil, errors.New("已有网关或自定义目录，请先断开原接入。未覆盖配置")
+	}
+	defaults, err := codexDefaults(a.Original, map[string]string{"model_provider": "seikogw"})
+	if err != nil {
+		return nil, err
+	}
+	var result bytes.Buffer
+	result.Write(defaults)
+	base := "http://" + a.Address + server.CodexLoginPath
+	fmt.Fprintf(&result, `
+[model_providers.seikogw]
+name = "SeikoGW"
+base_url = %q
+model_catalog_url = %q
+wire_api = "responses"
+requires_openai_auth = true
+supports_websockets = false
+[model_providers.seikogw.http_headers]
+%q = %q
+`, base, base+"/models", server.CodexLoginHeader, token)
+	var check map[string]any
+	if toml.Unmarshal(result.Bytes(), &check) != nil || check["model_provider"] != "seikogw" {
+		return nil, errors.New("无法合并 Codex 配置")
+	}
+	return result.Bytes(), nil
 }

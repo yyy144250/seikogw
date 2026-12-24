@@ -40,7 +40,9 @@ export function RequestDetail({
   const source = local
     ? "本地快照"
     : sub
-      ? "ChatGPT 订阅"
+      ? r.Client === "codex-login"
+        ? "Codex 当前登录 · OpenAI 官方"
+        : "ChatGPT 订阅"
       : provider ||
         (r.Provider
           ? "供应商 #" + r.Provider

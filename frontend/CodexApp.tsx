@@ -21,7 +21,7 @@ export function CodexApp({
   options?: string[];
 }) {
   const [preview, set] = useState<Preview>();
-  const [preserve, setPreserve] = useState(true);
+  const [choice, choose] = useState<"login" | "separate" | "list">("login");
   const [menu, setMenu] = useState<string[]>([]);
   const [draft, pick] = useState<{ id: number; model: string }>();
   const [confirm, ask] = useState(false);
@@ -44,12 +44,20 @@ export function CodexApp({
   const source = ui.rows.find((p) => p.ID === last?.Provider);
   const account = ui.subscription;
   const connected = !!preview?.Connected;
-  const multiple = connected ? !!preview?.IDs?.length : provider === -3;
-  const separate = multiple && (connected ? !!preview?.Separate : preserve);
+  const canLogin = !running || provider === -3;
+  const login = connected ? !!preview?.Login : canLogin && choice === "login";
+  const multiple =
+    login || (connected ? !!preview?.IDs?.length : provider === -3);
+  const separate =
+    multiple && (connected ? !!preview?.Separate : choice === "separate");
   const ids = connected ? preview?.IDs || [] : menu;
   const available = ui.directory.filter((m) => !m.Hidden && m.Responses);
   const plans = codexAdditions(available, ids);
-  const mode = separate ? "保留原生 · 切换供应商" : "同一菜单 · 统一网关";
+  const mode = login
+    ? "原生融合 · Codex 登录"
+    : separate
+      ? "分开切换"
+      : "仅勾选的模型";
   // 异步预览可能晚于接入完成才返回，旧结果不能覆盖新状态。
   const sequence = useRef(0);
   async function refresh() {
@@ -83,20 +91,23 @@ export function CodexApp({
   }, [running, state?.Address, busy, confirm, resume]);
   const sameAddress =
     preview?.Address === (running ? state?.Address : "127.0.0.1:" + port);
+  function startGateway() {
+    if (login) return api().StartCodexGateway(Number(port));
+    return provider === -3
+      ? api().StartUnified(Number(port))
+      : api().Start(provider, "", Number(port));
+  }
   function rebind(target: string) {
     if (!preview) return;
     reconnect(false);
     run(
       async () => {
-        if (!running)
-          await (provider === -3
-            ? api().StartUnified(Number(port))
-            : api().Start(provider, "", Number(port)));
+        if (!running) await startGateway();
         try {
           await api().RebindCodex(
             target,
             preview.Revision,
-            provider,
+            login ? -3 : provider,
             running ? state?.Account || 0 : 0,
           );
         } catch (e) {
@@ -134,19 +145,17 @@ export function CodexApp({
         if (latest.Connected === connected) ask(true);
         return;
       }
-      if (!connected && !running)
-        await (provider === -3
-          ? api().StartUnified(Number(port))
-          : api().Start(provider, "", Number(port)));
+      if (!connected && !running) await startGateway();
       try {
         if (!connected && multiple) {
-          if (separate) await api().SetCodexProvider(menu, revision);
+          if (login) await api().SetCodexLogin(menu, revision);
+          else if (separate) await api().SetCodexProvider(menu, revision);
           else await api().SetCodexList(menu, revision);
         } else {
           await api().SetCodexApp(connected ? "" : model, revision);
           if (connected && multiple) {
             setMenu(ids.filter((id) => available.some((m) => m.ID === id)));
-            setPreserve(true);
+            choose("login");
           }
         }
         markRestored(connected);
@@ -190,9 +199,13 @@ export function CodexApp({
                     ? "检测到外部更改 · 已保护配置"
                     : preview.Current
                       ? last
-                        ? (last.Status >= 200 && last.Status < 300
-                            ? "网关已响应"
-                            : "请求异常") +
+                        ? (last.Outcome === "success"
+                            ? "响应完成"
+                            : last.Outcome === "canceled"
+                              ? "请求已取消"
+                              : last.Outcome === "failure" || last.Status >= 400
+                                ? "响应异常"
+                                : "未确认完成") +
                           " · HTTP " +
                           last.Status +
                           " · " +
@@ -207,12 +220,14 @@ export function CodexApp({
           {last && (
             <small style={{ overflowWrap: "anywhere" }}>
               请求 {last.Requested || "未知"} →{" "}
-              {source?.Name ||
-                (last.Provider === -2
-                  ? "ChatGPT 订阅"
-                  : last.Provider
-                    ? "供应商 #" + last.Provider
-                    : "未选定供应商")}{" "}
+              {last.Native
+                ? "Codex 登录 · OpenAI 官方"
+                : source?.Name ||
+                  (last.Provider === -2
+                    ? "ChatGPT 订阅"
+                    : last.Provider
+                      ? "供应商 #" + last.Provider
+                      : "未选定供应商")}{" "}
               · {last.Upstream || "未选定模型"}
             </small>
           )}
@@ -232,6 +247,13 @@ export function CodexApp({
         {multiple ? (
           <DirectoryPicker
             multiple
+            emptyLabel={
+              login
+                ? connected
+                  ? "仅原生模型"
+                  : "追加模型（可选）"
+                : undefined
+            }
             name="Codex 桌面端"
             models={available}
             value={ids}
@@ -284,7 +306,9 @@ export function CodexApp({
               className="primary"
               disabled={
                 busy ||
-                (!selected?.Enabled &&
+                (login && !canLogin) ||
+                (!login &&
+                  !selected?.Enabled &&
                   provider !== -3 &&
                   provider !== -1 &&
                   !state?.PlanID)
@@ -295,13 +319,18 @@ export function CodexApp({
             </button>
           )}
         <button
-          disabled={busy || !preview || preview.InUse || (!connected && !model)}
+          disabled={
+            busy ||
+            !preview ||
+            preview.InUse ||
+            (!connected && !login && !model)
+          }
           onClick={prepare}
         >
           {connected ? "断开并还原" : "接入"}
         </button>
       </div>
-      {multiple && (
+      {(multiple || (!connected && canLogin)) && (
         <div className="codexMode">
           {connected ? (
             <b>{mode}</b>
@@ -309,25 +338,45 @@ export function CodexApp({
             <div className="row" role="group" aria-label="Codex 模型菜单">
               <button
                 disabled={busy}
-                aria-pressed={preserve}
-                onClick={() => setPreserve(true)}
+                aria-pressed={login}
+                onClick={() => choose("login")}
               >
-                保留原生 · 切换供应商
+                原生融合 · Codex 登录
               </button>
+              {provider === -3 && (
+                <button
+                  disabled={busy}
+                  aria-pressed={separate}
+                  onClick={() => choose("separate")}
+                >
+                  分开切换
+                </button>
+              )}
               <button
                 disabled={busy}
-                aria-pressed={!preserve}
-                onClick={() => setPreserve(false)}
+                aria-pressed={choice === "list"}
+                onClick={() => choose("list")}
               >
-                同一菜单 · 统一网关
+                {provider === -3 ? "仅勾选的模型" : "单一来源"}
               </button>
             </div>
           )}
           <small>
-            {separate
-              ? "保留原来的默认模型和菜单。重开 Codex，在设置中把模型供应商切到 SeikoGW，再新建对话。切回 OpenAI 可用原生模型。需要支持切换供应商的版本。"
-              : "Codex 菜单只显示已选模型，全部经 SeikoGW 转发。要同时看到 GPT 和自定义模型，请一起勾选已授权的 ChatGPT 订阅模型。"}
+            {login
+              ? "保留 Codex 的 ChatGPT 模型，可在同一菜单追加 HY 等模型。原生请求经本机网关转发到 OpenAI，追加项按各自来源计费。"
+              : separate
+                ? "原来的默认供应商和菜单不变。在 Codex 设置中切换到 SeikoGW 后新建对话。"
+                : multiple
+                  ? "只显示勾选项，均经网关。订阅模型使用在 SeikoGW 单独授权的账号。"
+                  : "使用单一来源转发模型请求。"}
           </small>
+          {login && connected && (
+            <small className={preview?.Switched ? "bad" : ""}>
+              {preview?.Switched
+                ? "默认供应商已改变，请在 Codex 设置切回 SeikoGW 并新建对话。"
+                : "重开 Codex 并新建对话，选一个原生模型发送消息。上方将显示实际请求去向。"}
+            </small>
+          )}
           {preview?.InUse ? (
             <small className="bad">
               当前配置仍在使用 SeikoGW，请先在 Codex
@@ -338,6 +387,8 @@ export function CodexApp({
               更换方式或模型请先断开并还原。仍可用的模型会在本页保留勾选。
             </small>
           ) : (
+            multiple &&
+            !login &&
             !separate && (
               <div className="row">
                 {!plans.size && (
@@ -375,11 +426,13 @@ export function CodexApp({
         <small>
           {account &&
             "身份查询于 " + new Date(account.At).toLocaleString() + " · "}
-          {preview?.Current
-            ? separate
-              ? "仅选择 SeikoGW 时使用网关配置的账号。"
-              : "网关按所选线路使用账号，登录身份不决定计费。"
-            : "登录身份取自本机 Codex，切换账号后请刷新。"}
+          {login
+            ? "原生模型使用 Codex 当前登录，无需在 SeikoGW 重复授权。"
+            : preview?.Current
+              ? separate
+                ? "仅选择 SeikoGW 时使用网关配置的账号。"
+                : "网关按所选线路使用账号，登录身份不决定计费。"
+              : "登录身份取自本机 Codex，切换账号后请刷新。"}
         </small>
       </div>
       {preview && (preview.Current || (restored && !connected)) && (
@@ -412,12 +465,17 @@ export function CodexApp({
           >
             <h2>恢复 Codex 接入？</h2>
             <b>
-              {provider === -3
+              {login || provider === -3
                 ? "统一目录"
                 : state?.PlanID
                   ? "ChatGPT 订阅"
                   : selected?.Name || "别名路由"}{" "}
-              · {multiple ? mode + " · " + ids.length + " 个模型" : model}
+              ·{" "}
+              {login
+                ? mode + " · 原生模型 + " + ids.length + " 个追加项"
+                : multiple
+                  ? mode + " · " + ids.length + " 个模型"
+                  : model}
             </b>
             <p>
               {preview.Address} ·{" "}
@@ -465,32 +523,46 @@ export function CodexApp({
             <h2>{connected ? "还原 Codex 配置？" : "接入 Codex 桌面端？"}</h2>
             <p style={{ overflowWrap: "anywhere" }}>{preview.Path}</p>
             <div className="bindingChanges">
-              {(separate
+              {(login
                 ? [
-                    [
-                      "model_providers.seikogw",
-                      "无",
-                      "本机地址 · 访问令牌已隐藏",
-                    ],
-                    ["model_catalog_url", "无", "仅 SeikoGW 使用的本机目录"],
-                  ]
-                : [
-                    [
-                      "model",
-                      preview.OriginalModel || "默认",
-                      connected && multiple ? "菜单内模型" : model,
-                    ],
                     [
                       "model_provider",
                       preview.OriginalProvider || "默认",
                       "seikogw",
                     ],
+                    ["model_providers.seikogw", "无", "本机网关 · Codex 登录"],
                     [
-                      "model_providers.seikogw",
-                      "无",
-                      "本机地址 · 访问令牌已隐藏",
+                      "模型列表",
+                      "原有菜单",
+                      "原生模型 + " + ids.length + " 个追加项",
                     ],
                   ]
+                : separate
+                  ? [
+                      [
+                        "model_providers.seikogw",
+                        "无",
+                        "本机地址 · 访问令牌已隐藏",
+                      ],
+                      ["model_catalog_url", "无", "仅 SeikoGW 使用的本机目录"],
+                    ]
+                  : [
+                      [
+                        "model",
+                        preview.OriginalModel || "默认",
+                        connected && multiple ? "菜单内模型" : model,
+                      ],
+                      [
+                        "model_provider",
+                        preview.OriginalProvider || "默认",
+                        "seikogw",
+                      ],
+                      [
+                        "model_providers.seikogw",
+                        "无",
+                        "本机地址 · 访问令牌已隐藏",
+                      ],
+                    ]
               ).map(([k, a, b]) => (
                 <div key={k}>
                   <code>{k}</code>
@@ -500,9 +572,12 @@ export function CodexApp({
             </div>
             {multiple && (
               <p style={{ overflowWrap: "anywhere" }}>
-                {separate
-                  ? "默认模型、供应商和原生目录保持不变。"
-                  : "seikogw-models.json 会替换默认菜单。首项为默认，包含的订阅模型也走网关。"}
+                {login
+                  ? "保留原生目录和推理档位。" +
+                    (ids.length ? "另选了以下模型。" : "")
+                  : separate
+                    ? "默认模型、供应商和原生目录保持不变。"
+                    : "seikogw-models.json 会替换默认菜单。首项为默认，包含的订阅模型也走网关。"}
                 {ids
                   .map((id) => {
                     const m = available.find((m) => m.ID === id);
@@ -517,13 +592,17 @@ export function CodexApp({
               </p>
             )}
             <p>
-              {separate
+              {login
                 ? connected
-                  ? "移除 SeikoGW 供应商并保留其他设置。"
-                  : "先保存同目录备份 seikogw-backup.json，再注册 SeikoGW。选择此供应商时才通过网关请求模型。"
-                : connected
-                  ? "只还原默认模型和供应商，移除 SeikoGW 配置。保留其他改动，遇到接入字段冲突时停止并保留备份。"
-                  : "先保存同目录备份 seikogw-backup.json，再设置默认模型和供应商。使用独立令牌，该配置发出的 Responses 请求统一按所选模型路由。"}{" "}
+                  ? "移除本机网关并还原供应商。保留你后来选择的原生模型。"
+                  : "请先在 Codex 登录 ChatGPT。Codex 会向本机网关发送登录凭证，网关仅在转发官方请求时使用，不保存凭证，不向自定义供应商发送。切换到追加模型时，对话上下文可能发送到该供应商。请保持网关运行，停用前先断开并还原。"
+                : separate
+                  ? connected
+                    ? "移除 SeikoGW 供应商并保留其他设置。"
+                    : "先保存同目录备份 seikogw-backup.json，再注册 SeikoGW。选择此供应商时才通过网关请求模型。"
+                  : connected
+                    ? "只还原默认模型和供应商，移除 SeikoGW 配置。保留其他改动，遇到接入字段冲突时停止并保留备份。"
+                    : "先保存同目录备份 seikogw-backup.json，再设置默认模型和供应商。使用独立令牌，该配置发出的 Responses 请求统一按所选模型路由。"}{" "}
             </p>
             <b>
               {!connected &&
