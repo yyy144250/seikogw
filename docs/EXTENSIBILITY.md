@@ -1,5 +1,19 @@
 # SeikoGW 接入与扩展设计
 
+## 独立工具的边界
+
+目前在同一个 Go 模块内维护[五个独立命令](../README.md#独立工具开发版)。`cmd/` 负责参数、文件、输出和退出码。核心逻辑留在 `internal/`，使用内存中的 HTTP 接口或可读数据流，测试无需桌面界面或真实账号。
+
+| 命令 | 核心入口 | 与 SeikoGW 共享的部分 |
+| --- | --- | --- |
+| seiko-doctor | [doctor.Run](../internal/doctor/doctor.go) | 命令注入内置网关工厂，检查逻辑只依赖标准库的 HTTP 接口 |
+| seiko-trace | [trace.Inspect](../internal/trace/report.go) | 网关记录路径，桌面端[按字段导出](../frontend/wireExport.ts)，命令只读导出文件或标准输入 |
+| seiko-bench | [bench.Compare](../internal/bench/compare.go) | 评测器只读清单和两份报告，历史版本提取与测试执行留在[样例脚本](../benchmarks/stream-format/run.sh) |
+| seiko-guard | [guard.Compare](../internal/guard/guard.go) | 与用量分析共用 [requestshape.Measure](../internal/requestshape/shape.go) 的字段分类 |
+| seiko-cost | [cost.Reconcile](../internal/cost/day.go) | 复用 [deviceusage](../internal/deviceusage) 的每日摘要格式，无需连接其他设备 |
+
+独立分发可以先从二进制开始。若其他仓库开始复用，或某个工具需要独立发布节奏，优先评估依赖最少的 SeikoBench。拆分前固定输入样例、JSON 输出、错误语义与退出码，确认许可和第三方声明，再用两边的测试验证兼容性。Go 的 `internal/` 有导入范围限制，独立仓库应迁移核心包或定义公开接口，避免复制网关实现。
+
 ## 目标与边界
 
 客户端负责决定请求如何进入网关，上游负责决定请求发往哪里、使用谁的凭证。两者通过协议连接。账号、模型、费用来源是三件独立的事。同名模型可能来自不同账号或不同计费渠道，不能凭模型名替用户切换。
