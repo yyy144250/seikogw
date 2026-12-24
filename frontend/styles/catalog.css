@@ -211,11 +211,12 @@ select {
   margin: 10px 0 0 26px;
   flex-wrap: wrap;
 }
-.bindingActions small {
+/* 重启弹窗也在操作行内，紧凑样式只用于行内控件。 */
+.bindingActions > small {
   flex: 1;
   min-width: 180px;
 }
-.bindingActions button {
+.bindingActions > button:not(.primary) {
   height: 30px;
   font-size: 13px;
   color: var(--blue);
