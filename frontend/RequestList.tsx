@@ -1,4 +1,5 @@
 // RequestList.tsx：列出单次请求的模型、状态、用量、重试和费用。
+import { auditSignals } from "./anomaly";
 import { useState } from "react";
 import type { Call } from "./history";
 const money = (v: number) => "$" + v.toFixed(6);
@@ -40,6 +41,9 @@ export function RequestList({
                 : "本地快照"}
             </span>
           </summary>
+          {r.Audit && auditSignals(r.Audit).map(signal => (
+            <p key={signal} className="bad">上游待核对 · {signal}</p>
+          ))}
           {r.Known && (
             <div className="numbers breakdown">
               <div>

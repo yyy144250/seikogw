@@ -32,13 +32,15 @@ func (r *record) observe(data []byte) {
 	if !in.Exists() {
 		in, out = n("prompt_tokens"), n("completion_tokens")
 	}
-	for _, x := range []gjson.Result{in, out, n("total_tokens"), n("cache_read_input_tokens"), n("cache_creation_input_tokens")} {
+	for _, key := range []string{"input_tokens", "output_tokens", "completion_tokens", "prompt_tokens", "total_tokens", "cache_read_input_tokens", "cache_creation_input_tokens"} {
+		x := n(key)
 		if x.Type == gjson.Number && x.Num < 0 {
-			r.audit.Invalid = true
+			r.invalidCount(key, x.Num, 0)
 		}
 	}
 	if total := n("total_tokens"); total.Type == gjson.Number && in.Type == gjson.Number && out.Type == gjson.Number && !n("cache_read_input_tokens").Exists() && !n("cache_creation_input_tokens").Exists() && total.Num != in.Num+out.Num {
 		r.audit.TotalMismatch = true
+		r.audit.Total = discrepancy("total_tokens", total.Num, in.Num+out.Num)
 	}
 	for _, key := range []string{"input_tokens_details.cached_tokens", "prompt_tokens_details.cached_tokens", "prompt_cache_hit_tokens", "output_tokens_details.reasoning_tokens", "completion_tokens_details.reasoning_tokens"} {
 		limit := in
@@ -46,7 +48,7 @@ func (r *record) observe(data []byte) {
 			limit = out
 		}
 		if x := n(key); x.Type == gjson.Number && (x.Num < 0 || limit.Type == gjson.Number && x.Num > limit.Num) {
-			r.audit.Invalid = true
+			r.invalidCount(key, x.Num, max(0, limit.Num))
 		}
 	}
 }
@@ -56,4 +58,18 @@ func (r *record) auditResult(expected string) *insight.Audit {
 	a.Reported = r.firstModel != "" && expected != ""
 	a.Different = a.Reported && r.firstModel != expected
 	return &a
+}
+
+// Reject values outside the exact integer range of the desktop JSON client.
+func discrepancy(key string, value, limit float64) *insight.Discrepancy {
+	if !(value > -(1<<53) && value < 1<<53 && limit >= 0 && limit < 1<<53) {
+		return nil
+	}
+	return &insight.Discrepancy{Field: key, Value: value, Limit: limit}
+}
+func (r *record) invalidCount(key string, value, limit float64) {
+	r.audit.Invalid = true
+	if r.audit.Detail == nil {
+		r.audit.Detail = discrepancy(key, value, limit)
+	}
 }

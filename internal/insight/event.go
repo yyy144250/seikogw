@@ -5,7 +5,13 @@ type Attempt struct {
 	Account, Model           string
 	Priority, Weight, Status int
 }
+type Discrepancy struct {
+	Field        string
+	Value, Limit float64
+}
 type Audit struct {
+	Detail                                               *Discrepancy `json:",omitempty"`
+	Total                                                *Discrepancy `json:",omitempty"`
 	Reported, Different, Changed, Invalid, TotalMismatch bool
 }
 type Event struct {

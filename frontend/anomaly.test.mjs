@@ -31,3 +31,16 @@ test("only compare earlier matching samples with sufficient volume", () => {
     2,
   );
 });
+import { auditSignals } from "./anomaly.ts";
+test("raw evidence precedes normalization and missing evidence stays readable", () => {
+  assert.deepEqual(
+    auditSignals({
+      Invalid: true,
+      TotalMismatch: true,
+      Detail: { Field: "cached_tokens", Value: 6, Limit: 5 },
+      Total: { Value: 9, Limit: 7 },
+    }),
+    ["cached_tokens 上报 6，上限 5", "总 Token 上报 9，输入输出合计 7"],
+  );
+  assert.equal(auditSignals({ Invalid: true }).length, 1);
+});

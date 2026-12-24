@@ -18,6 +18,9 @@ func TestAuditFrames(t *testing.T) {
 	if !a.Reported || !a.Different || !a.Changed || !a.TotalMismatch || !a.Invalid {
 		t.Fatal(a)
 	}
+	if a.Detail == nil || a.Detail.Value != 6 || a.Detail.Limit != 5 || a.Total == nil || a.Total.Value != 9 || a.Total.Limit != 7 {
+		t.Fatal(a)
+	}
 	b, _ := json.Marshal(a)
 	if strings.Contains(string(b), "alias") {
 		t.Fatal("leaked upstream value")

@@ -1,5 +1,8 @@
 import type { Call } from "./history";
+type Counter = { Field: string; Value: number; Limit: number };
 export type Audit = {
+  Detail?: Counter;
+  Total?: Counter;
   Reported: boolean;
   Different: boolean;
   Changed: boolean;
@@ -13,10 +16,7 @@ export function findings(rows: Call[]) {
     const a = r.Audit;
     if (!a || r.Status < 200 || r.Status >= 300 || r.Failure) continue;
     const signals: string[] = [];
-    if (a.Invalid) signals.push("用量为负或子项超过总量");
-    if (a.TotalMismatch) signals.push("总 Token 与输入输出之和不符");
-    if (a.Changed) signals.push("同次响应出现多个模型名");
-    if (a.Different) signals.push("返回模型名与路由目标不一致");
+    signals.push(...auditSignals(a));
     // Compare similarly sized inputs with the same route and client.
     const size = r.Adapted?.Total ?? 0;
     if (
@@ -65,4 +65,25 @@ export function findings(rows: Call[]) {
     if (signals.length) alerts.push({ row: r, signals });
   }
   return alerts.reverse();
+}
+export function auditSignals(a: Audit) {
+  const signals: string[] = [];
+  if (a.Invalid)
+    signals.push(
+      a.Detail
+        ? a.Detail.Field +
+            " 上报 " +
+            a.Detail.Value +
+            (a.Detail.Value < 0 ? "，应为非负数" : "，上限 " + a.Detail.Limit)
+        : "用量为负或子项超过总量",
+    );
+  if (a.TotalMismatch)
+    signals.push(
+      a.Total
+        ? "总 Token 上报 " + a.Total.Value + "，输入输出合计 " + a.Total.Limit
+        : "总 Token 与输入输出之和不符",
+    );
+  if (a.Changed) signals.push("同次响应出现多个模型名");
+  if (a.Different) signals.push("返回模型名与路由目标不一致");
+  return signals;
 }
