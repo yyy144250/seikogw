@@ -13,18 +13,12 @@ import {
   Network,
   ListChecks,
   GitBranch,
-  Boxes,
-  Server,
   Layers,
-  Activity,
   Plus,
   RefreshCw,
   ChevronRight,
   Check,
-  Monitor,
-  Users,
   Settings as Gear,
-  HeartPulse,
 } from "lucide-react";
 import { api } from "./desktop";
 
@@ -43,32 +37,8 @@ import { BatchChecks } from "./BatchChecks";
 import { ProviderHealth } from "./ProviderHealth";
 import { Usage } from "./Usage";
 import { ProviderDialog } from "./ProviderDialog";
-const pages = [
-  "路由",
-  "供应商",
-  "模型库",
-  "网关",
-  "用量分析",
-  "客户端接入",
-  "账号与额度",
-  "设置",
-  "任务中心",
-  "设备共享",
-  "供应商健康",
-];
-const icons = [
-  GitBranch,
-  Boxes,
-  Layers,
-  Server,
-  Activity,
-  Monitor,
-  Users,
-  Gear,
-  ListChecks,
-  Network,
-  HeartPulse,
-];
+import { groups, pages, Page } from "./navigation";
+import { Bench } from "./bench/Bench";
 function App() {
   const ui = useDesktop();
   const updates = useUpdates();
@@ -147,26 +117,29 @@ function App() {
           </span>
           SeikoGW
         </div>
-        {[5, 8, 1, 6, 2, 0, 3, 4, 10, 9].map((i) => {
-          const n = pages[i];
-          const Icon = icons[i];
-          return (
-            <div key={n}>
-              {i === 1 && <label>我的模型</label>}
-              {i === 3 && <label>服务与监控</label>}
-              <button
-                className={page === i ? "selected" : ""}
-                onClick={() => nav(i)}
-              >
-                <Icon />
-                {n}
-                {i === 8 && pending > 0 && (
-                  <small role="status">待处理 {pending}</small>
-                )}
-              </button>
-            </div>
-          );
-        })}
+        {groups.map(([name, ids]) => (
+          <div key={name}>
+            <label>{name}</label>
+            {ids.map((i) => {
+              const [n, Icon] = pages[i];
+              return (
+                <div key={n}>
+                  <button
+                    aria-current={page === i ? "page" : undefined}
+                    className={page === i ? "selected" : ""}
+                    onClick={() => nav(i)}
+                  >
+                    <Icon />
+                    {n}
+                    {i === 8 && pending > 0 && (
+                      <small role="status">待处理 {pending}</small>
+                    )}
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        ))}
         <button className="status" onClick={() => nav(3)}>
           <em className={running && state?.Active ? "green" : ""} />
           <div>
@@ -179,7 +152,7 @@ function App() {
         <header>
           <span>个人空间</span>
           <ChevronRight />
-          {pages[page]}
+          {pages[page][0]}
           <div className="grow" />
           {updates.result?.Available && (
             <button
@@ -213,7 +186,7 @@ function App() {
             {!modal && message}
             {
               <div className="section title">
-                <h1>{pages[page]}</h1>
+                <h1>{pages[page][0]}</h1>
                 {page === 1 && !picking && primary}
                 {page === 8 && (
                   <button onClick={() => nav(9)}>
@@ -241,6 +214,7 @@ function App() {
                 )}
               </div>
             }
+            {page === Page.bench && <Bench />}
             {page === 10 && (
               <>
                 <div className="sources">
