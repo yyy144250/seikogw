@@ -233,11 +233,25 @@ export function Variants({
                   ))}
                 </select>
                 {v && (
-                  <div className="row" style={{ marginTop: 12 }}>
-                    {v.Samples.map((id) => (
-                      <Sample key={id} id={id} />
-                    ))}
-                  </div>
+                  <>
+                    <div className="ledger">
+                      <span>
+                        首段 P95 <b>{ms(v.P95)}</b> · {v.FirstSamples} 条
+                      </span>
+                      <span>
+                        输出截断 <b>{v.Truncated} 次</b>
+                      </span>
+                      <span>
+                        已计价 <b>{money(v)}</b> · {v.Priced}/{v.Requests}
+                      </span>
+                    </div>
+                    <div className="row" style={{ marginTop: 12 }}>
+                      <small>样本</small>
+                      {v.Samples.map((id) => (
+                        <Sample key={id} id={id} />
+                      ))}
+                    </div>
+                  </>
                 )}
               </article>
             ))}

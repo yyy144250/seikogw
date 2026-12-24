@@ -6,9 +6,11 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/yyy144250/seikogw/internal/store"
 )
@@ -33,7 +35,18 @@ func TestProjectLaunch(t *testing.T) {
 	open := func() error { return d.OpenProjectClient("codex", shared.Revision) }
 	d.chooseWork = func() (string, error) { return "", nil }
 	check(open())
-	dir := t.TempDir()
+	repository := func() string {
+		t.Helper()
+		path := filepath.Join(t.TempDir(), "same")
+		check(os.Mkdir(path, 0700))
+		for _, args := range [][]string{{"init", "-q"}, {"commit", "--allow-empty", "-qm", "fixture"}} {
+			cmd := exec.Command("git", append([]string{"-C", path, "-c", "user.name=test", "-c", "user.email=test@example.org", "-c", "core.hooksPath=/dev/null", "-c", "commit.gpgsign=false"}, args...)...)
+			cmd.Env = []string{"PATH=" + os.Getenv("PATH"), "GIT_CONFIG_NOSYSTEM=1", "GIT_CONFIG_GLOBAL=/dev/null"}
+			check(cmd.Run())
+		}
+		return path
+	}
+	dir := repository()
 	d.chooseWork = func() (string, error) { return dir, nil }
 	if d.Project("launcher:"+shared.Revision, false) == nil || d.OpenProjectClient("codex", "stale") == nil {
 		t.Fatal("untrusted binding")
@@ -66,15 +79,19 @@ func TestProjectLaunch(t *testing.T) {
 		return nil
 	}
 	check(open())
-	dir = t.TempDir()
+	dir = repository()
 	check(open())
 	if len(d.projectLaunches) != 2 || len(d.launchKeys) != 3 || d.launch["codex"].Revision != shared.Revision {
 		t.Fatal("grant reuse")
 	}
-	for _, l := range []launcher{d.projectLaunches[0], shared, d.projectLaunches[1]} {
+	for i, l := range []launcher{d.projectLaunches[0], shared, d.projectLaunches[1], d.projectLaunches[1]} {
+		effort := "medium"
+		if i == 3 {
+			effort = "high"
+		}
 		key, err := os.ReadFile(l.access)
 		check(err)
-		req, err := http.NewRequest("POST", "http://"+d.address+"/v1/responses", strings.NewReader(fmt.Sprintf(`{"model":%q,"input":"test"}`, model)))
+		req, err := http.NewRequest("POST", "http://"+d.address+"/v1/responses", strings.NewReader(fmt.Sprintf(`{"model":%q,"input":"test","reasoning":{"effort":%q}}`, model, effort)))
 		check(err)
 		req.Header.Set("Authorization", "Bearer "+string(key))
 		req.Header.Set("X-Launcher-Revision", d.projectLaunches[0].Revision)
@@ -109,19 +126,40 @@ func TestProjectLaunch(t *testing.T) {
 				t.Fatal("shared launcher attributed")
 			}
 		} else {
-			if r.ProjectSource != "launcher" || r.ProjectID == "" {
+			if r.ProjectSource != "launcher" || r.ProjectID == "" || r.Revision == "" || !strings.HasPrefix(r.Project, "same / ") {
 				t.Fatal("missing project")
 			}
 			ids[r.ProjectID] = true
 		}
 	}
-	if page.Count != 3 || len(ids) != 2 {
+	if page.Count != 4 || len(ids) != 2 {
 		t.Fatal("same-named projects were merged")
+	}
+	q := store.Scope{From: time.Now().Add(-time.Hour).UnixMilli(), Until: time.Now().UnixMilli() + 1}
+	p, err := d.Portfolio(q)
+	check(err)
+	if len(p.Projects) != 3 || p.Summary.Requests != 4 {
+		t.Fatal(p)
+	}
+	for _, row := range p.Projects {
+		if row.Requests != 2 {
+			continue
+		}
+		q.Project = row.Key
+	}
+	if !ids[q.Project] {
+		t.Fatal("missing repeated project")
+	}
+	v, err := d.Variants(q, "", "")
+	check(err)
+	if v.Total != 2 || len(v.Options) != 2 || v.Options[0].Inbound == v.Options[1].Inbound || len(v.Notes) == 0 {
+		t.Fatal(v)
 	}
 	check(d.Project("launcher:"+view.LatestProject.Entry.Revision, true))
 	unassigned, err := d.Activity(store.ActivityQuery{Unassigned: true})
 	check(err)
-	if unassigned.Count != 2 {
+	// The two calls on the last launcher join the one shared call.
+	if unassigned.Count != 3 {
 		t.Fatal("wrong unlink scope")
 	}
 }

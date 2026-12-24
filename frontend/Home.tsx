@@ -49,7 +49,8 @@ function useHome() {
       timer = 0,
       last: HomeReport | undefined;
     async function read() {
-      if (!document.hidden) {
+      timer = 0;
+      if (!last || !document.hidden) {
         if (!last) wait(true);
         try {
           const next = await api().HomeActivity(
@@ -77,8 +78,16 @@ function useHome() {
       }
       if (live) timer = window.setTimeout(read, 20000);
     }
+    function resume() {
+      if (!document.hidden && timer) {
+        clearTimeout(timer);
+        void read();
+      }
+    }
+    document.addEventListener("visibilitychange", resume);
     void read();
     return () => {
+      document.removeEventListener("visibilitychange", resume);
       live = false;
       clearTimeout(timer);
     };

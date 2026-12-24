@@ -4,6 +4,22 @@
 
 Run Codex CLI and Claude Code through a local model gateway. Choose models per task, limit the number of requests, and see which tasks use the most tokens. The desktop UI is in Chinese. The previews use sample data.
 
+## Trace a request from the workspace
+
+These development previews use isolated sample data. Click an hour on the dashboard to inspect requests, or open an issue to check whether the protocol ended and why generation stopped. After a fix, inspect a later call without replaying traffic.
+
+![Daily workspace](docs/screenshots/dashboard.png)
+![Request diagnostics](docs/screenshots/diagnosis.png)
+
+Launch Codex CLI with a project or link a task to a repository. Inspect usage by project, compare priced traffic across periods and check configuration differences against actual samples. Traffic mix and missing measurements limit comparisons. Use controlled engineering tests for patch verification.
+
+![Project analysis](docs/screenshots/projects.png)
+![Observed configurations](docs/screenshots/compare.png)
+
+Device sharing separates grants issued on this computer from authorized models on another computer. Local network sharing is opt-in. The screenshot uses simulated devices.
+
+![Shared devices](docs/screenshots/devices.png)
+
 ## Give each task its own budget
 
 The first task hits its 18-request limit. Adding five requests lets it continue while the second task stays at 8 of 15.
