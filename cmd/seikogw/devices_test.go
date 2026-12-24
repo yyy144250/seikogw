@@ -182,6 +182,9 @@ func TestRememberDevice(t *testing.T) {
 		t.Fatal(v)
 	}
 	m := c.remoteModels()[0]
+	if c.Devices().Expires[id] <= 0 || c.Devices().Expires[id] != b.Devices().Expires[id] {
+		t.Fatal("expiry changed")
+	}
 	if c.CheckRemoteModel(m.ID) != "ready" {
 		t.Fatal("not restored")
 	}

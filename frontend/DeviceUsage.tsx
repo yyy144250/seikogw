@@ -18,7 +18,11 @@ export function DeviceUsage({ names }: { names: Record<string, string> }) {
     if (!day) return;
     let live = true;
     let timer: number;
+    let syncing = false;
     async function read() {
+      if (syncing) return;
+      syncing = true;
+      clearTimeout(timer);
       setBusy(true);
       try {
         const next = await api().SyncUsage(day);
@@ -29,6 +33,7 @@ export function DeviceUsage({ names }: { names: Record<string, string> }) {
       } catch (e) {
         if (live) warn(String(e));
       } finally {
+        syncing = false;
         if (live) {
           setBusy(false);
           timer = window.setTimeout(read, 60000);
@@ -36,7 +41,9 @@ export function DeviceUsage({ names }: { names: Record<string, string> }) {
       }
     }
     read();
+    window.addEventListener("online", read);
     return () => {
+      window.removeEventListener("online", read);
       live = false;
       clearTimeout(timer);
     };

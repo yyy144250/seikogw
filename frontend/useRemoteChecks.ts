@@ -15,9 +15,19 @@ export function useRemoteChecks(directory: PublishedModel[], enabled: boolean) {
         .join("\n")
     : "";
   useEffect(() => {
+    if (!key) return;
+    const reconnect = () => refresh((n) => n + 1);
+    window.addEventListener("online", reconnect);
+    window.addEventListener("focus", reconnect);
+    return () => {
+      window.removeEventListener("online", reconnect);
+      window.removeEventListener("focus", reconnect);
+    };
+  }, [key]);
+  useEffect(() => {
     let live = true;
     let timer: number;
-    set({});
+    if (!key) set({});
     if (!key) return;
     async function check() {
       await Promise.all(

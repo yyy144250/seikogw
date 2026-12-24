@@ -126,6 +126,9 @@ func (d *Desktop) CheckRemoteModel(model string) string {
 	if l == nil {
 		return "removed"
 	}
+	if l.ExpiresAt() <= time.Now().Unix() {
+		return "revoked"
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), 4*time.Second)
 	defer cancel()
 	res, e := l.Do(ctx, http.MethodGet, "/model/status", nil)

@@ -26,6 +26,7 @@ type deviceHub struct {
 	links      map[string]*peer.Link
 }
 type DeviceView struct {
+	Expires      map[string]int64
 	Remembered   map[string]bool
 	Names        map[string]string
 	Address      string
@@ -35,7 +36,7 @@ type DeviceView struct {
 }
 
 func (d *Desktop) Devices() DeviceView {
-	v := DeviceView{Remembered: map[string]bool{}, Names: map[string]string{}, Models: map[string]string{}, IPs: []string{}, Granted: []string{}, Sources: map[string]string{}}
+	v := DeviceView{Expires: map[string]int64{}, Remembered: map[string]bool{}, Names: map[string]string{}, Models: map[string]string{}, IPs: []string{}, Granted: []string{}, Sources: map[string]string{}}
 	addresses, _ := net.InterfaceAddrs()
 	for _, a := range addresses {
 		if p, ok := a.(*net.IPNet); ok && p.IP.To4() != nil && p.IP.IsPrivate() {
@@ -58,6 +59,7 @@ func (d *Desktop) Devices() DeviceView {
 	}
 	for id, l := range h.links {
 		v.Remembered[id] = h.remembered[id]
+		v.Expires[id] = l.ExpiresAt()
 		v.Sources[id] = l.Address()
 		v.Names[id] = h.names[l.Address()]
 		if len(l.Grant.Scope.Models) > 0 {

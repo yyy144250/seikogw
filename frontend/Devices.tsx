@@ -10,6 +10,7 @@ export type DeviceView = {
   IPs: string[];
   Granted: string[];
   Models: Record<string, string>;
+  Expires: Record<string, number>;
   Remembered: Record<string, boolean>;
   Names: Record<string, string>;
   Sources: Record<string, string>;
@@ -304,6 +305,12 @@ export function Devices({
                   </b>
                   <small>
                     {address} · 授权 {id.slice(0, 8)}
+                    {view?.Expires[id]
+                      ? view.Expires[id] * 1000 <= Date.now()
+                        ? " · 已到期，请重新配对"
+                        : " · 有效至 " +
+                          new Date(view.Expires[id] * 1000).toLocaleString()
+                      : ""}
                   </small>
                 </div>
                 <button

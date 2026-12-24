@@ -280,3 +280,11 @@ func (s SavedLink) Restore() (*Link, error) {
 	l.Grant = s.Grant
 	return l, nil
 }
+
+func (l *Link) ExpiresAt() int64 {
+	leaf, err := x509.ParseCertificate(l.certificate)
+	if err != nil {
+		return 0
+	}
+	return leaf.NotAfter.Unix()
+}
