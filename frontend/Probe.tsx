@@ -1,7 +1,7 @@
 // Probe.tsx：对当前模型发起一次能力测试。每次点击只测一个选项，会产生真实上游请求。
 import { useState } from "react";
 import { api } from "./desktop";
-const checks = [
+export const checks = [
   ["结构化提取", "从 4 笔订单筛选已付款项，严格核对 JSON 编号列表和总额。"],
   ["工具参数", "核对一次指定工具调用的名称、字段、类型和数值，不实际执行。"],
   ["上下文检索", "发送约 11 KB 合成文本，在 1,000 条记录中核对 3 个值。"],

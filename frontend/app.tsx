@@ -39,6 +39,7 @@ import { Routes } from "./routes";
 import { Models, Discovery } from "./Models";
 import { Gateway } from "./Gateway";
 import { Clients } from "./Clients";
+import { BatchChecks } from "./BatchChecks";
 import { ProviderHealth } from "./ProviderHealth";
 import { Usage } from "./Usage";
 import { ProviderDialog } from "./ProviderDialog";
@@ -251,7 +252,10 @@ function App() {
                   </button>
                 </div>
                 {testing ? (
-                  <Discovery {...ui} empty={empty} />
+                  <>
+                    <BatchChecks directory={ui.directory} />
+                    <Discovery {...ui} empty={empty} />
+                  </>
                 ) : (
                   <ProviderHealth
                     names={new Map(rows.map((p) => [p.ID, p.Name])).set(

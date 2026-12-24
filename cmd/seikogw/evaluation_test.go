@@ -47,3 +47,30 @@ func TestQualityProbe(t *testing.T) {
 		t.Fatal(calls.Load())
 	}
 }
+
+func TestProbeEntry(t *testing.T) {
+	var hits atomic.Int32
+	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		hits.Add(1)
+		if r.Header.Get("Authorization") != "Bearer fake" {
+			t.Error("wrong account")
+		}
+		w.Write([]byte(`{"choices":[{"message":{"content":"{\"ids\":[\"B\",\"D\"],\"total\":30}"}}]}`))
+	}))
+	defer s.Close()
+	d, _, id := buddyFixture(t, s.URL)
+	if _, e := d.ProbeEntry(id, "结构化提取"); e != nil {
+		t.Fatal(e)
+	}
+	if e := d.SetVisible(id, false); e != nil {
+		t.Fatal(e)
+	}
+	for _, entry := range []string{id, "api/1/2/demo", "chatgpt/test/demo"} {
+		if _, e := d.ProbeEntry(entry, "工具参数"); e == nil {
+			t.Fatal(entry)
+		}
+	}
+	if hits.Load() != 1 {
+		t.Fatal(hits.Load())
+	}
+}

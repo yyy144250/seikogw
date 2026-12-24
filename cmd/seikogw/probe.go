@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"github.com/yyy144250/seikogw/internal/codebuddy"
+	"github.com/yyy144250/seikogw/internal/config"
 	"github.com/yyy144250/seikogw/internal/evaluation"
 	"github.com/yyy144250/seikogw/internal/protocol"
 	"io"
@@ -26,25 +27,52 @@ func (d *Desktop) Probe(id int64, model, kind string) (string, error) {
 	}
 	for _, p := range rows {
 		if p.ID == id && p.Enabled {
-			key, e := p.DiscoveryKey()
-			if e != nil {
-				return "", e
-			}
-			start := time.Now()
-			e = probe(context.Background(), p.URL, key, model, kind)
-			if evaluation.Supported(kind) && saveAssessment(id, model, kind, start, e) != nil {
-				if e != nil {
-					return "", fmt.Errorf("%w · 历史未保存", e)
-				}
-				return kind + " 通过 · 历史未保存", nil
-			}
-			if e != nil {
-				return "", e
-			}
-			return fmt.Sprintf("%s 通过 · %d ms", kind, time.Since(start).Milliseconds()), nil
+			return runProbe(p, model, kind)
 		}
 	}
 	return "", errors.New("请启用供应商")
+}
+func runProbe(p config.SavedProvider, model, kind string) (string, error) {
+	key, e := p.DiscoveryKey()
+	if e != nil {
+		return "", e
+	}
+	start := time.Now()
+	e = probe(context.Background(), p.URL, key, model, kind)
+	if evaluation.Supported(kind) && saveAssessment(p.ID, model, kind, start, e) != nil {
+		if e != nil {
+			return "", fmt.Errorf("%w · 历史未保存", e)
+		}
+		return kind + " 通过 · 历史未保存", nil
+	}
+	if e != nil {
+		return "", e
+	}
+	return fmt.Sprintf("%s 通过 · %d ms", kind, time.Since(start).Milliseconds()), nil
+}
+
+// ProbeEntry validates the exact catalog account before each paid step.
+func (d *Desktop) ProbeEntry(entry, kind string) (string, error) {
+	if !evaluation.Supported(kind) || !strings.HasPrefix(entry, "api/") {
+		return "", errors.New("仅支持 API 目录中的质量抽查")
+	}
+	d.mu.Lock()
+	index, models, rows, e := d.directory()
+	d.mu.Unlock()
+	if e != nil {
+		return "", e
+	}
+	for _, m := range models {
+		if m.ID != entry || index.Hidden[entry] || !m.Chat || m.Source.Provider <= 0 {
+			continue
+		}
+		p, e := accountProvider(rows, m.Source.Provider, m.Source.Key)
+		if e != nil {
+			return "", e
+		}
+		return runProbe(p, m.Upstream, kind)
+	}
+	return "", errors.New("模型或账号已不可用，请刷新目录")
 }
 func probe(ctx context.Context, url, key, model, kind string) error {
 	type M = protocol.Object
