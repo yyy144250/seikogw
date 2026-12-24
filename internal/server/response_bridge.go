@@ -45,6 +45,7 @@ func bridgeStream(w http.ResponseWriter, body io.Reader, rec *record, model stri
 		if !ok {
 			continue
 		}
+		rec.observeEnd(b)
 		if bytes.Equal(bytes.TrimSpace(b), []byte("[DONE]")) {
 			return s.End()
 		}

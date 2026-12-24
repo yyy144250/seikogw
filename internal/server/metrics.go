@@ -15,6 +15,8 @@ import (
 
 // record 只属于一次客户端请求。attempts 包含首次调用和所有重试。
 type record struct {
+	end               insight.StreamEnd
+	protocol          string
 	reasoningReported bool
 
 	firstModel      string

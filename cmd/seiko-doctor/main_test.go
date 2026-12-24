@@ -8,8 +8,8 @@ import (
 )
 
 func TestOffline(t *testing.T) {
-	checks := doctor.Run(server.NewIsolated)
-	if len(checks) != 6 {
+	checks := append(doctor.Run(server.NewIsolated), doctor.StreamChecks(server.NewObserved)...)
+	if len(checks) != 10 {
 		t.Fatal(checks)
 	}
 	for _, v := range checks {

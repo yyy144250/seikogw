@@ -18,7 +18,7 @@ func main() {
 		flag.Usage()
 		os.Exit(2)
 	}
-	checks := doctor.Run(server.NewIsolated)
+	checks := append(doctor.Run(server.NewIsolated), doctor.StreamChecks(server.NewObserved)...)
 	failed := false
 	if !*asJSON {
 		fmt.Println("SeikoDoctor · 内置网关自检 · 仅模拟，未访问外部模型")

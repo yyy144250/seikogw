@@ -60,10 +60,15 @@ func NewTrackedFor(cfg config.Config, sink insight.Sink, name string) (http.Hand
 // NewIsolated runs the normal adapter against an in-process diagnostic peer.
 // No desktop state, listener, credentials or external endpoints are configured.
 func NewIsolated(peer http.RoundTripper) http.Handler {
+	return NewObserved(peer, nil)
+}
+
+// NewObserved is the in-process diagnostic gateway with an optional evidence sink.
+func NewObserved(peer http.RoundTripper, sink insight.Sink) http.Handler {
 	if peer == nil {
 		panic("missing diagnostic transport")
 	}
-	h, _, _ := newGateway(config.Config{UpstreamURL: "http://diagnostic.invalid"}, nil, "", peer)
+	h, _, _ := newGateway(config.Config{UpstreamURL: "http://diagnostic.invalid"}, sink, "", peer)
 	return h
 }
 

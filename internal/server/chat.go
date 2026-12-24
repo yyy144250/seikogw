@@ -102,6 +102,15 @@ func (g *gateway) handle(w http.ResponseWriter, r *http.Request) {
 			}
 			event.Requested = rec.requested
 			event.Failure = rec.failure
+			event.StreamEnd = rec.end
+			switch {
+			case rec.status == 499 || r.Context().Err() != nil && rec.end == insight.MissingEnd:
+				event.StreamEnd = insight.Canceled
+			case rec.end == "" && meta.Stream:
+				event.StreamEnd = insight.Uncertain
+			case rec.end == "":
+				event.StreamEnd = insight.NonStream
+			}
 			event.Status, event.Attempts = rec.status, rec.attempts
 			event.Input, event.Output = rec.input, rec.output
 			event.Response = insight.Fingerprint(rec.responseID)
@@ -300,6 +309,9 @@ func (g *gateway) handle(w http.ResponseWriter, r *http.Request) {
 		// 订阅流和 Chat 转 Responses 都要求真正的事件流。Content-Type 不可靠时先探测首段内容。
 		if (t.RequireCompleted || reverse) && !sse {
 			streamBody, sse = rec.probeStream(res.Body, contentType, 60*time.Second)
+		}
+		if sse && g.sink != nil {
+			rec.end, rec.protocol = insight.MissingEnd, event.Protocol
 		}
 		if (t.RequireCompleted || reverse) && !sse {
 			rec.failure = "HTTP " + strconv.Itoa(status) + " · " + rec.failure
