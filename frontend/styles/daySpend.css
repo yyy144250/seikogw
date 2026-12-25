@@ -1,0 +1,34 @@
+.daySpend {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+}
+.daySpend .row,
+.homeSummary .overviewHeading {
+  flex-wrap: wrap;
+}
+.daySpend .grow {
+  min-width: 0;
+  flex-basis: 180px;
+}
+.daySpend .daySource {
+  border-bottom: 1px solid var(--line);
+  padding: 3px 0 12px;
+  font-variant-numeric: tabular-nums;
+}
+.daySource small {
+  display: block;
+  margin-top: 4px;
+}
+.dayLinks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  max-width: 100%;
+}
+.daySpend .diagnosticCard strong {
+  font-size: 18px;
+}

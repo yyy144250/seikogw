@@ -69,15 +69,19 @@ export function SessionSpend({
                 <small>检查标题、建议、审查或子 Agent 是否按预期触发。</small>
               )}
             </div>
-            {PeakID && (
-              <SessionSample {...scope} id={PeakID}>
-                {PeakID === CostID ? "用量与费用最高" : "用量最高"}
-              </SessionSample>
-            )}
-            {CostID && CostID !== PeakID && (
-              <SessionSample {...scope} id={CostID}>
-                费用最高
-              </SessionSample>
+            {(PeakID || CostID) && (
+              <div className="spendLinks">
+                {PeakID && (
+                  <SessionSample {...scope} id={PeakID}>
+                    {PeakID === CostID ? "用量与费用最高" : "用量最高"}
+                  </SessionSample>
+                )}
+                {CostID && CostID !== PeakID && (
+                  <SessionSample {...scope} id={CostID}>
+                    费用最高
+                  </SessionSample>
+                )}
+              </div>
             )}
           </div>
         ))}
@@ -103,12 +107,14 @@ export function SessionSpend({
                 {c.SampleBytes ? "，累计 " + fmt(c.SampleBytes) + " B" : ""}
                 。检查能否缩小下次日志读取范围。
               </span>
-              <SessionSample {...scope} id={c.FirstID}>
-                首次携带
-              </SessionSample>
-              <SessionSample {...scope} id={c.RepeatID}>
-                最近携带
-              </SessionSample>
+              <div className="spendLinks">
+                <SessionSample {...scope} id={c.FirstID}>
+                  首次携带
+                </SessionSample>
+                <SessionSample {...scope} id={c.RepeatID}>
+                  最近携带
+                </SessionSample>
+              </div>
             </div>
           )}
         </details>

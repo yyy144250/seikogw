@@ -1,3 +1,5 @@
+import { DailySpend } from "./DailySpend";
+import type { Cutoff } from "./daySpend";
 import { InFlight } from "./InFlight";
 import { useState, useEffect, type ReactNode } from "react";
 import {
@@ -255,6 +257,7 @@ export function Home({ ui }: { ui: DesktopUI }) {
   );
   const [drill, show] = useState<{ title: string; query: Query }>();
   const [selected, open] = useState<Call>();
+  const [report, daily] = useState<Cutoff>();
   const [compare, setCompare] = useState(false);
   if (!state || !data)
     return (
@@ -383,6 +386,13 @@ export function Home({ ui }: { ui: DesktopUI }) {
               不含纯中转与设备自检
             </small>
           </div>
+          <button
+            onClick={() =>
+              daily({ Snapshot: data.Snapshot, Day: data.Day, AsOf: data.AsOf })
+            }
+          >
+            今日消耗日报
+          </button>
           <button
             className="compareToday"
             aria-pressed={compare}
@@ -574,6 +584,7 @@ export function Home({ ui }: { ui: DesktopUI }) {
         )}
         <Connections ui={ui} />
       </article>
+      {report && <DailySpend cutoff={report} close={() => daily(undefined)} />}
       {drill && (
         <ActivityPanel
           title={drill.title}

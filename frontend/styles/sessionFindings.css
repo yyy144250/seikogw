@@ -23,3 +23,9 @@
   max-width: 100%;
   white-space: normal;
 }
+.sessionFindings .spendLinks {
+  display: flex;
+  flex-wrap: wrap;
+  max-width: 100%;
+  gap: 6px;
+}

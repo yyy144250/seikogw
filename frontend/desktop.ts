@@ -238,6 +238,7 @@ declare global {
           RecentAlerts(snapshot:number): Promise<import("./alerts").AlertPage|null>;
           LiveRequests():Promise<import('./liveRequests').LiveSnapshot>;
           AnalysisPreview(source:import("./Brief").BriefSource,options:import("./Brief").BriefOptions):Promise<import("./Brief").BriefPreview>;
+          DailySpend(asOf:number,snapshot:number):Promise<import('./daySpend').DaySpend>;
           HomeActivity(snapshot:number,day:number):Promise<import('./homeFacts').HomeReport|null>;
           Overview(snapshot:number,day:number):Promise<import('./activity').Overview|null>;
           RestartBuddy(client: string, revision: string): Action;
