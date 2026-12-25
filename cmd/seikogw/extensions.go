@@ -13,6 +13,7 @@ type extensionHost struct {
 	registry *extensions.Manager
 	choose   func() (string, error)
 	pending  *extensions.Info
+	pages    map[string]string
 }
 
 var unavailableExtension = errors.New("扩展注册表不可用，请检查本机设置目录")

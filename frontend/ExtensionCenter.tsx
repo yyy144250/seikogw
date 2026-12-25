@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { FolderPlus, Puzzle, RotateCw } from "lucide-react";
 import { api } from "./desktop";
+import { extensionEntries } from "./extensionEntries";
 import { Panel } from "./Panel";
 import "./styles/extensions.css";
 type Item = { id: string; title: string };
@@ -64,7 +65,16 @@ export function useExtensions() {
   useEffect(() => {
     void act(async () => {});
   }, []);
-  return { list, message, busy, act };
+  const open = (id: string, page: string) =>
+    act(() => api().OpenExtension(id, page));
+  return {
+    list,
+    message,
+    busy,
+    act,
+    open,
+    entries: extensionEntries(list, open),
+  };
 }
 export function ExtensionCenter({
   host,
@@ -120,6 +130,17 @@ export function ExtensionCenter({
           </div>
           <small>{item.detail || item.description}</small>
           <div className="row">
+            {item.state === "active" &&
+              item.contributes.pages?.map((p) => (
+                <button
+                  className="primary"
+                  key={p.id}
+                  disabled={busy}
+                  onClick={() => host.open(item.id, p.id)}
+                >
+                  打开{p.title}
+                </button>
+              ))}
             <button
               disabled={busy}
               onClick={() => show({ item, mode: "detail" })}

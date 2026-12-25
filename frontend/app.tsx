@@ -122,7 +122,7 @@ function App() {
   const message = error && <div className="error" role="alert">{error}</div>;
   return (
     <Navigate.Provider value={nav}><div className="shell">
-      <Sidebar manageExtensions={manageExtensions}
+      <Sidebar extensions={extensions.entries} manageExtensions={manageExtensions}
         page={page}
         nav={nav}
         pending={pending}
@@ -145,7 +145,7 @@ function App() {
           <ChevronRight />
           {pages[page][0]}
           <div className="grow" />
-          <CommandPalette manageExtensions={manageExtensions} nav={nav} busy={busy} />
+          <CommandPalette extensions={extensions.entries} manageExtensions={manageExtensions} nav={nav} busy={busy} />
           {updates.result?.Available && (
             <button
               className="updateLink"

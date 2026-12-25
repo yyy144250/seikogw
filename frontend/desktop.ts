@@ -139,6 +139,7 @@ declare global {
     go: {
       main: {
         Desktop: {
+          OpenExtension(id:string,page:string): Action;
           Extensions(): Promise<import("./ExtensionCenter").Extension[]>;
           PickExtension(): Promise<import("./ExtensionCenter").Extension | null>;
           RegisterExtension(digest:string): Action;
