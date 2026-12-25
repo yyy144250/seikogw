@@ -19,7 +19,7 @@ export function SessionCosts({
         <h2 className="grow">缓存与会话成本 · 本页筛选</h2>
         <b>
           {comparable
-            ? (delta < 0 ? "预计多付" : "预计节省") +
+            ? (delta < 0 ? "读取差价 −" : "读取差价") +
               " $" +
               Math.abs(delta).toFixed(6)
             : "缺少可比报价或可靠缓存数据"}
@@ -28,7 +28,7 @@ export function SessionCosts({
       <p>
         {comparable} / {rows.length}{" "}
         条可比较。按请求时的普通输入价格与缓存价格之差测算，缓存单价为 0
-        时按免费计算。只估算读取差价，不含写入附加费。跳过订阅、中转、缓存未报告和用量字段矛盾的记录。
+        时按零计算。不含写入附加费，不代表账单节省。跳过订阅、中转、缓存未报告和用量字段矛盾的记录。
       </p>
       {routes.length > 0 && (
         <details>
@@ -41,7 +41,7 @@ export function SessionCosts({
                   <th>可比请求</th>
                   <th>缓存读取 Token</th>
                   <th>占输入</th>
-                  <th>估算节省（美元）</th>
+                  <th>读取差价（美元）</th>
                 </tr>
               </thead>
               <tbody>

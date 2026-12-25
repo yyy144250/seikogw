@@ -58,6 +58,8 @@ test("cache differences skip invalid and missing counts but preserve explicit ze
     { ...row, Provider: 2, Cached: 0, CacheReported: true },
     ...[
       { Cached: 0 },
+      { Reasoning: 50, Output: 10 },
+      { CacheWrite: 101 },
       { Audit: { Invalid: true } },
       { Audit: { TotalMismatch: true } },
       { SourceKind: "subscription" },

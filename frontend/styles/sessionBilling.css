@@ -1,0 +1,23 @@
+.sessionBilling table {
+  width: 100%;
+  margin-block: 10px;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+.sessionBilling th,
+.sessionBilling td {
+  padding: 5px 8px;
+  text-align: right;
+  border-bottom: 1px solid var(--line);
+}
+.sessionBilling th {
+  font-weight: 550;
+}
+.sessionBilling th:first-child {
+  text-align: left;
+}
+.sessionBilling small {
+  display: block;
+  margin-block: 6px;
+  line-height: 1.65;
+}

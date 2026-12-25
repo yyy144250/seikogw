@@ -1,3 +1,4 @@
+import { SessionBilling, type Billing } from "./SessionBilling";
 import { SessionGroups, type SessionGroup } from "./SessionGroups";
 import { useState } from "react";
 import { FolderOpen } from "lucide-react";
@@ -9,6 +10,7 @@ import type { SessionSummary } from "./sessionCenter";
 
 export type SessionReport = {
   Totals: Activity["Totals"];
+  Billing: Billing;
   Subscription: Activity["Totals"];
   Attempts: number;
   Failures: number;
@@ -90,9 +92,11 @@ export function SessionReview({
             d.Subscription.Known
               ? fmt(d.Subscription.Input + d.Subscription.Output) +
                 " tok · " +
-                (d.Subscription.ReadReported
-                  ? "缓存读取 " + fmt(d.Subscription.Cached)
-                  : "缓存未报告")
+                (d.Billing.SubscriptionCache.Samples
+                  ? "缓存读取 " + fmt(d.Billing.SubscriptionCache.Read)
+                  : d.Billing.SubscriptionCache.Conflicts
+                    ? "缓存冲突"
+                    : "缓存未报告")
               : t.Subscription
                 ? "用量未报告"
                 : "按次数单列",
@@ -109,6 +113,7 @@ export function SessionReview({
         {d.Unconfirmed} 条未确认。
         金额按请求记录估算，未计价不代表免费。关闭后刷新会话可查看新增请求。
       </small>
+      <SessionBilling billing={d.Billing} totals={t} />
       <SessionGroups
         session={item.Key}
         snapshot={snapshot}
@@ -119,8 +124,7 @@ export function SessionReview({
         <summary>输入、输出与上下文</summary>
         <div>
           已报告输入 {t.Known ? fmt(t.Input) : "未知"} · 输出{" "}
-          {t.Known ? fmt(t.Output) : "未知"} · 缓存读取{" "}
-          {t.ReadReported ? fmt(t.Cached) : "未报告"}
+          {t.Known ? fmt(t.Output) : "未知"}
         </div>
         <div>
           {d.FirstSamples

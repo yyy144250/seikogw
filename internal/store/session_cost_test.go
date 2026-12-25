@@ -54,6 +54,9 @@ func TestSessionCostSnapshot(t *testing.T) {
 	}
 	r := review(snap)
 	x := r.Totals
+	if b := r.Billing; b.Cache.Input != 4300 || b.Cache.Read != 1790 || b.Input.Amount != 0.002 || b.Read.Amount != 0.0008 || b.Output.Amount != 0.004 || b.Unexplained != 0 || b.NoPrice != 1 {
+		t.Fatal(b)
+	}
 	if x.Requests != 37 || r.Attempts != 38 || x.Known != 36 || r.Unmetered != 1 || x.Priced != 1 || x.Subscription != 34 || r.Unpriced != 2 || x.Cost != 0.0068 || x.Input+x.Output != 4506 || r.Subscription.Input != 3301 || r.Subscription.Cost != 0 || r.Failures != 1 || r.Unconfirmed != 1 || r.Canceled != 1 || r.PeakID != "root" {
 		t.Fatal(r)
 	}

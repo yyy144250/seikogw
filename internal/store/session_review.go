@@ -13,6 +13,7 @@ import (
 )
 
 type SessionReview struct {
+	Billing                                   metering.SessionBilling
 	Groups                                    map[string][]SessionGroup
 	Totals, Subscription                      metering.Totals
 	Attempts, Failures, Unconfirmed           int
@@ -70,6 +71,7 @@ func reviewSession(tx *sql.Tx, key string, snapshot int64, collect bool) (Sessio
 			}
 		}
 		r.Totals.Add(e)
+		r.Billing.Add(&e)
 		r.Attempts += e.Attempts
 		if e.SourceKind == "subscription" || e.Provider == -2 {
 			r.Subscription.Add(e)

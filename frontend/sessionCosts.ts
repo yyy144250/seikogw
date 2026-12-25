@@ -42,7 +42,10 @@ export function sessionCosts(rows: Call[]) {
       r.Cached >= 0 &&
       r.Price?.Input > 0 &&
       r.Price.Cache >= 0 &&
-      r.Cached <= r.Input
+      r.Cached <= r.Input &&
+      !(r.Output < 0 || r.Reasoning < 0 || r.Reasoning > r.Output) &&
+      (r.CacheWrite == null ||
+        (r.CacheWrite >= 0 && r.CacheWrite <= r.Input - r.Cached))
     ) {
       const saving = (r.Cached * (r.Price.Input - r.Price.Cache)) / 1e6;
       const model = r.Upstream || "出站未知";
@@ -104,7 +107,14 @@ export function sessionCosts(rows: Call[]) {
 
 export function taskReport(rows: Call[]) {
   const { delta, comparable } = sessionCosts(rows);
-  const priced = rows.filter((r) => r.Priced && r.Known);
+  const priced = rows.filter(
+    (r) =>
+      r.Priced &&
+      r.Known &&
+      !r.RelayOnly &&
+      r.Provider !== -2 &&
+      r.SourceKind !== "subscription",
+  );
   const cost = priced.reduce((sum, r) => sum + r.Cost, 0);
   const money = (v: number) => "$" + v.toFixed(6);
   return [
@@ -121,6 +131,6 @@ export function taskReport(rows: Call[]) {
       (comparable
         ? (delta >= 0 ? "预计节省 " : "预计增加 ") + money(Math.abs(delta))
         : "缺少可比报价或可靠缓存数据"),
-    "以相同输入全部按普通输入单价计费为基准。只计最终响应，未计价部分不参与估算。",
+    "以相同输入全部按普通输入单价计费为基准。只计最终响应，未计价部分不参与估算。读取差价不含写入附加费，不代表账单节省。",
   ].join("\n");
 }
