@@ -1,3 +1,4 @@
+import {ModelAnalysis} from "./ModelAnalysis";
 import { createContext, useContext, useState } from "react";
 import { Copy, FileText } from "lucide-react";
 import { Panel } from "./Panel";
@@ -245,6 +246,7 @@ function Share({
         </div>
       )}
       {failed && <small role="status">此请求已不可用</small>}
+      <ModelAnalysis source={source} options={options} preview={preview} openEvidence={openEvidence} />
       {row && <RequestDetail row={row} close={() => inspect(undefined)} />}
     </section>
   );

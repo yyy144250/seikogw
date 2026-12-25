@@ -1,0 +1,28 @@
+.modelAnalysis,
+.analysisDestination {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  overflow-wrap: anywhere;
+  line-height: 1.55;
+}
+.modelAnalysis {
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+  margin-top: 12px;
+}
+.modelAnalysis > button {
+  justify-self: start;
+}
+.modelAnalysis > select {
+  width: 100%;
+  text-overflow: ellipsis;
+}
+.analysisDestination {
+  gap: 4px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: #f4f7fc;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}

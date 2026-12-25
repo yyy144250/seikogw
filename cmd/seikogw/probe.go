@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	models "github.com/yyy144250/seikogw/internal/catalog"
 	"github.com/yyy144250/seikogw/internal/codebuddy"
 	"github.com/yyy144250/seikogw/internal/config"
 	"github.com/yyy144250/seikogw/internal/evaluation"
@@ -51,6 +52,15 @@ func runProbe(p config.SavedProvider, model, kind string) (string, error) {
 	return fmt.Sprintf("%s 通过 · %d ms", kind, time.Since(start).Milliseconds()), nil
 }
 
+// 仅复用本机可见的单账号 Chat 目录项。路由组、共享与订阅没有这种绑定。
+func chatAccount(i index, m models.Model, rows []config.SavedProvider) (config.SavedProvider, error) {
+	s := m.Source
+	if !m.Chat || i.Hidden[m.ID] || s.Provider <= 0 || s.Key <= 0 || s.Plan != "" || m.ID != s.Prefix()+"/"+m.Upstream {
+		return config.SavedProvider{}, errors.New("请选择可见的 API 对话模型")
+	}
+	return accountProvider(rows, s.Provider, s.Key)
+}
+
 // ProbeEntry validates the exact catalog account before each paid step.
 func (d *Desktop) ProbeEntry(entry, kind string) (string, error) {
 	if !evaluation.Supported(kind) || !strings.HasPrefix(entry, "api/") {
@@ -63,10 +73,10 @@ func (d *Desktop) ProbeEntry(entry, kind string) (string, error) {
 		return "", e
 	}
 	for _, m := range models {
-		if m.ID != entry || index.Hidden[entry] || !m.Chat || m.Source.Provider <= 0 {
+		if m.ID != entry {
 			continue
 		}
-		p, e := accountProvider(rows, m.Source.Provider, m.Source.Key)
+		p, e := chatAccount(index, m, rows)
 		if e != nil {
 			return "", e
 		}
