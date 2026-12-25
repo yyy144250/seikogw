@@ -46,3 +46,23 @@ test("保留旧页面标识，九个常用入口和左下角网关不重复", ()
     groups.map(([name, ids]) => [name, ids.filter((i) => i !== Page.gateway)]),
   );
 });
+
+import { readPins, extensionPages } from "./navigation.ts";
+test("损坏或过期的侧栏偏好无法新增内置页或复活停用扩展", () => {
+  for (const raw of [null, "", "[", "{}", '{"pins":[0]}'])
+    assert.deepEqual(readPins(raw), []);
+  const pins = readPins(
+    '[0,0,"0",3,100,null,true,"","vendor.id/page","vendor.id/command"]',
+  );
+  assert.deepEqual(pins, [0, "0", "vendor.id/page", "vendor.id/command"]);
+  assert.equal(sidebarGroups(pins).flatMap(([, ids]) => ids).length, 10);
+  const entries = [
+    { kind: "page", id: "vendor.id/page" },
+    { kind: "page", id: "other/page" },
+    { kind: "command", id: "vendor.id/command" },
+  ];
+  assert.deepEqual(extensionPages(entries, pins), [entries[0]]);
+  assert.deepEqual(extensionPages([], pins), []);
+  assert.deepEqual(extensionPages(entries), entries.slice(0, 2));
+  assert.deepEqual(readPins(JSON.stringify(pins)), pins);
+});

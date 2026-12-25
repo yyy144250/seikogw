@@ -82,11 +82,55 @@ export function isOptional(id: number) {
   return optionalPages.some((page) => page === id);
 }
 
-export function sidebarGroups(pinned: readonly number[] = []): typeof groups {
+export function sidebarGroups(pinned: readonly Pin[] = []): typeof groups {
   return groups.map(([name, ids]) => [
     name,
     ids.filter(
       (id) => id !== p.gateway && (!isOptional(id) || pinned.includes(id)),
     ),
   ]);
+}
+
+export type ExtensionEntry = {
+  id: string;
+  title: string;
+  owner: string;
+  kind: "page" | "command";
+  run: () => void;
+};
+export type ExtensionActions = {
+  extensions?: readonly ExtensionEntry[];
+  manageExtensions?: () => void;
+};
+
+// Keep installed extension identities disjoint from the numeric desktop routes.
+// Preferences are display hints only; rendering always checks active contributions.
+export type Pin = number | string;
+export function readPins(raw: string | null): Pin[] {
+  try {
+    const value: unknown = JSON.parse(raw || "[]");
+    if (Array.isArray(value)) {
+      return [
+        ...new Set<Pin>(
+          value.filter((i) =>
+            typeof i === "string"
+              ? !!i.trim() && i.length <= 512
+              : typeof i === "number" && isOptional(i),
+          ),
+        ),
+      ];
+    }
+  } catch {
+    /* A broken preference must not block startup. */
+  }
+  return [];
+}
+
+export function extensionPages(
+  entries: readonly ExtensionEntry[],
+  pins?: readonly Pin[],
+) {
+  return entries.filter(
+    (entry) => entry.kind === "page" && (!pins || pins.includes(entry.id)),
+  );
 }

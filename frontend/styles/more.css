@@ -1,0 +1,51 @@
+aside .openMore {
+  flex: none;
+  margin-block: 4px 8px;
+}
+aside .extensionPin span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.features .featureRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: center;
+  border-bottom: 1px solid var(--line);
+  padding-block: 5px;
+}
+.features .featureRow .bare {
+  justify-content: flex-start;
+  min-height: 52px;
+  height: auto;
+  text-align: left;
+  padding-block: 8px;
+  color: inherit;
+}
+.featureRow .bare span {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.featureRow .bare small {
+  margin-top: 5px;
+  font-weight: 400;
+}
+.featureRow svg {
+  color: var(--muted);
+}
+.features .featureRow > button:last-child,
+.features .row button {
+  height: 32px;
+  font-size: 13px;
+  padding-inline: 11px;
+}
+.features .row,
+.features details {
+  margin-top: 16px;
+}
+.features summary {
+  cursor: pointer;
+  color: var(--muted);
+  font-size: 13px;
+}
