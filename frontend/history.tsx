@@ -1,3 +1,4 @@
+import { PurposeUsage } from "./PurposeUsage";
 import { useView } from "./Explore";
 import { resumeCursor, type Cursor } from "./viewState";
 import { projectKey } from "./projectIdentity";
@@ -266,7 +267,7 @@ export function History({
   return (
     <div className="analysis" ref={analysis}>
       <div className="row switcher usageSources pageTabs" role="group" aria-label="分析范围">
-        {["桌面网关", "本地 Codex","跨设备","费用变化","供应商健康"].map((text) => (
+        {["桌面网关", "请求用途", "本地 Codex","跨设备","费用变化","供应商健康"].map((text) => (
           <button
             key={text}
             aria-pressed={mode === text}
@@ -294,7 +295,7 @@ export function History({
       </div>
       {/* Preserve unsaved offline input across source switches. */}
       <div hidden={mode !== "跨设备"}>{offline}</div>
-      {mode==="跨设备" ? <DeviceUsage/> : mode==="费用变化" ? <CostComparison/> : mode==="供应商健康" ? <ProviderHealth names={names}/> : <>
+      {mode==="请求用途" ? <PurposeUsage names={names}/> : mode==="跨设备" ? <DeviceUsage/> : mode==="费用变化" ? <CostComparison/> : mode==="供应商健康" ? <ProviderHealth names={names}/> : <>
       {local ? (
         <LocalUsage
           snap={snap}

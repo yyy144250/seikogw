@@ -12,6 +12,8 @@ import (
 // ActivityQuery filters persisted gateway events. Until is exclusive.
 // Empty Client means all clients unless Shared requests unassigned traffic.
 type ActivityQuery struct {
+	Purpose, Model, Account, Provider            string
+	WithPurposes                                 bool
 	Target, Session, Launcher, Line              string
 	Outlet                                       bool
 	ID, Task, Client, Project, Revision, Outcome string
@@ -28,6 +30,8 @@ func Today(now time.Time) ActivityQuery {
 }
 
 type ActivityPage struct {
+	Purposes                                                                              map[string]*PurposeUsage `json:",omitempty"`
+	Choices                                                                               map[string][]string      `json:",omitempty"`
 	Rows                                                                                  []insight.Event
 	Snapshot                                                                              int64
 	Count, Successful, Failures, Relayed, Attempts, Fallbacks, OtherRetries, Unclassified int
@@ -110,6 +114,7 @@ func (s *Store) activity(q ActivityQuery, maxPage int) (ActivityPage, error) {
 	}
 	defer rows.Close()
 	p.Rows = []insight.Event{}
+	var breakdown purposeBreakdown
 	for rows.Next() {
 		var raw []byte
 		var project, revision, id, source string
@@ -128,6 +133,9 @@ func (s *Store) activity(q ActivityQuery, maxPage int) (ActivityPage, error) {
 			continue
 		}
 		e.Project, e.Revision, e.ProjectID, e.ProjectSource = project, revision, id, source
+		if !breakdown.match(q, &e) {
+			continue
+		}
 		if p.Count >= q.Offset && len(p.Rows) < q.Limit {
 			p.Rows = append(p.Rows, e)
 		}
@@ -165,6 +173,7 @@ func (s *Store) activity(q ActivityQuery, maxPage int) (ActivityPage, error) {
 			p.HighestID, p.HighestCost = e.ID, e.Cost
 		}
 	}
+	p.Purposes, p.Choices = breakdown.report()
 	insight.Link(p.Rows)
 	insight.Diagnose(p.Rows)
 	return p, rows.Err()

@@ -1,5 +1,10 @@
 import type { Call } from "./history";
 export type Query = {
+  Purpose?: string;
+  WithPurposes?: boolean;
+  Model?: string;
+  Provider?: string;
+  Account?: string;
   Target?: string;
   Session?: string;
   Launcher?: string;
@@ -21,6 +26,8 @@ export type Query = {
   Outcome?: "success" | "failure" | "unknown" | "canceled" | "";
 };
 export type Activity = {
+  Purposes?: Record<string, { Count:number; Failures:number; Unconfirmed:number; Canceled:number; Totals: Activity["Totals"] }>;
+  Choices?: Record<string,string[]>;
   Rows: Call[];
   Snapshot: number;
   Count: number;
