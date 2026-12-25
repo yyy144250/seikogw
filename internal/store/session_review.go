@@ -13,6 +13,7 @@ import (
 )
 
 type SessionReview struct {
+	Carriage                                  Carriage
 	Attribution                               []metering.Spend
 	Handoffs                                  insight.HandoffReport
 	Findings                                  []SessionFinding
@@ -53,7 +54,7 @@ func reviewSession(tx *sql.Tx, key string, snapshot int64, collect bool) (Sessio
 	r.Models = map[string]int{}
 	r.Purposes = map[string]int{}
 	h := sha256.New()
-	seen := map[string]bool{}
+	var carriage carriageIndex
 	var ids []string
 	for rows.Next() {
 		var raw []byte
@@ -115,17 +116,7 @@ func reviewSession(tx *sql.Tx, key string, snapshot int64, collect bool) (Sessio
 			r.FirstSamples++
 			r.MeanFirst += (e.FirstMS - r.MeanFirst) / float64(r.FirstSamples)
 		}
-		for _, tool := range e.Tools {
-			if tool.ID == "" || tool.Result == "" {
-				continue
-			}
-			pair := tool.ID + "|" + tool.Result
-			if seen[pair] {
-				r.Carried++
-			} else if len(seen) < 10000 {
-				seen[pair] = true
-			}
-		}
+		carriage.add(&e)
 	}
 	if err = rows.Err(); err != nil {
 		return r, nil, err
@@ -133,6 +124,8 @@ func reviewSession(tx *sql.Tx, key string, snapshot int64, collect bool) (Sessio
 	if r.Totals.Requests == 0 {
 		return r, nil, errors.New("会话没有可复盘记录")
 	}
+	r.Carriage = carriage.report()
+	r.Carried = r.Carriage.Count
 	r.Groups = groups.report(r.Totals)
 	r.Attribution = spend.Report()
 	r.Findings = observations.report()
