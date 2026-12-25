@@ -1,44 +1,90 @@
-.modelAnalysis,
-.analysisDestination {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 8px;
-  overflow-wrap: anywhere;
-  line-height: 1.55;
-}
 .modelAnalysis {
-  border-top: 1px solid var(--line);
-  padding-top: 12px;
-  border-bottom: 1px solid var(--line);
-  padding-bottom: 12px;
-}
-.analysisSelector {
-  min-width: 0;
-  overflow: clip;
-  padding: 3px;
-  margin: -3px;
-}
-.modelAnalysis > button {
-  justify-self: start;
-}
-.analysisSelector select {
-  max-width: 100%;
-  width: 100%;
-  text-overflow: ellipsis;
-}
-.analysisDestination {
-  gap: 4px;
-  padding: 10px 12px;
-  border-radius: 8px;
-  background: #f4f7fc;
-  font-size: 13px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 152px auto;
+  align-items: end;
+  gap: 10px 12px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #f6f8fc;
+  line-height: 1.55;
   font-variant-numeric: tabular-nums;
 }
-.modelAnalysis > .row {
+.modelAnalysis > label {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+.modelAnalysis select {
+  width: 100%;
+  min-width: 0;
+  text-overflow: ellipsis;
+}
+.modelAnalysis > button {
+  height: var(--control-height);
+  min-width: 108px;
+  white-space: nowrap;
+}
+.modelAnalysis > button svg {
+  width: 16px;
+  height: 16px;
+}
+.analysisWide {
+  grid-column: 1/-1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.analysisDestination,
+.analysisResult {
+  display: grid;
+  gap: 4px;
+}
+.analysisResult {
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+  gap: 10px;
+}
+.analysisWarning {
+  display: flex;
   flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+  color: #83460d;
+  background: #fff2df;
+  border-radius: 8px;
+  font-size: 13px;
+}
+.analysisWarning button {
+  height: 30px;
+  color: inherit;
+}
+.analysisInstruction summary,
+.briefJson summary {
+  width: fit-content;
+  color: var(--blue);
+  font-size: 13px;
+  cursor: pointer;
+}
+.analysisInstruction p {
+  font-size: 13px;
+  white-space: pre-wrap;
+  user-select: text;
+  -webkit-user-select: text;
+}
+@media (max-width: 700px) {
+  .modelAnalysis {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .modelAnalysis > label:first-child {
+    grid-column: 1/-1;
+  }
 }
 .modelAnalysis .analysisText {
-  max-height: 28vh;
+  background: white;
   padding: 10px 12px;
   border: 1px solid var(--line);
   border-radius: 8px;

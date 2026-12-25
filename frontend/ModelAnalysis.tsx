@@ -1,7 +1,16 @@
 import { useEffect, useRef, useState } from "react";
+import { Sparkles } from "lucide-react";
 import { api, type Price } from "./desktop";
 import type { BriefSource, BriefOptions, BriefPreview } from "./Brief";
+import { useReport } from "./Explore";
 import { modelReply } from "./modelReply";
+import {
+  analysisChoice,
+  enqueuePreview,
+  matchesPlan,
+  resolveChoice,
+  type Choice,
+} from "./analysisPlan";
 import "./styles/modelAnalysis.css";
 
 export type AnalysisTarget = {
@@ -13,11 +22,13 @@ export type AnalysisTarget = {
   Price: Price | null;
   Quote: string;
   MaxOutput: number;
+  OutputLimits: number[];
 };
 
 export type AnalysisPlan = {
   ID: string;
   Target: AnalysisTarget;
+  OutputLimit: number;
   Preview: BriefPreview;
   Instruction: string;
   Expires: number;
@@ -28,47 +39,41 @@ export type AnalysisResult = {
   Notice: string;
   Input: number | null;
   Output: number | null;
+  Truncated: boolean;
 };
+
+let lastConfirmed: Choice | undefined;
+export function useAnalysisSettings() {
+  const [choice, select] = useState(lastConfirmed);
+  const [busy, setBusy] = useState(false);
+  const [revision, update] = useState(0);
+  return {
+    choice,
+    select,
+    busy,
+    setBusy,
+    revision,
+    refresh: () => update((n) => n + 1),
+  };
+}
 
 type Props = {
   source: BriefSource;
   options: BriefOptions;
   preview: BriefPreview;
   openEvidence: (key: string) => void;
+  settings: ReturnType<typeof useAnalysisSettings>;
 };
 
-export function ModelAnalysis(props: Props) {
-  return (
-    <div className="modelAnalysis">
-      <Targets
-        key={JSON.stringify([props.source, props.options, props.preview])}
-        {...props}
-      />
-    </div>
-  );
-}
+const tokens = (n: number) => n.toLocaleString("zh-CN");
 
-function Targets(props: Props) {
-  const [targets, list] = useState<AnalysisTarget[]>();
-  const [entry, select] = useState("");
-  const [failed, fail] = useState(false);
-  useEffect(() => {
-    let mounted = true;
-    api()
-      .AnalysisTargets()
-      .then((items) => {
-        if (mounted) list(items ?? []);
-      })
-      .catch(() => {
-        if (mounted) fail(true);
-      });
-    return () => {
-      mounted = false;
-    };
-  }, []);
-  if (failed)
-    return <small role="status">本机目录读取失败，仍可复制给 Agent。</small>;
-  if (!targets) return <small role="status">正在读取本机模型目录…</small>;
+export function ModelAnalysis(props: Props) {
+  const { data: targets, notice } = useReport(
+    props.settings.revision,
+    async () => (await api().AnalysisTargets()) ?? [],
+  );
+  const { choice, select, busy } = props.settings;
+  if (!targets) return notice;
   if (!targets.length)
     return (
       <small role="status">
@@ -76,212 +81,268 @@ function Targets(props: Props) {
         Agent，或到模型库检查 API 账号和模型可见性。
       </small>
     );
-  const target = targets.find((t) => t.Entry === entry);
+  const selected = resolveChoice(targets, choice);
+  const target = selected?.target;
+  const limit = selected?.limit;
   return (
-    <>
-      <small>
-        请选择负责分析的 API 账号。仅列出本机目录中的可见 Chat
-        模型，尚未验证上游兼容性。
-      </small>
-      <div className="analysisSelector">
+    <div className="modelAnalysis">
+      <label>
+        分析模型
         <select
-          aria-label="负责分析的 API 账号和模型"
-          value={entry}
-          onChange={(e) => select(e.currentTarget.value)}
+          aria-label="分析模型"
+          disabled={busy}
+          value={target?.Entry ?? ""}
+          onChange={(e) => {
+            const t = targets.find((t) => t.Entry === e.currentTarget.value);
+            if (t) select(analysisChoice(t, t.MaxOutput));
+          }}
         >
-          <option value="">请选择分析来源（可能收费）</option>
+          <option value="" disabled>
+            选择 API 账号和模型
+          </option>
           {targets.map((t) => (
             <option value={t.Entry} key={t.Entry}>
-              {t.Provider} · {t.Account} · {t.Model}
+              {t.Model} · {t.Provider} · {t.Account}
             </option>
           ))}
         </select>
-      </div>
-      {target && <SingleAnalysis key={entry} target={target} {...props} />}
-    </>
-  );
-}
-
-function Destination({ target: t }: { target: AnalysisTarget }) {
-  return (
-    <div className="analysisDestination">
-      <div>
-        供应商 <bdi>{t.Provider}</bdi> · 账号 <bdi>{t.Account}</bdi>
-      </div>
-      <div>
-        模型 <bdi>{t.Model}</bdi> · 直连 <bdi>{t.Host}</bdi>
-      </div>
-      <small>
-        {t.Price
-          ? t.Quote +
-            "（美元 / 百万 Token）· 输入 " +
-            t.Price.Input +
-            " · 缓存读取 " +
-            t.Price.Cache +
-            " · 输出 " +
-            t.Price.Output
-          : "价格未知，可能收费"}
-      </small>
-      <small>
-        确认后直发 1 次，可能收费。请求输出上限 {t.MaxOutput}{" "}
-        Token，费用无硬上限。独立于网关用量和任务预算。
-      </small>
+      </label>
+      <label>
+        输出上限
+        <select
+          aria-label="输出上限"
+          disabled={busy || !target || target.OutputLimits.length < 2}
+          value={limit ?? ""}
+          onChange={(e) =>
+            target &&
+            select(analysisChoice(target, Number(e.currentTarget.value)))
+          }
+        >
+          {!target && <option value="">随模型选择</option>}
+          {target?.OutputLimits.map((n) => (
+            <option key={n} value={n}>
+              {tokens(n)} Token
+            </option>
+          ))}
+        </select>
+      </label>
+      {selected ? (
+        <SingleAnalysis
+          key={JSON.stringify([selected.target.Entry, selected.limit])}
+          {...props}
+          {...selected}
+        />
+      ) : (
+        <>
+          <button type="button" disabled className="primary">
+            <Sparkles />
+            确认分析
+          </button>
+          <small className="analysisWide">
+            {choice
+              ? "上次的分析来源已变化，请重新选择。"
+              : "选择模型后可核对发送内容。"}
+            只在确认时直发一次，可能收费。
+          </small>
+        </>
+      )}
     </div>
   );
 }
 
 function SingleAnalysis({
   target,
+  limit,
   source,
   options,
   preview,
   openEvidence,
-}: Props & { target: AnalysisTarget }) {
+  settings,
+}: Props & {
+  target: AnalysisTarget;
+  limit: number;
+}) {
   const [plan, show] = useState<AnalysisPlan>();
   const [result, display] = useState<AnalysisResult>();
-  const [notice, say] = useState("");
-  const [busy, setBusy] = useState(false);
-  const pending = useRef("");
+  const [problem, warn] = useState("");
+  const [canceling, cancel] = useState(false);
+  const active = useRef("");
   const mounted = useRef(true);
-  const locked = useRef(false);
+  const { busy, setBusy, select, refresh } = settings;
 
-  function revoke() {
-    const id = pending.current;
-    pending.current = "";
-    if (id)
-      void api()
-        .CancelAnalysis(id)
-        .catch(() => {
-          if (mounted.current) say("未能确认撤销，已发出的请求仍可能计费。");
-        });
-  }
+  // 换模型、调整上限或修改分享范围都挂载新表单。拿到结果后仅在
+  // 本机准备下次确认，短暂禁用按钮以防连点。唯一的发送入口是 confirm。
   useEffect(() => {
     mounted.current = true;
+    let disposed = false,
+      id = "";
+    let timer: number | undefined;
+    function revoke() {
+      if (id)
+        void api()
+          .CancelAnalysis(id)
+          .catch(() => {});
+    }
+    const prepare = () =>
+      enqueuePreview(async () => {
+        if (disposed) return;
+        try {
+          const next = await api().PrepareAnalysisWithLimit(
+            source,
+            options,
+            target.Entry,
+            limit,
+          );
+          id = next.ID;
+          if (disposed) {
+            revoke();
+            return;
+          }
+          if (!matchesPlan(next, target, limit, preview)) {
+            revoke();
+            warn("模型、上限或摘要已变化，请重新核对。");
+            return;
+          }
+          active.current = "";
+          show(next);
+          timer = window.setTimeout(
+            () => {
+              if (disposed || active.current) return;
+              revoke();
+              show(undefined);
+              warn("预览已过期，再次分析前请重新核对。");
+            },
+            Math.max(0, next.Expires - Date.now()),
+          );
+        } catch {
+          if (!disposed) warn("无法核对本机摘要和账号，请检查模型是否可用。");
+        }
+      });
+    const start = window.setTimeout(prepare, result ? 850 : 0);
     return () => {
       mounted.current = false;
+      window.clearTimeout(start);
+      disposed = true;
+      window.clearTimeout(timer);
       revoke();
     };
-  }, []);
-  useEffect(() => {
-    if (!plan || busy) return;
-    const timer = window.setTimeout(
-      () => {
-        if (locked.current) return;
-        revoke();
-        show(undefined);
-        say("确认已过期，请重新预览。");
-      },
-      Math.max(0, plan.Expires - Date.now()),
-    );
-    return () => window.clearTimeout(timer);
-  }, [plan, busy]);
+  }, [result]);
 
-  async function prepare() {
-    if (locked.current) return;
-    locked.current = true;
+  async function confirm() {
+    if (active.current || !plan || !matchesPlan(plan, target, limit, preview))
+      return;
+    active.current = plan.ID;
+    cancel(false);
     setBusy(true);
-    display(undefined);
-    say("正在本机核对摘要与账号…");
     try {
-      const next = await api().PrepareAnalysis(source, options, target.Entry);
-      pending.current = next.ID;
-      if (!mounted.current) {
-        revoke();
-        return;
+      const answer = await api().ConfirmAnalysis(plan.ID);
+      lastConfirmed = analysisChoice(target, limit);
+      if (mounted.current) {
+        show(undefined);
+        display(answer);
       }
-      if (
-        JSON.stringify(next.Preview) !== JSON.stringify(preview) ||
-        JSON.stringify(next.Target) !== JSON.stringify(target)
-      ) {
-        revoke();
-        say("摘要或账号信息已变，请重新打开分析面板。");
-        return;
-      }
-      show(next);
-      say("");
     } catch {
-      say("暂时无法预览，请核对本机记录、模型和账号，或稍后重试。");
+      if (mounted.current) warn("确认已失效或配置、摘要发生变化，请重新核对。");
     } finally {
-      locked.current = false;
       if (mounted.current) setBusy(false);
     }
   }
 
-  async function confirm() {
-    if (locked.current || !plan || pending.current !== plan.ID) return;
-    locked.current = true;
-    setBusy(true);
-    say("正在分析，取消后上游仍可能计费。");
-    try {
-      const answer = await api().ConfirmAnalysis(plan.ID);
-      if (mounted.current) {
-        display(answer);
-        say(answer.Notice);
-      }
-    } catch {
-      if (mounted.current)
-        say("确认已失效或配置、摘要有变动。请核对来源后重新预览。");
-    } finally {
-      locked.current = false;
-      pending.current = "";
-      if (mounted.current) {
-        show(undefined);
-        setBusy(false);
-      }
-    }
-  }
-
+  const next = target.OutputLimits.find((n) => n > limit);
   return (
     <>
-      <Destination target={target} />
-      {plan ? (
-        <>
-          <b>发送前核对全部文字 · 2 分钟内有效</b>
-          <small>系统指令</small>
-          <div className="analysisText">{plan.Instruction}</div>
-          <small>用户提问</small>
-          <div className="analysisText" tabIndex={0}>
-            {plan.Preview.Text}
-          </div>
-          <small>
-            将把以上文字发往 <bdi>{target.Host}</bdi>，使用账号{" "}
-            <bdi>{target.Account}</bdi>
-            。请确认接受该供应商的数据处理方式和收费。取消后仍可能计费。
-          </small>
-          <div className="row">
-            <button
-              type="button"
-              className="primary"
-              disabled={busy}
-              onClick={confirm}
-            >
-              确认发送 1 次
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                revoke();
-                if (!busy) {
-                  show(undefined);
-                  say("已撤销，未发送。");
-                } else say("正在取消，上游仍可能计费。");
-              }}
-            >
-              {busy ? "取消分析" : "取消发送"}
-            </button>
-          </div>
-        </>
+      {problem && !busy ? (
+        <button type="button" onClick={refresh}>
+          重新核对
+        </button>
       ) : (
-        <button type="button" disabled={busy} onClick={prepare}>
-          预览发送内容
+        <button
+          type="button"
+          className={result ? "" : "primary"}
+          disabled={busy || !plan}
+          onClick={confirm}
+        >
+          {!result && <Sparkles />}
+          {busy
+            ? "分析中…"
+            : result
+              ? "再次分析"
+              : plan
+                ? "确认分析"
+                : "核对中…"}
         </button>
       )}
-      {notice && <small role="status">{notice}</small>}
-      {result && (
-        <>
+      <div className="analysisWide analysisDestination">
+        <small>
+          直连 <bdi>{target.Host}</bdi> ·{" "}
+          <bdi>
+            {target.Provider} / {target.Account} / {target.Model}
+          </bdi>
+        </small>
+        <small>
+          {target.Price
+            ? target.Quote +
+              "（美元 / 百万 Token）· 输入 " +
+              target.Price.Input +
+              " · 缓存读取 " +
+              target.Price.Cache +
+              " · 输出 " +
+              target.Price.Output
+            : "价格未知"}
+          。每次确认直发一次，可能收费，不受网关和任务预算限制。
+        </small>
+      </div>
+      {busy && (
+        <div className="analysisWide row">
+          <small role="status" className="grow">
+            分析中，取消后上游仍可能计费。
+          </small>
+          <button
+            type="button"
+            disabled={canceling}
+            onClick={() => {
+              cancel(true);
+              void api()
+                .CancelAnalysis(active.current)
+                .catch(() => {
+                  if (mounted.current && active.current)
+                    warn("未能确认取消，正在等待上游返回。");
+                });
+            }}
+          >
+            {canceling ? "正在取消…" : "取消分析"}
+          </button>
+        </div>
+      )}
+      {problem && (
+        <small className="analysisWide" role="status">
+          {problem}
+        </small>
+      )}
+      {result && !busy && (
+        <div className="analysisWide analysisResult">
+          {result.Notice && (
+            <div className="analysisWarning" role="status">
+              <span>
+                {result.Notice}
+                {result.Truncated &&
+                  !next &&
+                  "已是最高档，可缩小范围或更换分析模型。"}
+              </span>
+              {result.Truncated && next && (
+                <button
+                  type="button"
+                  onClick={() => select(analysisChoice(target, next))}
+                >
+                  调至 {tokens(next)} Token
+                </button>
+              )}
+            </div>
+          )}
           <small>
-            本次独立分析 · 上游报告输入 {result.Input ?? "未知"} · 输出{" "}
-            {result.Output ?? "未知"} Token
+            本次独立分析 · 上游报告输入{" "}
+            {result.Input == null ? "未知" : tokens(result.Input)} · 输出{" "}
+            {result.Output == null ? "未知" : tokens(result.Output)} Token
           </small>
           {result.Answer && (
             <Explanation
@@ -290,7 +351,17 @@ function SingleAnalysis({
               openEvidence={openEvidence}
             />
           )}
-        </>
+        </div>
+      )}
+      {plan && (
+        <details className="analysisWide analysisInstruction">
+          <summary>系统指令与发送范围</summary>
+          <p>{plan.Instruction}</p>
+          <small>
+            仅发送以上系统指令和下方脱敏摘要。输出上限{" "}
+            {tokens(plan.OutputLimit)} Token，部分模型的推理也占用输出额度。
+          </small>
+        </details>
       )}
     </>
   );
@@ -306,7 +377,7 @@ function Explanation({
     <div className="analysisExplanation" role="region" aria-label="模型解释">
       <b>模型解释 · 未核实</b>
       <small>
-        上方摘要来自本机计算。可点击编号仅表示能查到对应请求，不能证明模型的说法。请核对后再采取行动。
+        下方摘要来自本机计算。可点击编号仅表示能查到对应请求，不能证明模型的说法。请核对后再采取行动。
       </small>
       {reply.warning && <small role="status">{reply.warning}</small>}
       <dl className="analysisText" tabIndex={0}>

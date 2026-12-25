@@ -44,6 +44,8 @@ button.briefTrigger {
   accent-color: var(--blue);
 }
 .briefSamples {
-  margin-top: 10px;
   gap: 10px 18px;
+}
+.briefJson > button {
+  margin: 10px 10px 10px 0;
 }

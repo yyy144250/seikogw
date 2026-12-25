@@ -295,6 +295,12 @@ declare global {
             options: import("./Brief").BriefOptions,
             entry: string,
           ): Promise<import("./ModelAnalysis").AnalysisPlan>;
+          PrepareAnalysisWithLimit(
+            source: import("./Brief").BriefSource,
+            options: import("./Brief").BriefOptions,
+            entry: string,
+            limit: number,
+          ): Promise<import("./ModelAnalysis").AnalysisPlan>;
           ConfirmAnalysis(id: string): Promise<import("./ModelAnalysis").AnalysisResult>;
           CancelAnalysis(id: string): Action;
           AnalysisTargets(): Promise<import("./ModelAnalysis").AnalysisTarget[]>;

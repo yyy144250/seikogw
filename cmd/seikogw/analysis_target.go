@@ -15,9 +15,23 @@ import (
 // AnalysisTarget 只在桌面端展示。账号备注与主机用于核对目的地，不放入提问。
 type AnalysisTarget struct {
 	Entry, Provider, Account, Model, Host string
-	MaxOutput                             int
+	MaxOutput                             int // 新版界面默认选择，可能低于可选上限。
+	OutputLimits                          []int
 	Price                                 *models.Price
 	Quote                                 string
+}
+
+// 预设档位由宿主统一生成并验证。目录未报告时仍有本机上限，
+// 目录报告了更小的值时，最后一档允许精确选中该值。
+func analysisOutputLimits(capacity int) []int {
+	limits := make([]int, 0, 5)
+	for _, n := range [...]int{1024, 2048, 4096, 8192, 16384} {
+		if capacity > 0 && capacity <= n {
+			return append(limits, capacity)
+		}
+		limits = append(limits, n)
+	}
+	return limits
 }
 
 // 仅使用标准 Chat Completions，明文 HTTP 仅供本机回环服务。
@@ -38,27 +52,25 @@ func analysisEndpoint(base, gateway string) (host, endpoint string) {
 type analysisDestination struct {
 	target                                    AnalysisTarget
 	base, endpoint, key, keyRef, modelVersion string
+	modelMaxOutput                            int
 }
 
-// 选择、预览、确认共用同一条只读目录路径。绝不触发 SyncSource 或探测。
-func analysisModel(i index, m models.Model, rows []config.SavedProvider, gateway string) (analysisDestination, bool) {
+// 列表只组装目标信息。选中目标的预览与确认才解析该账号的凭证。
+func analysisModel(i index, m models.Model, rows []config.SavedProvider, gateway string) (analysisDestination, config.SavedProvider, bool) {
 	p, err := chatAccount(i, m, rows)
 	if err != nil {
-		return analysisDestination{}, false
+		return analysisDestination{}, config.SavedProvider{}, false
 	}
 	host, endpoint := analysisEndpoint(p.URL, gateway)
 	if host == "" {
-		return analysisDestination{}, false
-	}
-	// chatAccount 已将 p.Keys 限制为唯一指定账号。
-	key, err := p.DiscoveryKey()
-	if err != nil || key == "" || strings.ContainsAny(key, "\r\n\x00") {
-		return analysisDestination{}, false
+		return analysisDestination{}, config.SavedProvider{}, false
 	}
 	k := p.Keys[0]
-	t := AnalysisTarget{Entry: m.ID, Provider: p.Name, Account: fmt.Sprintf("%s #%d", k.Name, k.ID), Model: m.Upstream, Host: host, MaxOutput: 1024}
-	if n := m.Meta.MaxOutput; n > 0 {
-		t.MaxOutput = min(n, t.MaxOutput)
+	limits := analysisOutputLimits(m.Meta.MaxOutput)
+	t := AnalysisTarget{
+		Entry: m.ID, Provider: p.Name, Account: fmt.Sprintf("%s #%d", k.Name, k.ID),
+		Model: m.Upstream, Host: host,
+		MaxOutput: min(4096, limits[len(limits)-1]), OutputLimits: limits,
 	}
 	if price := m.Meta.Price; price != nil && price.Valid() {
 		t.Price = price
@@ -69,7 +81,10 @@ func analysisModel(i index, m models.Model, rows []config.SavedProvider, gateway
 			t.Quote = "参考报价"
 		}
 	}
-	return analysisDestination{t, p.URL, endpoint, key, k.Ref, m.Meta.Version}, true
+	return analysisDestination{
+		target: t, base: p.URL, endpoint: endpoint, keyRef: k.Ref,
+		modelVersion: m.Meta.Version, modelMaxOutput: m.Meta.MaxOutput,
+	}, p, true
 }
 
 func (d *Desktop) AnalysisTargets() ([]AnalysisTarget, error) {
@@ -81,7 +96,7 @@ func (d *Desktop) AnalysisTargets() ([]AnalysisTarget, error) {
 	}
 	out := []AnalysisTarget{}
 	for _, m := range ms {
-		if dest, ok := analysisModel(i, m, rows, d.address); ok {
+		if dest, _, ok := analysisModel(i, m, rows, d.address); ok {
 			out = append(out, dest.target)
 		}
 	}

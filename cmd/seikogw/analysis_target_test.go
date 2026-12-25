@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 
@@ -51,7 +52,10 @@ func TestAnalysisTargetsOffline(t *testing.T) {
 		t.Fatal(err, targets)
 	}
 	a, b := targets[0], targets[1]
-	if a.Entry != "api/1/1/small" || a.Price != nil || a.MaxOutput != 1024 || b.Entry != "api/1/2/small" || b.Host != host || b.Account != "second-private #2" || b.Provider != "provider-private" || b.Model != "small" || b.Price == nil || b.Price.Output != 20 || b.Quote != "本地设置" || b.MaxOutput != 512 {
+	if a.Entry != "api/1/1/small" || a.Price != nil || a.MaxOutput != 4096 || b.Entry != "api/1/2/small" || b.Host != host || b.Account != "second-private #2" || b.Provider != "provider-private" || b.Model != "small" || b.Price == nil || b.Price.Output != 20 || b.Quote != "本地设置" || b.MaxOutput != 512 {
+		t.Fatal(targets)
+	}
+	if !slices.Equal(a.OutputLimits, []int{1024, 2048, 4096, 8192, 16384}) || !slices.Equal(b.OutputLimits, []int{512}) {
 		t.Fatal(targets)
 	}
 	raw, err := json.Marshal(targets)

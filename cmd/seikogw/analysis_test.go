@@ -279,20 +279,77 @@ func TestAnalysisResponseIsUntrusted(t *testing.T) {
 			})
 			p := prepareAnalysis(t, d, seedAnalysis(t))
 			r, err := d.ConfirmAnalysis(p.ID)
-			if err != nil || calls.Load() != 1 || !strings.Contains(r.Notice, tc.want) || r.Answer != "" || r.Output == nil || *r.Output != 3 {
+			if err != nil || calls.Load() != 1 || !strings.Contains(r.Notice, tc.want) || r.Answer != "" || r.Output == nil || *r.Output != 3 || r.Truncated != (tc.finish == "length") {
 				t.Fatal("untrusted reply", err, r.Notice)
 			}
 		})
 	}
 }
+
 func TestAnalysisOutputCap(t *testing.T) {
-	for _, raw := range []string{
-		strings.Replace(analysisGood, "answer-private", strings.Repeat("a", analysisAnswerLimit+1), 1),
-		strings.Replace(analysisGood, `"completion_tokens":3`, `"completion_tokens":513`, 1),
+	for _, tc := range []struct {
+		name, finish, text string
+		output             int
+		notice             string
+	}{
+		{"normal-at-limit", "stop", "ok", 1024, ""},
+		{"truncated-at-limit", "length", "partial", 1024, "截断"},
+		{"empty-after-reasoning", "length", "", 1024, "截断"},
+		{"empty", "stop", " ", 3, "未收到"},
+		{"over-limit", "stop", "ok", 1025, "上报"},
+		{"byte-limit", "stop", strings.Repeat("a", analysisAnswerLimit), 1024, ""},
+		{"over-bytes", "stop", strings.Repeat("字", analysisAnswerLimit/3+1), 1024, "KiB"},
 	} {
-		r := readAnalysis([]byte(raw), "secret-two", 512)
-		if r.Answer != "" || !strings.Contains(r.Notice, "过长") {
-			t.Fatal("unexpected answer over limit", r.Notice)
-		}
+		t.Run(tc.name, func(t *testing.T) {
+			raw, err := json.Marshal(map[string]any{
+				"choices": []any{map[string]any{"finish_reason": tc.finish, "message": map[string]string{"role": "assistant", "content": tc.text}}},
+				"usage":   map[string]int{"prompt_tokens": 285, "completion_tokens": tc.output},
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			r := readAnalysis(raw, "secret-two", 1024)
+			if r.Input == nil || *r.Input != 285 || r.Output == nil || *r.Output != int64(tc.output) || r.Truncated != (tc.finish == "length") {
+				t.Fatal("lost usage or incorrect truncation flag", r.Notice)
+			}
+			if tc.notice == "" {
+				if r.Answer != tc.text || r.Notice != "" {
+					t.Fatal("complete content rejected", r.Notice)
+				}
+			} else if r.Answer != "" || !strings.Contains(r.Notice, tc.notice) {
+				t.Fatal("incorrect failure classification", r.Notice)
+			}
+		})
+	}
+}
+
+func TestAnalysis429(t *testing.T) {
+	for _, tc := range []struct{ name, body, retry, want string }{
+		{"rate", `{"error":{"code":"rate_limit_exceeded","message":"secret-two"}}`, "15", "15 秒"},
+		{"rate-type", `{"error":{"type":"rate_limit_error"}}`, "secret-two", "速率"},
+		{"invalid-retry", `{"error":{"type":"rate_limit_error"}}`, "99999999", "速率"},
+		{"quota", `{"error":{"type":"insufficient_quota"}}`, "15", "额度"},
+		{"credit", `{"error":{"code":"credit_balance_exhausted","type":"rate_limit_error"}}`, "", "额度"},
+		{"spend", `{"error":{"code":"api_key_spend_limit_exceeded"}}`, "", "消费"},
+		{"undisclosed", `{"error":{"code":"secret-two","message":"insufficient_quota"}}`, "", "无法确认"},
+		{"oversized", `{"error":{"code":"rate_limit_exceeded"}}` + strings.Repeat(" ", 9<<10), "", "无法确认"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var calls atomic.Int32
+			d, _ := analysisFixture(t, func(w http.ResponseWriter, r *http.Request) {
+				calls.Add(1)
+				w.Header().Set("Retry-After", tc.retry)
+				w.WriteHeader(http.StatusTooManyRequests)
+				io.WriteString(w, tc.body)
+			})
+			p := prepareAnalysis(t, d, seedAnalysis(t))
+			r, err := d.ConfirmAnalysis(p.ID)
+			if err != nil || calls.Load() != 1 || r.Answer != "" || r.Truncated || r.Input != nil || r.Output != nil {
+				t.Fatal("invalid 429 result", err, r.Notice)
+			}
+			if !strings.Contains(r.Notice, "HTTP 429") || !strings.Contains(r.Notice, tc.want) || strings.Contains(r.Notice, "secret-two") || strings.Contains(r.Notice, "99999999") || strings.Contains(r.Notice, "15 秒") != (tc.name == "rate") {
+				t.Fatal("unsafe or imprecise 429 notice", r.Notice)
+			}
+		})
 	}
 }

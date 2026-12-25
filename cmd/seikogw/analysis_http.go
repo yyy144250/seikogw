@@ -7,19 +7,22 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"strconv"
 	"strings"
 )
 
 const (
 	analysisRequestLimit  = 64 << 10
-	analysisResponseLimit = 128 << 10
-	analysisAnswerLimit   = 16 << 10
+	analysisResponseLimit = 512 << 10 // JSON 信封可含转义文本和不展示的推理内容。
+	analysisAnswerLimit   = 64 << 10  // 解码后的 UTF-8 正文，独立于所选 Token 档位。
+	analysisErrorLimit    = 8 << 10
 )
 
 // 本次上游自报计量仅供展示，不写调用日志、评测历史或任务计量。
 type AnalysisResult struct {
 	Notice, Answer string
 	Input, Output  *int64
+	Truncated      bool // 只认上游明确返回的 length，不从用量猜测。
 }
 
 func sendAnalysis(ctx context.Context, a preparedAnalysis) AnalysisResult {
@@ -44,6 +47,9 @@ func sendAnalysis(ctx context.Context, a preparedAnalysis) AnalysisResult {
 	}
 	defer res.Body.Close()
 	if res.StatusCode != http.StatusOK {
+		if res.StatusCode == http.StatusTooManyRequests {
+			return AnalysisResult{Notice: analysis429(res)}
+		}
 		if res.StatusCode/100 == 3 {
 			return AnalysisResult{Notice: "上游要求重定向，已拒绝跳转"}
 		}
@@ -53,7 +59,34 @@ func sendAnalysis(ctx context.Context, a preparedAnalysis) AnalysisResult {
 	if err != nil || len(raw) > analysisResponseLimit {
 		return AnalysisResult{Notice: "回复不完整或超出大小限制"}
 	}
-	return readAnalysis(raw, a.dest.key, a.dest.target.MaxOutput)
+	return readAnalysis(raw, a.dest.key, a.plan.OutputLimit)
+}
+
+// 只把已知错误码映射为本机提示，不回显错误正文、未知代码或原始响应头。
+func analysis429(res *http.Response) string {
+	const prefix = "上游返回 HTTP 429，未重试。"
+	const unknown = prefix + "无法确认原因，请检查 API 账号的速率限制和可用额度。"
+	raw, err := io.ReadAll(io.LimitReader(res.Body, analysisErrorLimit+1))
+	var reply struct {
+		Error struct{ Code, Type string }
+	}
+	if err != nil || len(raw) > analysisErrorLimit || json.Unmarshal(raw, &reply) != nil {
+		return unknown
+	}
+	for _, code := range []string{reply.Error.Code, reply.Error.Type} {
+		switch code {
+		case "insufficient_quota", "credit_balance_exhausted":
+			return prefix + "API 额度不足，请核对该账号的可用额度或余额。"
+		case "organization_spend_limit_exceeded", "api_key_spend_limit_exceeded", "billing_hard_limit_reached":
+			return prefix + "已达消费上限，请核对组织或密钥的预算。"
+		case "rate_limit_exceeded", "rate_limit_error":
+			if n, err := strconv.ParseUint(res.Header.Get("Retry-After"), 10, 32); err == nil && n > 0 && n <= 86400 {
+				return prefix + fmt.Sprintf("请求速率受限，上游建议等待 %d 秒后再试。", n)
+			}
+			return prefix + "请求速率受限，请稍后再试。"
+		}
+	}
+	return unknown
 }
 
 func readAnalysis(raw []byte, key string, maxOutput int) AnalysisResult {
@@ -93,8 +126,13 @@ func readAnalysis(raw []byte, key string, maxOutput int) AnalysisResult {
 		r.Notice = "回复要求调用工具，已拒绝执行"
 	case c.Finish == "content_filter":
 		r.Notice = "回答已被上游过滤，无法复核"
-	case c.Finish == "length" || len(m.Content) > analysisAnswerLimit || r.Output != nil && *r.Output > int64(maxOutput):
-		r.Notice = "回答截断或过长，无法复核"
+	case c.Finish == "length":
+		r.Truncated = true
+		r.Notice = fmt.Sprintf("上游截断了回答，本次输出上限为 %d Token。未自动重试。", maxOutput)
+	case len(m.Content) > analysisAnswerLimit:
+		r.Notice = fmt.Sprintf("回答正文超过本机 %d KiB 的展示上限，请缩小分析范围。", analysisAnswerLimit>>10)
+	case r.Output != nil && *r.Output > int64(maxOutput):
+		r.Notice = fmt.Sprintf("上游上报的输出超过所选的 %d Token 上限，请核对该线路的用量统计。", maxOutput)
 	case c.Finish == "stop" && m.Role == "assistant" && strings.TrimSpace(m.Content) != "" && !strings.Contains(m.Content, key):
 		r.Answer, r.Notice = m.Content, ""
 	}

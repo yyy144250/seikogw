@@ -16,7 +16,7 @@ export function modelReply(
   const sections: Section[] = [];
   const malformed: Reply = {
     sections: [{ title: "原始文字", parts: [{ text: plain }] }],
-    warning: "回答未按约定分成四项，无法定位引用。请对照上方本机摘要核查。",
+    warning: "回答未按约定分成四项，无法定位引用。请对照本机摘要核查。",
   };
   if (lines.length !== titles.length) return malformed;
 
