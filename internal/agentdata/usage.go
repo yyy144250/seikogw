@@ -11,8 +11,9 @@ import (
 
 // Reader belongs to one serial connection with a fixed permission set.
 type Reader struct {
-	db      *store.Store
-	amounts bool
+	db       *store.Store
+	amounts  bool
+	sessions map[string]reference
 }
 
 func New(db *store.Store, amounts bool) *Reader {
