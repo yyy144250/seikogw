@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"hash"
 	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -45,7 +46,7 @@ type pageSource struct{ js, css string }
 // bundleReader 只读取当次声明过的静态资源。摘要绑定文件名、长度与原始字节，
 // 打开页面时使用同一份内存内容，避免重新按路径从磁盘取未授权的代码。
 type bundleReader struct {
-	root  *os.Root
+	open  func(string) (fs.File, error)
 	sum   hash.Hash
 	bytes int
 }
@@ -67,7 +68,15 @@ func discover(dir string) (snapshot, error) {
 	if opened, err := root.Stat("."); err != nil || !os.SameFile(info, opened) {
 		return s, errDirectory
 	}
-	r := bundleReader{root: root, sum: sha256.New()}
+	return readBundle(func(name string) (fs.File, error) {
+		return openLocal(root, name)
+	})
+}
+
+// 内置资源和本地目录只在打开文件时有区别，清单、大小限制和内容摘要保持一致。
+func readBundle(open func(string) (fs.File, error)) (snapshot, error) {
+	var s snapshot
+	r := bundleReader{open: open, sum: sha256.New()}
 	data, err := r.read(ManifestFile, maxManifest)
 	if err != nil {
 		return s, err
@@ -105,32 +114,45 @@ func discover(dir string) (snapshot, error) {
 	return s, nil
 }
 
-func (r *bundleReader) read(name string, limit int) ([]byte, error) {
-	if len(name) > 256 || !filepath.IsLocal(name) {
-		return nil, errAsset
-	}
+func openLocal(root *os.Root, name string) (fs.File, error) {
 	// os.Root 固定根目录边界，逐段检查进一步拒绝目录内软链与特殊文件。
 	for i, c := range name {
 		if c != '/' {
 			continue
 		}
-		st, err := r.root.Lstat(name[:i])
+		st, err := root.Lstat(name[:i])
 		if err != nil || !st.IsDir() {
 			return nil, errAsset
 		}
 	}
-	limit = min(limit, maxBundle-r.bytes)
-	st, err := r.root.Lstat(name)
-	if err != nil || !st.Mode().IsRegular() || st.Size() > int64(limit) {
+	st, err := root.Lstat(name)
+	if err != nil || !st.Mode().IsRegular() {
 		return nil, errAsset
 	}
-	f, err := r.root.Open(name)
+	f, err := root.Open(name)
+	if err != nil {
+		return nil, errAsset
+	}
+	actual, err := f.Stat()
+	if err != nil || !os.SameFile(st, actual) {
+		f.Close()
+		return nil, errAsset
+	}
+	return f, nil
+}
+
+func (r *bundleReader) read(name string, limit int) ([]byte, error) {
+	if len(name) > 256 || !fs.ValidPath(name) || !filepath.IsLocal(name) {
+		return nil, errAsset
+	}
+	limit = min(limit, maxBundle-r.bytes)
+	f, err := r.open(name)
 	if err != nil {
 		return nil, errAsset
 	}
 	defer f.Close()
-	actual, err := f.Stat()
-	if err != nil || !os.SameFile(st, actual) || !actual.Mode().IsRegular() {
+	st, err := f.Stat()
+	if err != nil || !st.Mode().IsRegular() || st.Size() > int64(limit) {
 		return nil, errAsset
 	}
 	data, err := io.ReadAll(io.LimitReader(f, int64(limit)+1))

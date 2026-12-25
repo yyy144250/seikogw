@@ -8,27 +8,77 @@
   min-width: 0;
   overflow-wrap: anywhere;
 }
+.extensionCenter {
+  container-type: inline-size;
+}
 .extensionCenter p,
-.extDetails p {
+.extDetails p,
+.extDetails h3,
+.extensionCenter > small,
+.extensionCenter .row small {
   margin: 0;
 }
 .extensionCenter .row,
-.extActions {
+.extDetails .row {
   flex-wrap: wrap;
   gap: 9px;
+}
+.extBuiltin {
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: center;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+.extGlyph {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  color: var(--blue);
+  background: var(--blue-soft);
+}
+.extGlyph.ticket {
+  color: #137663;
+  background: #e5f6f1;
+}
+.extGlyph svg {
+  width: 19px;
+  height: 19px;
+}
+.extSummary > small {
+  display: block;
+  margin-top: 3px;
+}
+.extActions button {
+  height: 32px;
+  padding: 0 10px;
+  font-size: 13px;
+}
+@container (max-width: 560px) {
+  .extBuiltin {
+    grid-template-columns: 36px minmax(0, 1fr);
+    align-items: start;
+  }
+  .extActions {
+    grid-column: 2;
+  }
 }
 .extRow {
   border-top: 1px solid var(--line);
   padding: 16px 0 9px;
   gap: 9px;
 }
-.extRow .row b {
+.extRow .row b,
+.extSummary b {
   font-weight: 600;
 }
 .extRow .row small:last-child {
   margin-left: auto;
 }
-.extRow .row .extOn {
+.extensionCenter .extOn {
   color: #167756;
 }
 .extDetails code,
@@ -42,9 +92,12 @@
 .extDetails code {
   font-size: 12px;
 }
+.extNote + .extensionCenter {
+  margin-top: var(--panel-gap);
+}
 .extEmpty {
   align-items: center;
-  padding: 38px 12px;
+  padding: 20px 12px;
   text-align: center;
 }
 .extEmpty svg {
@@ -63,6 +116,7 @@
   gap: 9px;
 }
 .extDetails input[type="checkbox"] {
+  flex: none;
   width: 16px;
   height: 16px;
 }

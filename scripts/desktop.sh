@@ -1,6 +1,7 @@
 #!/bin/sh
 set -eu
 cd "$(dirname "$0")/.."
+sh scripts/builtin-extensions.sh
 version=${SEIKO_VERSION:-dev}
 short=${version#v}
 short=${short%%-*}

@@ -34,7 +34,7 @@ func main() {
 		log.Fatal(err)
 	}
 	app := &Desktop{plans: &plan.Store{Path: filepath.Join(dir, "SeikoGW", "plans.json")}}
-	app.ext.registry, err = extensions.Open(filepath.Join(dir, "SeikoGW", "extensions-v1.json"))
+	app.ext.registry, err = extensions.OpenWithBuiltins(filepath.Join(dir, "SeikoGW", "extensions-v1.json"), frontend.BuiltinExtensions)
 	if err != nil {
 		log.Print("无法读取本机扩展列表")
 	}

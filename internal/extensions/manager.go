@@ -2,6 +2,7 @@ package extensions
 
 import (
 	"errors"
+	"io/fs"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -25,11 +26,13 @@ var (
 	errRegistry = errors.New("扩展登记文件不可用，未保存本次修改")
 	errChanged  = errors.New("扩展文件发生变化，请重新加载并确认")
 	errMissing  = errors.New("扩展未注册")
+	errBuiltin  = errors.New("内置扩展随应用更新，只支持启用和停用")
 )
 
 // Info 仅给本机管理界面，不能转发给扩展页面。
 type Info struct {
 	Manifest
+	Builtin   bool     `json:"builtin"`
 	Directory string   `json:"directory"`
 	Digest    string   `json:"digest"`
 	State     string   `json:"state"`
@@ -47,8 +50,9 @@ type registration struct {
 }
 
 type registry struct {
-	Version int            `json:"version"`
-	Entries []registration `json:"entries"`
+	Version  int                 `json:"version"`
+	Entries  []registration      `json:"entries"`
+	Builtins map[string]approval `json:"builtins,omitempty"`
 }
 
 type entry struct {
@@ -70,26 +74,44 @@ func (m Manifest) clone() Manifest {
 }
 
 type Manager struct {
-	mu        sync.Mutex
-	file      string
-	entries   map[string]entry
-	instances map[string]instanceLease
-	closed    bool
+	mu           sync.Mutex
+	file         string
+	entries      map[string]entry
+	instances    map[string]instanceLease
+	builtinCount int
+	shadowed     []registration
+	closed       bool
 }
 
 // Open 在启动时重新读取每个目录。磁盘上的登记文件只有来源、版本摘要和授权，
 // 不保存源码。目录损坏只停用对应扩展，不阻断其他扩展恢复。
 func Open(file string) (*Manager, error) {
+	return OpenWithBuiltins(file, nil)
+}
+
+// OpenWithBuiltins 仅接受宿主编译进应用的资源。内置身份与内容都不从登记文件获取。
+func OpenWithBuiltins(file string, builtins fs.FS) (*Manager, error) {
 	reg := registry{Version: 1}
 	if !filepath.IsAbs(file) || localfile.Read(file, &reg) != nil || reg.Version != 1 || len(reg.Entries) > maxExtensions {
 		return nil, errRegistry
 	}
 	m := &Manager{file: file, entries: map[string]entry{}, instances: map[string]instanceLease{}}
-	dirty := false
+	dirty, err := m.installBuiltins(builtins, reg.Builtins)
+	if err != nil {
+		return nil, err
+	}
+	seen := map[string]bool{}
 	for _, r := range reg.Entries {
-		_, exists := m.entries[r.ID]
-		if !validID(r.ID) || exists || !label(r.Name, 64) || !filepath.IsAbs(r.Directory) {
+		if !validID(r.ID) || seen[r.ID] || !label(r.Name, 64) || !filepath.IsAbs(r.Directory) {
 			return nil, errRegistry
+		}
+		seen[r.ID] = true
+		if m.entries[r.ID].info.Builtin {
+			// 旧版允许任意 ID。保留同名本地登记，但不执行，也不将授权转给内置扩展。
+			dirty = dirty || r.Enabled || len(r.Grants) > 0
+			r.Enabled, r.Grants = false, nil
+			m.shadowed = append(m.shadowed, r)
+			continue
 		}
 		e := load(r)
 		m.entries[r.ID] = e
@@ -157,10 +179,13 @@ func (m *Manager) preview(dir string) (Info, error) {
 	if err != nil {
 		return Info{}, err
 	}
+	if strings.HasPrefix(snap.manifest.ID, builtinPrefix) {
+		return Info{}, errors.New("seikogw. 是内置扩展保留的 ID 前缀，请更改本地扩展 ID")
+	}
 	if _, exists := m.entries[snap.manifest.ID]; exists {
 		return Info{}, errors.New("相同 ID 的扩展已经注册，请使用重新加载")
 	}
-	if len(m.entries) >= maxExtensions {
+	if len(m.entries)-m.builtinCount+len(m.shadowed) >= maxExtensions {
 		return Info{}, errors.New("最多注册 32 个本地扩展")
 	}
 	return Info{Manifest: snap.manifest, Directory: dir, Digest: snap.digest, State: Disabled}, nil
@@ -189,7 +214,15 @@ func (m *Manager) List() []Info {
 		i.Grants = slices.Clone(i.Grants)
 		result = append(result, i)
 	}
-	slices.SortFunc(result, func(a, b Info) int { return strings.Compare(a.ID, b.ID) })
+	slices.SortFunc(result, func(a, b Info) int {
+		if a.Builtin != b.Builtin {
+			if a.Builtin {
+				return -1
+			}
+			return 1
+		}
+		return strings.Compare(a.ID, b.ID)
+	})
 	return result
 }
 
@@ -214,8 +247,14 @@ func (m *Manager) Enable(id, digest string, grants []string) error {
 	if e.info.Digest != digest || e.info.State != Disabled && e.info.State != Active {
 		return errChanged
 	}
-	if !validGrants(e.info.Manifest, grants) {
+	if !canEnable(e.info, grants) {
 		return errPermission
+	}
+	if e.info.Builtin {
+		e.info.State = Active
+		e.info.Grants = slices.Clone(grants)
+		e.info.Detail = ""
+		return m.replace(id, &e)
 	}
 	r := e.record()
 	r.Enabled = true
@@ -237,6 +276,9 @@ func (m *Manager) Reload(id string) error {
 	if err != nil {
 		return err
 	}
+	if e.info.Builtin {
+		return errBuiltin
+	}
 	next := load(e.record())
 	return m.replace(id, &next)
 }
@@ -252,15 +294,21 @@ func (m *Manager) Disable(id string) error {
 		e.info.State = Disabled
 	}
 	e.info.Grants = nil
-	e.bundle = snapshot{}
+	if !e.info.Builtin {
+		e.bundle = snapshot{}
+	}
 	return m.replace(id, &e)
 }
 
 func (m *Manager) Uninstall(id string) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	if _, err := m.find(id); err != nil {
+	e, err := m.find(id)
+	if err != nil {
 		return err
+	}
+	if e.info.Builtin {
+		return errBuiltin
 	}
 	return m.replace(id, nil)
 }
@@ -281,14 +329,14 @@ func (m *Manager) replace(id string, next *entry) error {
 }
 
 func (m *Manager) save(id string, next *entry) error {
-	reg := registry{Version: 1}
+	reg := registry{Version: 1, Entries: slices.Clone(m.shadowed), Builtins: map[string]approval{}}
 	for k, v := range m.entries {
 		if k != id {
-			reg.Entries = append(reg.Entries, v.record())
+			reg.add(v)
 		}
 	}
 	if next != nil {
-		reg.Entries = append(reg.Entries, next.record())
+		reg.add(*next)
 	}
 	slices.SortFunc(reg.Entries, func(a, b registration) int { return strings.Compare(a.ID, b.ID) })
 	if localfile.Write(m.file, reg) != nil {

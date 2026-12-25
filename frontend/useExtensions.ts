@@ -3,6 +3,7 @@ import { api } from "./desktop";
 import { extensionEntries } from "./extensionEntries";
 type Item = { id: string; title: string };
 export type Extension = {
+  builtin?: boolean;
   id: string;
   name: string;
   version: string;
