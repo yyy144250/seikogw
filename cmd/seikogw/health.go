@@ -11,7 +11,9 @@ func (d *Desktop) ProviderHealth(days int) (metering.HealthReport, error) {
 		return metering.HealthReport{}, err
 	}
 	defer db.Close()
-	r, err := db.ProviderHealth(days, time.Now())
+	// The store uses an exclusive upper bound. Include the current millisecond
+	// so a completed local probe is visible even on an immediate refresh.
+	r, err := db.ProviderHealth(days, time.Now().Add(time.Millisecond))
 	if err == nil {
 		attachAssessments(&r)
 	}

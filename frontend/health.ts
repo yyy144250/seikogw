@@ -69,6 +69,7 @@ export type HealthLine = Series & {
   Recent: { ID: string; At: number; Status: number; Audit?: Audit }[] | null;
 };
 export type HealthReport = {
+  Snapshot: number;
   AssessmentWarning?: string;
   From: number;
   Until: number;

@@ -45,6 +45,7 @@ type Line struct {
 	Accounts          []*AccountHealth `json:",omitempty"`
 }
 type HealthReport struct {
+	Snapshot          int64
 	AssessmentWarning string `json:",omitempty"`
 	From, Until       int64
 	Skipped           int
@@ -65,12 +66,16 @@ type HealthWindow struct {
 	accounts    map[accountKey]*AccountHealth
 }
 
+func healthEligible(e *insight.Event) bool {
+	return !e.RelayOnly && e.Path != "local" && e.Attempts > 0 && e.Status >= 200 && e.Upstream != "" && e.Protocol != ""
+}
+
 // Add expects events newest first so Recent stays bounded.
 func (w *HealthWindow) Add(e insight.Event) {
 	if e.At >= w.Until || e.At < w.From-(w.Until-w.From) {
 		return
 	}
-	if e.RelayOnly || e.Path == "local" || e.Attempts <= 0 || e.Status < 200 || e.Upstream == "" || e.Protocol == "" {
+	if !healthEligible(&e) {
 		w.skipped++
 		return
 	}

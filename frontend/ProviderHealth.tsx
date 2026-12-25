@@ -230,6 +230,7 @@ export function ProviderHealth({ names }: { names: Map<number, string> }) {
           key={JSON.stringify([id, selected.Provider])}
           line={selected}
           name={name(selected)}
+          snapshot={report.Snapshot}
           from={report.From}
           until={report.Until}
         />

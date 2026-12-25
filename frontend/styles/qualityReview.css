@@ -1,0 +1,40 @@
+.qualityReview {
+  min-width: 0;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.qualityReview .qualityTable th:first-child {
+  width: 44%;
+}
+.qualityReview .qualityTable small {
+  text-align: inherit;
+  margin: 2px 0;
+}
+.qualityReview .qualityTable button {
+  display: inline-block;
+  max-width: 100%;
+  text-align: inherit;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  height: auto;
+  padding: 4px 0;
+  color: var(--blue);
+}
+.qualityGroups {
+  max-height: min(360px, 50vh);
+  overflow: auto;
+}
+.qualityGroups thead th {
+  position: sticky;
+  top: 0;
+  background: #f7f9fc;
+  z-index: 1;
+}
+.qualityReview .qualityTable .qualityPair {
+  background: #f7f9fc;
+  text-align: left;
+  padding: 12px;
+  line-height: 1.65;
+}

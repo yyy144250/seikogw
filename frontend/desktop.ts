@@ -148,6 +148,8 @@ declare global {
           BenchImport(data: string): Promise<string>;
           BenchExamples(): Promise<string>;
           BenchRecheck(id: string): Promise<string>;
+          QualityReview(query:import("./QualityReview").QualityQuery):Promise<import("./QualityReview").QualityReport>;
+          QualityDifference(before:string,after:string,snapshot:number):Promise<import("./EnvironmentDiff").Check["Difference"]>;
           ProviderHealth(days:number):Promise<import("./health").HealthReport>;
           CompareUsage(before:string,after:string,dimension:string):Promise<import("./CostComparison").Comparison>;
           SyncUsage(day: string): Promise<import("./DeviceUsage").DeviceReport>;

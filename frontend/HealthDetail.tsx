@@ -1,3 +1,4 @@
+import { QualityReview } from "./QualityReview";
 import { useEffect, useState } from "react";
 import { ListChecks, Gauge, Search, ArrowUpRight } from "lucide-react";
 import { useView } from "./Explore";
@@ -158,10 +159,12 @@ const fields: [string, (m: Metrics) => string | number][] = [
 
 function Request({
   id,
+  snapshot,
   name,
   close,
 }: {
   id: string;
+  snapshot: number;
   name: string;
   close: () => void;
 }) {
@@ -169,7 +172,7 @@ function Request({
   useEffect(() => {
     let active = true;
     api()
-      .Activity({ ID: id })
+      .Activity({ ID: id, Snapshot: snapshot })
       .then(({ Rows }) => {
         if (active) show(Rows[0]?.ID === id ? Rows[0] : null);
       })
@@ -179,7 +182,7 @@ function Request({
     return () => {
       active = false;
     };
-  }, [id]);
+  }, [id, snapshot]);
   return row ? (
     <RequestDetail row={row} close={close} provider={name} />
   ) : (
@@ -204,11 +207,13 @@ function accountName(a: AccountHealth) {
 
 export function HealthDetail({
   line,
+  snapshot,
   name,
   from,
   until,
 }: {
   line: HealthLine;
+  snapshot: number;
   name: string;
   from: number;
   until: number;
@@ -301,6 +306,19 @@ export function HealthDetail({
           {m.UsageFlags} 次
         </b>
       )}
+      {!!(m.Requests + b.Requests) && <QualityReview
+        query={{
+          Provider: line.Provider,
+          Model: line.Model,
+          From: from,
+          Until: until,
+          Snapshot: snapshot,
+          SourceKind: account?.SourceKind ?? "",
+          AccountRef: account?.AccountRef ?? "",
+          SingleAccount: !!account,
+        }}
+        open={open}
+      />}
       <Trend m={m} open={open} />
       {(!!examples.length || !!previous.length || !!recent?.length) && (
         <Disclosure
@@ -415,7 +433,7 @@ export function HealthDetail({
           </div>
         </Disclosure>
       )}
-      {request && <Request id={request} close={() => open("")} name={name} />}
+      {request && <Request snapshot={snapshot} id={request} close={() => open("")} name={name} />}
     </article>
   );
 }
