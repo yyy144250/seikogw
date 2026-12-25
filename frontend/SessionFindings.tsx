@@ -1,4 +1,5 @@
 import { useRef, useState, type ReactNode } from "react";
+import { changeHint } from "./sessionSpend";
 import { fmt } from "./activity";
 import { api } from "./desktop";
 import { sessionSample } from "./sessionCenter";
@@ -11,6 +12,8 @@ export type SessionFinding = {
   Kind: "failed_usage" | "auxiliary" | "input_growth" | "cache_drop";
   ID: string;
   PreviousID: string;
+  Part: string;
+  DeltaBytes: number;
   Hits: number;
   Samples: number;
   Before: number;
@@ -88,7 +91,8 @@ function describe(f: SessionFinding) {
           fmt(f.Before) +
           " → " +
           fmt(f.After) +
-          " tok。可检查历史消息与工具结果体积。",
+          " tok。" +
+          changeHint(f.Part, f.DeltaBytes, false),
       ];
     case "cache_drop":
       return [
@@ -100,7 +104,8 @@ function describe(f: SessionFinding) {
           (f.BeforeRate * 100).toFixed(1) +
           "% → " +
           (f.AfterRate * 100).toFixed(1) +
-          "%。可能与前缀变化有关，无法确认原因。",
+          "%。" +
+          changeHint(f.Part, f.DeltaBytes, true),
       ];
   }
 }

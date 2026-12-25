@@ -1,3 +1,5 @@
+import { SessionSpend } from "./SpendBreakdown";
+import type { Spend, Carriage } from "./sessionSpend";
 import { SessionHandoffs } from "./SessionHandoffs";
 import { Brief } from "./Brief";
 import {
@@ -37,7 +39,8 @@ export type SessionReport = {
   PeakTokens: number;
   InputStart: number;
   InputEnd: number;
-  Carried: number;
+  Attribution: Spend[];
+  Carriage: Carriage;
   Revision: string;
 };
 
@@ -134,10 +137,24 @@ export function SessionReview({
         {d.Unconfirmed} 条未确认。
         金额按请求记录估算，未计价不代表免费。关闭后刷新会话可查看新增请求。
       </small>
+      {d.Attribution && (
+        <SessionSpend
+          rows={d.Attribution}
+          carriage={d.Carriage}
+          session={item.Key}
+          snapshot={snapshot}
+        />
+      )}
       <SessionFindings
         session={item.Key}
         snapshot={snapshot}
-        findings={d.Findings}
+        findings={
+          d.Attribution
+            ? d.Findings.filter(
+                (f) => f.Kind === "cache_drop" || f.Kind === "input_growth",
+              )
+            : d.Findings
+        }
         pairs={d.ComparablePairs}
       />
       <SessionBilling billing={d.Billing} totals={t} />
@@ -174,12 +191,6 @@ export function SessionReview({
               {fmt(d.PeakTokens)} tok ↗
             </SessionSample>
           </div>
-        )}
-        {!!d.Carried && (
-          <small>
-            观察到 {fmt(d.Carried)}{" "}
-            次相同编号与摘要的工具结果再次出现，可能来自历史上下文。最多跟踪一万种结果。
-          </small>
         )}
       </details>
       <div className="row">

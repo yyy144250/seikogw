@@ -16,3 +16,10 @@
   margin-top: 4px;
   line-height: 1.5;
 }
+.sessionFindings > .row {
+  flex-wrap: wrap;
+}
+.sessionFindings .sampleLink {
+  max-width: 100%;
+  white-space: normal;
+}
