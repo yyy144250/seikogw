@@ -66,3 +66,67 @@ test("损坏或过期的侧栏偏好无法新增内置页或复活停用扩展",
   assert.deepEqual(extensionPages(entries), entries.slice(0, 2));
   assert.deepEqual(readPins(JSON.stringify(pins)), pins);
 });
+import { commands, findCommands, paletteShortcut } from "./navigation.ts";
+test("命令面板包含隐藏页、已启用扩展和中文别名，历史不能成为操作", () => {
+  let result;
+  const ext = {
+    id: "page:3",
+    title: "周报",
+    kind: "command",
+    owner: "本地助手",
+    run: () => {
+      result = "report";
+    },
+  };
+  const all = commands(
+    (i) => {
+      result = i;
+    },
+    {
+      extensions: [ext],
+      manageExtensions: () => {
+        result = "manage";
+      },
+    },
+  );
+  assert.equal(all.length, 18);
+  assert.equal(new Set(all.map((c) => c.id)).size, 18);
+  for (const [text, expected] of [
+    ["质量抽查", 10],
+    ["Gateway", 3],
+    ["路由组", 0],
+    ["用量 Usage", 4],
+    ["models", 2],
+    ["设置 插件", "manage"],
+    ["本地 周报", "report"],
+  ]) {
+    const match = findCommands(all, text, ["unknown", {}]);
+    assert.equal(match.length, 1);
+    match[0].run();
+    assert.equal(result, expected);
+  }
+  assert.equal(findCommands(all, "", ["ext:page:3"])[0].title, "周报");
+  assert.deepEqual(
+    findCommands(
+      commands(() => {}),
+      "周报",
+      ["ext:page:3"],
+    ),
+    [],
+  );
+  assert.deepEqual(findCommands(all, "__proto__", {}), []);
+});
+test("Cmd K 尊重输入法、占用快捷键、弹窗与重复按键", () => {
+  const e = { key: "k", metaKey: true };
+  assert.ok(paletteShortcut(e, false));
+  assert.ok(!paletteShortcut(e, true));
+  for (const prop of [
+    "repeat",
+    "ctrlKey",
+    "altKey",
+    "shiftKey",
+    "defaultPrevented",
+    "isComposing",
+  ])
+    assert.ok(!paletteShortcut({ ...e, [prop]: true }, false));
+});

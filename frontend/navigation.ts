@@ -1,4 +1,5 @@
 import {
+  Puzzle,
   FolderKanban,
   MessagesSquare,
   Stethoscope,
@@ -132,5 +133,114 @@ export function extensionPages(
 ) {
   return entries.filter(
     (entry) => entry.kind === "page" && (!pins || pins.includes(entry.id)),
+  );
+}
+
+const aliases: Record<number, string> = {
+  [p.clients]: "clients agents 接入",
+  [p.tasks]: "tasks 任务",
+  [p.providers]: "providers 来源",
+  [p.models]: "models 模型",
+  [p.gateway]: "gateway 服务",
+  [p.routes]: "routes routing 路由组",
+  [p.devices]: "devices share 共享",
+  [p.diagnostics]: "diagnostics errors 故障",
+  [p.accounts]: "accounts quota 额度",
+  [p.usage]: "usage cost 费用 统计",
+  [p.bench]: "bench benchmark 评测",
+  [p.home]: "home overview 首页",
+  [p.health]: "health 线路 质量抽查",
+  [p.settings]: "settings 偏好",
+  [p.projects]: "projects",
+  [p.sessions]: "sessions 会话",
+};
+export type Command = {
+  id: string;
+  title: string;
+  hint: string;
+  keywords: string;
+  icon: LucideIcon;
+  run: () => void;
+};
+
+// Register navigation, never raw Desktop method names. Extension handlers
+// are host callbacks and must apply the same checks as opening via the UI.
+export function commands(
+  nav: (page: number) => void,
+  { extensions = [], manageExtensions }: ExtensionActions = {},
+) {
+  const builtin = [
+    ...groups,
+    ["系统", [Page.settings]] as [string, number[]],
+  ].flatMap(([hint, ids]) =>
+    ids.map((id) => ({
+      id: "page:" + id,
+      title: pages[id][0],
+      hint,
+      keywords: aliases[id],
+      icon: pages[id][1],
+      run: () => nav(id),
+    })),
+  );
+  if (manageExtensions)
+    builtin.push({
+      id: "manage",
+      title: "管理扩展",
+      hint: "设置",
+      keywords: "extensions plugins 插件",
+      icon: Puzzle,
+      run: manageExtensions,
+    });
+  return [
+    ...builtin,
+    ...extensions.map((x) => ({
+      id: "ext:" + x.id,
+      title: x.title,
+      hint: "扩展 · " + x.owner,
+      keywords: "extensions plugins 插件",
+      icon: Puzzle,
+      run: x.run,
+    })),
+  ] satisfies Command[];
+}
+
+export function findCommands(all: Command[], term: string, recent: unknown) {
+  const words = term.trim().toLowerCase().split(/\s+/);
+  const rank = (c: Command) => {
+    const i = Array.isArray(recent) ? recent.indexOf(c.id) : -1;
+    return i < 0 ? Infinity : i;
+  };
+  return all
+    .filter((c) => {
+      const text = (c.title + " " + c.keywords + " " + c.hint).toLowerCase();
+      return words.every((word) => text.includes(word));
+    })
+    .sort((a, b) => rank(a) - rank(b));
+}
+
+export function paletteShortcut(
+  e: Pick<
+    KeyboardEvent,
+    | "key"
+    | "metaKey"
+    | "ctrlKey"
+    | "shiftKey"
+    | "altKey"
+    | "isComposing"
+    | "repeat"
+    | "defaultPrevented"
+  >,
+  blocked: boolean,
+) {
+  return (
+    !blocked &&
+    e.metaKey &&
+    !e.ctrlKey &&
+    !e.shiftKey &&
+    !e.altKey &&
+    !e.repeat &&
+    !e.defaultPrevented &&
+    !e.isComposing &&
+    e.key.toLowerCase() === "k"
   );
 }

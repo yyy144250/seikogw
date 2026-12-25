@@ -37,6 +37,7 @@ import { Clients } from "./Clients";
 import { BatchChecks } from "./BatchChecks";
 import { ProviderHealth } from "./ProviderHealth";
 import { ProviderDialog } from "./ProviderDialog";
+import { CommandPalette } from "./CommandPalette";
 import { Sidebar } from "./Sidebar";
 import { pages, Page, related } from "./navigation";
 import { lazy, Suspense } from "react";
@@ -141,6 +142,7 @@ function App() {
           <ChevronRight />
           {pages[page][0]}
           <div className="grow" />
+          <CommandPalette nav={nav} busy={busy} />
           {updates.result?.Available && (
             <button
               className="updateLink"
