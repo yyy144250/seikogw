@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef } from "react";
-import { groups, pages, Page } from "./navigation";
+import { groups, pages, Page, sidebarGroups } from "./navigation";
 
 export function Sidebar({
   page,
@@ -43,9 +43,18 @@ export function Sidebar({
     <aside>
       <div className="brand">SeikoGW</div>
       <nav className="sideNav" ref={menu} aria-label="主导航">
-        {groups.map(([name, ids]) => (
+        {sidebarGroups().map(([name, ids], index) => (
           <div key={name} role="group" aria-label={name}>
-            <div className="navLabel">{name}</div>
+            <div
+              className="navLabel"
+              data-active={
+                groups[index][1].includes(page) &&
+                !ids.includes(page) &&
+                page !== Page.gateway
+              }
+            >
+              {name}
+            </div>
             {ids.map((i) => {
               const [title, Icon] = pages[i];
               return (
@@ -65,7 +74,11 @@ export function Sidebar({
           </div>
         ))}
       </nav>
-      <button className="status" onClick={() => nav(Page.gateway)}>
+      <button
+        className="status"
+        aria-current={page === Page.gateway ? "page" : undefined}
+        onClick={() => nav(Page.gateway)}
+      >
         <em className={active ? "green" : ""} />
         <span>
           网关{status}

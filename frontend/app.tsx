@@ -38,7 +38,7 @@ import { BatchChecks } from "./BatchChecks";
 import { ProviderHealth } from "./ProviderHealth";
 import { ProviderDialog } from "./ProviderDialog";
 import { Sidebar } from "./Sidebar";
-import { pages, Page } from "./navigation";
+import { pages, Page, related } from "./navigation";
 import { lazy, Suspense } from "react";
 import { Navigate } from "./Advice";
 const Usage = lazy(() => import("./Usage").then(({ Usage }) => ({ default: Usage })));
@@ -177,7 +177,12 @@ function App() {
             {!modal && message}
             {
               <div className="section title">
-                <h1>{pages[page][0]}</h1>
+                <h1 className="grow">{pages[page][0]}</h1>
+                {!picking && related[page]?.map((target) => (
+                  <button key={target} onClick={() => nav(target)}>
+                    {pages[target][0]}
+                  </button>
+                ))}
                 {page === 1 && !picking && primary}
                 {page === 8 && (
                   <button onClick={() => nav(9)}>

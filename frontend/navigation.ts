@@ -61,3 +61,32 @@ export const groups: [string, number[]][] = [
   ["资源", [p.providers, p.accounts, p.models, p.routes, p.gateway, p.devices]],
   ["记录", [p.usage, p.diagnostics, p.health]],
 ];
+
+// Extra pages keep their route identity and original group, including when
+// opened via a tray action, a deep link or a shortcut from another page.
+export const optionalPages = [
+  p.bench,
+  p.accounts,
+  p.routes,
+  p.devices,
+  p.health,
+] as const;
+export const related: Partial<Record<number, number[]>> = {
+  [p.providers]: [p.accounts, p.health],
+  [p.models]: [p.routes],
+  [p.gateway]: [p.devices],
+  [p.projects]: [p.bench],
+};
+
+export function isOptional(id: number) {
+  return optionalPages.some((page) => page === id);
+}
+
+export function sidebarGroups(pinned: readonly number[] = []): typeof groups {
+  return groups.map(([name, ids]) => [
+    name,
+    ids.filter(
+      (id) => id !== p.gateway && (!isOptional(id) || pinned.includes(id)),
+    ),
+  ]);
+}

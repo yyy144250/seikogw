@@ -252,3 +252,9 @@ main > section {
     padding-inline: 17px;
   }
 }
+
+.navLabel[data-active="true"],
+.status[aria-current="page"] {
+  color: #1f56c8;
+  font-weight: 600;
+}
