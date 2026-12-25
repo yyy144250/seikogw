@@ -10,6 +10,7 @@ export function incidentRows(groups: Group[]) {
       g.State === "unknown" && g.Count === 1 && g.Status && g.Client && g.Model
         ? JSON.stringify([
             g.Kind,
+            g.Purpose,
             g.Status,
             g.Client,
             g.Model,

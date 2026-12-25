@@ -27,6 +27,9 @@ func (e *Event) CanCompare() bool {
 
 // CompareLater is deliberately about observed calls, not the cause of a repair.
 func (e *Event) CompareLater(next *Event) (string, string) {
+	if e.Purpose != next.Purpose || e.CodexBuiltin != next.CodexBuiltin {
+		return "unknown", "请求用途或 Codex 入口发生变化。"
+	}
 	if !e.CanCompare() || e.Client != next.Client || e.Task.ID != next.Task.ID || e.Model != next.Model || e.OriginDevice != next.OriginDevice || float64(next.At-e.At) <= e.DurationMS {
 		return "unknown", "缺少同一入口的独立后续记录。"
 	}

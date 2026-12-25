@@ -7,13 +7,14 @@ import (
 )
 
 type Incident struct {
-	Kind, Model, Client, Account, Provider, Project, Outcome string
-	First, Last                                              int64
-	Count, Status                                            int
-	Samples                                                  []string
-	State, Reason                                            string
+	Purpose, Kind, Model, Client, Account, Provider, Project, Outcome string
+	First, Last                                                       int64
+	Count, Status                                                     int
+	Samples                                                           []string
+	State, Reason                                                     string
 }
 type Diagnosis struct {
+	Bursts                                      []insight.Burst
 	Groups                                      []*Incident
 	Choices                                     map[string][]string
 	Count, Recurring, Verified, Total, Canceled int
@@ -24,11 +25,15 @@ func (s *Store) Diagnose(q Scope) (Diagnosis, error) {
 	d.Choices = map[string][]string{}
 	facets := map[string]map[string]bool{}
 	type key struct {
-		kind, client, model, project, provider, account, target, protocol, task, revision, device, path, effort, wire, uncertain string
-		status                                                                                                                   int
+		purpose, kind, client, model, project, provider, account, target, protocol, task, revision, device, path, effort, wire, uncertain string
+		status                                                                                                                            int
 	}
 	groups := map[key]*Incident{}
+	var bursts insight.Bursts
 	err := s.walk(q, func(e *insight.Event) {
+		if q.Offset == 0 && q.Kind == "" && q.Outcome == "" && q.Account == "" && q.Model == "" && q.Client == "" && q.Project == "" && q.Provider == "" {
+			bursts.Observe(e)
+		}
 		kind := e.Incident()
 		if kind == "" {
 			return
@@ -59,7 +64,7 @@ func (s *Store) Diagnose(q Scope) (Diagnosis, error) {
 			}
 		}
 		d.Count++
-		k := key{kind: kind, client: e.Client, model: e.Model, project: e.Project, provider: provider, account: e.AccountRef, target: e.Upstream, protocol: e.Protocol, task: e.Task.ID, revision: e.LauncherRevision, device: e.OriginDevice, path: e.Path, status: e.Status}
+		k := key{purpose: e.Purpose, kind: kind, client: e.Client, model: e.Model, project: e.Project, provider: provider, account: e.AccountRef, target: e.Upstream, protocol: e.Protocol, task: e.Task.ID, revision: e.LauncherRevision, device: e.OriginDevice, path: e.Path, status: e.Status}
 		if e.Wire != nil {
 			k.effort = e.Wire.Inbound
 			k.wire = e.Wire.OutputLimit
@@ -72,7 +77,7 @@ func (s *Store) Diagnose(q Scope) (Diagnosis, error) {
 		}
 		g := groups[k]
 		if g == nil {
-			g = &Incident{Kind: kind, Status: e.Status, Client: e.Client, Project: e.Project, Model: e.Model, Provider: provider, Account: e.AccountRef, Outcome: e.Outcome, Last: e.At, State: "unknown", Reason: "缺少可比证据"}
+			g = &Incident{Purpose: e.Purpose, Kind: kind, Status: e.Status, Client: e.Client, Project: e.Project, Model: e.Model, Provider: provider, Account: e.AccountRef, Outcome: e.Outcome, Last: e.At, State: "unknown", Reason: "缺少可比证据"}
 			groups[k] = g
 			d.Total++
 			if d.Total > q.Offset && len(d.Groups) < 30 {
@@ -94,6 +99,7 @@ func (s *Store) Diagnose(q Scope) (Diagnosis, error) {
 	if err != nil {
 		return d, err
 	}
+	d.Bursts = bursts.Latest()
 	for field, m := range facets {
 		for k := range m {
 			d.Choices[field] = append(d.Choices[field], k)

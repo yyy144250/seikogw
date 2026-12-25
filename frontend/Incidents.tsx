@@ -1,3 +1,4 @@
+import { purposeName } from "./purpose";
 import { SlidersHorizontal } from "lucide-react";
 import { incidentRows } from "./incidentRows";
 import { api } from "./desktop";
@@ -14,6 +15,7 @@ const fields = {
 };
 type Filters = Partial<Record<keyof typeof fields, string>>;
 type Group = Required<Filters> & {
+  Purpose?: string;
   First: number;
   Last: number;
   Samples: string[];
@@ -24,6 +26,16 @@ type Group = Required<Filters> & {
 };
 export type Diagnosis = {
   Choices: Record<string, string[]>;
+  Bursts?: {
+    Client: string;
+    Model: string;
+    Purpose: string;
+    Status: number;
+    Count: number;
+    Sample: string;
+    First: number;
+    Last: number;
+  }[];
   Groups: Group[] | null;
   Total: number;
   Count: number;
@@ -125,6 +137,30 @@ export function Incidents({ names }: { names: Map<number, string> }) {
       {notice}
       {d && (
         <>
+          {!!d.Bursts?.length && (
+            <article>
+              <h2>连续失败</h2>
+              <small>
+                各入口按最近一次请求向前查 10
+                分钟。仅合并相似现象，展开样本核对原因。
+              </small>
+              {d.Bursts.map((b) => (
+                <div key={b.Sample} className="row key">
+                  <div className="grow" style={{ overflowWrap: "anywhere" }}>
+                    <b>
+                      {purposeName(b.Purpose)} · {b.Count} 次失败 · HTTP{" "}
+                      {b.Status}
+                    </b>
+                    <small>
+                      {clientName(b.Client)} · {b.Model} · {date(b.First)} 至{" "}
+                      {date(b.Last)}
+                    </small>
+                  </div>
+                  <Sample id={b.Sample}>查看最近一次</Sample>
+                </div>
+              ))}
+            </article>
+          )}
           <article>
             <Figures
               items={[
@@ -162,8 +198,8 @@ export function Incidents({ names }: { names: Map<number, string> }) {
                         </span>
                       </b>
                       <small>
-                        {clientName(g.Client)} · {g.Model} ·{" "}
-                        {label("Provider", g.Provider)} {g.Account}
+                        {clientName(g.Client)} · {purposeName(g.Purpose)} ·{" "}
+                        {g.Model} · {label("Provider", g.Provider)} {g.Account}
                       </small>
                     </div>
                     <time title={date(g.Last)}>
