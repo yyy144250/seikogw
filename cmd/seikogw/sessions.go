@@ -4,6 +4,7 @@ import (
 	"errors"
 	"github.com/yyy144250/seikogw/internal/insight"
 	"github.com/yyy144250/seikogw/internal/store"
+	"time"
 )
 
 func (d *Desktop) Sessions(q store.SessionQuery) (store.SessionList, error) {
@@ -75,4 +76,13 @@ func (d *Desktop) SessionProgress(id string, snapshot int64) (store.SessionProgr
 	}
 	defer db.Close()
 	return db.SessionProgress(id, snapshot)
+}
+
+func (d *Desktop) DailySpend(asOf, snapshot int64) (store.DailySpend, error) {
+	db, err := openStore()
+	if err != nil {
+		return store.DailySpend{}, err
+	}
+	defer db.Close()
+	return db.DailySpend(time.UnixMilli(asOf), snapshot)
 }
