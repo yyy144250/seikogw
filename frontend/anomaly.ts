@@ -11,62 +11,42 @@ export type Audit = {
   Invalid: boolean;
   TotalMismatch: boolean;
 };
-export function findings(rows: Call[]) {
-  const samples = new Map<string, Call[]>();
+export type Density = Record<string, { Samples: number; Ratio: number }>;
+export function auditOutcome(row: Call) {
+  if (row.Outcome === "canceled") return "取消";
+  if (
+    [
+      "truncated",
+      "context_limit",
+      "filtered",
+      "refused",
+      "incomplete",
+    ].includes(row.Generation ?? "")
+  )
+    return "生成受限";
+  if (row.Outcome === "failure") return "明确失败";
+  if (!row.StreamEnd) return "旧版证据";
+  if (row.StreamEnd === "missing") return "流缺结束";
+  if (row.Outcome === "success") return "响应完成";
+  return "未确认";
+}
+export function findings(rows: Call[], density?: Density) {
   const alerts: { row: Call; signals: string[] }[] = [];
-  for (const r of [...rows].sort((a, b) => a.At - b.At)) {
-    const a = r.Audit;
-    if (!a || r.Status < 200 || r.Status >= 300 || r.Failure) continue;
-    const signals: string[] = [];
-    signals.push(...auditSignals(a));
-    // Compare similarly sized inputs with the same route and client.
-    const size = r.Adapted?.Total ?? 0;
-    if (
-      size >= 4096 &&
-      r.Known &&
-      r.Input > 0 &&
-      !a.Invalid &&
-      !a.TotalMismatch &&
-      !r.Adapted?.Tools &&
-      !r.Adapted?.Results
-    ) {
-      const key = JSON.stringify([
-        r.Provider,
-        r.AccountRef,
-        r.Upstream || r.Model,
-        r.Client,
-        r.Protocol,
-        r.Path,
-      ]);
-      const history = samples.get(key) ?? [];
-      const ratios = history
-        .filter(
-          (x) => x.At < r.At && Math.abs(x.Adapted!.Total - size) <= size * 0.1,
-        )
-        .slice(-20)
-        .map((x) => x.Input / x.Adapted!.Total)
-        .sort((a, b) => a - b);
-      if (ratios.length >= 8) {
-        const median =
-          (ratios[Math.floor((ratios.length - 1) / 2)] +
-            ratios[Math.floor(ratios.length / 2)]) /
-          2;
-        const ratio = r.Input / size / median;
-        if (ratio >= 2 && r.Input - size * median >= 1024)
-          signals.push(
-            "输入 Token 密度为此前 " +
-              ratios.length +
-              " 条相近请求中位数的 " +
-              ratio.toFixed(1) +
-              " 倍",
-          );
-      }
-      history.push(r);
-      samples.set(key, history);
-    }
-    if (signals.length) alerts.push({ row: r, signals });
+  for (const row of rows) {
+    if (!row.Audit) continue;
+    const signals = auditSignals(row.Audit);
+    const match = density?.[row.ID];
+    if (match && auditOutcome(row) === "响应完成")
+      signals.push(
+        "输入 Token 密度为此前 " +
+          match.Samples +
+          " 条相近请求中位数的 " +
+          match.Ratio.toFixed(1) +
+          " 倍",
+      );
+    if (signals.length) alerts.push({ row, signals });
   }
-  return alerts.reverse();
+  return alerts;
 }
 export function auditSignals(a: Audit) {
   const signals: string[] = [];

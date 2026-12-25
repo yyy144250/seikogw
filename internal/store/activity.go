@@ -57,11 +57,11 @@ func (s *Store) ActivitySnapshot() (int64, error) {
 
 // Activity streams the filtered set once. Only the requested page crosses the bridge.
 func (s *Store) Activity(q ActivityQuery) (ActivityPage, error) {
-	return s.activity(q, 100)
+	return s.activity(q, 100, nil)
 }
 
 // Usage retains its legacy page size but shares the same billing and relay rules.
-func (s *Store) activity(q ActivityQuery, maxPage int) (ActivityPage, error) {
+func (s *Store) activity(q ActivityQuery, maxPage int, density *metering.DensityWindow) (ActivityPage, error) {
 	var p ActivityPage
 	if q.SessionGroup != nil && (q.Session == "" || q.Snapshot <= 0 || !q.SessionGroup.valid()) {
 		return p, errors.New("请重新选择会话分组")
@@ -157,7 +157,11 @@ func (s *Store) activity(q ActivityQuery, maxPage int) (ActivityPage, error) {
 		if !breakdown.match(q, &e) {
 			continue
 		}
-		if p.Count >= q.Offset && len(p.Rows) < q.Limit {
+		visible := p.Count >= q.Offset && len(p.Rows) < q.Limit
+		if density != nil && p.Count >= q.Offset {
+			density.Observe(&e, visible)
+		}
+		if visible {
 			if q.Session != "" {
 				e.Session = q.Session
 			} else {

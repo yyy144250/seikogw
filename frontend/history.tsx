@@ -22,6 +22,7 @@ import { Simulator } from "./simulation";
 import { useState, useEffect, useRef } from "react";
 import { RefreshCw, Search } from "lucide-react";
 export type Page = {
+  Density?: import("./anomaly").Density;
   Rows: Call[];
   Snapshot: number;
   Count: number;
@@ -148,7 +149,7 @@ export function History({
     field: "Session" | "Project" | "Client" | "AccountRef";
     key: string;
   } | undefined>("usage.focus", undefined);
-  const [saved, remember] = useView<Cursor | undefined>("usage.cursor", undefined);
+  const [saved, remember] = useView<(Cursor & { dates: ReturnType<typeof period> }) | undefined>("usage.cursor", undefined);
   function reset() {
     remember(undefined);
     filterStatus(undefined);
@@ -192,7 +193,9 @@ export function History({
       snapshot = cursor.snapshot;
     }
     try {
-      const dates = period(range, start, end);
+      // A rolling date boundary must stay fixed while paging the same snapshot.
+      const dates = snapshot && snapshot === saved?.snapshot && key === saved.scope
+        ? saved.dates : period(range, start, end);
       const data = await window.go.main.Desktop.UsagePage(
         dates.from,
         Number.isFinite(dates.until) ? dates.until : 8640000000000000,
@@ -201,7 +204,7 @@ export function History({
       );
       if (current !== seq.current || (automatic && reading())) return;
       if (next > 0 && next >= data.Count) return refresh();
-      remember({scope: key, offset: next, snapshot: data.Snapshot});
+      remember({scope: key, offset: next, snapshot: data.Snapshot, dates});
       report(data);
       move(next);
       set(data.Rows);
@@ -224,7 +227,8 @@ export function History({
     }, 8000);
     return () => clearInterval(t);
   }, [gateway, offset, page, range, start, end, tab]);
-  const { from, until } = period(range, start, end);
+  const { from, until } = gateway && page && saved?.snapshot === page.Snapshot && saved.scope === JSON.stringify([range, start, end, local])
+    ? saved.dates : period(range, start, end);
   const data = local ? (snap?.Rows ?? []) : events;
   const rows = data.filter(
     (r) =>
@@ -429,7 +433,7 @@ export function History({
           }}
         />
       )}
-      {gateway && tab === "上游异常" && <Anomalies rows={rows} names={names} open={details} />}
+      {gateway && tab === "上游异常" && <Anomalies density={page?.Density} rows={rows} names={names} open={details} />}
       {tab === "路由" && <RouteReport rows={rows} open={details} />}
       {tab === "概览" && (
         <>

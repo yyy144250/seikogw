@@ -6,6 +6,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"github.com/yyy144250/seikogw/internal/insight"
+	"github.com/yyy144250/seikogw/internal/metering"
 	"log"
 	"sync"
 	"time"
@@ -116,17 +117,19 @@ func (s *Store) History(limit int) ([]insight.Event, error) {
 }
 
 type UsagePage struct {
+	Density                                map[string]metering.DensityAlert `json:",omitempty"`
 	Rows                                   []insight.Event
 	Snapshot, Count, Known, Tokens, Priced int64
 	Cost                                   float64
 }
 
 func (s *Store) Usage(from, until, snapshot int64, offset int) (UsagePage, error) {
-	a, err := s.activity(ActivityQuery{From: from, Until: until, Snapshot: snapshot, Offset: offset, Limit: 1000}, 1000)
+	var density metering.DensityWindow
+	a, err := s.activity(ActivityQuery{From: from, Until: until, Snapshot: snapshot, Offset: offset, Limit: 1000}, 1000, &density)
 	if err != nil {
 		return UsagePage{}, err
 	}
-	return UsagePage{Rows: a.Rows, Snapshot: a.Snapshot, Count: int64(a.Count), Known: a.Totals.Known, Tokens: a.Totals.Input + a.Totals.Output, Priced: a.Totals.Priced, Cost: a.Totals.Cost}, nil
+	return UsagePage{Density: density.Alerts(), Rows: a.Rows, Snapshot: a.Snapshot, Count: int64(a.Count), Known: a.Totals.Known, Tokens: a.Totals.Input + a.Totals.Output, Priced: a.Totals.Priced, Cost: a.Totals.Cost}, nil
 }
 func (s *Store) rangeRows(limit int, from, until, snapshot int64, offset int) ([]insight.Event, error) {
 	events, err := s.rangeObservations(limit, from, until, snapshot, offset)
