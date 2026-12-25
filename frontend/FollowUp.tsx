@@ -69,8 +69,8 @@ export function FollowUp({
                     className={"pair" + (v !== after ? " changed" : "")}
                   >
                     <small>{key}</small>
-                    <span>{v || "—"}</span>
-                    <span>{after || "—"}</span>
+                    <span>{v || "未知"}</span>
+                    <span>{after || "未知"}</span>
                   </div>
                 );
               })}
@@ -106,7 +106,7 @@ function facts(e: Call): Record<string, string | undefined> {
     入口输出限制: e.Wire?.OutputLimit,
     协议结束: transportLabel(e),
     生成原因: generationLabel(e.Generation),
-    耗时: Math.round(e.DurationMS) + " ms",
+    耗时: e.DurationMS > 0 ? Math.round(e.DurationMS) + " ms" : undefined,
     Token: e.Known ? String(e.Input + e.Output) : undefined,
     结果: outcome(e) + " · " + e.Status,
   };

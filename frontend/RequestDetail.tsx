@@ -1,20 +1,9 @@
 import { SessionLink } from "./SessionLink";
 import { purposeName, purposeEvidence } from "./purpose";
-import { EnvironmentCheck } from "./Baselines";
+import { DiagnosticCard } from "./DiagnosticCard";
 import { isDemo } from "./remoteTask";
-import { useState } from "react";
-import { FollowUp } from "./FollowUp";
-import { Advice } from "./Advice";
 import { Panel } from "./Panel";
-import {
-  clientName,
-  outcome,
-  fmt,
-  usd,
-  generationLabel,
-  transportLabel,
-} from "./activity";
-import { WireTrace } from "./WireTrace";
+import { clientName, outcome, fmt, usd } from "./activity";
 import { auditSignals } from "./anomaly";
 import { buckets } from "./contextShape";
 import type { Call } from "./history";
@@ -36,7 +25,6 @@ export function RequestDetail({
   close: () => void;
   session?: (q: string) => void;
 }) {
-  const [later, show] = useState<Call>();
   const demo = isDemo(r.Model);
   const local = r.Path === "local";
   const sub = r.Provider === -2 || r.SourceKind === "subscription";
@@ -80,52 +68,15 @@ export function RequestDetail({
                 r.Outcome === "failure" || outcome(r) === "失败" ? "bad" : ""
               }
             >
-              {outcome(r)} {r.Status ? " · 网关 " + r.Status : ""}
+              {r.Outcome === "success" && !r.StreamEnd
+                ? "旧版 · 结束未知"
+                : outcome(r)}{" "}
+              {r.Status ? " · 网关 " + r.Status : ""}
             </strong>
           )}
         </div>
-        {!local && (
-          <div>
-            <div className="deliverySteps" aria-label="回复交付情况">
-              <div>
-                <small>上游连接</small>
-                <b>
-                  {r.Wire?.Attempts?.at(-1)?.Status
-                    ? "HTTP " + r.Wire.Attempts.at(-1)?.Status
-                    : r.Attempts
-                      ? "未记录"
-                      : "未发出"}
-                </b>
-              </div>
-              <div>
-                <small>协议结束</small>
-                <b>{transportLabel(r)}</b>
-              </div>
-              <div data-result={r.Outcome}>
-                <small>生成原因</small>
-                <b>{generationLabel(r.Generation)}</b>
-              </div>
-            </div>
-            <small className="deliveryNote">
-              {r.Generation === "tools"
-                ? "只观察到模型请求调用工具，执行结果请回客户端查看。"
-                : r.StreamEnd === "missing"
-                  ? "未看到结束事件，无法确认回复完整。"
-                  : !r.Generation
-                    ? "此记录没有明确的生成原因。协议结束无法证明任务已交付。"
-                    : "生成原因来自上游报告。实际任务结果请在客户端核对。"}
-            </small>
-          </div>
-        )}
-        {!local && <Advice row={r} />}
-        {!local && !demo && !secondary && (
-          <FollowUp key={r.ID} row={r} open={show} />
-        )}
-        {later && (
-          <RequestDetail secondary row={later} close={() => show(undefined)} />
-        )}
+        {!local && <DiagnosticCard key={r.ID} row={r} secondary={secondary} />}
         {r.Failure && <p className="bad">{r.Failure}</p>}
-        {!local && !demo && !r.RelayOnly && <EnvironmentCheck key={r.ID} row={r} />}
         {r.LauncherRevision && (
           <small>
             启动器版本 {r.LauncherRevision.slice(0, 8)} · 预期入口{" "}
@@ -178,14 +129,6 @@ export function RequestDetail({
             {taskAction}
           </div>
         )}
-        {!local &&
-          (r.Wire?.Attempts?.length ? (
-            <WireTrace wire={r.Wire} expanded />
-          ) : (
-            <small>
-              {r.Attempts ? "缺少逐次请求路径" : "没有上游尝试记录"}
-            </small>
-          ))}
         {!local && r.Audit?.Reported && (
           <small>
             响应中有模型标识，仅保留核对结果。无法确认上游内部实际使用的模型。

@@ -1,3 +1,4 @@
+import { DiagnosticSample } from "./DiagnosticCard";
 import { lazy, Suspense, useEffect, useState } from "react";
 import { ListChecks, Gauge, Search, ArrowUpRight } from "lucide-react";
 import { useView } from "./Explore";
@@ -327,6 +328,9 @@ export function HealthDetail({
             open={open}
           />
         </Suspense>
+      )}
+      {m.Diagnostic && (
+        <DiagnosticSample id={m.Diagnostic} snapshot={snapshot} />
       )}
       <Trend m={m} open={open} />
       {(!!examples.length || !!previous.length || !!recent?.length) && (

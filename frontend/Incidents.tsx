@@ -1,3 +1,5 @@
+import { useState, type ReactNode } from "react";
+import { DiagnosticSample } from "./DiagnosticCard";
 import { purposeName } from "./purpose";
 import { EnvironmentCheck } from "./Baselines";
 import { SlidersHorizontal } from "lucide-react";
@@ -45,6 +47,29 @@ export type Diagnosis = {
   Canceled: number;
 };
 const date = (t: number) => new Date(t).toLocaleString();
+function IncidentRow({
+  sample,
+  summary,
+  children,
+}: {
+  sample: string;
+  summary: ReactNode;
+  children: ReactNode;
+}) {
+  const [expanded, toggle] = useState(false);
+  return (
+    <details
+      className="issueRow"
+      onToggle={(e) => toggle(e.currentTarget.open)}
+    >
+      {summary}
+      <div className="evidence">
+        {expanded && <DiagnosticSample id={sample} />}
+        {children}
+      </div>
+    </details>
+  );
+}
 export function Incidents({ names }: { names: Map<number, string> }) {
   const { q, stamp, toolbar } = useRange("incidents");
   const [filters, set] = useView<Filters & { Offset: number }>(
@@ -187,80 +212,84 @@ export function Incidents({ names }: { names: Map<number, string> }) {
               const g = items[0];
               const folded = items.length > 1;
               return (
-                <details className="issueRow" key={g.Samples[0]}>
-                  <summary>
-                    <div>
-                      <b>
-                        {g.Kind}
-                        {!!g.Status && ` · HTTP ${g.Status}`}{" "}
-                        <span className="issueCount">
-                          {folded
-                            ? `本页 ${items.length} 条相似记录`
-                            : `${g.Count} 次`}
-                        </span>
-                      </b>
+                <IncidentRow
+                  key={g.Samples[0]}
+                  sample={g.Samples[0]}
+                  summary={
+                    <summary>
+                      <div>
+                        <b>
+                          {g.Kind}
+                          {!!g.Status && ` · HTTP ${g.Status}`}{" "}
+                          <span className="issueCount">
+                            {folded
+                              ? `本页 ${items.length} 条相似记录`
+                              : `${g.Count} 次`}
+                          </span>
+                        </b>
+                        <small>
+                          {clientName(g.Client)} · {purposeName(g.Purpose)} ·{" "}
+                          {g.Model} · {label("Provider", g.Provider)}{" "}
+                          {g.Account}
+                        </small>
+                      </div>
+                      <time title={date(g.Last)}>
+                        {new Date(g.Last).toLocaleString("zh-CN", {
+                          month: "numeric",
+                          day: "numeric",
+                          hour: "2-digit",
+                          minute: "2-digit",
+                          second: "2-digit",
+                          hour12: false,
+                        })}
+                      </time>
+                      <span
+                        className={
+                          g.State === "completed"
+                            ? "ok"
+                            : g.State === "failed"
+                              ? "bad"
+                              : ""
+                        }
+                      >
+                        {{
+                          completed: "后续正常",
+                          changed: "条件变化",
+                          failed: "仍有异常",
+                          handoff: "工具交接",
+                        }[g.State] || "待核对"}
+                      </span>
+                    </summary>
+                  }
+                >
+                  {folded ? (
+                    <>
                       <small>
-                        {clientName(g.Client)} · {purposeName(g.Purpose)} ·{" "}
-                        {g.Model} · {label("Provider", g.Provider)} {g.Account}
+                        仅按显示信息折叠，未认定为同一故障。{g.Reason}
+                        {g.Project && " · " + g.Project}
                       </small>
-                    </div>
-                    <time title={date(g.Last)}>
-                      {new Date(g.Last).toLocaleString("zh-CN", {
-                        month: "numeric",
-                        day: "numeric",
-                        hour: "2-digit",
-                        minute: "2-digit",
-                        second: "2-digit",
-                        hour12: false,
-                      })}
-                    </time>
-                    <span
-                      className={
-                        g.State === "completed"
-                          ? "ok"
-                          : g.State === "failed"
-                            ? "bad"
-                            : ""
-                      }
-                    >
-                      {{
-                        completed: "后续正常",
-                        changed: "条件变化",
-                        failed: "仍有异常",
-                        handoff: "工具交接",
-                      }[g.State] || "待核对"}
-                    </span>
-                  </summary>
-                  <div className="evidence">
-                    {folded ? (
-                      <>
-                        <small>
-                          仅按显示信息折叠，未认定为同一故障。{g.Reason}
-                          {g.Project && " · " + g.Project}
-                        </small>
-                        <div className="row">
-                          {items.map((item) => (
-                            <Sample key={item.Samples[0]} id={item.Samples[0]}>
-                              {date(item.Last)} · {item.Samples[0].slice(0, 8)}
-                            </Sample>
-                          ))}
-                        </div>
-                      </>
-                    ) : (
-                      <>
-                        <small>
-                          首次 {date(g.First)}　最近 {date(g.Last)}　{g.Project}
-                        </small>
-                        <p>{g.Reason}</p>
-                        <div className="row">
-                          {g.Samples.map((id) => (
-                            <Sample key={id} id={id} />
-                          ))}
-                        </div>
-                      </>
-                    )}
-                  </div>
-                </details>
+                      <div className="row">
+                        {items.map((item) => (
+                          <Sample key={item.Samples[0]} id={item.Samples[0]}>
+                            {date(item.Last)} · {item.Samples[0].slice(0, 8)}
+                          </Sample>
+                        ))}
+                      </div>
+                    </>
+                  ) : (
+                    <>
+                      <small>
+                        首次 {date(g.First)}　最近 {date(g.Last)}　{g.Project}
+                      </small>
+                      <p>{g.Reason}</p>
+                      <div className="row">
+                        {g.Samples.map((id) => (
+                          <Sample key={id} id={id} />
+                        ))}
+                      </div>
+                    </>
+                  )}
+                </IncidentRow>
               );
             })}
           </article>

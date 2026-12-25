@@ -10,6 +10,7 @@ import (
 // Health counts terminal requests by final destination. Requests is the
 // reliability denominator; canceled and generation-limited calls are separate.
 type Health struct {
+	Diagnostic                                                   string `json:",omitempty"`
 	TextSamples, TextFlags                                       int
 	Unconfirmed, GenerationLimited, Truncated                    int
 	Canceled, Failed, Legacy                                     int
@@ -113,6 +114,9 @@ func (w *HealthWindow) Add(e insight.Event) {
 }
 
 func (w *HealthWindow) observe(h *Health, e *insight.Event, result string) bool {
+	if h.Diagnostic == "" && (e.Incident() != "" || e.Attempts > 1) {
+		h.Diagnostic = e.ID
+	}
 	if result == "canceled" {
 		h.Canceled++
 		h.remember("canceled", e.ID)

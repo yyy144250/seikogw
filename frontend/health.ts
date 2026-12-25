@@ -13,6 +13,7 @@ export type TrendPoint = {
   P95ID: string;
 };
 export type Metrics = {
+  Diagnostic?: string;
   Requests: number;
   Success: number;
   GenerationLimited: number;

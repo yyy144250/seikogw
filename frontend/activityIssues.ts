@@ -231,3 +231,80 @@ export function recentIssues(rows: Call[]) {
     (a, b) => Number(!!a.success) - Number(!!b.success),
   );
 }
+
+// Strength describes evidence for one symptom. It does not validate the
+// upstream identity, answer quality or recovery of the original account.
+export function diagnosticSummary(r: Call) {
+  const last = observation(r);
+  const direct = "直接记录",
+    partial = "证据有限",
+    unknown = "证据不足";
+  const issueInfo = issue(r);
+  const describe = (
+    title: string,
+    strength: string,
+    hint: string,
+    target?: Target,
+  ) => ({ title, strength, hint, target });
+  if (r.Outcome === "unknown" && r.StreamEnd === "missing")
+    return describe(
+      "回复流缺少结束事件",
+      partial,
+      "对照客户端收到的最后一段，核对连接是否提前结束。",
+      "health",
+    );
+  if (r.Outcome === "failure" && r.Generation === "failed")
+    return describe(
+      "上游报告生成失败",
+      direct,
+      "对照协议结束状态和上游最后一次响应。",
+      "health",
+    );
+  if (r.Outcome === "success" && r.OmittedTools)
+    return describe(
+      "适配时省略了工具",
+      direct,
+      "核对客户端需要的工具和目标协议支持的能力。",
+      "routes",
+    );
+  if (issueInfo) {
+    const weak =
+      r.Outcome === "unknown" ||
+      r.Generation === "conflict" ||
+      issueInfo.target === "models" ||
+      issueInfo.target === "usage" ||
+      (issueInfo.target === "routes" && !last);
+    return describe(
+      issueInfo.title,
+      weak ? partial : direct,
+      issueInfo.hint,
+      issueInfo.target,
+    );
+  }
+  if (!r.StreamEnd || !r.Outcome)
+    return describe(
+      "旧记录缺少结束证据",
+      unknown,
+      "请从原入口正常使用后核对新的请求记录。",
+    );
+  if (r.Outcome !== "success")
+    return describe(
+      "请求结束状态未核实",
+      unknown,
+      "请核对协议结束事件和客户端收到的内容。",
+    );
+  if (last && !last.Relay && r.Wire?.Attempts?.some((a) => a.Fallback))
+    return describe(
+      "协议回退后已完成",
+      direct,
+      "展开逐次尝试，核对最初协议是否受支持。",
+      "routes",
+    );
+  if (r.Generation === "tools")
+    return describe(
+      "模型请求调用工具",
+      direct,
+      "请回到客户端核对工具执行结果。",
+    );
+  return describe("本次响应已完成", direct, "请在客户端核对实际任务结果。");
+}

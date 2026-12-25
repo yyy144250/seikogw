@@ -1,0 +1,37 @@
+.diagnosticCard {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  background: #f6f9ff;
+  border-radius: 10px;
+  padding: 12px;
+  font-size: 13px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.diagnosticCard .row {
+  flex-wrap: wrap;
+}
+.diagnosticCard .row > * {
+  max-width: 100%;
+}
+.diagnosticCard summary {
+  cursor: pointer;
+  color: var(--blue);
+}
+.diagnosticEvidence {
+  display: grid;
+  gap: 8px;
+  margin-top: 8px;
+  min-width: 0;
+}
+.diagnosticCard .deliverySteps {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 120px), 1fr));
+  padding: 0;
+}
+.issueRow .diagnosticCard {
+  background: white;
+}
+.diagnosticCard .pair {
+  overflow-wrap: anywhere;
+}

@@ -47,6 +47,13 @@ function Baselines({ row }: { row?: Call }) {
   const b =
     data?.find((x) => x.ID === id) ??
     data?.find(
+      (x) =>
+        row &&
+        x.Client === row.Client &&
+        x.Entry === row.Model &&
+        x.Target === row.Upstream,
+    ) ??
+    data?.find(
       (x) => row && x.Client === row.Client && x.Entry === row.Model,
     ) ??
     data?.[0];
@@ -169,6 +176,14 @@ function Baselines({ row }: { row?: Call }) {
               删除
             </button>
           </div>
+          {row &&
+            (b.Client !== row.Client ||
+              b.Entry !== row.Model ||
+              b.Target !== row.Upstream) && (
+              <small>
+                所选基线与本次请求的客户端、入口或出站目标不同，请先核对差异。
+              </small>
+            )}
           <div className="row">
             <small className="grow">
               {b.Entry} → {b.Target} · {new Date(b.At).toLocaleString()}{" "}
