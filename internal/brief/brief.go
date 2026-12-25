@@ -14,13 +14,16 @@ import (
 )
 
 const (
-	MaxBytes   = 8192
-	MaxSamples = 5
+	MaxBytes    = 8192
+	MaxSamples  = 5
+	MaxSessions = 5
+	MaxQuestion = 400
 )
 
 type Source struct {
 	SingleAccount                   bool
 	Kind, ID                        string
+	IDs                             []string
 	Snapshot, From, Until, Provider int64
 	Model, SourceKind, Account      string
 }
@@ -28,17 +31,22 @@ type Source struct {
 type Options struct {
 	Samples, Amounts bool
 	Exclude          []string
+	Question         string
 }
 
 type Preview struct {
 	Text, JSON string
+	Summary    string `json:",omitempty"`
 	Keys       []string
 	Links      map[string]string
 	Choices    []Choice
 	Omitted    int
 }
 
-type Choice struct{ ID, Key string }
+type Choice struct {
+	ID, Key string
+	Session int `json:",omitempty"`
+}
 
 type document struct {
 	Version  string
@@ -46,7 +54,6 @@ type document struct {
 	Question string `json:"-"`
 	Evidence []fact
 	Limits   string
-	Next     string `json:"-"`
 	Omitted  int
 }
 
@@ -61,25 +68,29 @@ type Builder struct {
 }
 
 func New(kind string, opts Options) (*Builder, error) {
+	if !validQuestion(opts.Question) {
+		return nil, errors.New("问题请控制在 400 字内，不能包含控制字符")
+	}
 	b := &Builder{kind: kind, options: opts, aliases: map[string]int{}}
 	b.local.Links = make(map[string]string)
 	b.d.Version = "seiko-brief/1"
 	switch kind {
 	case "request":
 		b.d.Scope = "单次网关请求"
-		b.d.Question = "这次请求在哪一步结束了？哪些原因还需要验证？"
-		b.d.Limits = "没有正文，协议结束不能证明任务完成。未记录的上游状态或用量未知。"
-		b.d.Next = "核对上游响应、流结束和实际生成原因。"
+		b.d.Question = "这次请求正常吗？我需要做什么？"
+		b.d.Limits = "记录只反映网关看到的响应，不包含对话正文。"
 	case "session":
 		b.d.Scope = "同一快照的完整会话"
-		b.d.Question = "这段会话的消耗主要来自哪里？下一次该检查什么？"
+		b.d.Question = "这段会话主要消耗在哪儿？有值得省下来的用量吗？"
 		b.d.Limits = "按已报告 Token 列出各维度前三组，各维度不能相加。缓存读取属于输入，订阅次数不代表费用。样本不代表全部请求。"
-		b.d.Next = "先核对用途占比、单次峰值和计量缺口。"
+	case "sessions":
+		b.d.Scope = "同一时间点选中的多个完整会话"
+		b.d.Question = "哪个会话消耗最多？差在哪儿？有哪一步值得调整？"
+		b.d.Limits = "总量只含已上报的用量。缓存读取已含在输入中，样本已计入各自会话。没有价格不等于免费。"
 	case "quality":
 		b.d.Scope = "同一线路相邻等长窗口"
-		b.d.Question = "这条线路的完成率变化能否由请求构成解释？"
+		b.d.Question = "这条线路的完成率变了吗？是请求类型变了，还是同类请求更容易失败？"
 		b.d.Limits = "只比较可观测条件。完成率不能证明回答质量或模型身份。"
-		b.d.Next = "核对共有组、匹配覆盖和账号证据，再检查协议回退。"
 	default:
 		return nil, errors.New("请选择可核查的记录")
 	}
@@ -162,6 +173,15 @@ func (b *Builder) usage(t metering.Totals) string {
 }
 
 func (b *Builder) Session(t metering.Totals, attempts, failed, unknown, canceled int) {
+	b.local.Summary = fmt.Sprintf("这段会话有 %d 次请求，", t.Requests)
+	if t.Known == 0 {
+		b.local.Summary += "暂时没有用量数据。"
+	} else {
+		b.local.Summary += fmt.Sprintf("其中 %d 次上报了用量，共 %d Token。", t.Known, t.Input+t.Output)
+	}
+	if failed > 0 || unknown > 0 {
+		b.local.Summary += fmt.Sprintf("有 %d 次失败，%d 次无法确认是否完成。", failed, unknown)
+	}
 	b.add(b.usage(t), "")
 	b.add(fmt.Sprintf("上游尝试 %d 次，失败 %d、未确认 %d、取消 %d 次", attempts, failed, unknown, canceled), "")
 }
@@ -207,6 +227,14 @@ func (b *Builder) Quality(window int64, common int, verdict string) {
 	if label == "" {
 		label = "未知"
 	}
+	b.local.Summary = map[string]string{
+		"insufficient": "可比较的请求还太少，暂时判断不了这条线路是否变差。",
+		"no_overlap":   "两段时间里的请求类型不同，暂时没法公平比较。",
+		"mix":          "两段时间里的请求构成变了。先看哪类请求变多了。",
+		"decline":      "比较同类请求后，这条线路近期的完成率下降了。",
+		"stable":       "同类请求的完成率没有达到下降提醒的标准。",
+		"mixed":        "请求构成变了，同类请求的完成率也下降了。",
+	}[verdict]
 	b.add(fmt.Sprintf("每期 %d 天，共有 %d 组，复核结果 · %s", window/86400000, common, label), "")
 }
 
@@ -226,13 +254,16 @@ func (b *Builder) Request(e insight.Event) {
 			b.d.Omitted++
 			return
 		}
-	} else if e.Result() == "failure" {
-		b.d.Question = "这次请求为什么失败？最先该核对哪一步？"
+	} else {
+		b.local.Summary, b.d.Question = requestSummary(e)
 	}
 	end := closed(string(e.StreamEnd), "none complete failed incomplete missing canceled")
 	generation := closed(e.Generation, "context_limit conflict truncated filtered refused failed incomplete stop tools")
 	status := httpStatus(e.Status)
 	s := fmt.Sprintf("HTTP %s，结果 %s，流结束 %s，生成原因 %s，尝试 %d 次", status, e.Result(), end, generation, e.Attempts)
+	if b.kind == "request" {
+		s = b.local.Summary + " " + s
+	}
 	s += fmt.Sprintf("，用途 %s，入口 %s，出站 %s", purpose(e.Purpose), b.alias(e.Model), b.alias(e.Upstream))
 	if w := e.Wire; w != nil {
 		s += "，入口档位 " + effort(w.Inbound)
@@ -249,8 +280,10 @@ func (b *Builder) Request(e insight.Event) {
 	if e.StreamEnd == "" {
 		s += "，旧记录未采集结束证据"
 	}
-	if e.Audit != nil && (e.Audit.TotalMismatch || e.Audit.Invalid) {
+	if metering.UsageConflict(&e) {
 		s += "，计量存在冲突"
+	} else if b.kind != "request" && metering.CacheReported(&e) && e.Input > 0 {
+		s += fmt.Sprintf("，输入中 %.1f%% 来自缓存", float64(e.Cached)*100/float64(e.Input))
 	}
 	if e.OmittedTools > 0 {
 		s += fmt.Sprintf("，省略工具 %d 个", e.OmittedTools)
@@ -265,6 +298,9 @@ func (b *Builder) Request(e insight.Event) {
 
 func (b *Builder) Finish() (Preview, error) {
 	d, p := b.d, b.local
+	if q := strings.TrimSpace(b.options.Question); q != "" {
+		d.Question = q
+	}
 	for len(d.Evidence) > 0 {
 		raw, err := json.MarshalIndent(d, "", "  ")
 		if err != nil {
@@ -278,8 +314,11 @@ func (b *Builder) Finish() (Preview, error) {
 		if d.Omitted > 0 {
 			fmt.Fprintf(&out, "省略 %d 项。\n", d.Omitted)
 		}
-		fmt.Fprintf(&out, "限制 · %s\n建议 · %s\n请引用上述编号，分别给出观察、可能原因、缺失证据和下一步。不要推测未记录的数据。", d.Limits, d.Next)
-		if len(raw) <= MaxBytes && out.Len() <= MaxBytes {
+		fmt.Fprintf(&out, "说明 · %s\n%s", d.Limits, answerHint)
+		// The first line of the default text is the replaceable question.
+		// Reserve its full UTF-8 budget so editing a question never changes
+		// the evidence, references, or data-only JSON in the open preview.
+		if len(raw) <= MaxBytes && out.Len()-len(d.Question)+MaxQuestion*4 <= MaxBytes {
 			p.JSON, p.Text, p.Omitted = string(raw), out.String(), d.Omitted
 			for _, f := range d.Evidence {
 				p.Keys = append(p.Keys, f.Ref)

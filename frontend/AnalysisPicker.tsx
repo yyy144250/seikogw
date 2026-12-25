@@ -7,6 +7,8 @@ import { useReport } from "./Explore";
 import { BriefPanel, type BriefSource } from "./Brief";
 import { clientName, fmt, outcome } from "./activity";
 import { sessionTitle } from "./sessionCenter";
+import { useSessionSelection } from "./SessionPicker";
+import { MAX_SESSIONS } from "./sessionSelection";
 import { analysisSources } from "./analysisSources";
 import "./styles/analysisPicker.css";
 
@@ -93,6 +95,9 @@ export default function AnalysisPicker({ names, close, nav }: Props) {
   const { data, notice } = useReport([kind, rev], () =>
     analysisSources(api(), kind),
   );
+  const sessions = useSessionSelection(
+    kind === "session" ? data?.[0]?.source.Snapshot : undefined,
+  );
   const tab = tabs[kind];
   return (
     <Panel
@@ -101,14 +106,27 @@ export default function AnalysisPicker({ names, close, nav }: Props) {
       scrollKey={kind}
       toolbar={
         <div className="panelTools analysisPickerTools">
-          <p>选择本机记录，预览后可复制给 Agent，或用自己的 API 模型分析。</p>
+          {kind === "session" ? (
+            <div className="analysisSessionControls">
+              {sessions.controls ?? (
+                <p>
+                  点开单个会话，或勾选多个会话一起分析，最多 {MAX_SESSIONS} 个。
+                </p>
+              )}
+            </div>
+          ) : (
+            <p>选择本机记录，预览后可复制给 Agent，或用自己的 API 模型分析。</p>
+          )}
           <div className="row">
             <div className="sources grow" role="group" aria-label="数据来源">
               {(Object.keys(tabs) as Array<keyof typeof tabs>).map((key) => (
                 <button
                   key={key}
                   aria-pressed={kind === key}
-                  onClick={() => choose(key)}
+                  onClick={() => {
+                    if (key !== kind) sessions.clear();
+                    choose(key);
+                  }}
                 >
                   {tabs[key].title}
                 </button>
@@ -118,7 +136,10 @@ export default function AnalysisPicker({ names, close, nav }: Props) {
               className="bare"
               aria-label="刷新本机记录"
               title="刷新本机记录"
-              onClick={() => refresh((r) => r + 1)}
+              onClick={() => {
+                sessions.clear();
+                refresh((r) => r + 1);
+              }}
             >
               <RefreshCw />
             </button>
@@ -144,7 +165,7 @@ export default function AnalysisPicker({ names, close, nav }: Props) {
         {data?.length === 0 && <p role="status">{tab.empty}</p>}
         {data?.map((item) => {
           const { title, note, metric, failed } = describe(item, names);
-          return (
+          const button = (
             <button
               key={JSON.stringify(item.source)}
               className="analysisChoice"
@@ -161,12 +182,16 @@ export default function AnalysisPicker({ names, close, nav }: Props) {
               <ChevronRight />
             </button>
           );
+          return "session" in item
+            ? sessions.row(item.session, button)
+            : button;
         })}
         <small>摘要在本机脱敏。发送给模型前需要确认，API 调用可能收费。</small>
       </div>
       {selected && (
         <BriefPanel source={selected} close={() => select(undefined)} />
       )}
+      {sessions.panel}
     </Panel>
   );
 }

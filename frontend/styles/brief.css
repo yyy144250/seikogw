@@ -49,3 +49,118 @@ button.briefTrigger {
 .briefJson > button {
   margin: 10px 10px 10px 0;
 }
+.briefQuestion {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+.briefQuestion label,
+.briefSummary,
+.briefNames,
+.briefNames > span {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+.briefQuestion label {
+  font-weight: 600;
+}
+.briefQuestion label small {
+  font-weight: 400;
+}
+.briefQuestion textarea {
+  display: block;
+  min-width: 0;
+  width: 100%;
+  background: #fff;
+  border: 1px solid #ccd5e3;
+  color: inherit;
+  border-radius: 9px;
+  resize: vertical;
+  font: inherit;
+  line-height: 1.55;
+  padding: 9px 12px;
+  min-height: 58px;
+  max-height: 26vh;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.briefQuestion textarea:focus-visible {
+  outline: var(--focus);
+  outline-offset: 1px;
+}
+.briefQuestion textarea::placeholder {
+  color: var(--muted);
+}
+.briefQuestion [role="alert"] {
+  color: #a53c16;
+}
+.briefSummary {
+  gap: 12px;
+  line-height: 1.65;
+}
+.briefSummary b {
+  font-size: 12px;
+  color: #295cca;
+  white-space: nowrap;
+}
+.briefNames {
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  font-size: 13px;
+}
+.briefNames > span {
+  min-width: 0;
+  max-width: min(100%, 260px);
+}
+.briefNames b {
+  font-weight: 500;
+  flex: none;
+  color: var(--muted);
+}
+.briefNames bdi {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.briefPayload summary {
+  width: fit-content;
+  color: var(--blue);
+  cursor: pointer;
+  font-size: 13px;
+}
+.briefPayload small {
+  margin: 8px 0;
+}
+
+.briefTools .grow {
+  flex: 1 0 max-content;
+}
+.briefTools .sources {
+  flex-wrap: nowrap;
+}
+.briefTools button {
+  white-space: nowrap;
+}
+.briefTools > button {
+  min-width: 132px;
+}
+@media (max-width: 700px) {
+  .briefTools {
+    gap: 6px 9px;
+  }
+  .briefTools > button {
+    padding-inline: 8px;
+    min-width: 118px;
+    font-size: 13px;
+  }
+  .briefTools .sources button {
+    padding-inline: 8px;
+  }
+  .briefTools .briefChoice {
+    font-size: 12px;
+  }
+  .briefBody {
+    gap: 11px;
+  }
+}

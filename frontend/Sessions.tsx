@@ -6,6 +6,7 @@ import { useReport, useView, useProjectUpdates } from "./Explore";
 import { Panel } from "./Panel";
 import { RequestDetail } from "./RequestDetail";
 import { SessionReview } from "./SessionReview";
+import { useSessionSelection } from "./SessionPicker";
 import { SessionTimeline } from "./SessionTimeline";
 import type { Call } from "./history";
 import { WithinSession } from "./SessionLink";
@@ -21,11 +22,15 @@ export default function Sessions() {
   const [q, set] = useView<SessionQuery>("session-filter", {});
   const [request, jump] = useView("session-request", "");
   const [stamp, refresh] = useState(0);
-  const reload = () => refresh((n) => n + 1);
-  useProjectUpdates(reload);
   const [active, pick] = useState("");
   const [last, mark] = useView("session-last", "");
   const list = useReport([q, stamp], () => api().Sessions(q));
+  const sessions = useSessionSelection(list.data?.Snapshot);
+  const reload = () => {
+    sessions.clear();
+    refresh((n) => n + 1);
+  };
+  useProjectUpdates(reload);
   const focus = useReport(
     [request, stamp],
     () => api().Sessions({ Request: request }),
@@ -42,15 +47,24 @@ export default function Sessions() {
   const offset = q.Offset || 0;
   return (
     <div className="explore sessions">
-      <SessionFilters key={JSON.stringify(q)} q={q} set={set} />
-      <div className="row">
-        <small className="grow">
-          本机出口 ·{" "}
-          {list.data
-            ? list.data.Total + " 个可关联会话"
-            : "仅计有会话依据的请求"}{" "}
-          · 筛选后保留整个会话的用量
-        </small>
+      <SessionFilters
+        key={JSON.stringify(q)}
+        q={q}
+        set={(next) => {
+          sessions.clear();
+          set(next);
+        }}
+      />
+      <div className="row sessionListTools">
+        {sessions.controls ?? (
+          <small className="grow">
+            本机出口 ·{" "}
+            {list.data
+              ? list.data.Total + " 个可关联会话"
+              : "仅计有会话依据的请求"}{" "}
+            · 筛选后保留整个会话的用量 · 勾选可一起分析
+          </small>
+        )}
         <button
           className="bare"
           onClick={() => {
@@ -75,47 +89,50 @@ export default function Sessions() {
                 {(!i ||
                   new Date(rows[i - 1].Latest).toLocaleDateString() !==
                     day) && <h2>{day}</h2>}
-                <button
-                  className="sessionRow"
-                  aria-pressed={r.Key === last}
-                  onClick={(e) => {
-                    e.currentTarget.focus({ preventScroll: true });
-                    pick(r.Key);
-                    mark(r.Key);
-                  }}
-                >
-                  <span>
-                    <b title={sessionTitle(r)}>{sessionTitle(r)}</b>
-                    <small>
-                      {clientName(r.Client)} · {r.Project || "项目未关联"}
-                    </small>
-                  </span>
-                  <span>
-                    <b title={r.Model}>{r.Model}</b>
-                    <small>
-                      {r.Count} 次请求 · {r.Attempts} 次尝试
-                    </small>
-                  </span>
-                  <span>
-                    <b>{r.Known ? fmt(r.Tokens) + " tok" : "用量未知"}</b>
-                    <small>
-                      {r.Priced
-                        ? usd(r.Cost) + " · " + r.Priced + " 条计价"
-                        : "未计价"}
-                    </small>
-                  </span>
-                  <span>
-                    <b className={r.Failed ? "sessionBad" : ""}>
-                      {r.Failed
-                        ? r.Failed + " 次失败"
-                        : r.Uncertain
-                          ? r.Uncertain + " 次未确认"
-                          : "无失败记录"}
-                    </b>
-                    <small>{sessionDuration(r.Start, r.End)}</small>
-                  </span>
-                  <ChevronRight />
-                </button>
+                {sessions.row(
+                  r,
+                  <button
+                    className="sessionRow"
+                    aria-pressed={r.Key === last}
+                    onClick={(e) => {
+                      e.currentTarget.focus({ preventScroll: true });
+                      pick(r.Key);
+                      mark(r.Key);
+                    }}
+                  >
+                    <span>
+                      <b title={sessionTitle(r)}>{sessionTitle(r)}</b>
+                      <small>
+                        {clientName(r.Client)} · {r.Project || "项目未关联"}
+                      </small>
+                    </span>
+                    <span>
+                      <b title={r.Model}>{r.Model}</b>
+                      <small>
+                        {r.Count} 次请求 · {r.Attempts} 次尝试
+                      </small>
+                    </span>
+                    <span>
+                      <b>{r.Known ? fmt(r.Tokens) + " tok" : "用量未知"}</b>
+                      <small>
+                        {r.Priced
+                          ? usd(r.Cost) + " · " + r.Priced + " 条计价"
+                          : "未计价"}
+                      </small>
+                    </span>
+                    <span>
+                      <b className={r.Failed ? "sessionBad" : ""}>
+                        {r.Failed
+                          ? r.Failed + " 次失败"
+                          : r.Uncertain
+                            ? r.Uncertain + " 次未确认"
+                            : "无失败记录"}
+                      </b>
+                      <small>{sessionDuration(r.Start, r.End)}</small>
+                    </span>
+                    <ChevronRight />
+                  </button>,
+                )}
               </div>
             );
           })}
@@ -146,6 +163,7 @@ export default function Sessions() {
           )}
         </article>
       )}
+      {sessions.panel}
       {item && snapshot ? (
         <SessionDetail
           item={item}

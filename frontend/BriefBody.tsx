@@ -1,5 +1,6 @@
 import { ModelAnalysis, useAnalysisSettings } from "./ModelAnalysis";
 import type { BriefSource, BriefOptions, BriefPreview } from "./Brief";
+import { MAX_QUESTION, questionError, withQuestion } from "./briefQuestion";
 import { useState } from "react";
 import { Copy } from "lucide-react";
 import { useReport } from "./Explore";
@@ -8,12 +9,22 @@ import { RequestDetail } from "./RequestDetail";
 import type { Call } from "./history";
 const initial: BriefOptions = { Samples: false, Amounts: false, Exclude: [] };
 
-export default function BriefBody({ source }: { source: BriefSource }) {
+export default function BriefBody({
+  source,
+  sessionNames,
+}: {
+  source: BriefSource;
+  sessionNames?: string[];
+}) {
+  const [draft, change] = useState("");
+  const question = draft.trim();
+  const error = questionError(draft);
   const settings = useAnalysisSettings();
   const [options, set] = useState(initial);
   const { data, notice } = useReport([source, options, settings.revision], () =>
     api().AnalysisPreview(source, options),
   );
+  const preview = data && !error ? withQuestion(data, question) : undefined;
   const group = source.Kind !== "request";
   const amounts = source.Kind !== "quality" || options.Samples;
   function toggle(id: string) {
@@ -26,7 +37,7 @@ export default function BriefBody({ source }: { source: BriefSource }) {
   }
   return (
     <div className="briefBody">
-      <div className="row">
+      <div className="row briefTools">
         {group ? (
           <div className="sources grow" aria-label="分享范围">
             <button
@@ -67,14 +78,55 @@ export default function BriefBody({ source }: { source: BriefSource }) {
             包含已计价金额
           </label>
         )}
-        {data && <CopyBrief content={data.Text} key={data.Text} />}
+        {preview && <CopyBrief content={preview.Text} key={preview.Text} />}
+      </div>
+      {sessionNames?.length && (
+        <div className="briefNames">
+          {sessionNames.map((name, i) => (
+            <span key={i} title={name}>
+              <b>会话 {i + 1}</b> <bdi>{name}</bdi>
+            </span>
+          ))}
+          <small>标题仅本机可见</small>
+        </div>
+      )}
+      {data?.Summary && (
+        <div className="briefSummary">
+          <b>本机速读</b>
+          <span>{data.Summary}</span>
+        </div>
+      )}
+      <div className="briefQuestion">
+        <label htmlFor="brief-question">
+          想问什么？<small>选填 · 留空使用默认问题</small>
+        </label>
+        <textarea
+          id="brief-question"
+          aria-label="想问什么"
+          aria-describedby="question-help"
+          aria-invalid={!!error}
+          placeholder={data?.Text.split("\n", 1)[0] || "输入你的问题"}
+          disabled={settings.busy}
+          rows={2}
+          value={draft}
+          onChange={(e) => change(e.currentTarget.value)}
+        />
+        <div className="row">
+          <small id="question-help" className="grow">
+            问题将随摘要发送或复制，请勿填写密钥、账号等隐私信息。
+          </small>
+          <small>
+            {Array.from(draft).length} / {MAX_QUESTION}
+          </small>
+        </div>
+        {error && <small role="alert">{error}</small>}
       </div>
       {data ? (
         <>
           {options.Samples && (
             <div className="row briefSamples">
               {data.Choices?.length ? (
-                data.Choices.map(({ ID, Key }, index) => (
+                data.Choices.map(({ ID, Key, Session }, index) => (
                   <label className="briefChoice" key={ID}>
                     <input
                       type="checkbox"
@@ -82,7 +134,9 @@ export default function BriefBody({ source }: { source: BriefSource }) {
                       checked={!options.Exclude.includes(ID)}
                       onChange={() => toggle(ID)}
                     />
-                    样本 {index + 1}
+                    {Session
+                      ? "会话 " + Session + " 样本"
+                      : "样本 " + (index + 1)}
                     {Key ? " · " + Key : "（未分享）"}
                   </label>
                 ))
@@ -91,13 +145,15 @@ export default function BriefBody({ source }: { source: BriefSource }) {
               )}
             </div>
           )}
-          <Share
-            settings={settings}
-            key={JSON.stringify([source, options, settings.revision])}
-            source={source}
-            options={options}
-            preview={data}
-          />
+          {preview && (
+            <Share
+              settings={settings}
+              key={JSON.stringify([source, options, settings.revision])}
+              source={source}
+              options={{ ...options, Question: question }}
+              preview={preview}
+            />
+          )}
         </>
       ) : (
         <div>
@@ -144,14 +200,17 @@ function Share({
         preview={preview}
         openEvidence={openEvidence}
       />
-      <small>
-        以下为发送或复制的脱敏摘要。已隐去账号、地址、原名、请求编号和正文，M
-        表示临时模型名。
-        {preview.Omitted > 0 ? "已省略 " + preview.Omitted + " 项。" : ""}
-      </small>
-      <pre className="briefText" tabIndex={0}>
-        {preview.Text}
-      </pre>
+      <details className="briefPayload">
+        <summary>查看发送内容 · {preview.Keys.length} 条依据</summary>
+        <small>
+          原记录已隐去账号、地址、原名、请求编号和正文，M
+          表示临时模型名。你输入的问题会原样附上。
+          {preview.Omitted > 0 ? "已省略 " + preview.Omitted + " 项。" : ""}
+        </small>
+        <pre className="briefText" tabIndex={0}>
+          {preview.Text}
+        </pre>
+      </details>
       {Object.keys(preview.Links).length > 0 && (
         <div className="row">
           <small>回查原请求</small>
@@ -190,7 +249,7 @@ function CopyBrief({
   content: string;
   json?: boolean;
 }) {
-  const [status, say] = useState("");
+  const [status, say] = useState<"copied" | "failed">();
   return (
     <>
       <button
@@ -198,16 +257,20 @@ function CopyBrief({
         onClick={async () => {
           try {
             await window.runtime.ClipboardSetText(content);
-            say(json ? "已复制 JSON" : "已复制，可粘贴到现有对话");
+            say("copied");
           } catch {
-            say("无法访问剪贴板，请手动选取下方文字。");
+            say("failed");
           }
         }}
       >
         <Copy size={15} />
-        {json ? "复制 JSON" : "复制给 Agent"}
+        <span aria-live="polite">
+          {status === "copied" ? "已复制" : json ? "复制 JSON" : "复制给 Agent"}
+        </span>
       </button>
-      {status && <small role="status">{status}</small>}
+      {status === "failed" && (
+        <small role="status">无法访问剪贴板，请展开下方内容手动复制。</small>
+      )}
     </>
   );
 }

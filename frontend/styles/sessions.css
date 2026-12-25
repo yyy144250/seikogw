@@ -26,6 +26,20 @@
 .sessions .sessionList {
   padding: 8px 16px;
 }
+.sessionListTools {
+  min-height: 42px;
+  padding-block: 6px;
+  margin-block: -6px;
+}
+.sessionListTools:has(.sessionSelection) {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: #f8f9fb;
+}
+.sessionList .sessionPick {
+  scroll-margin-top: 60px;
+}
 .sessionList h2 {
   color: var(--muted);
   font-size: 12px;

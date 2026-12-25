@@ -1,0 +1,56 @@
+.sessionPickRow {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr);
+  border-top: 1px solid var(--line);
+}
+.sessionPickRow > button {
+  border-top: none;
+}
+.sessionPickRow[data-checked="true"],
+.sessionPickRow[data-checked="true"] > button {
+  background: var(--blue-soft);
+}
+.sessionPick {
+  display: grid;
+  place-content: center;
+  cursor: pointer;
+}
+.sessionPick input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  padding: 0;
+  cursor: pointer;
+  accent-color: var(--blue);
+}
+.sessionPick:has(:disabled),
+.sessionPick input:disabled {
+  cursor: not-allowed;
+}
+.sessionSelection {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  flex: 1 1 260px;
+  min-width: 0;
+  gap: 6px 12px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.sessionSelection .grow {
+  flex: 1 0 auto;
+  font-weight: 550;
+  color: var(--blue);
+}
+.sessionSelection button {
+  white-space: nowrap;
+  height: 30px;
+  font-size: 13px;
+}
+.sessionSelection button.primary {
+  gap: 6px;
+  padding-inline: 12px;
+}
+.sessionSelection svg {
+  width: 15px;
+}

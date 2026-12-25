@@ -128,7 +128,11 @@ export function ModelAnalysis(props: Props) {
       </label>
       {selected ? (
         <SingleAnalysis
-          key={JSON.stringify([selected.target.Entry, selected.limit])}
+          key={JSON.stringify([
+            selected.target.Entry,
+            selected.limit,
+            props.options.Question,
+          ])}
           {...props}
           {...selected}
         />
@@ -141,7 +145,7 @@ export function ModelAnalysis(props: Props) {
           <small className="analysisWide">
             {choice
               ? "上次的分析来源已变化，请重新选择。"
-              : "选择模型后可核对发送内容。"}
+              : "请选择负责分析的模型。"}
             只在确认时直发一次，可能收费。
           </small>
         </>
@@ -218,7 +222,10 @@ function SingleAnalysis({
           if (!disposed) warn("无法核对本机摘要和账号，请检查模型是否可用。");
         }
       });
-    const start = window.setTimeout(prepare, result ? 850 : 0);
+    const start = window.setTimeout(
+      prepare,
+      result ? 850 : options.Question ? 240 : 0,
+    );
     return () => {
       mounted.current = false;
       window.clearTimeout(start);
@@ -339,11 +346,6 @@ function SingleAnalysis({
               )}
             </div>
           )}
-          <small>
-            本次独立分析 · 上游报告输入{" "}
-            {result.Input == null ? "未知" : tokens(result.Input)} · 输出{" "}
-            {result.Output == null ? "未知" : tokens(result.Output)} Token
-          </small>
           {result.Answer && (
             <Explanation
               answer={result.Answer}
@@ -351,6 +353,11 @@ function SingleAnalysis({
               openEvidence={openEvidence}
             />
           )}
+          <small>
+            本次分析用量 · 输入{" "}
+            {result.Input == null ? "未知" : tokens(result.Input)} · 输出{" "}
+            {result.Output == null ? "未知" : tokens(result.Output)} Token
+          </small>
         </div>
       )}
       {plan && (
@@ -358,8 +365,8 @@ function SingleAnalysis({
           <summary>系统指令与发送范围</summary>
           <p>{plan.Instruction}</p>
           <small>
-            仅发送以上系统指令和下方脱敏摘要。输出上限{" "}
-            {tokens(plan.OutputLimit)} Token，部分模型的推理也占用输出额度。
+            仅发送以上指令、问题和脱敏摘要。输出上限 {tokens(plan.OutputLimit)}{" "}
+            Token，部分模型的推理也占用输出额度。
           </small>
         </details>
       )}
@@ -375,16 +382,16 @@ function Explanation({
   const reply = modelReply(answer, preview);
   return (
     <div className="analysisExplanation" role="region" aria-label="模型解释">
-      <b>模型解释 · 未核实</b>
-      <small>
-        下方摘要来自本机计算。可点击编号仅表示能查到对应请求，不能证明模型的说法。请核对后再采取行动。
-      </small>
+      <div className="row">
+        <b>AI 解读</b>
+        <small>仅供参考，可按编号核对原记录</small>
+      </div>
       {reply.warning && <small role="status">{reply.warning}</small>}
-      <dl className="analysisText" tabIndex={0}>
+      <div className="analysisText" tabIndex={0}>
         {reply.sections.map((section) => (
           <div key={section.title}>
-            <dt>{section.title}</dt>
-            <dd>
+            {section.title && <b>{section.title}</b>}
+            <p>
               {section.parts.map(({ text, link }, i) =>
                 link ? (
                   <button
@@ -399,10 +406,10 @@ function Explanation({
                   text
                 ),
               )}
-            </dd>
+            </p>
           </div>
         ))}
-      </dl>
+      </div>
     </div>
   );
 }

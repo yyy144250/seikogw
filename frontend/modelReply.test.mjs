@@ -66,3 +66,21 @@ test("untrusted HTML and URLs remain text, malformed sections get no actions", (
     assert.deepEqual(links(bad), []);
   }
 });
+
+test("简短回答和多段分析都可直接读，只有真实样本能打开", () => {
+  for (const plain of [
+    "这次回答正常结束，没有重试。[E1]",
+    "会话 2 消耗更多。[E1]\n先检查输入为何变长。[E2]",
+  ]) {
+    const r = modelReply(plain, preview);
+    assert.equal(r.warning, "");
+    assert.equal(r.sections[0].title, "");
+    assert.equal(r.sections[0].parts.map((p) => p.text).join(""), plain);
+    assert.deepEqual(links(r), plain.includes("E2") ? ["E2"] : []);
+  }
+  assert.deepEqual(links(modelReply("未证实 [E99] [[E2]]", preview)), []);
+  assert.deepEqual(
+    links(modelReply("[E2](https://example.invalid)", preview)),
+    [],
+  );
+});

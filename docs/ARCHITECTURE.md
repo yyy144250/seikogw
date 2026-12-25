@@ -19,8 +19,8 @@
 
 - **会话**。store 的 SessionReview 从同一快照的 sessionMembers 汇总出口记录。metering.SessionBilling 按事件当时价格解释已计价部分。用途、实际目标、结果独立排名。SessionMatch 与 SessionSample 根据会话和快照重查，避免把时间线页当全集。
 - **诊断**。DensityWindow 按时间选择同条件的较早参照。QualityWindow 从同一线路的相邻时段收集入口条件与结果，分组不使用回退、出站档位或失败状态。最多 4,096 组，展示前 50 组，溢出时保留证据不足。decompose 用两期共有组各自的平均份额加权，分别计算组内完成率变化和构成变化。两期各至少匹配 20 条、覆盖 80%、各共有组每期至少 5 条且未溢出，才给出方向提示。下降 10 个百分点为提示阈值，不能推断因果。
-- **交接**。桌面 AnalysisPreview 重新查询来源，internal/brief 生成 seiko-brief/1。只有 Text 或 JSON 用于复制。请求编号映射和范围选择保留在本机。React 的 Brief 按需加载预览，打开证据返回已有请求详情。
-- **发送**。AnalysisTargets 从目录生成可选档位。前端串行更新本机预览，PrepareAnalysisWithLimit 校验档位并构造固定指令和文本摘要，将授权范围与目的地、配置、凭证版本、模型与所选上限、请求内容绑定。旧版 PrepareAnalysis 仍最多授权 1,024 Token。ConfirmAnalysis 原子消费一次性编号，重建并比对后直发一次。每个桌面实例最多一个待确认预览或一个在途请求。过期、撤销和失败都需重新预览。请求体限 64 KiB，响应体限 512 KiB，解码后的回答限 64 KiB。仅上游明确返回 length 时标记截断。HTTP 429 最多解析 8 KiB 错误信息，只展示已知错误码对应的本地提示和有效的限速等待秒数。禁用重定向、环境代理、自动重试和工具执行。不会写入网关事件流。详见[用户确认与费用](ACTIVITY.md#把证据交给-agent)。
+- **交接**。桌面 AnalysisPreview 重新查询来源，internal/brief 生成 seiko-brief/1。多选按点击顺序校验 2～5 个唯一会话键，在同一快照逐个复用 SessionReview，先保留总计和每个会话的依据，再按字节上限裁剪可选样本。Text 为最多 400 字的问题预留空间，改写问题不改变数据或编号。仅 Text 带问题，JSON 仅含数据。会话标题、原始标识映射和范围选择保留在本机。React 的 Brief 按需加载预览，打开证据返回已有请求详情。
+- **发送**。AnalysisTargets 从目录生成可选档位。前端串行更新本机预览，PrepareAnalysisWithLimit 校验档位并构造固定指令和文本摘要，将授权范围与会话顺序、问题、目的地、配置、凭证版本、模型与所选上限、请求内容绑定。旧版 PrepareAnalysis 仍最多授权 1,024 Token。ConfirmAnalysis 原子消费一次性编号，重建并比对后直发一次。每个桌面实例最多一个待确认预览或一个在途请求。过期、撤销和失败都需重新预览。请求体限 64 KiB，响应体限 512 KiB，解码后的回答限 64 KiB。仅上游明确返回 length 时标记截断。HTTP 429 最多解析 8 KiB 错误信息，只展示已知错误码对应的本地提示和有效的限速等待秒数。禁用重定向、环境代理、自动重试和工具执行。不会写入网关事件流。详见[用户确认与费用](ACTIVITY.md#把证据交给-agent)。
 
 #### SQLite 查询抽样
 

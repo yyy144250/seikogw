@@ -26,16 +26,19 @@ func (d *Desktop) AnalysisPreview(s brief.Source, opts brief.Options) (brief.Pre
 }
 
 func readBrief(db *store.Store, s brief.Source, opts brief.Options) (brief.Preview, error) {
-	b, err := brief.New(s.Kind, opts)
-	if err != nil {
-		return brief.Preview{}, err
-	}
 	watermark, err := db.ActivitySnapshot()
 	if err != nil || s.Snapshot < 0 || s.Snapshot > watermark || (s.Kind != "request" && s.Snapshot == 0) {
 		return brief.Preview{}, errBrief
 	}
 	if s.Snapshot == 0 {
 		s.Snapshot = watermark
+	}
+	if len(s.IDs) > 0 {
+		return readSessionBriefs(db, s, opts)
+	}
+	b, err := brief.New(s.Kind, opts)
+	if err != nil {
+		return brief.Preview{}, err
 	}
 	var ids []string
 	switch s.Kind {

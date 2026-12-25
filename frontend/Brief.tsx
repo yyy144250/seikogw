@@ -7,6 +7,7 @@ const BriefBody = lazy(() => import("./BriefBody"));
 export type BriefSource = {
   Kind: "request" | "session" | "quality";
   ID?: string;
+  IDs?: string[];
   Snapshot?: number;
   From?: number;
   Until?: number;
@@ -20,13 +21,15 @@ export type BriefOptions = {
   Samples: boolean;
   Amounts: boolean;
   Exclude: string[];
+  Question?: string;
 };
 export type BriefPreview = {
+  Summary?: string;
   Text: string;
   JSON: string;
   Links: Record<string, string>;
   Keys: string[];
-  Choices: { ID: string; Key: string }[] | null;
+  Choices: { ID: string; Key: string; Session?: number }[] | null;
   Omitted: number;
 };
 
@@ -61,16 +64,25 @@ export function Brief({ source }: { source: BriefSource }) {
 
 export function BriefPanel({
   source,
+  sessionNames,
   close,
 }: {
   source: BriefSource;
+  sessionNames?: string[];
   close: () => void;
 }) {
   return (
     <InsideBrief.Provider value={true}>
-      <Panel title={titles[source.Kind] + " · AI 分析"} close={close}>
+      <Panel
+        title={
+          source.IDs?.length
+            ? `对比 ${source.IDs.length} 个会话 · AI 分析`
+            : titles[source.Kind] + " · AI 分析"
+        }
+        close={close}
+      >
         <Suspense fallback={<small role="status">正在准备本机摘要…</small>}>
-          <BriefBody source={source} />
+          <BriefBody source={source} sessionNames={sessionNames} />
         </Suspense>
       </Panel>
     </InsideBrief.Provider>

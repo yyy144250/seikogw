@@ -5,43 +5,51 @@ type Section = { title: string; parts: Part[] };
 type Reply = { sections: Section[]; warning: string };
 const titles = ["观察", "可能原因", "缺失证据", "下一步"];
 
-// 只认约定的四行纯文本和本次预览中的编号，不解析 Markdown、HTML 或外部链接。
-// 匹配到编号只说明它存在，声明本身始终未经核实。
+// Plain text is sufficient. Only local evidence references from this preview
+// can be interactive. Never render HTML or turn a URL into an action.
 export function modelReply(
   answer: string,
   preview: Pick<BriefPreview, "Keys" | "Links">,
 ): Reply {
-  const plain = answer.replace(/[\u202a-\u202e\u2066-\u2069]/gu, "�");
-  const lines = plain.trim().split(/\r?\n/u);
-  const sections: Section[] = [];
+  const plain = answer
+    .replace(/[\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/gu, "�")
+    .trim();
   const malformed: Reply = {
-    sections: [{ title: "原始文字", parts: [{ text: plain }] }],
-    warning: "回答未按约定分成四项，无法定位引用。请对照本机摘要核查。",
+    sections: [{ title: "", parts: [{ text: plain }] }],
+    warning: "无法定位引用，请对照发送内容核查。",
   };
-  if (lines.length !== titles.length) return malformed;
-
+  const markup = /<\/?[a-z!]|\]\s*\(/iu.test(plain);
   let invalid = false;
-  let observation = false;
-  for (const [index, title] of titles.entries()) {
-    const label = "【" + title + "】";
-    const line = lines[index].trim();
-    if (!line.startsWith(label)) return malformed;
-    const content = line.slice(label.length).trim();
-    if (!content) return malformed;
-    const parts = content.split(/(\[[^\]]*\])/gu).map((text, n): Part => {
+  let cited = false;
+  // Keep the previous four-line response format readable, without requiring it.
+  const legacy = plain.startsWith("【观察】");
+  const lines = legacy ? plain.split(/\r?\n/u) : [plain];
+  if (legacy && lines.length !== titles.length) return malformed;
+  const sections: Section[] = [];
+  for (const [index, line] of lines.entries()) {
+    const title = legacy ? titles[index] : "";
+    const label = legacy ? "【" + title + "】" : "";
+    const content = line.trim().slice(label.length).trim();
+    if (!line.trim().startsWith(label) || !content) return malformed;
+    if (markup) {
+      sections.push({ title, parts: [{ text: content }] });
+      continue;
+    }
+    const parts = content.split(/(\[[^\]]{0,48}\])/gu).map((text, n): Part => {
       if (n % 2 === 0) return { text };
       const key = text.slice(1, -1);
       if (!/^E[1-9]\d*$/u.test(key) || !preview.Keys.includes(key)) {
         invalid = true;
         return { text };
       }
-      if (index === 0) observation = true;
+      if (index === 0) cited = true;
       return preview.Links[key] ? { text, link: key } : { text };
     });
     sections.push({ title, parts });
   }
+  if (markup) return { sections, warning: malformed.warning };
   const warnings: string[] = [];
-  if (!observation) warnings.push("观察未引用本次摘要中的有效编号。");
-  if (invalid) warnings.push("存在无法识别的引用，已保留为文字。");
+  if (!cited) warnings.push("未引用本次记录，请自行核对。");
+  if (invalid) warnings.push("无法识别的引用已保留为文字。");
   return { sections, warning: warnings.join("") };
 }
