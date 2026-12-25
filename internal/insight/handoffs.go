@@ -46,6 +46,19 @@ func (h *Handoffs) slot(id string) *exchange {
 	return c
 }
 
+func (c *exchange) declaration(t Tool) {
+	if t.Conflict {
+		c.conflict = true
+	}
+	if t.Name == "" || t.Name == "unknown" || t.Name == "other" {
+		return
+	}
+	if c.name != "" && c.name != t.Name {
+		c.conflict = true
+	}
+	c.name = t.Name
+}
+
 func (h *Handoffs) Observe(e *Event) {
 	if e.ID == "" {
 		h.partial = true
@@ -60,16 +73,18 @@ func (h *Handoffs) Observe(e *Event) {
 		if c == nil {
 			continue
 		}
-		if c.proposal != "" && (c.proposal != e.ID || c.name != t.Name) {
+		c.declaration(t)
+		if c.proposal != "" && c.proposal != e.ID {
 			c.conflict = true
 		}
-		c.proposal, c.at, c.duration, c.name = e.ID, e.At, e.DurationMS, t.Name
+		c.proposal, c.at, c.duration = e.ID, e.At, e.DurationMS
 	}
 	for _, t := range e.Tools {
 		c := h.slot(t.ID)
 		if c == nil {
 			continue
 		}
+		c.declaration(t)
 		if t.Result == "" || c.result != "" && c.digest != t.Result {
 			c.conflict = true
 		}

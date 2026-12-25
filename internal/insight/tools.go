@@ -9,11 +9,12 @@ import (
 )
 
 type Tool struct {
-	ID     string // 工具调用 ID
-	Name   string // 工具名
-	Action string // 参数摘要，不是完整参数
-	Result string // 结果摘要，不是完整输出
-	Bytes  int    // 参数或结果的原始字节数
+	Conflict bool   `json:",omitempty"` // 同一编号的工具声明不一致
+	ID       string // 工具调用 ID
+	Name     string // 工具名
+	Action   string // 参数摘要，不是完整参数
+	Result   string // 结果摘要，不是完整输出
+	Bytes    int    // 参数或结果的原始字节数
 }
 
 var toolName = regexp.MustCompile(`^[a-zA-Z0-9_.:-]{1,96}$`)
@@ -60,7 +61,11 @@ func Tools(data []byte) []Tool {
 		if !toolName.MatchString(name) {
 			name = "other"
 		}
-		calls[id] = Tool{ID: Fingerprint(id), Name: name, Action: Fingerprint(name + string(args))}
+		next := Tool{ID: Fingerprint(id), Name: name, Action: Fingerprint(name + string(args))}
+		if old, ok := calls[id]; ok && (old.Conflict || old.Name != next.Name || old.Action != next.Action) {
+			next.Conflict = true
+		}
+		calls[id] = next
 	}
 	finish := func(id string, value json.RawMessage) {
 		if id == "" || len(value) == 0 || string(value) == "null" {
@@ -149,8 +154,11 @@ func Requested(previous []Tool, data []byte) []Tool {
 		}
 		id := Fingerprint(b.Call)
 		seen := false
-		for _, old := range previous {
+		for i, old := range previous {
 			if old.ID == id {
+				if old.Name != name {
+					previous[i].Conflict = true
+				}
 				seen = true
 				break
 			}

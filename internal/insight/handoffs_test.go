@@ -49,3 +49,18 @@ func TestHandoffIncomplete(t *testing.T) {
 		t.Fatal(got)
 	}
 }
+
+func TestInconsistentToolDeclarations(t *testing.T) {
+	proposal := Requested(nil, []byte(`{"type":"response.output_item.done","item":{"call_id":"1","type":"function_call","name":"read"}}`))
+	result := Tools([]byte(`{"input":[{"type":"function_call","call_id":"1","name":"write"},{"type":"function_call_output","call_id":"1","output":"denied"}]}`))
+	var h Handoffs
+	h.Observe(&Event{ID: "returned", Tools: result, At: 2})
+	h.Observe(&Event{ID: "proposal", Requested: proposal, At: 1})
+	if r := h.Report(); r.Matched != 0 || r.Ambiguous != 1 {
+		t.Fatal(r)
+	}
+	conflicting := Requested(proposal, []byte(`{"type":"response.completed","response":{"output":[{"call_id":"1","type":"function_call","name":"write"}]}}`))
+	if len(conflicting) != 1 || !conflicting[0].Conflict {
+		t.Fatal(conflicting)
+	}
+}

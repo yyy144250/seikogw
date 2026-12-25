@@ -15,6 +15,13 @@
 3. store 按时间范围读取出口事件。metering 的 PortfolioBuilder、Drivers、Variants 和 HealthWindow 生成汇总。桌面 API 传递汇总与有限样本 ID，用户点开才读取请求。首页以 rowid 上限约束多次读取，跨日、手动刷新或项目修改后重读。它无法保证多次查询之间配置永远不变。
 4. 设备中心按远端服务归组授权。在线依据近期观测，过期状态需要复查。中转不重复计价，设备用量摘要单独展示。设备名称仅用于显示。
 
+### 原会话进展与当天统计
+
+- Store.SessionProgress 从 Evidence 反查原请求，sessionKeys 核实作用域与唯一父响应。progressAt 在固定快照上按发起时间遍历同会话，insight.Progress 区分主调用、辅助、未知和重叠。brief.Builder.Related 只补充数量，不复制时间线标识。原线路按 CompareLater 独立核对。
+- SessionReview 同步调用 insight.Handoffs 和 carriageIndex。前者将一次工具提议与最早结果配对，后者按调用编号和结果摘要统计跨请求体积。两者各限制一万种键。原始参数、返回正文和工具调用编号不随报告输出。
+- DailySpend 复用 HomeActivity 的当地日界、截至毫秒和 rowid 上限。只补查当天缺显式会话的父链，跨日父节点用于归属。会话名在本机读取。日报与会话均用 metering.Attribution 分组并保留用量与费用样本。日报分享重查数据，按用量生成编号，每次预览的编号只适用于该份摘要。
+- 用 `go test -race ./cmd/seikogw -run 'Test(SessionProgressJourney|TraceCostJourney|DailyPreview)$'` 在临时库核对从失败请求到工具配对、从日报到原请求以及分享边界。
+
 ### 从本机快照到一次分析
 
 - **会话**。store 的 SessionReview 从同一快照的 sessionMembers 汇总出口记录。metering.SessionBilling 按事件当时价格解释已计价部分。用途、实际目标、结果独立排名。SessionMatch 与 SessionSample 根据会话和快照重查，避免把时间线页当全集。
