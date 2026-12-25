@@ -18,6 +18,7 @@ import (
 	"github.com/wailsapp/wails/v2/pkg/options/mac"
 	"github.com/wailsapp/wails/v2/pkg/runtime"
 	"github.com/yyy144250/seikogw/frontend"
+	"github.com/yyy144250/seikogw/internal/extensions"
 	"github.com/yyy144250/seikogw/internal/plan"
 )
 
@@ -33,6 +34,10 @@ func main() {
 		log.Fatal(err)
 	}
 	app := &Desktop{plans: &plan.Store{Path: filepath.Join(dir, "SeikoGW", "plans.json")}}
+	app.ext.registry, err = extensions.Open(filepath.Join(dir, "SeikoGW", "extensions-v1.json"))
+	if err != nil {
+		log.Print("无法读取本机扩展列表")
+	}
 	app.bench.dir = filepath.Join(dir, "SeikoGW", "bench", "v1")
 	menuCtx, stopMenu := context.WithCancel(context.Background())
 	defer stopMenu()
@@ -57,6 +62,9 @@ func main() {
 				home, _ := os.UserHomeDir()
 				return runtime.OpenMultipleFilesDialog(ctx, runtime.OpenDialogOptions{Title: "选择 Codex 会话（可多选），仅分析本次快照", DefaultDirectory: filepath.Join(home, ".codex", "sessions"), Filters: []runtime.FileFilter{{DisplayName: "Codex JSONL", Pattern: "*.jsonl"}}})
 			}
+			app.ext.choose = func() (string, error) {
+				return runtime.OpenDirectoryDialog(ctx, runtime.OpenDialogOptions{Title: "选择已审阅的扩展根目录"})
+			}
 			app.chooseWork = func() (string, error) {
 				return runtime.OpenDirectoryDialog(ctx, runtime.OpenDialogOptions{Title: "选择工作目录并打开终端"})
 			}
@@ -73,6 +81,7 @@ func main() {
 		OnDomReady: func(ctx context.Context) { app.tray(ctx, menuCtx) }, HideWindowOnClose: true,
 		OnShutdown: func(context.Context) {
 			stopMenu()
+			app.ext.shutdown()
 			app.analysis.shutdown()
 			app.bench.shutdown()
 			if err := app.suspendSharing(); err != nil {

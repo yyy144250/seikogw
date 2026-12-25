@@ -139,6 +139,10 @@ declare global {
     go: {
       main: {
         Desktop: {
+          Extensions(): Promise<import("./ExtensionCenter").Extension[]>;
+          PickExtension(): Promise<import("./ExtensionCenter").Extension | null>;
+          RegisterExtension(digest:string): Action;
+          ChangeExtension(id:string,action:string): Action;
           BenchChooseRepo(): Promise<string>;
           BenchPlan(config: string): Promise<string>;
           BenchHistory(full:boolean): Promise<string>;

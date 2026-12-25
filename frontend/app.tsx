@@ -29,6 +29,7 @@ import { ProviderList } from "./ProviderList";
 import { QuickAdd } from "./QuickAdd";
 import { AccountTransfer } from "./AccountTransfer";
 import { Alerts } from "./AlertCenter";
+import { ExtensionCenter, useExtensions } from "./ExtensionCenter";
 import { Settings } from "./Settings";
 import { Routes } from "./routes";
 import { Models, Discovery } from "./Models";
@@ -86,6 +87,8 @@ function App() {
     </div>
   );
   const [settings, category] = useState("通用");
+  const extensions = useExtensions();
+  const manageExtensions = () => { category("扩展"); nav(Page.settings); };
   const [testing, test] = useState(false);
   const [catalog, browse] = useState(false);
   useEffect(() => {
@@ -119,7 +122,7 @@ function App() {
   const message = error && <div className="error" role="alert">{error}</div>;
   return (
     <Navigate.Provider value={nav}><div className="shell">
-      <Sidebar
+      <Sidebar manageExtensions={manageExtensions}
         page={page}
         nav={nav}
         pending={pending}
@@ -142,7 +145,7 @@ function App() {
           <ChevronRight />
           {pages[page][0]}
           <div className="grow" />
-          <CommandPalette nav={nav} busy={busy} />
+          <CommandPalette manageExtensions={manageExtensions} nav={nav} busy={busy} />
           {updates.result?.Available && (
             <button
               className="updateLink"
@@ -285,7 +288,7 @@ function App() {
             {page === 7 && (
               <>
                 <div className="sources pageTabs" aria-label="设置分类">
-                  {["通用", "备份与诊断", "账号迁移", "软件更新"].map(
+                  {["通用", "扩展", "备份与诊断", "账号迁移", "软件更新"].map(
                     (label) => (
                       <button
                         key={label}
@@ -298,6 +301,7 @@ function App() {
                   )}
                 </div>
                 {settings === "软件更新" && <Updates updates={updates} />}
+                {settings === "扩展" && <ExtensionCenter host={extensions} />}
                 <Settings {...ui} category={settings} />
                 <div hidden={settings !== "账号迁移"}>
                   <AccountTransfer {...ui} />
