@@ -1,0 +1,194 @@
+//go:build darwin && cgo && !desktop
+
+// Replaces cli_main.go only in the macOS smoke test overlay.
+package main
+
+/*
+#cgo CFLAGS: -x objective-c -fobjc-arc -fblocks
+#cgo LDFLAGS: -framework Cocoa -framework WebKit
+#import <Cocoa/Cocoa.h>
+#import <WebKit/WebKit.h>
+#include <stdlib.h>
+static void launch(void){
+ @autoreleasepool {
+ [NSApplication sharedApplication];
+ [NSApp setActivationPolicy:NSApplicationActivationPolicyProhibited];
+ [NSApp run];
+ }
+}
+static void inspect(const char *path,const char *code,int capture){
+ @autoreleasepool {
+ NSString *out=[NSString stringWithUTF8String:path],*js=[NSString stringWithUTF8String:code];
+ dispatch_async(dispatch_get_main_queue(),^{
+ for (NSWindow *w in NSApp.windows) {
+  if (![w.contentView isKindOfClass:WKWebView.class]) continue;
+  WKWebView *web=(WKWebView*)w.contentView;
+  [web evaluateJavaScript:js completionHandler:^(id v,NSError *e){
+    NSString *text= e ? @"script error" : [v description];
+    if(!capture){
+      [text writeToFile:out atomically:YES encoding:NSUTF8StringEncoding error:nil];
+      return;
+    }
+    [web takeSnapshotWithConfiguration:nil completionHandler:^(NSImage *image,NSError *err){
+      NSBitmapImageRep *rep=[NSBitmapImageRep imageRepWithData:image.TIFFRepresentation];
+      NSData *png=[rep representationUsingType:NSBitmapImageFileTypePNG properties:@{}];
+      if([png writeToFile:[out stringByAppendingString:@".png"] atomically:YES]){
+       [text writeToFile:out atomically:YES encoding:NSUTF8StringEncoding error:nil];
+      }
+    }];
+  }];
+  return;
+ }
+ [@"closed" writeToFile:out atomically:YES encoding:NSUTF8StringEncoding error:nil];
+ });
+ }
+}
+*/
+import "C"
+
+import (
+	"fmt"
+	"os"
+	"path/filepath"
+	"runtime"
+	"strings"
+	"time"
+	"unsafe"
+
+	"github.com/yyy144250/seikogw/internal/extensions"
+	"github.com/yyy144250/seikogw/internal/insight"
+)
+
+func init() { runtime.LockOSThread() }
+
+func main() {
+	go func() {
+		time.Sleep(150 * time.Millisecond)
+		journey()
+		fmt.Println("OK: independent React extension, real WKWebView, temporary SQLite, reload and revoke")
+		os.Exit(0)
+	}()
+	C.launch()
+}
+
+func check(err error) {
+	if err != nil {
+		panic(err)
+	}
+}
+
+var step int
+
+func inspect(js, snapshot string) string {
+	step++
+	file := fmt.Sprintf("probe-%d", step)
+	capture := 0
+	if snapshot != "" {
+		file = snapshot
+		capture = 1
+	}
+	p, c := C.CString(filepath.Join(output, file)), C.CString(js)
+	defer C.free(unsafe.Pointer(p))
+	defer C.free(unsafe.Pointer(c))
+	C.inspect(p, c, C.int(capture))
+	for range 100 {
+		time.Sleep(50 * time.Millisecond)
+		if b, err := os.ReadFile(filepath.Join(output, file)); err == nil {
+			return string(b)
+		}
+	}
+	panic("inspection timed out")
+}
+
+const content = `[!!window.go, !!window.runtime, !!window.external?.invoke, document.body.innerText].join("|")`
+
+func waitFor(want string) {
+	var text string
+	for range 60 {
+		text = inspect(content, "")
+		if want == "closed" && text == "closed" || strings.HasPrefix(text, "false|false|false|") && strings.Contains(text, want) {
+			return
+		}
+		time.Sleep(130 * time.Millisecond)
+	}
+	panic(fmt.Sprintf("missing %q in %q", want, text))
+}
+
+var output string
+
+func journey() {
+	output = os.Args[1]
+	folder := filepath.Join(output, "plugin")
+	check(os.Setenv("SEIKOGW_DB_PATH", filepath.Join(output, "demo.db")))
+	db, err := openStore()
+	check(err)
+	j := db.Journal()
+	for i := range 12 {
+		e := insight.Event{ID: fmt.Sprintf("sample-%d", i), Path: "/v1/responses", At: time.Now().UnixMilli(), Status: 200, Known: true, Input: 1600, Cached: 512, CacheReported: true, Output: 200, Priced: true, Cost: .03}
+		if i == 9 {
+			e = insight.Event{ID: "failure", Path: "/v1/responses", At: e.At, Status: 502}
+		}
+		if i >= 10 {
+			e.At = time.Now().AddDate(0, 0, -3).UnixMilli()
+		}
+		j.Record(e)
+	}
+	j.Close()
+	check(db.Close())
+	d := new(Desktop)
+	d.ext.registry, err = extensions.Open(filepath.Join(output, "registry.json"))
+	check(err)
+	d.ext.choose = func() (string, error) { return folder, nil }
+	info, err := d.PickExtension()
+	check(err)
+	check(d.RegisterExtension(info.Digest))
+	id := info.ID
+	open := func() error { return d.OpenExtension(id, "overview") }
+	if open() == nil {
+		panic("enabled without consent")
+	}
+	check(d.EnableExtension(id, info.Digest, nil))
+	check(open())
+	waitFor("授权读取用量统计")
+	check(d.EnableExtension(id, info.Digest, []string{extensions.UsageSummary}))
+	waitFor("closed")
+	check(open())
+	waitFor("16,200")
+	waitFor("金额未授权")
+	fmt.Println(inspect(content, "today"))
+	inspect(`document.querySelectorAll(".periods button")[1].click(); "ok"`, "")
+	waitFor("19,800")
+	db, err = openStore()
+	check(err)
+	j = db.Journal()
+	j.Record(insight.Event{ID: "after-refresh", Path: "/v1/responses", At: time.Now().AddDate(0, 0, -2).UnixMilli(), Status: 200, Known: true, Input: 99})
+	j.Record(insight.Event{ID: "older", Path: "/v1/responses", At: time.Now().AddDate(0, 0, -14).UnixMilli(), Status: 200, Known: true, Input: 201})
+	j.Close()
+	check(db.Close())
+	inspect(`[...document.querySelectorAll("button")].find(b=>b.textContent.includes("刷新")).click(); "ok"`, "")
+	waitFor("19,899")
+	inspect(`document.querySelectorAll(".periods button")[2].click(); "ok"`, "")
+	waitFor("20,100")
+	// Replace only our private test copy, keeping the host process unchanged.
+	check(os.Rename(filepath.Join(folder, "dist"), filepath.Join(output, "first")))
+	check(os.Rename(filepath.Join(output, "second"), filepath.Join(folder, "dist")))
+	check(d.ChangeExtension(id, "reload"))
+	waitFor("closed")
+	entries, err := d.Extensions()
+	check(err)
+	if len(entries) != 1 || entries[0].State != "disabled" || entries[0].Digest == info.Digest || open() == nil {
+		panic("stale grant")
+	}
+	check(d.EnableExtension(id, entries[0].Digest, []string{extensions.UsageSummary, extensions.UsageCost}))
+	check(open())
+	waitFor("我的用量")
+	waitFor("$0.27")
+	fmt.Println(inspect(content, "reloaded"))
+	check(d.ChangeExtension(id, "disable"))
+	waitFor("closed")
+	check(d.ChangeExtension(id, "uninstall"))
+	if _, err = os.Stat(filepath.Join(folder, "dist/index.html")); err != nil {
+		panic("uninstall removed files")
+	}
+	d.ext.shutdown()
+}

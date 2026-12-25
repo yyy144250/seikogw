@@ -29,7 +29,7 @@ import { ProviderList } from "./ProviderList";
 import { QuickAdd } from "./QuickAdd";
 import { AccountTransfer } from "./AccountTransfer";
 import { Alerts } from "./AlertCenter";
-import { ExtensionCenter, useExtensions } from "./ExtensionCenter";
+import { useExtensions } from "./useExtensions";
 import { Settings } from "./Settings";
 import { Routes } from "./routes";
 import { Models, Discovery } from "./Models";
@@ -42,6 +42,7 @@ import { CommandPalette } from "./CommandPalette";
 import { Sidebar } from "./Sidebar";
 import { pages, Page, related } from "./navigation";
 import { lazy, Suspense } from "react";
+const ExtensionCenter = lazy(async () => ({default: (await import("./ExtensionCenter")).ExtensionCenter}));
 import { Navigate } from "./Advice";
 const Usage = lazy(() => import("./Usage").then(({ Usage }) => ({ default: Usage })));
 const Devices = lazy(() => import("./Devices").then(({ Devices }) => ({ default: Devices })));
@@ -301,7 +302,7 @@ function App() {
                   )}
                 </div>
                 {settings === "软件更新" && <Updates updates={updates} />}
-                {settings === "扩展" && <ExtensionCenter host={extensions} />}
+                {settings === "扩展" && <Suspense fallback={<p>正在打开扩展管理…</p>}><ExtensionCenter host={extensions} /></Suspense>}
                 <Settings {...ui} category={settings} />
                 <div hidden={settings !== "账号迁移"}>
                   <AccountTransfer {...ui} />

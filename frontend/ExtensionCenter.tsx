@@ -1,29 +1,10 @@
-import { useEffect, useState } from "react";
+import type { Extension, useExtensions } from "./useExtensions";
+import { useState } from "react";
 import { FolderPlus, Puzzle, RotateCw } from "lucide-react";
 import { api } from "./desktop";
-import { extensionEntries } from "./extensionEntries";
+
 import { Panel } from "./Panel";
 import "./styles/extensions.css";
-type Item = { id: string; title: string };
-export type Extension = {
-  id: string;
-  name: string;
-  version: string;
-  description: string;
-  author: string;
-  apiVersion: number;
-  directory: string;
-  detail: string;
-  digest: string;
-  state: string;
-  permissions: string[] | null;
-  grants: string[] | null;
-  contributes: {
-    pages: Item[] | null;
-    commands: (Item & { page: string })[] | null;
-    actions: Item[] | null;
-  };
-};
 const permission: Record<string, string> = {
   "usage:read-summary": "读取本机出口用量统计",
   "usage:read-cost": "查看已计价金额",
@@ -38,44 +19,6 @@ const states: Record<string, string> = {
   loading: "正在读取",
 };
 type Mode = "preview" | "detail" | "remove";
-export function useExtensions() {
-  const [list, set] = useState<Extension[]>(),
-    [message, note] = useState(""),
-    [busy, lock] = useState(false);
-  async function refresh() {
-    set((await api().Extensions()) || []);
-  }
-  async function act(f: () => Promise<unknown>, ok = "") {
-    if (busy) return;
-    lock(true);
-    note("");
-    try {
-      await f();
-      await refresh();
-      note(ok);
-    } catch (e) {
-      note(typeof e === "string" ? e : "扩展操作失败，请重新检查目录与权限。");
-      try {
-        await refresh();
-      } catch {}
-    } finally {
-      lock(false);
-    }
-  }
-  useEffect(() => {
-    void act(async () => {});
-  }, []);
-  const open = (id: string, page: string) =>
-    act(() => api().OpenExtension(id, page));
-  return {
-    list,
-    message,
-    busy,
-    act,
-    open,
-    entries: extensionEntries(list, open),
-  };
-}
 export function ExtensionCenter({
   host,
 }: {
@@ -88,6 +31,13 @@ export function ExtensionCenter({
       show(undefined);
       await api().ChangeExtension(item.id, action);
     }, notice);
+  const reload = (item: Extension) =>
+    act(async () => {
+      await api().ChangeExtension(item.id, "reload");
+      const current = (await api().Extensions())?.find((x) => x.id === item.id);
+      if (current?.state === "disabled" && current.digest !== item.digest)
+        show({ item: current, mode: "detail" });
+    }, "已重新读取目录，旧页面已关闭。请核对状态后打开新页面。");
   const pick = () =>
     act(async () => {
       const item = await api().PickExtension();
@@ -123,7 +73,7 @@ export function ExtensionCenter({
         <div className="extRow" key={item.id}>
           <div className="row">
             <b>{item.name || item.id}</b>
-            <small>v{item.version}</small>
+            {item.version && <small>v{item.version}</small>}
             <small className={item.state === "active" ? "extOn" : ""}>
               {states[item.state] || item.state}
             </small>
@@ -145,14 +95,9 @@ export function ExtensionCenter({
               disabled={busy}
               onClick={() => show({ item, mode: "detail" })}
             >
-              详情与权限
+              {item.state === "disabled" ? "查看并启用" : "详情与权限"}
             </button>
-            <button
-              disabled={busy}
-              onClick={() =>
-                change(item, "reload", "已重新读取目录，请核对扩展状态。")
-              }
-            >
+            <button disabled={busy} onClick={() => reload(item)}>
               <RotateCw />
               重新加载
             </button>
@@ -203,7 +148,24 @@ export function ExtensionCenter({
               </>
             ) : (
               <>
+                {x.detail && (
+                  <div role="status" className="extNote">
+                    {x.detail}
+                  </div>
+                )}
                 <p>{x.description}</p>
+                {x.contributes && (
+                  <small>
+                    提供功能 ·{" "}
+                    {[
+                      ...(x.contributes.pages || []),
+                      ...(x.contributes.commands || []),
+                      ...(x.contributes.actions || []),
+                    ]
+                      .map((c) => c.title)
+                      .join("、")}
+                  </small>
+                )}
                 <small>
                   {x.id} · API v{x.apiVersion} · {x.author}（自行声明）
                 </small>
@@ -250,6 +212,13 @@ export function ExtensionCenter({
           </div>
         </Panel>
       )}
+      <details>
+        <summary>如何更新本地扩展？</summary>
+        <p>
+          在项目目录重新构建后点「重新加载」。文件有变化时，核对内容并重新选择权限。若构建失败，修复后可再次加载，无需重启
+          SeikoGW。
+        </p>
+      </details>
       <small>内置功能由 SeikoGW 提供，在「更多功能」中管理侧栏显示。</small>
     </article>
   );

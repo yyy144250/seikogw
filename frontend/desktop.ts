@@ -140,8 +140,8 @@ declare global {
       main: {
         Desktop: {
           OpenExtension(id:string,page:string): Action;
-          Extensions(): Promise<import("./ExtensionCenter").Extension[]>;
-          PickExtension(): Promise<import("./ExtensionCenter").Extension | null>;
+          Extensions(): Promise<import("./useExtensions").Extension[]>;
+          PickExtension(): Promise<import("./useExtensions").Extension | null>;
           RegisterExtension(digest:string): Action;
           EnableExtension(id:string,digest:string,permissions:string[]): Action;
           ChangeExtension(id:string,action:string): Action;

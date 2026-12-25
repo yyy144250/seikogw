@@ -1,4 +1,4 @@
-import type { Extension } from "./ExtensionCenter";
+import type { Extension } from "./useExtensions";
 import type { ExtensionEntry } from "./navigation";
 
 export function extensionEntries(

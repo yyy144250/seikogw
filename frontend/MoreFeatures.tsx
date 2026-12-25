@@ -102,7 +102,13 @@ export function MoreFeatures({
           </div>
         )}
         {extensionPages(extensions).map((x) =>
-          row(x.id, x.title, Puzzle, x.owner, x.run),
+          row(
+            x.id,
+            x.title,
+            Puzzle,
+            x.title === x.owner ? "本地扩展" : "来自 " + x.owner,
+            x.run,
+          ),
         )}
         <details>
           <summary>其他内置入口</summary>
