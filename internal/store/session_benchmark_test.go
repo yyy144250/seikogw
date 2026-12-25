@@ -58,6 +58,10 @@ func BenchmarkSessionReview(b *testing.B) {
 					x, err := db.Sessions(SessionQuery{Request: fmt.Sprint(size - 1), Snapshot: snap})
 					return err == nil && x.Total == 1 && x.Rows[0].Key == key
 				})
+				measure("progress", func() bool {
+					x, err := db.SessionProgress(fmt.Sprint(size-50), snap)
+					return err == nil && x.Activity.Ordinary == 49
+				})
 				measure("review", func() bool { x, err := db.SessionReview(key, snap); return err == nil && x.Totals.Requests == 50 })
 				measure("group", func() bool {
 					x, err := db.Activity(ActivityQuery{Session: key, Snapshot: snap, SessionGroup: &SessionMatch{Dimension: "model", Key: "model"}})

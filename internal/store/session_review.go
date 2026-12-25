@@ -13,6 +13,7 @@ import (
 )
 
 type SessionReview struct {
+	Handoffs                                  insight.HandoffReport
 	Findings                                  []SessionFinding
 	ComparablePairs                           int64
 	Billing                                   metering.SessionBilling
@@ -46,6 +47,7 @@ func reviewSession(tx *sql.Tx, key string, snapshot int64, collect bool) (Sessio
 	defer rows.Close()
 	groups := sessionGroups{}
 	var observations sessionObservations
+	var tools insight.Handoffs
 	r.Models = map[string]int{}
 	r.Purposes = map[string]int{}
 	h := sha256.New()
@@ -76,6 +78,7 @@ func reviewSession(tx *sql.Tx, key string, snapshot int64, collect bool) (Sessio
 		r.Totals.Add(e)
 		r.Billing.Add(&e)
 		observations.add(&e)
+		tools.Observe(&e)
 		r.Attempts += e.Attempts
 		if e.SourceKind == "subscription" || e.Provider == -2 {
 			r.Subscription.Add(e)
@@ -129,6 +132,7 @@ func reviewSession(tx *sql.Tx, key string, snapshot int64, collect bool) (Sessio
 	}
 	r.Groups = groups.report(r.Totals)
 	r.Findings = observations.report()
+	r.Handoffs = tools.Report()
 	r.ComparablePairs = observations.growth.Samples
 	r.Unmetered = r.Totals.Requests - r.Totals.Known
 	// Subscription requests can lack metering too, but never require a per-request price.
