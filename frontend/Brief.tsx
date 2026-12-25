@@ -1,5 +1,5 @@
 import { createContext, useContext, useState } from "react";
-import { FileText } from "lucide-react";
+import { Copy, FileText } from "lucide-react";
 import { Panel } from "./Panel";
 import { useReport } from "./Explore";
 import { api } from "./desktop";
@@ -99,6 +99,9 @@ function Share({
   options: BriefOptions;
   preview: BriefPreview;
 }) {
+  const [json, toggle] = useState(false);
+  const [status, say] = useState("");
+  const content = json ? preview.JSON : preview.Text;
   const [row, inspect] = useState<Call>();
   const [failed, fail] = useState(false);
   async function openEvidence(key: string) {
@@ -117,10 +120,40 @@ function Share({
   return (
     <section className="briefBody">
       <div className="row">
-        <b className="grow">本机证据 · {preview.Keys.length} 项</b>
-        <small>未发送</small>
+        <div className="sources grow" aria-label="复制格式">
+          {["带提问", "仅数据 JSON"].map((label, i) => (
+            <button
+              key={label}
+              aria-pressed={json === !!i}
+              onClick={() => {
+                toggle(!!i);
+                say("");
+              }}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+        <button
+          className="primary"
+          onClick={async () => {
+            try {
+              await window.runtime.ClipboardSetText(content);
+              say(json ? "已复制 JSON" : "已复制，可粘贴到现有对话");
+            } catch {
+              say("无法访问剪贴板，请手动选取下方文字。");
+            }
+          }}
+        >
+          <Copy size={15} />
+          {json ? "复制 JSON" : "复制给 Agent"}
+        </button>
       </div>
-      <pre className="briefText">{preview.Text}</pre>
+      {status && <small role="status">{status}</small>}
+      <small>以下是完整复制内容。粘贴到外部工具后，数据由该工具处理。</small>
+      <pre className="briefText" tabIndex={0} key={content}>
+        {content}
+      </pre>
       {Object.keys(preview.Links).length > 0 && (
         <div className="row">
           <small>回查原请求</small>

@@ -49,3 +49,29 @@ func TestBriefSamplesAndBounds(t *testing.T) {
 		t.Fatal(err, p)
 	}
 }
+
+func TestBriefQuestions(t *testing.T) {
+	for _, tt := range []struct{ kind, subject string }{{"request", "失败"}, {"quality", "完成率"}, {"session", "消耗"}} {
+		b, err := New(tt.kind, Options{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		switch tt.kind {
+		case "request":
+			b.Request(insight.Event{ID: "sensitive", Status: 502})
+		case "quality":
+			b.Quality(86400000, 4, "mix")
+		case "session":
+			b.Session(metering.Totals{Requests: 5}, 6, 1, 0, 0)
+		}
+		p, err := b.Finish()
+		want := 1
+		if tt.kind == "session" {
+			want = 2
+		}
+		var d document
+		if err != nil || json.Unmarshal([]byte(p.JSON), &d) != nil || len(d.Evidence) != want || !strings.Contains(strings.Split(p.Text, "\n")[0], tt.subject) || strings.Contains(p.JSON, "Question") || strings.Contains(p.JSON, "Next") || !strings.Contains(p.Text, "[E1] "+d.Evidence[0].Observation) || strings.Contains(p.Text+p.JSON, "sensitive") {
+			t.Fatal(err, p)
+		}
+	}
+}

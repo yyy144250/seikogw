@@ -41,11 +41,13 @@ type Preview struct {
 type Choice struct{ ID, Key string }
 
 type document struct {
-	Version         string
-	Scope, Question string
-	Evidence        []fact
-	Limits, Next    string
-	Omitted         int
+	Version  string
+	Scope    string
+	Question string `json:"-"`
+	Evidence []fact
+	Limits   string
+	Next     string `json:"-"`
+	Omitted  int
 }
 
 type fact struct{ Ref, Observation string }
