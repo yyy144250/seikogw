@@ -268,3 +268,8 @@ func (b *CodexBinding) UsesLogin() bool {
 	s := b.active.Load()
 	return s != nil && s.login
 }
+
+func (b *CodexBinding) HasLoginExtras() bool {
+	s := b.active.Load()
+	return s != nil && s.login && len(s.allowed) > 0
+}

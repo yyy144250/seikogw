@@ -86,10 +86,16 @@ func (d *Desktop) applyGrants(p serviceProfile, cfg config.Config) {
 }
 func (d *Desktop) resumeService() error {
 	p, _, e := loadService()
-	if e != nil || len(p.Clients) == 0 {
+	if e != nil {
 		return e
 	}
-	return d.StartUnified(p.Port)
+	if len(p.Clients) > 0 {
+		return d.StartUnified(p.Port)
+	}
+	if login := savedCodexLogin(); login != nil {
+		return d.StartUnified(login.port)
+	}
+	return nil
 }
 func checkServicePort(p serviceProfile, port int) error {
 	if len(p.Clients) > 0 && port != p.Port {

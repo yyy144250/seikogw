@@ -22,6 +22,7 @@ import (
 )
 
 type AppPreview struct {
+	ExtrasUnavailable                         bool
 	Login, Separate, InUse, Switched, Builtin bool
 	IDs                                       []string
 	OriginalModel, OriginalProvider           string
@@ -245,6 +246,7 @@ func (d *Desktop) CodexPreview() (AppPreview, error) {
 	v := f.preview(d.address, d.codexBinding.Token())
 	if v.Current {
 		v.Last = d.codexBinding.Last()
+		v.ExtrasUnavailable = v.Login && len(v.IDs) > 0 && !d.codexBinding.HasLoginExtras()
 	}
 	return v, nil
 }
@@ -421,18 +423,9 @@ func (d *Desktop) RebindCodex(model, revision string, route, account int64) erro
 	if d.address != v.Address {
 		return errors.New("端口已变化，请恢复原端口或断开后重新接入")
 	}
-	var cfg struct {
-		Providers map[string]struct {
-			Token   string            `toml:"experimental_bearer_token"`
-			Headers map[string]string `toml:"http_headers"`
-		} `toml:"model_providers"`
-	}
-	if toml.Unmarshal(f.data, &cfg) != nil {
+	token, err := f.bindingToken()
+	if err != nil {
 		return errors.New("无法读取 Codex 配置")
-	}
-	token := cfg.Providers["seikogw"].Token
-	if v.Login {
-		token = cfg.Providers["seikogw"].Headers[server.CodexLoginHeader]
 	}
 	if _, err = uuid.Parse(token); err != nil || token == d.token {
 		return errors.New("无效的接入令牌")

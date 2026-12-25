@@ -349,7 +349,15 @@ func (d *Desktop) serveGateway(cfg config.Config, id int64, model string, port i
 	if port < 1024 || port > 65535 {
 		return errors.New("端口范围 1024–65535")
 	}
-	if len(cfg.Policy.Targets) == 0 && !allowLogin {
+	var login *savedLogin
+	if id == unifiedRoute {
+		if saved := savedCodexLogin(); saved != nil && saved.port == port {
+			login = saved
+		}
+		if len(cfg.Policy.Targets) == 0 && !allowLogin && login == nil {
+			return errors.New("请先在供应商同步模型并检查模型可见性")
+		}
+	} else if len(cfg.Policy.Targets) == 0 && !allowLogin {
 		return errors.New("供应商或全部 Key 已停用")
 	}
 	l, err := net.Listen("tcp", fmt.Sprintf("127.0.0.1:%d", port))
@@ -377,6 +385,9 @@ func (d *Desktop) serveGateway(cfg config.Config, id int64, model string, port i
 	d.shared = h
 	d.srv, d.replace, d.stats = srv, replace, stats
 	d.route, d.model, d.address, d.token, d.active = id, model, l.Addr().String(), cfg.GatewayKey, len(cfg.Policy.Targets)
+	if login != nil && login.token != d.token {
+		d.restoreLogin(login)
+	}
 	go func() {
 		_ = srv.Serve(l)
 		d.mu.Lock()

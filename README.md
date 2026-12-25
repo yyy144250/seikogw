@@ -270,6 +270,8 @@ bin/seiko-bench run reasoning-effort hardcoded fixed
 
 接入会备份并修改 `config.toml`，共享该配置的 CLI 也受影响。完全退出并重开 Codex 后验证。原生融合需要支持 `requires_openai_auth` 和 `model_catalog_url` 的 Codex。网关使用 HTTP/SSE，未代理 WebSocket。Codex 会把登录凭证随请求发到本机，只在转发至 `https://chatgpt.com/backend-api/codex` 时使用，不在网关保存，也不转发给追加的供应商。切换到其他来源前注意对话上下文的接收方和计费方式。停用网关前请先断开并还原。
 
+**原生入口报 404 时**　打开「客户端接入 → Codex 桌面端」。同一端口的统一网关会在启动时核对已保存的原生融合配置并恢复入口，只有该客户端时也会随应用重开。若追加模型不可用，仍可使用原生模型，核对模型库后点「恢复追加模型」。若显示「恢复接入」，核对端口和接入方式再恢复。若已断开或重新接入，旧地址会失效，请保存工作、完全退出并重开 Codex 和仍在使用旧配置的终端。无需改动对话记录。
+
 **继续已有对话**　旧会话可能仍绑定内置的 `openai`。原生融合下勾选「同时接入已有的 OpenAI 对话」会额外设置 [Codex 的 openai_base_url](https://learn.chatgpt.com/docs/config-file/config-reference)，不改历史记录。之前接入的用户需断开还原后重新接入。重开 Codex 后在旧对话发送消息，在接入行或请求详情核对「Codex 内置入口 · OpenAI 官方」。仅支持使用 ChatGPT 登录的官方模型，内置入口不能调用追加模型。使用 OpenAI API Key 的 CLI 共用配置时请取消勾选。已有自定义地址会阻止接入。断开时若托管地址被改动，保留备份并提示冲突。
 
 **新对话**　选原生模型正常发一条消息，在接入行核对「Codex 登录 · OpenAI 官方」及响应结果。可在「客户端接入 → 各入口最近调用 → Codex 原生 · 经网关」查看请求和上报的 Token。Codex 的后台建议与客户端自动重试也会产生请求。按模型、时间和会话摘要核对，不能将请求数当作手动发送的消息数。仅加载目录不计为模型调用，网关用量不能推算订阅剩余额度。

@@ -229,7 +229,7 @@ func (d *Desktop) reloadUnified() error {
 	return e
 }
 
-// StartUnified 按当前模型目录启动统一网关。目录为空时拒绝启动。
+// StartUnified 使用当前模型目录和同端口已核实的 Codex 登录接入。
 func (d *Desktop) StartUnified(port int) error { return d.startUnified(port, false) }
 
 // 登录模式的上游来自 Codex 当前请求，不必先添加 API 供应商。
@@ -247,9 +247,6 @@ func (d *Desktop) startUnified(port int, login bool) error {
 	cfg, e := d.unified()
 	if e != nil {
 		return e
-	}
-	if len(cfg.Policy.Targets) == 0 && !login {
-		return errors.New("请先在供应商同步模型并检查模型可见性")
 	}
 	p, _, e := loadService()
 	if e != nil {

@@ -5,6 +5,7 @@ package server
 import (
 	"context"
 	"net/http"
+	"strings"
 	"sync/atomic"
 )
 
@@ -82,7 +83,10 @@ func (b *CodexBinding) Token() string {
 func (b *CodexBinding) Handler(next http.Handler, gatewayKey string) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		a := b.active.Load()
-		if a != nil && a.builtinID != "" && b.serveBuiltin(w, r, a, next) {
+		if strings.HasPrefix(r.URL.Path, CodexBuiltinPath) {
+			if a == nil || a.builtinID == "" || !b.serveBuiltin(w, r, a, next) {
+				http.Error(w, "SeikoGW: inactive Codex endpoint. Check the Codex desktop connection in SeikoGW, then reopen Codex.", http.StatusNotFound)
+			}
 			return
 		}
 		if a != nil && a.login && r.Header.Get(CodexLoginHeader) == a.token && (r.URL.Path == CodexLoginPath+"/models" || r.URL.Path == CodexLoginPath+"/responses" || r.URL.Path == CodexLoginPath+"/responses/compact") {

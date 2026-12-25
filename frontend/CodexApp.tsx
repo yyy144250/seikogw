@@ -106,6 +106,12 @@ export function CodexApp({
       async () => {
         if (!running) await startGateway();
         try {
+          if (login && !running) {
+            const next = await api().CodexPreview();
+            if (next.Revision !== preview.Revision)
+              throw new Error("配置已变化，请重新检查接入");
+            if (next.Current && !next.ExtrasUnavailable) return;
+          }
           await api().RebindCodex(
             target,
             preview.Revision,
@@ -113,7 +119,8 @@ export function CodexApp({
             running ? state?.Account || 0 : 0,
           );
         } catch (e) {
-          if (!running) await api().Stop();
+          // The gateway may already serve native calls or other clients.
+          if (!running && !login) await api().Stop();
           throw e;
         } finally {
           await refresh();
@@ -304,7 +311,7 @@ export function CodexApp({
         )}
         {connected &&
           !preview?.Conflict &&
-          !preview?.Current &&
+          (!preview?.Current || preview.ExtrasUnavailable) &&
           sameAddress && (
             <button
               className="primary"
@@ -319,7 +326,7 @@ export function CodexApp({
               }
               onClick={() => reconnect(true)}
             >
-              恢复接入
+              {preview?.ExtrasUnavailable ? "恢复追加模型" : "恢复接入"}
             </button>
           )}
         <button
@@ -334,6 +341,11 @@ export function CodexApp({
           {connected ? "断开并还原" : "接入"}
         </button>
       </div>
+      {preview?.ExtrasUnavailable && (
+        <small className="bad" role="status">
+          已恢复原生入口。追加模型暂不可用，请检查模型库的同步和可见状态，再恢复追加模型。
+        </small>
+      )}
       {(multiple || (!connected && canLogin)) && (
         <div className="codexMode">
           {connected ? (

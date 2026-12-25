@@ -308,6 +308,7 @@ declare global {
           Models(id: number): Promise<string[] | null>;
           Reload(): Action;
           CodexPreview(): Promise<{
+            ExtrasUnavailable?: boolean;
             Login: boolean;
             Builtin: boolean;
             Switched: boolean;
