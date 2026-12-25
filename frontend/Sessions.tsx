@@ -5,6 +5,7 @@ import { clientName, fmt, usd } from "./activity";
 import { useReport, useView, useProjectUpdates } from "./Explore";
 import { Panel } from "./Panel";
 import { RequestDetail } from "./RequestDetail";
+import { SessionReview } from "./SessionReview";
 import { SessionTimeline } from "./SessionTimeline";
 import type { Call } from "./history";
 import { WithinSession } from "./SessionLink";
@@ -294,6 +295,7 @@ function SessionDetail({
             {clientName(item.Client)} · {item.Key} · {item.Count} 次请求 ·{" "}
             {item.Known} 条有计量
           </small>
+          <SessionReview item={item} snapshot={snapshot} close={close} />
           {calls.notice}
           {calls.data && <SessionTimeline rows={calls.data} open={open} />}
           {item.Count > 30 && (

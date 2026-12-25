@@ -126,7 +126,7 @@ func (s *Store) Usage(from, until, snapshot int64, offset int) (UsagePage, error
 }
 func (s *Store) rangeRows(limit int, from, until, snapshot int64, offset int) ([]insight.Event, error) {
 	rows, e := s.db.Query(`SELECT c.event,`+projectFields+` FROM
- (SELECT event,at,rowid AS seq FROM calls WHERE at>=? AND at<? AND rowid<=? ORDER BY at DESC,rowid DESC LIMIT ? OFFSET ?) c
+ (SELECT id,event,at,rowid AS seq FROM calls WHERE at>=? AND at<? AND rowid<=? ORDER BY at DESC,rowid DESC LIMIT ? OFFSET ?) c
  `+projectJoin+`
  ORDER BY c.at DESC,c.seq DESC`, from, until, snapshot, limit, offset)
 	if e != nil {

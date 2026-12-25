@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"github.com/yyy144250/seikogw/internal/insight"
 	"github.com/yyy144250/seikogw/internal/store"
 )
@@ -28,4 +29,40 @@ func (d *Desktop) RenameSession(key, name string) error {
 	}
 	defer db.Close()
 	return db.RenameSession(key, name)
+}
+
+func (d *Desktop) SessionReview(key string, snapshot int64) (store.SessionReview, error) {
+	db, err := openStore()
+	if err != nil {
+		return store.SessionReview{}, err
+	}
+	defer db.Close()
+	return db.SessionReview(key, snapshot)
+}
+
+// PickSessionProject only registers a directory. A separate, explicit
+// confirmation is needed to change attribution of the displayed calls.
+func (d *Desktop) PickSessionProject() (string, error) {
+	pick := d.chooseProject
+	if pick == nil {
+		pick = d.chooseRepo
+	}
+	if pick == nil {
+		return "", errors.New("请从桌面端选择项目")
+	}
+	dir, err := pick()
+	if err != nil || dir == "" {
+		return "", err
+	}
+	label, _, err := identifyProject(dir)
+	return label, err
+}
+
+func (d *Desktop) LinkSession(key string, snapshot int64, revision, id string) error {
+	db, err := openStore()
+	if err != nil {
+		return err
+	}
+	defer db.Close()
+	return db.LinkSession(key, snapshot, revision, id)
 }

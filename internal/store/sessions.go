@@ -149,7 +149,9 @@ type SessionList struct {
 
 // Keep any one task or launcher association ahead of a display label.
 const sessionProject = ` LEFT JOIN project_links p ON p.task=coalesce(
- (SELECT task FROM project_links WHERE task=i.task),'launcher:'||i.launcher) `
+ (SELECT task FROM project_links WHERE task=i.task),
+ (SELECT task FROM project_links WHERE task='launcher:'||i.launcher),
+ 'session:'||i.id) `
 
 func (s *Store) Sessions(q SessionQuery) (SessionList, error) {
 	out := SessionList{Rows: []SessionSummary{}}

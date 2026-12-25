@@ -211,6 +211,9 @@ declare global {
           Diagnose(q:import("./Explore").Range):Promise<import("./Incidents").Diagnosis>;
           FollowUp(id:string):Promise<import("./FollowUp").FollowResult>;
           Sessions(q:import('./sessionCenter').SessionQuery):Promise<import('./sessionCenter').SessionList>;
+          SessionReview(key:string,snapshot:number):Promise<import('./SessionReview').SessionReport>;
+          PickSessionProject():Promise<string>;
+          LinkSession(key:string,snapshot:number,revision:string,id:string):Promise<void>;
           SessionCalls(key:string,snapshot:number,offset:number):Promise<Call[]>;
           RenameSession(key:string,name:string):Promise<void>;
           Activity(query:import('./activity').Query):Promise<import('./activity').Activity>;

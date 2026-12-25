@@ -30,7 +30,13 @@ export function RequestProject({ row }: { row: Call }) {
   }
   const task = current.Task?.ID;
   if (!key && !task)
-    return <small>项目未归属 · 可从 Codex CLI 按项目启动</small>;
+    return (
+      <small>
+        {current.ProjectSource === "session"
+          ? current.Project + " · 在会话复盘中管理关联"
+          : "项目未归属 · 可从关联会话或专属终端绑定"}
+      </small>
+    );
   return (
     <Disclosure
       icon={FolderOpen}

@@ -1,0 +1,180 @@
+import { purposeName } from "./purpose";
+import { useState } from "react";
+import { FolderOpen } from "lucide-react";
+import type { Activity } from "./activity";
+import { fmt, usd } from "./activity";
+import { api } from "./desktop";
+import { useReport, Figures, Sample } from "./Explore";
+import type { SessionSummary } from "./sessionCenter";
+
+export type SessionReport = {
+  Totals: Activity["Totals"];
+  Models: Record<string, number>;
+  Purposes: Record<string, number>;
+  FirstSamples: number;
+  MeanFirst: number;
+  Canceled: number;
+  Protected: number;
+  Linked: number;
+  PeakID: string;
+  PeakTokens: number;
+  InputStart: number;
+  InputEnd: number;
+  Carried: number;
+  Revision: string;
+};
+
+function mix(values: Record<string, number>, purpose = false) {
+  return Object.entries(values)
+    .sort((a, b) => b[1] - a[1])
+    .map(
+      ([key, n]) =>
+        (purpose ? purposeName(key) : key) + " × " + n,
+    )
+    .join(" · ");
+}
+export function SessionReview({
+  item,
+  snapshot,
+  close,
+}: {
+  item: SessionSummary;
+  snapshot: number;
+  close: () => void;
+}) {
+  const { data, notice } = useReport([item.Key, snapshot], () =>
+    api().SessionReview(item.Key, snapshot),
+  );
+  const [label, preview] = useState<string>();
+  const [message, note] = useState("");
+  const [busy, set] = useState(false);
+  if (!data) return notice;
+  const d = data,
+    t = d.Totals;
+  const count = t.Requests - d.Protected;
+  async function choose() {
+    set(true);
+    note("");
+    try {
+      const target = await api().PickSessionProject();
+      if (target) preview(target);
+    } catch {
+      note("无法确认项目，请重新选择本机目录。");
+    } finally {
+      set(false);
+    }
+  }
+  async function save() {
+    if (label === undefined) return;
+    set(true);
+    note("");
+    try {
+      await api().LinkSession(item.Key, snapshot, d.Revision, label.slice(-12));
+      close();
+      window.dispatchEvent(new Event("project-updated"));
+    } catch {
+      note("无法更新项目关联。请关闭复盘，刷新会话后重新核对。");
+    } finally {
+      set(false);
+    }
+  }
+  return (
+    <section className="sessionReview">
+      <Figures
+        items={[
+          [
+            "已报告输入",
+            t.Known ? fmt(t.Input) : "未知",
+            t.ReadReported
+              ? fmt(t.Cached) + " 缓存读取 · " + t.ReadReported + " 条"
+              : "缓存未报告",
+          ],
+          [
+            "已报告输出",
+            t.Known ? fmt(t.Output) : "未知",
+            d.FirstSamples
+              ? "首段均值 " +
+                Math.round(d.MeanFirst) +
+                " ms · " +
+                d.FirstSamples +
+                " 条"
+              : "首段未知",
+          ],
+          [
+            "已计价费用",
+            t.Priced ? usd(t.Cost) : "未知",
+            t.Priced + " 条计价 · " + t.Subscription + " 条订阅",
+          ],
+          [
+            "失败 / 取消",
+            item.Failed + " / " + d.Canceled,
+            item.Uncertain + " 条未确认",
+          ],
+        ]}
+      />
+      <details>
+        <summary>模型、用途与上下文</summary>
+        <div>模型 · {mix(d.Models)}</div>
+        <div>用途 · {mix(d.Purposes, true)}</div>
+        {t.Known >= 2 && (
+          <div>
+            首末可见输入 · {fmt(d.InputStart)} → {fmt(d.InputEnd)} tok
+          </div>
+        )}
+        {d.PeakID && (
+          <div>
+            最高已报告用量 ·{" "}
+            <Sample id={d.PeakID}>{fmt(d.PeakTokens)} tok ↗</Sample>
+          </div>
+        )}
+        {!!d.Carried && (
+          <small>
+            观察到 {fmt(d.Carried)}{" "}
+            次相同编号与摘要的工具结果再次出现，可能来自历史上下文。最多跟踪一万种结果。
+          </small>
+        )}
+      </details>
+      <div className="row">
+        <span className="grow">{item.Project || "项目未关联"}</span>
+        {count > 0 && label === undefined && (
+          <button disabled={busy} onClick={choose}>
+            <FolderOpen />
+            选择项目
+          </button>
+        )}
+        {!!d.Linked && label === undefined && (
+          <button disabled={busy} onClick={() => preview("")}>
+            解除会话关联
+          </button>
+        )}
+      </div>
+      {!!d.Protected && <small>{d.Protected} 条受任务或专属启动器保护。</small>}
+      {label !== undefined && (
+        <div className="bindingPreview">
+          <b>
+            {label ? "关联到 " + label : "解除 " + d.Linked + " 条手动关联"}
+          </b>
+          <small>
+            {label
+              ? "将更新本会话中 " +
+                count +
+                " 条历史请求，包含 " +
+                d.Linked +
+                " 条已有会话关联。"
+              : "原始请求保留。"}{" "}
+            仅影响当前记录，不含未来请求。
+          </small>
+          <div className="row">
+            <button disabled={busy} onClick={() => preview(undefined)}>
+              取消
+            </button>
+            <button className="primary" disabled={busy} onClick={save}>
+              {label ? "确认关联" : "确认解除"}
+            </button>
+          </div>
+        </div>
+      )}
+      {message && <small role="alert">{message}</small>}
+    </section>
+  );
+}

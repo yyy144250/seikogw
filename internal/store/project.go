@@ -28,11 +28,13 @@ const projectJoin = ` LEFT JOIN (
  SELECT task,project,revision,
  CASE WHEN instr(project,' / ')>0 THEN substr(project,-12) ELSE '' END AS project_id,
  CASE WHEN instr(project,' / ')=0 THEN 'legacy'
+      WHEN task LIKE 'session:%' THEN 'session'
       WHEN task LIKE 'launcher:%' THEN 'launcher' ELSE 'task' END AS source
  FROM project_links
 ) p ON p.task=coalesce(
  (SELECT task FROM project_links WHERE task=json_extract(c.event,'$.Task.ID')),
- 'launcher:'||json_extract(c.event,'$.LauncherRevision')
+ (SELECT task FROM project_links WHERE task='launcher:'||json_extract(c.event,'$.LauncherRevision')),
+ 'session:'||c.id
 ) `
 
 const projectFields = `coalesce(p.project,''),coalesce(p.revision,''),coalesce(p.project_id,''),coalesce(p.source,'')`

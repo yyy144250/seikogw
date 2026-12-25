@@ -153,3 +153,32 @@
 .sessionTimeline li > details {
   margin: 2px 0 6px 8px;
 }
+.sessionReview {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+}
+.sessionReview details {
+  border-block: 1px solid var(--line);
+  padding: 12px 0;
+  line-height: 1.7;
+}
+.sessionReview details > summary {
+  cursor: pointer;
+  font-weight: 550;
+}
+.sessionReview details[open] > summary {
+  margin-bottom: 8px;
+}
+.sessionReview .bindingPreview {
+  display: grid;
+  gap: 10px;
+  background: var(--blue-soft);
+  border-radius: 9px;
+  padding: 14px;
+}
+.sessionReview .figures b {
+  font-size: 18px;
+}

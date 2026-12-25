@@ -5,6 +5,7 @@ export function projectKey(row: Call) {
   return row.ProjectID ? row.Project : "";
 }
 export function projectSource(row: Call) {
+  if (row.ProjectSource === "session") return "会话历史关联";
   if (row.ProjectSource === "legacy")
     return "旧任务关联 · 只有目录名，请重新关联";
   if (row.ProjectSource === "launcher") return "专属项目终端";

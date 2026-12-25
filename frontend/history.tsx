@@ -61,7 +61,7 @@ export type Call = {
   OmittedTools?: number;
   Project: string;
   ProjectID?: string;
-  ProjectSource?: "legacy" | "task" | "launcher" | "";
+  ProjectSource?: "session" | "legacy" | "task" | "launcher" | "";
   Revision: string;
   Alert: string;
   Growth: number;
