@@ -232,3 +232,24 @@ func (s *Store) SessionCalls(key string, snapshot int64, offset int) ([]insight.
 	}
 	return events, rows.Err()
 }
+
+// RenameSession changes only a local display label. Empty resets the label.
+func (s *Store) RenameSession(key, name string) error {
+	name = strings.TrimSpace(name)
+	if name != "" && !validProjectName(name) {
+		return errors.New("请用 1–80 个字符，不含路径或控制字符")
+	}
+	sessions, err := s.Sessions(SessionQuery{Key: key})
+	if err != nil {
+		return err
+	}
+	if key == "" || len(sessions.Rows) != 1 {
+		return errors.New("请刷新会话列表后重试")
+	}
+	if name == "" {
+		_, err = s.db.Exec("DELETE FROM session_names WHERE sid=?", key)
+	} else {
+		_, err = s.db.Exec("INSERT INTO session_names VALUES(?,?) ON CONFLICT(sid) DO UPDATE SET name=excluded.name", key, name)
+	}
+	return err
+}

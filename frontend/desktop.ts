@@ -210,6 +210,9 @@ declare global {
           Portfolio(q:import("./Explore").Range & {Project?:string}):Promise<import("./Portfolio").Portfolio>;
           Diagnose(q:import("./Explore").Range):Promise<import("./Incidents").Diagnosis>;
           FollowUp(id:string):Promise<import("./FollowUp").FollowResult>;
+          Sessions(q:import('./sessionCenter').SessionQuery):Promise<import('./sessionCenter').SessionList>;
+          SessionCalls(key:string,snapshot:number,offset:number):Promise<Call[]>;
+          RenameSession(key:string,name:string):Promise<void>;
           Activity(query:import('./activity').Query):Promise<import('./activity').Activity>;
           LiveRequests():Promise<import('./liveRequests').LiveSnapshot>;
           HomeActivity(snapshot:number,day:number):Promise<import('./homeFacts').HomeReport|null>;

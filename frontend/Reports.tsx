@@ -1,5 +1,6 @@
 // Reports.tsx：按会话或项目分组展示用量，并给出可核对的诊断提示。
 import { projectKey } from "./projectIdentity";
+import { SessionLink } from "./SessionLink";
 import { SessionCard } from "./SessionCard";
 import type { Call } from "./history";
 type Jump = (key: string) => void;
@@ -33,7 +34,7 @@ export function Groups({
             ? "当前筛选没有可归组的会话。"
             : rows[0]?.Path === "local"
               ? "总量为输入加输出。缓存和推理已包含在其中，缺失的子项按 0 展示。"
-              : "仅归组有会话标识的记录。选择上下文查看该会话的输入增长。"}
+              : "此处按本页的会话摘要归组。如需按入口和设备核对跨页记录，请从请求进入关联会话。"}
       </p>
       {[...groups].map(([key, calls]) => {
         if (!project && calls[0].Path === "local")
@@ -68,6 +69,7 @@ export function Groups({
               )}
               {!expensive && <small>费用未知</small>}
             </div>
+            {!project && <SessionLink id={calls[0].ID} />}
             <button onClick={() => chart(key)}>上下文</button>
             <button onClick={() => open(key)}>明细</button>
           </div>

@@ -43,6 +43,7 @@ import { Navigate } from "./Advice";
 const Usage = lazy(() => import("./Usage").then(({ Usage }) => ({ default: Usage })));
 const Devices = lazy(() => import("./Devices").then(({ Devices }) => ({ default: Devices })));
 const RunCenter = lazy(() => import("./RunCenter").then(({ RunCenter }) => ({ default: RunCenter })));
+const Sessions = lazy(() => import("./Sessions"));
 const Projects=lazy(()=>import("./Portfolio").then(({Projects})=>({default:Projects})));
 const Bench = lazy(() => import("./bench/Bench").then(({ Bench }) => ({ default: Bench })));
 function App() {
@@ -199,6 +200,7 @@ function App() {
                 )}
               </div>
             }
+            {page === Page.sessions && <Suspense fallback={<p>正在加载会话…</p>}><Sessions /></Suspense>}
             {page===Page.projects&&<Suspense fallback={<p>正在加载项目…</p>}><Projects names={new Map(rows.map(p=>[p.ID,p.Name]))}/></Suspense>}
             {page===Page.diagnostics&&<Incidents names={new Map(rows.map(p=>[p.ID,p.Name]))}/>}
             {page === Page.home && <Home ui={ui}/>}

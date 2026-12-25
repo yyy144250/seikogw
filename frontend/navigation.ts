@@ -1,5 +1,6 @@
 import {
   FolderKanban,
+  MessagesSquare,
   Stethoscope,
   LayoutDashboard,
   Activity,
@@ -33,11 +34,13 @@ export const Page = {
   home: 12,
   diagnostics: 13,
   projects: 14,
+  sessions: 15,
 } as const;
 const p = Page;
 export const pages: Record<number, [string, LucideIcon]> = {
   [p.diagnostics]: ["请求诊断", Stethoscope],
   [p.projects]: ["项目分析", FolderKanban],
+  [p.sessions]: ["会话", MessagesSquare],
   [p.home]: ["概览", LayoutDashboard],
   [p.clients]: ["客户端接入", Monitor],
   [p.tasks]: ["任务中心", ListChecks],
@@ -53,7 +56,7 @@ export const pages: Record<number, [string, LucideIcon]> = {
   [p.settings]: ["设置", Settings],
 };
 export const groups: [string, number[]][] = [
-  ["工作台", [p.home, p.clients]],
+  ["工作台", [p.home, p.clients, p.sessions]],
   ["项目", [p.projects, p.tasks, p.bench]],
   ["资源", [p.providers, p.accounts, p.models, p.routes, p.gateway, p.devices]],
   ["记录", [p.usage, p.diagnostics, p.health]],

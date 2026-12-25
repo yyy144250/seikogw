@@ -106,3 +106,36 @@ func BenchmarkSessions(b *testing.B) {
 		})
 	}
 }
+
+func TestSessionLabels(t *testing.T) {
+	db, err := Open(filepath.Join(t.TempDir(), "local"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	if err = db.write([]insight.Event{{ID: "1", Client: "codex-login", At: 10, Session: "hash", Provider: -2, Known: true, Input: 300, Priced: true, Cost: 23, Status: 200}, {ID: "2", Client: "codex-login", At: 11, Session: "hash", Model: "gpt", Status: 502}, {ID: "3", Client: "workbuddy", At: 12, Session: "hash", Status: 200}}); err != nil {
+		t.Fatal(err)
+	}
+	first, err := db.Sessions(SessionQuery{Client: "codex-login"})
+	if err != nil || first.Total != 1 {
+		t.Fatal(first, err)
+	}
+	k := first.Rows[0].Key
+	if db.RenameSession(k, "/private/local") == nil || db.RenameSession("fake", "a") == nil {
+		t.Fatal("invalid rename accepted")
+	}
+	if err = db.RenameSession(k, "桌面接入"); err != nil {
+		t.Fatal(err)
+	}
+	list, err := db.Sessions(SessionQuery{Search: "接入", Model: "GPT", Issues: true})
+	if err != nil || list.Total != 1 || list.Rows[0].Count != 2 || list.Rows[0].Priced != 0 || list.Rows[0].Known != 1 {
+		t.Fatal(list, err)
+	}
+	if err = db.RenameSession(k, ""); err != nil {
+		t.Fatal(err)
+	}
+	list, err = db.Sessions(SessionQuery{Search: k[:12]})
+	if err != nil || list.Total != 1 || list.Rows[0].Name != "" {
+		t.Fatal(list, err)
+	}
+}

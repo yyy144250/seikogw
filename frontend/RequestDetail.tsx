@@ -1,3 +1,4 @@
+import { SessionLink } from "./SessionLink";
 import { purposeName, purposeEvidence } from "./purpose";
 import { isDemo } from "./remoteTask";
 import { useState } from "react";
@@ -325,6 +326,7 @@ export function RequestDetail({
             </>
           )}
         </Disclosure>
+        {!local && !demo && !r.RelayOnly && <SessionLink id={r.ID} />}
         {session && r.Session && (
           <button
             onClick={() => {
