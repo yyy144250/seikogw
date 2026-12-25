@@ -22,6 +22,8 @@ type Group = Required<Filters> & {
   First: number;
   Last: number;
   Samples: string[];
+  Title?: string;
+  Similar?: boolean;
   Status: number;
   Count: number;
   Reason: string;
@@ -36,6 +38,7 @@ export type Diagnosis = {
     Status: number;
     Count: number;
     Sample: string;
+    Title?: string;
     First: number;
     Last: number;
   }[];
@@ -64,7 +67,7 @@ function IncidentRow({
     >
       {summary}
       <div className="evidence">
-        {expanded && <DiagnosticSample id={sample} />}
+        {expanded && <DiagnosticSample id={sample} grouped />}
         {children}
       </div>
     </details>
@@ -175,12 +178,12 @@ export function Incidents({ names }: { names: Map<number, string> }) {
                 <div key={b.Sample} className="row key">
                   <div className="grow" style={{ overflowWrap: "anywhere" }}>
                     <b>
-                      {purposeName(b.Purpose)} · {b.Count} 次失败 · HTTP{" "}
-                      {b.Status}
+                      {b.Title || "请求失败 · HTTP " + b.Status} · 连续{" "}
+                      {b.Count} 次
                     </b>
                     <small>
-                      {clientName(b.Client)} · {b.Model} · {date(b.First)} 至{" "}
-                      {date(b.Last)}
+                      {clientName(b.Client)} · {purposeName(b.Purpose)} ·{" "}
+                      {b.Model} · {date(b.First)} 至 {date(b.Last)}
                     </small>
                   </div>
                   <Sample id={b.Sample}>查看最近一次</Sample>
@@ -193,7 +196,7 @@ export function Incidents({ names }: { names: Map<number, string> }) {
               items={[
                 ["匹配请求", d.Count, "每条只计主要信号"],
                 ["问题组", d.Total],
-                ["多次出现", d.Recurring, "按相同入口和条件"],
+                ["同条件重复", d.Recurring, "不含仅现象相似的记录"],
                 [
                   "后续正常",
                   d.Verified + " / " + (d.Groups?.length || 0),
@@ -219,15 +222,20 @@ export function Incidents({ names }: { names: Map<number, string> }) {
                     <summary>
                       <div>
                         <b>
-                          {g.Kind}
-                          {!!g.Status && ` · HTTP ${g.Status}`}{" "}
+                          {g.Title || g.Kind}
+                          {!g.Title && !!g.Status && ` · HTTP ${g.Status}`}{" "}
                           <span className="issueCount">
                             {folded
                               ? `本页 ${items.length} 条相似记录`
-                              : `${g.Count} 次`}
+                              : g.Similar && g.Count > 1
+                                ? `${g.Count} 次相似失败`
+                                : `${g.Count} 次`}
                           </span>
                         </b>
                         <small>
+                          {g.Title &&
+                            g.Status > 0 &&
+                            "网关 " + g.Status + " · "}
                           {clientName(g.Client)} · {purposeName(g.Purpose)} ·{" "}
                           {g.Model} · {label("Provider", g.Provider)}{" "}
                           {g.Account}
@@ -257,7 +265,7 @@ export function Incidents({ names }: { names: Map<number, string> }) {
                           changed: "条件变化",
                           failed: "仍有异常",
                           handoff: "工具交接",
-                        }[g.State] || "待核对"}
+                        }[g.State] || (g.Similar ? "条件未核实" : "待核对")}
                       </span>
                     </summary>
                   }
@@ -283,8 +291,11 @@ export function Incidents({ names }: { names: Map<number, string> }) {
                       </small>
                       <p>{g.Reason}</p>
                       <div className="row">
-                        {g.Samples.map((id) => (
-                          <Sample key={id} id={id} />
+                        <small>最近请求</small>
+                        {g.Samples.map((id, i) => (
+                          <Sample key={id} id={id}>
+                            {"样本 " + (i + 1)}
+                          </Sample>
                         ))}
                       </div>
                     </>

@@ -337,6 +337,7 @@ func (s *Store) SessionCalls(key string, snapshot int64, offset int) ([]insight.
 			return nil, err
 		}
 		e.Session = key // includes members proved by the parent chain
+		e.Problem = e.Explain()
 		e.Outcome = e.Result()
 		e.Project, e.Revision, e.ProjectID, e.ProjectSource = name, revision, id, source
 		events = append(events, e)

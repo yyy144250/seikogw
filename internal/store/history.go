@@ -162,6 +162,7 @@ func (s *Store) rangeObservations(limit int, from, until, snapshot int64, offset
 			return nil, e
 		}
 		v.Session = insight.SessionKey(&v)
+		v.Problem = v.Explain()
 		v.Outcome = v.Result()
 		v.Project, v.Revision, v.ProjectID, v.ProjectSource = project, revision, id, source
 		events = append(events, v)

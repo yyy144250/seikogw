@@ -7,7 +7,13 @@ export function incidentRows(groups: Group[]) {
   let last: string | undefined;
   for (const g of groups) {
     const key =
-      g.State === "unknown" && g.Count === 1 && g.Status && g.Client && g.Model
+      !g.Title &&
+      !g.Similar &&
+      g.State === "unknown" &&
+      g.Count === 1 &&
+      g.Status &&
+      g.Client &&
+      g.Model
         ? JSON.stringify([
             g.Kind,
             g.Purpose,

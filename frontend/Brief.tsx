@@ -22,9 +22,12 @@ export type BriefOptions = {
   Amounts: boolean;
   Exclude: string[];
   Question?: string;
+  Related?: boolean;
 };
 export type BriefPreview = {
   Summary?: string;
+  Snapshot?: number;
+  Context?: string[];
   Text: string;
   JSON: string;
   Links: Record<string, string>;

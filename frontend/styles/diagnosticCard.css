@@ -35,3 +35,54 @@
 .diagnosticCard .pair {
   overflow-wrap: anywhere;
 }
+
+.diagnosticCard[data-problem] {
+  gap: 10px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  background: #fcfcfd;
+}
+.diagnosticCard[data-problem] > .row:first-child > b {
+  font-size: 15px;
+  font-weight: 600;
+}
+.diagnosticCard[data-problem] > .row:first-child > small {
+  color: #973e0b;
+  background: #fff1e6;
+  border-radius: 6px;
+  padding: 2px 8px;
+}
+.diagnosisPath {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  color: var(--muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.diagnosisPath b {
+  font-weight: 550;
+  color: #414b5e;
+}
+.diagnosticCard[data-problem] > details {
+  padding-top: 2px;
+}
+.diagnosticCard .followUp > .row {
+  gap: 6px 12px;
+}
+.issueRow {
+  container-type: inline-size;
+}
+@container (max-width: 540px) {
+  .issueRow > summary {
+    flex-wrap: wrap;
+    gap: 6px 12px;
+    padding: 12px 4px;
+  }
+  .issueRow > summary > div {
+    flex: 1 0 calc(100% - 24px);
+  }
+  .issueRow > summary > time {
+    margin-left: 20px;
+  }
+}

@@ -180,6 +180,7 @@ func (s *Store) activityContext(ctx context.Context, q ActivityQuery, maxPage in
 			} else {
 				e.Session = insight.SessionKey(&e)
 			}
+			e.Problem = e.Explain()
 			p.Rows = append(p.Rows, e)
 		}
 		p.Count++

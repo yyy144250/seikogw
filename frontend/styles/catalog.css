@@ -174,14 +174,14 @@ select {
   gap: 4px;
   margin-top: 5px;
 }
-.evidence span {
+.library .evidence span {
   border-radius: 5px;
   font-size: 11px;
   background: #f0f4fa;
   padding: 2px 5px;
   color: #536786;
 }
-.evidence span:first-child {
+.library .evidence span:first-child {
   background: #edf2ff;
   color: #355ac1;
 }

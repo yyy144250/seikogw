@@ -26,6 +26,7 @@ type record struct {
 	requested       []insight.Tool // 模型本轮提出的工具调用摘要
 	completed       bool           // 订阅流是否收到 response.completed
 	failureStatus   int            // 需要改写给客户端的失败状态。0 表示沿用原状态
+	failureCode     string         // 固定分类，和返回给客户端的提示分开
 	failure         string         // 固定失败标签
 	hasMessageInput bool           // Messages 用量是否已读到输入计数
 	responseID      string         // 上游响应 ID，写入历史前会做摘要

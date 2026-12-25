@@ -14,19 +14,19 @@ import (
 )
 
 // Only fixed labels may enter history. Never persist upstream messages or arbitrary codes.
-func transportFailure(err error) string {
+func transportFailure(err error) (code, label string) {
 	var dns *net.DNSError
 	var cert x509.UnknownAuthorityError
 	var netErr net.Error
 	switch {
 	case errors.Is(err, context.DeadlineExceeded), errors.As(err, &netErr) && netErr.Timeout():
-		return "上游连接或响应超时"
+		return "timeout", "上游连接或响应超时"
 	case errors.As(err, &dns):
-		return "上游域名解析失败"
+		return "dns", "上游域名解析失败"
 	case errors.As(err, &cert):
-		return "上游 TLS 证书不受信任"
+		return "tls", "上游 TLS 证书不受信任"
 	default:
-		return "上游连接失败或在响应头之前中断"
+		return "connection", "上游连接失败或在响应头之前中断"
 	}
 }
 

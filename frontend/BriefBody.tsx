@@ -96,6 +96,29 @@ export default function BriefBody({
           <span>{data.Summary}</span>
         </div>
       )}
+      {!group && (
+        <div className="relatedEvidence">
+          <label className="briefChoice">
+            <input
+              type="checkbox"
+              disabled={settings.busy}
+              checked={!!options.Related}
+              onChange={(e) => set({ ...options, Related: e.target.checked })}
+            />
+            关联分析
+          </label>
+          <small>
+            附上前后 10 分钟的统计、相邻请求结果和后续核对。不含对话正文。
+          </small>
+          {data?.Context && (
+            <ul>
+              {data.Context.map((line) => (
+                <li key={line}>{line}</li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
       <div className="briefQuestion">
         <label htmlFor="brief-question">
           想问什么？<small>选填 · 留空使用默认问题</small>
@@ -149,7 +172,9 @@ export default function BriefBody({
             <Share
               settings={settings}
               key={JSON.stringify([source, options, settings.revision])}
-              source={source}
+              source={
+                data.Snapshot ? { ...source, Snapshot: data.Snapshot } : source
+              }
               options={{ ...options, Question: question }}
               preview={preview}
             />

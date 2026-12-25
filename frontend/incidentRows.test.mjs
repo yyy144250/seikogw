@@ -28,6 +28,8 @@ test("fold adjacent lookalikes without changing individual samples or order", ()
 test("folding never crosses a change of visible conditions or a verified group", () => {
   for (const change of [
     { Status: 401 },
+    { Similar: true },
+    { Title: "收到了网页" },
     { Model: "other" },
     { Client: "cli" },
     { Provider: "1" },

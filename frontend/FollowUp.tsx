@@ -12,7 +12,9 @@ export type FollowResult = {
 export function FollowUp({
   row,
   open,
+  actions,
 }: {
+  actions?: React.ReactNode;
   row: Call;
   open: (row: Call) => void;
 }) {
@@ -35,10 +37,11 @@ export function FollowUp({
   return (
     <div className="followUp">
       <div className="row">
-        <button disabled={busy} onClick={check}>
+        <button title="仅查本机此后 7 天的记录" disabled={busy} onClick={check}>
           {busy ? "正在查询…" : result || failed ? "重新核对" : "核对后续调用"}
         </button>
-        <small>仅查询此后 7 天内已写入的本机记录</small>
+        {actions}
+        {!actions && <small>仅查本机此后 7 天的记录</small>}
       </div>
       {failed && <p role="alert">无法读取原请求或后续记录，请重试。</p>}
       {result && (
@@ -55,7 +58,8 @@ export function FollowUp({
             {result.Reason}
           </b>
           {r && (
-            <div>
+            <details>
+              <summary>对比两次请求</summary>
               <div className="pair">
                 <b>核对条件</b>
                 <b>原请求</b>
@@ -74,7 +78,7 @@ export function FollowUp({
                   </div>
                 );
               })}
-            </div>
+            </details>
           )}
           {r && (
             <div className="row">

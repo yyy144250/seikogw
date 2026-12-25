@@ -154,3 +154,25 @@ test("diagnostic cards separate confirmed symptoms from explanations", () => {
     );
   }
 });
+
+test("本机诊断区分网关 502 和上游返回网页，取消优先", () => {
+  const e = {
+    ...call(502, 10),
+    Outcome: "failure",
+    Problem: {
+      Stage: "读取回复",
+      Title: "收到了网页",
+      Hint: "检查代理",
+      Code: "html",
+      UpstreamStatus: 200,
+    },
+  };
+  e.Wire.Attempts[0].Status = 200;
+  assert.deepEqual(diagnosticSummary(e), {
+    title: "收到了网页",
+    hint: "检查代理",
+    strength: "读取回复",
+    target: "health",
+  });
+  assert.equal(issue({ ...e, Outcome: "canceled" }).title, "请求中断");
+});

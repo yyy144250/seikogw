@@ -34,6 +34,16 @@ export function issue(r: Call): Issue | undefined {
   });
   if (r.Status === 499 || r.Outcome === "canceled")
     return problem("请求中断", "检查客户端是否取消或断开了连接。", "clients");
+  if (r.Problem) {
+    const { Code, Title, Hint } = r.Problem;
+    const target: Target =
+      Code === "auth" || Code === "limit"
+        ? "accounts"
+        : Code === "endpoint" || Code === "unsupported"
+          ? "providers"
+          : "health";
+    return problem(Title, Hint, target);
+  }
   if (r.Generation === "context_limit")
     return problem("上下文已满", "缩短历史输入，或开启新会话。", "clients");
   if (r.Generation === "conflict")
@@ -246,6 +256,13 @@ export function diagnosticSummary(r: Call) {
     hint: string,
     target?: Target,
   ) => ({ title, strength, hint, target });
+  if (r.Problem && issueInfo && r.Outcome === "failure")
+    return describe(
+      issueInfo.title,
+      r.Problem.Stage,
+      issueInfo.hint,
+      issueInfo.target,
+    );
   if (r.Outcome === "unknown" && r.StreamEnd === "missing")
     return describe(
       "回复流缺少结束事件",

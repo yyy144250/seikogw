@@ -6,6 +6,7 @@ import { auditSignals } from "./anomaly";
 import { EnvironmentCheck } from "./Baselines";
 import { api } from "./desktop";
 import { useReport } from "./Explore";
+import { Brief } from "./Brief";
 import { FollowUp } from "./FollowUp";
 import type { Call } from "./history";
 import { Page, pages } from "./navigation";
@@ -19,9 +20,11 @@ import "./styles/diagnosticCard.css";
 // Never load one request per collapsed row or launch a probe.
 export function DiagnosticSample({
   id,
+  grouped,
   snapshot,
 }: {
   id: string;
+  grouped?: boolean;
   snapshot?: number;
 }) {
   const { data, notice } = useReport([id, snapshot], () =>
@@ -30,7 +33,7 @@ export function DiagnosticSample({
   const row = data?.Rows[0];
   return data ? (
     row?.ID === id ? (
-      <DiagnosticCard key={id} row={row} sample />
+      <DiagnosticCard key={id} row={row} sample grouped={grouped} />
     ) : (
       <small role="status">样本已不可用，请刷新。</small>
     )
@@ -42,10 +45,12 @@ export function DiagnosticSample({
 export function DiagnosticCard({
   row: r,
   sample = false,
+  grouped = false,
   secondary = false,
 }: {
   row: Call;
   sample?: boolean;
+  grouped?: boolean;
   secondary?: boolean;
 }) {
   const info = diagnosticSummary(r);
@@ -53,26 +58,66 @@ export function DiagnosticCard({
   const page = info.target ? Page[info.target] : undefined;
   const [selected, show] = useState<Call>();
   const reviewable = !isDemo(r.Model) && !r.RelayOnly;
+  const problem = r.Outcome === "failure" ? r.Problem : undefined;
+  const actions =
+    sample && reviewable ? (
+      <>
+        <button onClick={() => show(r)}>查看原请求</button>
+        <Brief source={{ Kind: "request", ID: r.ID }} />
+      </>
+    ) : undefined;
   const attempts = r.Wire?.Attempts;
   const last =
     !r.Wire?.Truncated && attempts?.length === r.Attempts
       ? attempts?.at(-1)
       : undefined;
   return (
-    <section className="diagnosticCard" aria-label="请求诊断">
+    <section
+      className="diagnosticCard"
+      data-problem={problem?.Code}
+      aria-label="请求诊断"
+    >
       <div className="row">
-        <b className="grow">{info.title}</b>
+        <b className="grow">
+          {grouped && problem && problem.Code !== "unknown_502"
+            ? "最近一次失败"
+            : info.title}
+        </b>
         <small>
           {info.strength}
           {sample && " · " + new Date(r.At).toLocaleString()}
         </small>
       </div>
-      <div>{info.hint}</div>
+      {problem && (
+        <div className="diagnosisPath">
+          <span>
+            网关记录 <b>{r.Status || "未知"}</b>
+          </span>
+          <span>
+            上游响应{" "}
+            <b>
+              {problem.UpstreamStatus
+                ? "HTTP " + problem.UpstreamStatus
+                : "无状态码记录"}
+            </b>
+          </span>
+          <span>
+            {r.Attempts} 次尝试
+            {r.Wire?.Attempts?.some((a) => a.Fallback) && " · 含协议回退"}
+          </span>
+        </div>
+      )}
+      <div className="diagnosisHint">{info.hint}</div>
+      {reviewable && !secondary && problem ? (
+        <FollowUp row={r} open={show} actions={actions} />
+      ) : (
+        actions && <div className="row">{actions}</div>
+      )}
       <details>
         <summary>
           {!reviewable
             ? "原始证据"
-            : secondary
+            : secondary || problem
               ? "原始证据与基线"
               : "原始证据、基线与后续调用"}
         </summary>
@@ -112,13 +157,16 @@ export function DiagnosticCard({
                 {text}
               </div>
             ))}
+          {problem && r.Failure && <small>网关提示 · {r.Failure}</small>}
           {r.Wire?.Attempts?.length ? (
             <WireTrace wire={r.Wire} />
           ) : (
             <small>{r.Attempts ? "逐次尝试未知" : "没有上游尝试记录"}</small>
           )}
           <div className="row">
-            {sample && <button onClick={() => show(r)}>查看原请求</button>}
+            {sample && !reviewable && (
+              <button onClick={() => show(r)}>查看原请求</button>
+            )}
             {reviewable && <EnvironmentCheck row={r} />}
             {nav && page !== undefined && (
               <button className="bare" onClick={() => nav(page)}>
@@ -126,7 +174,9 @@ export function DiagnosticCard({
               </button>
             )}
           </div>
-          {reviewable && !secondary && <FollowUp row={r} open={show} />}
+          {reviewable && !secondary && !problem && (
+            <FollowUp row={r} open={show} />
+          )}
         </div>
       </details>
       {selected && (

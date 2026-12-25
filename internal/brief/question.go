@@ -34,6 +34,13 @@ func requestSummary(e insight.Event) (string, string) {
 		return "这次请求被取消了，不能据此判断服务出了问题。", "取消前有用量记录吗？"
 	case "failure":
 		question := "这次请求为什么失败？我先检查哪里？"
+		if p := e.Explain(); p != nil {
+			text := p.Title + "。" + p.Hint
+			if p.Code == "unknown_502" {
+				text = "这次请求失败了（HTTP 502），记录里没有更具体的原因。" + p.Hint
+			}
+			return text, question
+		}
 		switch e.Generation {
 		case insight.GenTruncated:
 			return "回答达到长度限制，可能还没说完。", "回答被截断了，我该怎么调整？"

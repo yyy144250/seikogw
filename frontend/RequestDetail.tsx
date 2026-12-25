@@ -89,7 +89,7 @@ export function RequestDetail({
           )}
         </div>
         {!local && <DiagnosticCard key={r.ID} row={r} secondary={secondary} />}
-        {r.Failure && <p className="bad">{r.Failure}</p>}
+        {r.Failure && !r.Problem && <p className="bad">{r.Failure}</p>}
         {r.LauncherRevision && (
           <small>
             启动器版本 {r.LauncherRevision.slice(0, 8)} · 预期入口{" "}

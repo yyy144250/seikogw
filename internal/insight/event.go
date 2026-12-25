@@ -19,6 +19,9 @@ type Audit struct {
 	Reported, Different, Changed, Invalid, TotalMismatch bool
 }
 type Event struct {
+	FailureCode string   `json:",omitempty"`
+	Problem     *Problem `json:",omitempty"` // Derived when displaying a journal row.
+
 	Purpose           string       `json:",omitempty"`
 	PurposeSource     string       `json:",omitempty"`
 	ConfiguredWindow  int          `json:",omitempty"`

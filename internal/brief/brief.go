@@ -29,12 +29,14 @@ type Source struct {
 }
 
 type Options struct {
-	Samples, Amounts bool
-	Exclude          []string
-	Question         string
+	Samples, Amounts, Related bool
+	Exclude                   []string
+	Question                  string
 }
 
 type Preview struct {
+	Snapshot   int64    `json:",omitempty"`
+	Context    []string `json:",omitempty"`
 	Text, JSON string
 	Summary    string `json:",omitempty"`
 	Keys       []string
@@ -68,6 +70,9 @@ type Builder struct {
 }
 
 func New(kind string, opts Options) (*Builder, error) {
+	if opts.Related && kind != "request" {
+		return nil, errors.New("请选择单次请求")
+	}
 	if !validQuestion(opts.Question) {
 		return nil, errors.New("问题请控制在 400 字内，不能包含控制字符")
 	}
@@ -260,8 +265,9 @@ func (b *Builder) Request(e insight.Event) {
 	end := closed(string(e.StreamEnd), "none complete failed incomplete missing canceled")
 	generation := closed(e.Generation, "context_limit conflict truncated filtered refused failed incomplete stop tools")
 	status := httpStatus(e.Status)
-	s := fmt.Sprintf("HTTP %s，结果 %s，流结束 %s，生成原因 %s，尝试 %d 次", status, e.Result(), end, generation, e.Attempts)
-	if b.kind == "request" {
+	s := fmt.Sprintf("网关 HTTP %s，结果 %s，流结束 %s，生成原因 %s，尝试 %d 次", status, e.Result(), end, generation, e.Attempts)
+	problem := e.Explain()
+	if b.kind == "request" && problem == nil {
 		s = b.local.Summary + " " + s
 	}
 	s += fmt.Sprintf("，用途 %s，入口 %s，出站 %s", purpose(e.Purpose), b.alias(e.Model), b.alias(e.Upstream))
@@ -277,6 +283,23 @@ func (b *Builder) Request(e insight.Event) {
 			s += "（尝试链不完整）"
 		}
 	}
+	if len(e.Route) > 1 {
+		first := e.Route[0]
+		for _, next := range e.Route[1:] {
+			changedAccount := first.Account != "" && next.Account != "" && first.Account != next.Account
+			changedModel := first.Model != "" && next.Model != "" && first.Model != next.Model
+			if changedAccount || changedModel {
+				s += "。本次尝试过不同账号或目标模型"
+				break
+			}
+		}
+	}
+	if p := problem; p != nil {
+		s += "。" + p.Stage + "：" + p.Title + "。建议：" + p.Hint
+		if p.UpstreamStatus != 0 {
+			s += fmt.Sprintf("。最后一次上游响应 HTTP %d", p.UpstreamStatus)
+		}
+	}
 	if e.StreamEnd == "" {
 		s += "，旧记录未采集结束证据"
 	}
@@ -290,7 +313,11 @@ func (b *Builder) Request(e insight.Event) {
 	}
 	var t metering.Totals
 	t.Add(e)
-	key := b.add(s+"。"+b.usage(t), e.ID)
+	usage := b.usage(t)
+	if !e.Known {
+		usage = "这次没有上报用量，费用未知"
+	}
+	key := b.add(s+"。"+usage, e.ID)
 	if len(b.local.Choices) > 0 {
 		b.local.Choices[len(b.local.Choices)-1].Key = key
 	}

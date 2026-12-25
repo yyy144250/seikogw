@@ -103,6 +103,13 @@ export type Call = {
   Generation?: string;
   Outcome?: string;
   Status: number; // 网关 状态
+  Problem?: {
+    Code: string;
+    Title: string;
+    Stage: string;
+    Hint: string;
+    UpstreamStatus: number;
+  };
   Failure?: string; // 失败标签
   Attempts: number; // 上游尝试次数
   DurationMS: number; // 总耗时

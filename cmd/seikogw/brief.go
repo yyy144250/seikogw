@@ -95,7 +95,18 @@ func readBrief(db *store.Store, s brief.Source, opts brief.Options) (brief.Previ
 		}
 		for _, e := range events {
 			b.Request(e)
+			if opts.Related {
+				c, err := db.RequestContext(&e, s.Snapshot)
+				if err != nil {
+					return brief.Preview{}, err
+				}
+				b.Related(&e, c)
+			}
 		}
 	}
-	return b.Finish()
+	p, err := b.Finish()
+	if opts.Related {
+		p.Snapshot = s.Snapshot
+	}
+	return p, err
 }

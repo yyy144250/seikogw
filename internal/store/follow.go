@@ -17,9 +17,17 @@ type FollowUp struct {
 // and logical model. Exclude distinct purposes before checking overlap, but
 // do not skip newer unfavorable or ambiguous observations.
 func (s *Store) FollowUp(id string) (FollowUp, error) {
+	snapshot, err := s.ActivitySnapshot()
+	if err != nil {
+		return FollowUp{}, err
+	}
+	return s.followAt(id, snapshot)
+}
+
+func (s *Store) followAt(id string, snapshot int64) (FollowUp, error) {
 	var out FollowUp
 	var raw []byte
-	if err := s.db.QueryRow("SELECT event FROM calls WHERE id=?", id).Scan(&raw); err != nil {
+	if err := s.db.QueryRow("SELECT event FROM calls WHERE id=? AND rowid<=?", id, snapshot).Scan(&raw); err != nil {
 		return out, err
 	}
 	var original insight.Event
@@ -29,15 +37,28 @@ func (s *Store) FollowUp(id string) (FollowUp, error) {
 	out.Until = original.At + int64(7*24*time.Hour/time.Millisecond)
 	out.State = "unknown"
 	if !original.CanCompare() {
-		out.Reason = "原记录缺少可比的入口、账号、版本或协议证据。"
+		out.Reason = "这条记录无法核实账号、配置或完整的请求过程，暂时不能确认恢复。"
+		// A neighbor is navigation only. Never promote a shared entry to
+		// verified recovery or infer retries from conversation order.
+		var c insight.RequestContext
+		if err := s.sessionNeighbors(&original, snapshot, &c); err != nil {
+			return out, err
+		}
+		if n := c.After; n != nil && n.At < out.Until && float64(n.At-original.At) > original.DurationMS {
+			out.Later = n
+			out.Reason = "找到了同一会话的下一次请求，无法确认使用了相同的账号和配置。"
+			if n.Result() == "success" && n.StreamEnd != "" && n.Generation == insight.GenStop {
+				out.Reason = "同一会话的下一次请求正常返回了，但无法确认原线路已恢复。"
+			}
+		}
 		return out, nil
 	}
-	rows, err := s.db.Query(`SELECT event FROM calls WHERE at>=? AND at<? AND id<>?
+	rows, err := s.db.Query(`SELECT event FROM calls WHERE rowid<=? AND at>=? AND at<? AND id<>?
  AND json_extract(event,'$.Client')=? AND json_extract(event,'$.Model')=?
  AND coalesce(json_extract(event,'$.Task.ID'),'')=?
  AND coalesce(json_extract(event,'$.OriginDevice'),'')=?
  AND coalesce(json_extract(event,'$.CodexBuiltin'),0)=?
- ORDER BY at DESC,rowid DESC`, original.At, out.Until, id, original.Client, original.Model, original.Task.ID, original.OriginDevice, original.CodexBuiltin)
+ ORDER BY at DESC,rowid DESC`, snapshot, original.At, out.Until, id, original.Client, original.Model, original.Task.ID, original.OriginDevice, original.CodexBuiltin)
 	if err != nil {
 		return out, err
 	}
@@ -56,6 +77,7 @@ func (s *Store) FollowUp(id string) (FollowUp, error) {
 		}
 		if out.Later == nil {
 			e.Session = insight.SessionKey(&e)
+			e.Problem = e.Explain()
 			e.Outcome = e.Result()
 			out.Later = &e
 			if float64(e.At-original.At) <= original.DurationMS {

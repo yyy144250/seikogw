@@ -28,7 +28,7 @@ func (r *record) probeStream(body io.ReadCloser, contentType string, timeout tim
 	stream, ok := r.inspectStream(body, contentType)
 	if !timer.Stop() {
 		r.failureStatus = 504
-		r.failure = "等待上游首个有效事件超时"
+		r.failureCode, r.failure = "first_timeout", "等待上游首个有效事件超时"
 		return nil, false
 	}
 	return stream, ok
@@ -49,7 +49,7 @@ func (r *record) inspectStream(body io.Reader, contentType string) (io.Reader, b
 		trimmed := bytes.TrimSpace(line)
 		// 登录页或错误页不是事件流。识别到后立即失败，避免把 HTML 转给客户端。
 		if len(trimmed) > 0 && trimmed[0] == '<' {
-			r.failure = "上游返回网页，请检查网络代理或登录拦截"
+			r.failureCode, r.failure = "html", "上游返回网页，请检查网络代理或登录拦截"
 			return nil, false
 		}
 		// 有的上游在流式请求下仍返回整段 JSON。这不算事件流。
@@ -64,8 +64,11 @@ func (r *record) inspectStream(body io.Reader, contentType string) (io.Reader, b
 				case len(envelope.Error) > 0 && string(envelope.Error) != "null":
 					r.terminal(append(append([]byte(`{"type":"error","error":`), envelope.Error...), '}'))
 				case envelope.Object == "response" && envelope.Status == "completed":
-					r.failure = "上游返回完整 JSON 响应，缺少流式事件"
+					r.failureCode, r.failure = "json_stream", "上游返回完整 JSON 响应，缺少流式事件"
 				}
+			}
+			if r.failureStatus == 0 {
+				r.failureCode = "json_stream"
 			}
 			return nil, false
 		}
@@ -87,11 +90,11 @@ func (r *record) inspectStream(body io.Reader, contentType string) (io.Reader, b
 	}
 	switch {
 	case prefix.Len() == 0:
-		r.failure = "上游响应体为空"
+		r.failureCode, r.failure = "empty", "上游响应体为空"
 	case contentType == "":
-		r.failure = "上游缺少 Content-Type，未识别到事件流"
+		r.failureCode, r.failure = "stream_format", "上游缺少 Content-Type，未识别到事件流"
 	default:
-		r.failure = "上游响应格式异常，未识别到 Responses 事件流"
+		r.failureCode, r.failure = "stream_format", "上游响应格式异常，未识别到 Responses 事件流"
 	}
 	return nil, false
 }

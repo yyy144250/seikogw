@@ -138,7 +138,7 @@ func (g *gateway) handleBound(w http.ResponseWriter, r *http.Request, login *cod
 				event.Audit = rec.auditResult(event.Upstream)
 			}
 			event.Requested = rec.requested
-			event.Failure = rec.failure
+			event.Failure, event.FailureCode = rec.failure, rec.failureCode
 			event.StreamEnd = rec.end
 			event.Generation = rec.generation
 			switch {
@@ -169,6 +169,11 @@ func (g *gateway) handleBound(w http.ResponseWriter, r *http.Request, login *cod
 				if n := a.TextTokens; n >= 1024 && event.Input-n >= 1024 && event.Input >= n+n/2+n%2 {
 					a.TextGap = discrepancy("input_tokens", float64(event.Input), float64(n))
 				}
+			}
+			if problem := event.Explain(); problem != nil {
+				event.FailureCode = problem.Code
+			} else {
+				event.FailureCode = ""
 			}
 			g.sink.Record(event)
 			if entry, ok := r.Context().Value(launcherKey{}).(Launcher); ok {
@@ -224,7 +229,7 @@ func (g *gateway) handleBound(w http.ResponseWriter, r *http.Request, login *cod
 			fail(429, "task budget requires configured prices")
 			return
 		}
-		rec.failure = ""
+		rec.failureCode, rec.failure = "", ""
 		attemptStart := time.Now()
 		tried[t] = true
 		rec.attempts++
@@ -290,6 +295,7 @@ func (g *gateway) handleBound(w http.ResponseWriter, r *http.Request, login *cod
 				retry, e := outbound(t, r, next, meta.Stream)
 				if e != nil {
 					routes.finish(t, 502, "")
+					rec.failureCode = "endpoint"
 					fail(502, "invalid Chat endpoint")
 					return
 				}
@@ -303,7 +309,7 @@ func (g *gateway) handleBound(w http.ResponseWriter, r *http.Request, login *cod
 		}
 		if err != nil {
 			status = 502
-			rec.failure = transportFailure(err)
+			rec.failureCode, rec.failure = transportFailure(err)
 			if r.Context().Err() != nil {
 				routes.finish(t, 0, "")
 				rec.failure = ""
@@ -388,28 +394,34 @@ func (g *gateway) handleBound(w http.ResponseWriter, r *http.Request, login *cod
 		} else if plan.kind == responsesBridge {
 			if sse != meta.Stream {
 				err = errors.New("unexpected stream mode")
+				rec.failureCode = "conversion"
 				fail(502, "unexpected Chat stream mode")
 			} else if sse {
 				err = bridgeStream(w, res.Body, &rec, meta.Model)
 			} else if err = bridgeJSON(w, res.Body, &rec, meta.Model); err != nil {
+				rec.failureCode = "conversion"
 				fail(502, "invalid or incomplete Chat reply")
 			}
 		} else if sse {
 			err = forwardStream(w, streamBody, messages, &rec)
 			if t.RequireCompleted && !rec.completed {
 				if rec.failure == "" {
-					rec.failure = "事件流中断，未收到 response.completed"
+					rec.failureCode, rec.failure = "stream_break", "事件流中断，未收到 response.completed"
 				}
 				err = errors.New("missing completion")
 			}
 		} else {
 			err = forwardJSON(w, res.Body, messages, &rec)
 			if err != nil {
+				rec.failureCode = "invalid_body"
 				fail(502, "invalid upstream response")
 			}
 		}
 		if err != nil {
 			if rec.failure == "" && (meta.Stream || sse) {
+				if rec.failureCode == "" {
+					rec.failureCode = "stream_processing"
+				}
 				rec.failure = "流式请求处理异常，请核对响应格式或连接状态"
 			}
 			rec.status = 502
