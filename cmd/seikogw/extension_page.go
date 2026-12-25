@@ -61,6 +61,7 @@ func (d *Desktop) OpenExtension(id, page string) error {
 
 func servePage(ctx context.Context, m *extensions.Manager, token string, in <-chan string, v extensionview.View) {
 	bridge := extensionbridge.Session{
+		Query:   extensionUsage,
 		Allowed: func(p string) bool { return m.Allowed(token, p) },
 		Reply:   v.Reply,
 	}

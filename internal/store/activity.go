@@ -1,6 +1,7 @@
 package store
 
 import (
+	"context"
 	"database/sql"
 	"encoding/json"
 	"errors"
@@ -50,8 +51,11 @@ func (s *Store) Recent(limit int, snapshot int64) ([]insight.Event, error) {
 }
 
 func (s *Store) ActivitySnapshot() (int64, error) {
+	return s.activitySnapshot(context.Background())
+}
+func (s *Store) activitySnapshot(ctx context.Context) (int64, error) {
 	var n int64
-	err := s.db.QueryRow("SELECT coalesce(max(rowid),0) FROM calls").Scan(&n)
+	err := s.db.QueryRowContext(ctx, "SELECT coalesce(max(rowid),0) FROM calls").Scan(&n)
 	return n, err
 }
 
@@ -62,6 +66,15 @@ func (s *Store) Activity(q ActivityQuery) (ActivityPage, error) {
 
 // Usage retains its legacy page size but shares the same billing and relay rules.
 func (s *Store) activity(q ActivityQuery, maxPage int, density *metering.DensityWindow) (ActivityPage, error) {
+	return s.activityContext(context.Background(), q, maxPage, density)
+}
+
+// ActivityContext propagates the reader's lifetime into snapshot and row queries.
+func (s *Store) ActivityContext(ctx context.Context, q ActivityQuery) (ActivityPage, error) {
+	return s.activityContext(ctx, q, 100, nil)
+}
+
+func (s *Store) activityContext(ctx context.Context, q ActivityQuery, maxPage int, density *metering.DensityWindow) (ActivityPage, error) {
 	var p ActivityPage
 	if q.SessionGroup != nil && (q.Session == "" || q.Snapshot <= 0 || !q.SessionGroup.valid()) {
 		return p, errors.New("请重新选择会话分组")
@@ -78,7 +91,7 @@ func (s *Store) activity(q ActivityQuery, maxPage int, density *metering.Density
 	p.Snapshot = q.Snapshot
 	if p.Snapshot == 0 {
 		var err error
-		p.Snapshot, err = s.ActivitySnapshot()
+		p.Snapshot, err = s.activitySnapshot(ctx)
 		if err != nil {
 			return p, err
 		}
@@ -126,7 +139,7 @@ func (s *Store) activity(q ActivityQuery, maxPage int, density *metering.Density
 	if q.Revision != "" {
 		add("p.revision=", q.Revision)
 	}
-	rows, err := s.db.Query(sql+" ORDER BY c.at DESC,c.rowid DESC", args...)
+	rows, err := s.db.QueryContext(ctx, sql+" ORDER BY c.at DESC,c.rowid DESC", args...)
 	if err != nil {
 		return p, err
 	}
