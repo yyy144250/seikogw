@@ -13,6 +13,7 @@ import (
 )
 
 type SessionReview struct {
+	Attribution                               []metering.Spend
 	Handoffs                                  insight.HandoffReport
 	Findings                                  []SessionFinding
 	ComparablePairs                           int64
@@ -46,6 +47,7 @@ func reviewSession(tx *sql.Tx, key string, snapshot int64, collect bool) (Sessio
 	}
 	defer rows.Close()
 	groups := sessionGroups{}
+	spend := metering.Attribution{}
 	var observations sessionObservations
 	var tools insight.Handoffs
 	r.Models = map[string]int{}
@@ -85,6 +87,7 @@ func reviewSession(tx *sql.Tx, key string, snapshot int64, collect bool) (Sessio
 		}
 		r.Purposes[usageKind(&e)]++
 		groups.add(&e)
+		spend.Observe(&e)
 		target := sessionField("model", &e)
 		if _, ok := r.Models[target]; !ok && len(r.Models) >= 24 {
 			target = "其他模型"
@@ -131,6 +134,7 @@ func reviewSession(tx *sql.Tx, key string, snapshot int64, collect bool) (Sessio
 		return r, nil, errors.New("会话没有可复盘记录")
 	}
 	r.Groups = groups.report(r.Totals)
+	r.Attribution = spend.Report()
 	r.Findings = observations.report()
 	r.Handoffs = tools.Report()
 	r.ComparablePairs = observations.growth.Samples
