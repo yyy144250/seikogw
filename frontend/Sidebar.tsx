@@ -1,5 +1,4 @@
 import { useLayoutEffect, useRef } from "react";
-import { Layers } from "lucide-react";
 import { groups, pages, Page } from "./navigation";
 
 export function Sidebar({
@@ -37,12 +36,7 @@ export function Sidebar({
 
   return (
     <aside>
-      <div className="brand">
-        <span>
-          <Layers />
-        </span>
-        SeikoGW
-      </div>
+      <div className="brand">SeikoGW</div>
       <nav className="sideNav" ref={menu} aria-label="主导航">
         {groups.map(([name, ids]) => (
           <div key={name} role="group" aria-label={name}>

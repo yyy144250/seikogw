@@ -87,6 +87,7 @@ svg {
   flex-shrink: 0;
 }
 .shell {
+  --toolbar-height: 44px;
   height: 100vh;
   display: flex;
 }
@@ -107,32 +108,20 @@ select {
   --wails-draggable: no-drag;
 }
 .brand {
-  font-size: 18px;
-  letter-spacing: -0.7px;
-  font-weight: 700;
-  gap: 11px;
-  margin: 38px 12px 14px;
-}
-.brand span {
-  display: grid;
-  place-items: center;
-  background: linear-gradient(145deg, #568bff, #1e50c8);
-  color: white;
-  width: 29px;
-  height: 29px;
-  border-radius: 10px;
-  box-shadow: 0 3px 6px #265ddd25;
-}
-.brand svg {
-  width: 22px;
-  height: 22px;
-  stroke-width: 2.2;
+  flex: 0 0 var(--toolbar-height);
+  /* macOS 的窗口控制按钮覆盖标题栏左端，窄侧栏也要给它们留出空间。 */
+  padding-inline: 78px 6px;
+  justify-content: flex-end;
+  white-space: nowrap;
+  font-size: 14px;
+  letter-spacing: -0.2px;
+  font-weight: 600;
 }
 .sideNav {
   flex: 1;
   min-height: 0;
   margin-inline: -12px;
-  padding: 2px 12px 10px;
+  padding: 10px 12px;
   overflow-y: auto;
   overscroll-behavior: contain;
   scroll-padding: 8px;
@@ -215,7 +204,8 @@ main {
   min-width: 0;
 }
 header {
-  height: 62px;
+  --control-height: 32px;
+  height: var(--toolbar-height);
   padding: 0 34px;
   border-bottom: 1px solid var(--line);
   font-size: 13px;
@@ -241,7 +231,7 @@ main > section {
   overflow: auto;
   overscroll-behavior: contain;
   scroll-padding-block: 12px;
-  height: calc(100% - 62px);
+  height: calc(100% - var(--toolbar-height));
 }
 .body {
   padding: 28px 36px;
