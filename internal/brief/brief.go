@@ -73,7 +73,7 @@ func New(kind string, opts Options) (*Builder, error) {
 	case "session":
 		b.d.Scope = "同一快照的完整会话"
 		b.d.Question = "这段会话的消耗主要来自哪里？下一次该检查什么？"
-		b.d.Limits = "按已报告 Token 取每个维度的前三组，各维度不能相加。缓存读取属于输入，订阅次数不代表费用。样本不代表全部请求。"
+		b.d.Limits = "按已报告 Token 列出各维度前三组，各维度不能相加。缓存读取属于输入，订阅次数不代表费用。样本不代表全部请求。"
 		b.d.Next = "先核对用途占比、单次峰值和计量缺口。"
 	case "quality":
 		b.d.Scope = "同一线路相邻等长窗口"
@@ -124,8 +124,17 @@ func httpStatus(code int) string {
 	return fmt.Sprint(code)
 }
 
+var purposes = map[string]string{
+	"ordinary": "普通调用", "title": "会话标题", "description": "会话描述", "suggestion": "提示词建议",
+	"safety": "建议安全检查", "approval": "审批检查", "review": "代码审查", "compact": "上下文压缩",
+	"memory": "记忆整理", "subagent": "子 Agent",
+}
+
 func purpose(s string) string {
-	return closed(s, "ordinary title description suggestion safety approval review compact memory subagent")
+	if label := purposes[s]; label != "" {
+		return label
+	}
+	return "未知"
 }
 
 func effort(s string) string {
@@ -133,11 +142,11 @@ func effort(s string) string {
 }
 
 func (b *Builder) usage(t metering.Totals) string {
-	s := fmt.Sprintf("共 %d 次，订阅 %d 次，计量 %d/%d", t.Requests, t.Subscription, t.Known, t.Requests)
+	s := fmt.Sprintf("%d 次请求，订阅 %d 次，计量 %d/%d", t.Requests, t.Subscription, t.Known, t.Requests)
 	if t.Known > 0 {
 		s += fmt.Sprintf("，输入 %d、输出 %d Token", t.Input, t.Output)
 		if t.ReadReported > 0 {
-			s += fmt.Sprintf("，缓存读取上报值 %d（%d 次上报）", t.Cached, t.ReadReported)
+			s += fmt.Sprintf("，缓存读取 %d（%d 次上报）", t.Cached, t.ReadReported)
 		} else {
 			s += "，缓存读取未知"
 		}
@@ -193,7 +202,12 @@ func (b *Builder) Period(previous bool, requests, success, matched, matchedSucce
 }
 
 func (b *Builder) Quality(window int64, common int, verdict string) {
-	b.add(fmt.Sprintf("每期 %d 秒，共有 %d 组，复核标记 %s", window/1000, common, closed(verdict, "insufficient no_overlap mix decline stable mixed")), "")
+	labels := map[string]string{"insufficient": "证据不足", "no_overlap": "无共同组", "mix": "构成变化", "decline": "同组下降", "stable": "未达到下降阈值", "mixed": "构成与同组均变化"}
+	label := labels[verdict]
+	if label == "" {
+		label = "未知"
+	}
+	b.add(fmt.Sprintf("每期 %d 天，共有 %d 组，复核结果 · %s", window/86400000, common, label), "")
 }
 
 // Request is the sole subject or one of the optional examples. No arbitrary
@@ -233,7 +247,7 @@ func (b *Builder) Request(e insight.Event) {
 		}
 	}
 	if e.StreamEnd == "" {
-		s += "，未采集协议结束证据"
+		s += "，旧记录未采集结束证据"
 	}
 	if e.Audit != nil && (e.Audit.TotalMismatch || e.Audit.Invalid) {
 		s += "，计量存在冲突"

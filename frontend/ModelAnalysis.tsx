@@ -38,18 +38,12 @@ type Props = {
 };
 
 export function ModelAnalysis(props: Props) {
-  const [open, toggle] = useState(false);
   return (
     <div className="modelAnalysis">
-      <button type="button" aria-expanded={open} onClick={() => toggle(!open)}>
-        用我的模型分析
-      </button>
-      {open && (
-        <Targets
-          key={JSON.stringify([props.source, props.options, props.preview])}
-          {...props}
-        />
-      )}
+      <Targets
+        key={JSON.stringify([props.source, props.options, props.preview])}
+        {...props}
+      />
     </div>
   );
 }
@@ -86,21 +80,23 @@ function Targets(props: Props) {
   return (
     <>
       <small>
-        上方是本机计算的事实。请另选负责分析的 API 账号，仅显示本机目录中的可见
-        Chat 模型，尚未验证上游兼容性。
+        请选择负责分析的 API 账号。仅列出本机目录中的可见 Chat
+        模型，尚未验证上游兼容性。
       </small>
-      <select
-        aria-label="负责分析的 API 账号和模型"
-        value={entry}
-        onChange={(e) => select(e.currentTarget.value)}
-      >
-        <option value="">请选择分析来源（可能收费）</option>
-        {targets.map((t) => (
-          <option value={t.Entry} key={t.Entry}>
-            {t.Provider} · {t.Account} · {t.Model}
-          </option>
-        ))}
-      </select>
+      <div className="analysisSelector">
+        <select
+          aria-label="负责分析的 API 账号和模型"
+          value={entry}
+          onChange={(e) => select(e.currentTarget.value)}
+        >
+          <option value="">请选择分析来源（可能收费）</option>
+          {targets.map((t) => (
+            <option value={t.Entry} key={t.Entry}>
+              {t.Provider} · {t.Account} · {t.Model}
+            </option>
+          ))}
+        </select>
+      </div>
       {target && <SingleAnalysis key={entry} target={target} {...props} />}
     </>
   );

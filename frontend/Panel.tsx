@@ -1,3 +1,4 @@
+import { backShortcut } from "./viewState";
 import { X } from "lucide-react";
 import { useLayoutEffect, useRef, type ReactNode } from "react";
 
@@ -36,6 +37,19 @@ export function Dialog({
       ref={ref}
       className={className}
       aria-label={title}
+      onKeyDown={(e) => {
+        if (!e.currentTarget.classList.contains("activityPanel")) return;
+        const field =
+          e.target instanceof Element &&
+          !!e.target.closest(
+            "input:not([type=checkbox]), textarea, select, [contenteditable]",
+          );
+        if (backShortcut(e.nativeEvent, busy || field)) {
+          e.preventDefault();
+          e.stopPropagation();
+          close();
+        }
+      }}
       onCancel={(e) => {
         e.preventDefault();
         e.stopPropagation();

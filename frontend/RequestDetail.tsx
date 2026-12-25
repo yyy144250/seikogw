@@ -54,9 +54,6 @@ export function RequestDetail({
   return (
     <Panel title={local ? "本地用量快照" : "请求详情"} close={close}>
       <div className="requestStory">
-        {!demo && !local && !r.RelayOnly && r.ID && (
-          <Brief source={{ Kind: "request", ID: r.ID }} />
-        )}
         <div className="row">
           <b className="grow">
             {demo
@@ -77,6 +74,9 @@ export function RequestDetail({
                 : outcome(r)}{" "}
               {r.Status ? " · 网关 " + r.Status : ""}
             </strong>
+          )}
+          {!demo && !local && !r.RelayOnly && r.ID && (
+            <Brief source={{ Kind: "request", ID: r.ID }} />
           )}
         </div>
         {!local && <DiagnosticCard key={r.ID} row={r} secondary={secondary} />}
@@ -185,7 +185,12 @@ export function RequestDetail({
             <div>
               缓存占比
               <b>
-                {r.Input && (r.CacheReported || r.Cached > 0)
+                {r.Input > 0 &&
+                r.Cached >= 0 &&
+                r.Cached <= r.Input &&
+                !r.Audit?.Invalid &&
+                !r.Audit?.TotalMismatch &&
+                (r.CacheReported || r.Cached > 0)
                   ? ((100 * r.Cached) / r.Input).toFixed(2) + "%"
                   : "—"}
               </b>

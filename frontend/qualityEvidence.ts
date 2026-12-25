@@ -1,10 +1,10 @@
 export const qualityLabels = {
   insufficient: "样本或覆盖不足，仅展示观察值",
   no_overlap: "两期没有共有组，无法判断同条件变化",
-  mix: "流量构成变化对应的降幅达到提示阈值",
+  mix: "请求构成变化拉低了共有组的整体完成率",
   decline: "按相同权重比较，共有组完成率降低",
-  mixed: "流量构成和同组变化对应的降幅均达到提示阈值",
-  stable: "共有组的两项变化均未达到下降提示阈值",
+  mixed: "请求构成与同组完成率都出现明显变化",
+  stable: "共有组未见明显下降",
 };
 
 export type Signals = {

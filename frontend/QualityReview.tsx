@@ -213,6 +213,42 @@ function Comparison({
         {new Date(query.From).toLocaleString()}，本期至{" "}
         {new Date(query.Until).toLocaleString()}。点击完成率查看请求样本。
       </small>
+      <div className="completionReview">
+        <b>{qualityLabels[r.Verdict]}</b>
+        {r.Common > 0 && (
+          <>
+            <div>
+              共有组实际完成率{" "}
+              {rate(r.Previous.MatchedSuccess, r.Previous.Matched)} →{" "}
+              {rate(r.Current.MatchedSuccess, r.Current.Matched)} · 同权重{" "}
+              {rate(r.Previous.Adjusted, 1)} → {rate(r.Current.Adjusted, 1)}
+            </div>
+            <div>
+              流量构成 {points(r.MixChange)} · 同组变化 {points(r.RateChange)}
+            </div>
+          </>
+        )}
+        <small>
+          拆分只解释共有组，未匹配和未知请求仅计入整体。协议完成无法证明答案质量。
+        </small>
+        <details>
+          <summary>计算公式与样本要求</summary>
+          <p>
+            每期在共有组内计算各组请求占比。每组统一权重为两期占比的平均值。同权重完成率
+            = 各组完成率 × 统一权重后求和。
+          </p>
+          <p>
+            同组变化 = 本期同权重完成率 − 上期同权重完成率。流量构成变化 =
+            各组占比变化 ×
+            该组两期完成率平均值后求和。两项之和等于共有组实际完成率变化，显示值可能有舍入差。
+          </p>
+          <p>
+            两期匹配各至少 20 条、覆盖各至少 80%、每个共有组每期至少 5
+            条且分组完整时，单项负向变化达到 10
+            个百分点才提示。样本有差异，不能据此认定原因。
+          </p>
+        </details>
+      </div>
       <table className="qualityTable">
         <thead>
           <tr>
@@ -260,42 +296,6 @@ function Comparison({
           </tr>
         </tbody>
       </table>
-      <div className="completionReview">
-        <b>{qualityLabels[r.Verdict]}</b>
-        {r.Common > 0 && (
-          <>
-            <div>
-              共有组实际完成率{" "}
-              {rate(r.Previous.MatchedSuccess, r.Previous.Matched)} →{" "}
-              {rate(r.Current.MatchedSuccess, r.Current.Matched)} · 同权重{" "}
-              {rate(r.Previous.Adjusted, 1)} → {rate(r.Current.Adjusted, 1)}
-            </div>
-            <div>
-              流量构成 {points(r.MixChange)} · 同组变化 {points(r.RateChange)}
-            </div>
-          </>
-        )}
-        <small>
-          拆分只解释共有组，未匹配和未知请求仅计入整体。协议完成无法证明答案质量。
-        </small>
-        <details>
-          <summary>计算公式与样本要求</summary>
-          <p>
-            每期在共有组内计算各组请求占比。每组统一权重为两期占比的平均值。同权重完成率
-            = 各组完成率 × 统一权重后求和。
-          </p>
-          <p>
-            同组变化 = 本期同权重完成率 − 上期同权重完成率。流量构成变化 =
-            各组占比变化 ×
-            该组两期完成率平均值后求和。两项之和等于共有组实际完成率变化，显示值可能有舍入差。
-          </p>
-          <p>
-            两期匹配各至少 20 条、覆盖各至少 80%、每个共有组每期至少 5
-            条且分组完整时，单项负向变化达到 10
-            个百分点才提示。样本有差异，不能据此认定原因。
-          </p>
-        </details>
-      </div>
       {pair.some((p) => p.Unverified > 0) && (
         <small>
           账号未核实 · 上期 {r.Previous.Unverified} 次，本期{" "}
@@ -369,8 +369,21 @@ export function QualityReview({
           同条件复核 {expanded ? "▴" : "▾"}
         </button>
         <small className="grow">用两期已存请求核对构成和结果</small>
-        {expanded && data && <Brief source={{ Kind: "quality", From: query.From, Until: query.Until, Snapshot: query.Snapshot,
-          Provider: query.Provider, Model: query.Model, Account: query.AccountRef, SourceKind: query.SourceKind, SingleAccount:query.SingleAccount }} />}
+        {expanded && data && (
+          <Brief
+            source={{
+              Kind: "quality",
+              From: query.From,
+              Until: query.Until,
+              Snapshot: query.Snapshot,
+              Provider: query.Provider,
+              Model: query.Model,
+              Account: query.AccountRef,
+              SourceKind: query.SourceKind,
+              SingleAccount: query.SingleAccount,
+            }}
+          />
+        )}
       </div>
       {expanded &&
         (data ? (

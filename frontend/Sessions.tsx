@@ -264,37 +264,42 @@ function SessionDetail({
     <WithinSession.Provider value={true}>
       <Panel title={sessionTitle(item)} close={close} scrollKey={offset}>
         <div className="explore">
-          <form
-            className="row sessionName"
-            onSubmit={async (e) => {
-              e.preventDefault();
-              const name = new FormData(e.currentTarget).get("name") as string;
-              work(true);
-              try {
-                await api().RenameSession(item.Key, name);
-                close();
-                reload();
-              } catch {
-                fail("请使用 80 字以内的名称，不能包含路径分隔符。");
-              } finally {
-                work(false);
-              }
-            }}
-          >
-            <input
-              className="grow"
-              aria-label="本机会话名称"
-              name="name"
-              placeholder="本机会话名称 · 留空恢复默认"
-              maxLength={80}
-              defaultValue={item.Name}
-            />
-            <button disabled={busy}>保存名称</button>
-          </form>
-          {error && <small role="alert">{error}</small>}
-          <small>
-            {clientName(item.Client)} · {item.Key} · 本机出口
-          </small>
+          <details className="sessionIdentity">
+            <summary>
+              {clientName(item.Client)} · 本机出口 · 编辑会话名称
+            </summary>
+            <small>本机会话标识 {item.Key}</small>
+            <form
+              className="row sessionName"
+              onSubmit={async (e) => {
+                e.preventDefault();
+                const name = new FormData(e.currentTarget).get(
+                  "name",
+                ) as string;
+                work(true);
+                try {
+                  await api().RenameSession(item.Key, name);
+                  close();
+                  reload();
+                } catch {
+                  fail("请使用 80 字以内的名称，不能包含路径分隔符。");
+                } finally {
+                  work(false);
+                }
+              }}
+            >
+              <input
+                className="grow"
+                aria-label="本机会话名称"
+                name="name"
+                placeholder="本机会话名称 · 留空恢复默认"
+                maxLength={80}
+                defaultValue={item.Name}
+              />
+              <button disabled={busy}>保存名称</button>
+            </form>
+            {error && <small role="alert">{error}</small>}
+          </details>
           <SessionReview item={item} snapshot={snapshot} close={close} />
           {calls.notice}
           {calls.data && <SessionTimeline rows={calls.data} open={open} />}

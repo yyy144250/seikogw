@@ -182,3 +182,16 @@
 .sessionReview .figures b {
   font-size: 18px;
 }
+
+.sessionIdentity summary {
+  cursor: pointer;
+  color: var(--muted);
+  font-size: 13px;
+}
+.sessionIdentity small {margin: 10px 0}
+.sessionIdentity .sessionName {margin-bottom:0}
+.sessionReview > .figures {
+  grid-template-columns: repeat(auto-fit, minmax(min(160px,100%),1fr));
+  padding-block: 4px;
+}
+.sessionReview > .row:first-child b, .sessionFindings > b, .sessionGroups > .row b {font-size:14px}

@@ -9,12 +9,20 @@
 .modelAnalysis {
   border-top: 1px solid var(--line);
   padding-top: 12px;
-  margin-top: 12px;
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 12px;
+}
+.analysisSelector {
+  min-width: 0;
+  overflow: clip;
+  padding: 3px;
+  margin: -3px;
 }
 .modelAnalysis > button {
   justify-self: start;
 }
-.modelAnalysis > select {
+.analysisSelector select {
+  max-width: 100%;
   width: 100%;
   text-overflow: ellipsis;
 }
