@@ -13,7 +13,9 @@ import (
 )
 
 type SessionReview struct {
-	Totals                                    metering.Totals
+	Totals, Subscription                      metering.Totals
+	Attempts, Failures, Unconfirmed           int
+	Unmetered, Unpriced                       int64
 	Purposes, Models                          map[string]int
 	FirstSamples, Canceled, Protected, Linked int
 	MeanFirst                                 float64
@@ -66,13 +68,22 @@ func reviewSession(tx *sql.Tx, key string, snapshot int64, collect bool) (Sessio
 			}
 		}
 		r.Totals.Add(e)
+		r.Attempts += e.Attempts
+		if e.SourceKind == "subscription" || e.Provider == -2 {
+			r.Subscription.Add(e)
+		}
 		r.Purposes[usageKind(&e)]++
 		target := metering.Target(&e)
 		if _, ok := r.Models[target]; !ok && len(r.Models) >= 24 {
 			target = "其他模型"
 		}
 		r.Models[target]++
-		if e.Result() == "canceled" {
+		switch e.Result() {
+		case "failure":
+			r.Failures++
+		case "unknown":
+			r.Unconfirmed++
+		case "canceled":
 			r.Canceled++
 		}
 		if e.Known {
@@ -107,6 +118,9 @@ func reviewSession(tx *sql.Tx, key string, snapshot int64, collect bool) (Sessio
 	if r.Totals.Requests == 0 {
 		return r, nil, errors.New("会话没有可复盘记录")
 	}
+	r.Unmetered = r.Totals.Requests - r.Totals.Known
+	// Subscription requests can lack metering too, but never require a per-request price.
+	r.Unpriced = r.Totals.Requests - r.Totals.Subscription - r.Totals.Priced
 	r.Revision = hex.EncodeToString(h.Sum(nil))
 	return r, ids, nil
 }

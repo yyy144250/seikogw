@@ -9,6 +9,12 @@ import type { SessionSummary } from "./sessionCenter";
 
 export type SessionReport = {
   Totals: Activity["Totals"];
+  Subscription: Activity["Totals"];
+  Attempts: number;
+  Failures: number;
+  Unconfirmed: number;
+  Unmetered: number;
+  Unpriced: number;
   Models: Record<string, number>;
   Purposes: Record<string, number>;
   FirstSamples: number;
@@ -27,10 +33,7 @@ export type SessionReport = {
 function mix(values: Record<string, number>, purpose = false) {
   return Object.entries(values)
     .sort((a, b) => b[1] - a[1])
-    .map(
-      ([key, n]) =>
-        (purpose ? purposeName(key) : key) + " × " + n,
-    )
+    .map(([key, n]) => (purpose ? purposeName(key) : key) + " × " + n)
     .join(" · ");
 }
 export function SessionReview({
@@ -82,38 +85,49 @@ export function SessionReview({
     <section className="sessionReview">
       <Figures
         items={[
+          ["快照内全部请求", fmt(t.Requests), fmt(d.Attempts) + " 次上游尝试"],
           [
-            "已报告输入",
-            t.Known ? fmt(t.Input) : "未知",
-            t.ReadReported
-              ? fmt(t.Cached) + " 缓存读取 · " + t.ReadReported + " 条"
-              : "缓存未报告",
+            "已报告 Token",
+            t.Known ? fmt(t.Input + t.Output) : "未知",
+            t.Known + " / " + t.Requests + " 条有计量",
           ],
           [
-            "已报告输出",
-            t.Known ? fmt(t.Output) : "未知",
-            d.FirstSamples
-              ? "首段均值 " +
-                Math.round(d.MeanFirst) +
-                " ms · " +
-                d.FirstSamples +
-                " 条"
-              : "首段未知",
+            "订阅请求",
+            fmt(t.Subscription),
+            d.Subscription.Known
+              ? fmt(d.Subscription.Input + d.Subscription.Output) + " tok"
+              : t.Subscription
+                ? "用量未报告"
+                : "按次数单列",
           ],
           [
-            "已计价费用",
-            t.Priced ? usd(t.Cost) : "未知",
-            t.Priced + " 条计价 · " + t.Subscription + " 条订阅",
-          ],
-          [
-            "失败 / 取消",
-            item.Failed + " / " + d.Canceled,
-            item.Uncertain + " 条未确认",
+            "已计价小计",
+            t.Priced ? usd(t.Cost) : "暂无",
+            t.Priced + " 条计价 · " + d.Unpriced + " 条非订阅未计价",
           ],
         ]}
       />
+      <small>
+        {d.Unmetered} 条计量未知 · {d.Failures} 条失败 · {d.Canceled} 条取消 ·{" "}
+        {d.Unconfirmed} 条未确认。
+        金额按请求记录估算，未计价不代表免费。关闭后刷新会话可查看新增请求。
+      </small>
       <details>
         <summary>模型、用途与上下文</summary>
+        <div>
+          已报告输入 {t.Known ? fmt(t.Input) : "未知"} · 输出{" "}
+          {t.Known ? fmt(t.Output) : "未知"} · 缓存读取{" "}
+          {t.ReadReported ? fmt(t.Cached) : "未报告"}
+        </div>
+        <div>
+          {d.FirstSamples
+            ? "首段均值 " +
+              Math.round(d.MeanFirst) +
+              " ms · " +
+              d.FirstSamples +
+              " 条"
+            : "首段未知"}
+        </div>
         <div>模型 · {mix(d.Models)}</div>
         <div>用途 · {mix(d.Purposes, true)}</div>
         {t.Known >= 2 && (

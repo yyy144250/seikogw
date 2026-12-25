@@ -1,4 +1,5 @@
 // CostBreakdown.tsx：把一个会话的费用拆成输入、缓存和输出，便于找出高成本轮次。
+import { SessionLink } from "./SessionLink";
 import { sessionCosts } from "./sessionCosts";
 import type { Call } from "./history";
 export function SessionCosts({
@@ -15,7 +16,7 @@ export function SessionCosts({
   return (
     <article className="insights">
       <div className="row">
-        <h2 className="grow">缓存与会话成本</h2>
+        <h2 className="grow">缓存与会话成本 · 本页筛选</h2>
         <b>
           {comparable
             ? (delta < 0 ? "预计多付" : "预计节省") +
@@ -81,6 +82,7 @@ export function SessionCosts({
                     : "未计价"}
                 </small>
               </div>
+              <SessionLink id={g.request} label="查看完整会话" />
               <button onClick={() => open(g.id)}>检查上下文</button>
             </div>
           ))}

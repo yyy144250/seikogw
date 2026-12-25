@@ -1,4 +1,4 @@
-// sessionCosts.ts：按会话计算费用构成，区分已计价请求和无法估价的请求。
+// Page-only gateway estimates. A request ID opens the complete scoped session.
 import type { Call } from "./history";
 // 每次请求使用当时的线路价格。缺失报价不进入金额对比，仍参与 Token 排名。
 export function sessionCosts(rows: Call[]) {
@@ -6,6 +6,7 @@ export function sessionCosts(rows: Call[]) {
     string,
     {
       id: string; // 会话摘要
+      request: string;
       count: number; // 已知用量的请求数
       input: number; // 输入 Token
       cached: number; // 缓存读取 Token
@@ -66,6 +67,7 @@ export function sessionCosts(rows: Call[]) {
     if (!r.Session) continue;
     const g = groups.get(r.Session) ?? {
       id: r.Session,
+      request: r.ID,
       count: 0,
       input: 0,
       cached: 0,
@@ -77,7 +79,12 @@ export function sessionCosts(rows: Call[]) {
     g.input += r.Input;
     g.cached += r.Cached;
     g.repeat += r.Repeats || 0;
-    if (r.Priced) {
+    if (
+      r.Priced &&
+      !r.RelayOnly &&
+      r.Provider !== -2 &&
+      r.SourceKind !== "subscription"
+    ) {
       g.cost += r.Cost;
       g.priced++;
     }

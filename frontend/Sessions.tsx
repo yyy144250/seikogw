@@ -292,8 +292,7 @@ function SessionDetail({
           </form>
           {error && <small role="alert">{error}</small>}
           <small>
-            {clientName(item.Client)} · {item.Key} · {item.Count} 次请求 ·{" "}
-            {item.Known} 条有计量
+            {clientName(item.Client)} · {item.Key} · 本机出口
           </small>
           <SessionReview item={item} snapshot={snapshot} close={close} />
           {calls.notice}

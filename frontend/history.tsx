@@ -455,6 +455,7 @@ export function History({
       )}
       {(tab === "会话" || tab === "项目") && (
         <Groups
+          pageOnly={tab === "会话" && gateway}
           rows={rows}
           project={tab === "项目"}
           open={(key) => drill(key, "请求")}

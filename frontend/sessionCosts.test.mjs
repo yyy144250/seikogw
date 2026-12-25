@@ -69,3 +69,13 @@ test("cache differences skip invalid and missing counts but preserve explicit ze
   assert.equal(r.delta, 0.0001);
   assert.equal(r.routes[1].cached, 0);
 });
+test("本页会话可定位完整记录，订阅不计入小计", () => {
+  const [group] = sessionCosts([
+    { ID: "first", Session: "same", Known: true, Input: 50, Cached: 0, Priced: true, Cost: 9, Provider: -2 },
+    { ID: "api", Session: "same", Known: true, Input: 10, Cached: 0, Priced: true, Cost: 0.01 },
+  ]).top;
+  assert.equal(group.request, "first");
+  assert.equal(group.count, 2);
+  assert.equal(group.priced, 1);
+  assert.equal(group.cost, 0.01);
+});

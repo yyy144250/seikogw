@@ -114,7 +114,13 @@ func (s *Store) sessionBatch(since, until int64) (int64, error) {
 // back to an explicit session. Unanchored chains are not session identities.
 // Every child has exactly one parent, so a cycle has no reachable anchor.
 const sessionMembers = `WITH RECURSIVE members(seq,identity) AS (
- SELECT seq,sid FROM session_index WHERE seq<=:snapshot AND sid<>'' AND (:sid='' OR sid=:sid)
+ SELECT seq,sid FROM session_index WHERE sid=:sid AND sid<>'' AND seq<=:snapshot
+` + sessionChildren
+
+// Keep the scoped anchor above indexable by (sid,seq). Only a listing
+// without a selected session needs to start from all session headers.
+const allSessionMembers = `WITH RECURSIVE members(seq,identity) AS (
+ SELECT seq,sid FROM session_index WHERE :sid='' AND seq<=:snapshot AND sid<>''
 ` + sessionChildren
 
 const sessionChildren = ` UNION ALL
@@ -216,7 +222,11 @@ func (s *Store) Sessions(q SessionQuery) (SessionList, error) {
 		return out, err
 	}
 	// Model, project and issues select sessions, never slice their totals.
-	sqlText := sessionMembers + `
+	members := sessionMembers
+	if q.Key == "" {
+		members = allSessionMembers
+	}
+	sqlText := members + `
  SELECT m.identity,coalesce(n.name,''),i.client,
  CASE WHEN min(i.model)=max(i.model) THEN min(i.model) ELSE '多个模型' END,
  CASE WHEN count(p.project)=0 THEN '' WHEN count(p.project)=count(*) AND min(p.project)=max(p.project) THEN min(p.project) ELSE '多种归属' END,
