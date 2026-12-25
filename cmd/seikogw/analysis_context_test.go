@@ -39,15 +39,15 @@ func TestAnalysisRelatedEvidence(t *testing.T) {
 	d := new(Desktop)
 	source := brief.Source{Kind: "request", ID: "local-id-29"}
 	single, err := d.AnalysisPreview(source, brief.Options{})
-	if err != nil || len(single.Keys) != 1 || len(single.Context) != 0 || strings.Contains(single.Text, "同一会话") {
+	if err != nil || len(single.Keys) != 1 || len(single.Context) != 0 || strings.Contains(single.Text, "同一会话") || strings.Contains(single.JSON, "原会话进展") {
 		t.Fatal(err, single)
 	}
 	related, err := d.AnalysisPreview(source, brief.Options{Related: true})
-	if err != nil || related.Snapshot != 31 || len(related.Context) != 4 || related.Links["E4"] != "local-id-30" {
+	if err != nil || related.Snapshot != 31 || len(related.Context) != 5 || related.Links["E4"] != "local-id-30" {
 		t.Fatal(err, related)
 	}
 	for _, content := range []string{related.Text, related.JSON} {
-		for _, want := range []string{"空内容", "成功率 3.2%", "30 次有相同", "同一会话的下一条", "正常返回", "不能确认原线路"} {
+		for _, want := range []string{"空内容", "成功率 3.2%", "30 次有相同", "同一会话的下一条", "正常返回", "不能确认原线路", "原会话进展", "回复正常结束 1 次", "原线路核对"} {
 			if !strings.Contains(content, want) {
 				t.Fatal("missing", want, content)
 			}
@@ -60,7 +60,7 @@ func TestAnalysisRelatedEvidence(t *testing.T) {
 	}
 	source.Snapshot = 30
 	early, err := d.AnalysisPreview(source, brief.Options{Related: true})
-	if err != nil || strings.Contains(early.Text, "同一会话的下一条") || early.Snapshot != 30 {
+	if err != nil || strings.Contains(early.Text, "同一会话的下一条") || early.Snapshot != 30 || !strings.Contains(early.Text, "普通调用 0 次") {
 		t.Fatal(early, err)
 	}
 }

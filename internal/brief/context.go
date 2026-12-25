@@ -84,6 +84,20 @@ func (b *Builder) Related(base *insight.Event, c insight.RequestContext) {
 		}
 		add(s+"。", e.ID)
 	}
+	if c.HasSession {
+		p := c.Progress
+		text := fmt.Sprintf("原会话进展 · 本次结束后，不限线路和十分钟窗口。普通调用 %d 次，辅助 %d 次，用途未知 %d 次。", p.Ordinary, p.Auxiliary, p.Unknown)
+		if p.Ordinary > 0 {
+			text += fmt.Sprintf("普通调用中，回复正常结束 %d 次，提出工具请求 %d 次，失败或受限 %d 次，取消 %d 次，未确认 %d 次。", p.Replies, p.Tools, p.Failures, p.Canceled, p.Unconfirmed)
+		}
+		if p.UnknownReplies+p.UnknownTools > 0 {
+			text += fmt.Sprintf("用途未知的调用中，正常结束 %d 次，提出工具请求 %d 次。", p.UnknownReplies, p.UnknownTools)
+		}
+		if p.Overlapping > 0 {
+			text += fmt.Sprintf("排除可能重叠的 %d 次调用。", p.Overlapping)
+		}
+		add(text+"会话有活动无法证明原线路恢复或任务完成。", "")
+	}
 	b.d.Limits += " 相邻记录按发起时间选取，不一定是重试。"
 	if base.Result() == "success" || base.Result() == "canceled" {
 		b.local.Context = lines
@@ -107,6 +121,6 @@ func (b *Builder) Related(base *insight.Event, c insight.RequestContext) {
 	if c.FollowState != "" {
 		state = "此后 7 天内，" + state
 	}
-	add(state, id)
+	add("原线路核对 · "+state, id)
 	b.local.Context = lines
 }

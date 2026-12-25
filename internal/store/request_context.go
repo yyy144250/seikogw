@@ -42,6 +42,11 @@ func (s *Store) sessionNeighbors(e *insight.Event, snapshot int64, c *insight.Re
 		}
 	}
 	c.HasSession = true
+	p, err := s.progressAt(e, key, snapshot)
+	if err != nil {
+		return err
+	}
+	c.Progress = p
 	// Nearest starts in this session, not necessarily independent turns.
 	rows, err := s.db.Query(sessionMembers+`
  , neighbors AS (

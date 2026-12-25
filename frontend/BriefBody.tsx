@@ -108,7 +108,7 @@ export default function BriefBody({
             关联分析
           </label>
           <small>
-            附上前后 10 分钟的统计、相邻请求结果和后续核对。不含对话正文。
+            附上前后 10 分钟的线路统计、相邻请求结果、原会话进展和原线路核对。不含对话正文。
           </small>
           {data?.Context && (
             <ul>

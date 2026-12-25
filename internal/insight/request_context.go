@@ -3,6 +3,7 @@ package insight
 // RequestContext is local only. The brief projects counts, comparison states
 // and relative observations, never identifiers or arbitrary diagnostics.
 type RequestContext struct {
+	Progress                                                       Progress
 	Calls, Completed, Failures, SameFailure, Canceled, Unconfirmed int
 	Earlier, LaterWindow                                           WindowResults
 	VerifiedAccount                                                bool
