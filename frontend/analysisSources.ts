@@ -10,7 +10,7 @@ type Reader = Pick<
 // the preview cannot silently pick up later requests, even after a refresh.
 export async function analysisSources(
   reader: Reader,
-  kind: BriefSource["Kind"],
+  kind: Exclude<BriefSource["Kind"], "daily">,
 ) {
   if (kind === "request") {
     const { Rows, Snapshot } = await reader.Activity({

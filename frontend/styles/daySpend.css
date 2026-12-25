@@ -32,3 +32,8 @@
 .daySpend .diagnosticCard strong {
   font-size: 18px;
 }
+.daySpend .dayLinks select {
+  flex: 0 0 auto;
+  width: 10em;
+  max-width: 100%;
+}

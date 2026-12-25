@@ -85,6 +85,10 @@ func New(kind string, opts Options) (*Builder, error) {
 		b.d.Scope = "单次网关请求"
 		b.d.Question = "这次请求正常吗？我需要做什么？"
 		b.d.Limits = "记录只反映网关看到的响应，不包含对话正文。"
+	case "daily":
+		b.d.Scope = "本机当天出口请求，截止概览快照"
+		b.d.Question = "今天的用量主要花在哪里？下次可以先检查或调整什么？"
+		b.d.Limits = "会话和用途各列已上报 Token 前三组，编号只在本摘要内有效。不同维度和样本不能相加。缓存读取属于输入，订阅不折算金额，未计价不等于免费。失败也可能计费，不能由此推算节省金额。"
 	case "session":
 		b.d.Scope = "同一快照的完整会话"
 		b.d.Question = "这段会话主要消耗在哪儿？有值得省下来的用量吗？"

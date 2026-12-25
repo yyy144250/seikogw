@@ -3,6 +3,7 @@ package main
 import (
 	"errors"
 	"slices"
+	"time"
 
 	"github.com/yyy144250/seikogw/internal/brief"
 	"github.com/yyy144250/seikogw/internal/metering"
@@ -47,6 +48,29 @@ func readBrief(db *store.Store, s brief.Source, opts brief.Options) (brief.Previ
 			return brief.Preview{}, errBrief
 		}
 		ids = []string{s.ID}
+	case "daily":
+		if s.From <= 0 || s.Until <= s.From {
+			return brief.Preview{}, errBrief
+		}
+		r, err := db.DailySpend(time.UnixMilli(s.Until-1), s.Snapshot)
+		if err != nil || r.Day != s.From || r.Totals.Requests == 0 {
+			return brief.Preview{}, errBrief
+		}
+		b.Daily(r.Totals, r.Unassigned.Totals, r.Categories, r.Sessions.Tokens, r.Purposes.Tokens)
+		add := func(id string) {
+			if id != "" && !slices.Contains(ids, id) {
+				ids = append(ids, id)
+			}
+		}
+		for _, g := range r.Categories {
+			if g.Kind == "failure" || g.Kind == "auxiliary" {
+				add(g.PeakID)
+			}
+		}
+		add(r.Unassigned.PeakID)
+		for _, g := range r.Sessions.Tokens[:min(3, len(r.Sessions.Tokens))] {
+			add(g.PeakID)
+		}
 	case "session":
 		r, err := db.SessionReview(s.ID, s.Snapshot)
 		if err != nil {

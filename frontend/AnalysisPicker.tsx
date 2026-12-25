@@ -89,7 +89,7 @@ function describe(item: Choice, names: Props["names"]) {
 }
 
 export default function AnalysisPicker({ names, close, nav }: Props) {
-  const [kind, choose] = useState<BriefSource["Kind"]>("request");
+  const [kind, choose] = useState<keyof typeof tabs>("request");
   const [rev, refresh] = useState(0);
   const [selected, select] = useState<BriefSource>();
   const { data, notice } = useReport([kind, rev], () =>

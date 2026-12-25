@@ -5,7 +5,7 @@ import "./styles/brief.css";
 
 const BriefBody = lazy(() => import("./BriefBody"));
 export type BriefSource = {
-  Kind: "request" | "session" | "quality";
+  Kind: "daily" | "request" | "session" | "quality";
   ID?: string;
   IDs?: string[];
   Snapshot?: number;
@@ -38,6 +38,7 @@ export type BriefPreview = {
 
 const InsideBrief = createContext(false);
 const titles = {
+  daily: "今日消耗日报",
   request: "单次请求",
   session: "会话消耗",
   quality: "线路变化",

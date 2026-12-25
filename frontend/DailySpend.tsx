@@ -1,3 +1,4 @@
+import { Brief } from "./Brief";
 import { useState } from "react";
 import { useReport } from "./Explore";
 import { SessionLink } from "./SessionLink";
@@ -74,7 +75,17 @@ function Report({ d }: { d: DaySpend }) {
   return (
     <div className="daySpend">
       <section className="diagnosticCard">
-        <strong>{amounts(t)}</strong>
+        <div className="row">
+          <strong className="grow">{amounts(t)}</strong>
+          <Brief
+            source={{
+              Kind: "daily",
+              Snapshot: d.Snapshot,
+              From: d.Day,
+              Until: d.AsOf + 1,
+            }}
+          />
+        </div>
         <small>
           本机出口 · {new Date(d.AsOf).toLocaleString()} · 共 {fmt(t.Requests)}{" "}
           次
@@ -118,24 +129,26 @@ function Report({ d }: { d: DaySpend }) {
       </section>
       <div className="row">
         <b className="grow">最大来源</b>
-        <select
-          aria-label="日报分组"
-          value={sessions ? "session" : "purpose"}
-          onChange={(e) => setSessions(e.target.value === "session")}
-        >
-          <option value="session">按会话</option>
-          <option value="purpose">按用途</option>
-        </select>
-        <select
-          aria-label="日报排序"
-          value={cost ? "cost" : "tokens"}
-          onChange={(e) => setCost(e.target.value === "cost")}
-        >
-          <option value="tokens">按 Token</option>
-          <option value="cost" disabled={!t.Priced}>
-            按已计价费用
-          </option>
-        </select>
+        <div className="dayLinks">
+          <select
+            aria-label="日报分组"
+            value={sessions ? "session" : "purpose"}
+            onChange={(e) => setSessions(e.target.value === "session")}
+          >
+            <option value="session">按会话</option>
+            <option value="purpose">按用途</option>
+          </select>
+          <select
+            aria-label="日报排序"
+            value={cost ? "cost" : "tokens"}
+            onChange={(e) => setCost(e.target.value === "cost")}
+          >
+            <option value="tokens">按 Token</option>
+            <option value="cost" disabled={!t.Priced}>
+              按已计价费用
+            </option>
+          </select>
+        </div>
       </div>
       <small>
         共 {ranks.Count} 组，最多显示前五组 ·{" "}
