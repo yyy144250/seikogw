@@ -1,3 +1,4 @@
+import { RefreshCw } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { State } from "./desktop";
 import type { Call } from "./history";
@@ -137,7 +138,35 @@ export function ActivityPanel({
     set({ ...q, Offset: n, Snapshot: page?.Snapshot });
   }
   return (
-    <Panel title={title} close={close}>
+    <Panel
+      title={title}
+      close={close}
+      scrollKey={q}
+      toolbar={
+        <div className="row panelTools">
+          <div className="resultFilter" role="group" aria-label="请求结果">
+            {(["", "failure", "success", "unknown", "canceled"] as const).map(
+              (key, i) => (
+                <button
+                  key={key}
+                  aria-pressed={(q.Outcome ?? "") === key}
+                  onClick={() => set({ ...query, Outcome: key })}
+                >
+                  {["全部", "失败", "成功", "未确认", "取消"][i]}
+                </button>
+              ),
+            )}
+          </div>
+          <button
+            className="bare"
+            onClick={() => set({ ...query, Outcome: q.Outcome })}
+          >
+            <RefreshCw />
+            刷新
+          </button>
+        </div>
+      }
+    >
       {entry && (
         <div className="requestStory">
           <b>
@@ -158,23 +187,6 @@ export function ActivityPanel({
           已落库记录。受理后可能延迟写入，请刷新核对。请求结果不代表代码验收结果。
         </small>
       )}
-      <div className="row">
-        {(["", "failure", "success", "unknown", "canceled"] as const).map(
-          (key, i) => (
-            <button
-              key={key}
-              aria-pressed={(q.Outcome ?? "") === key}
-              onClick={() => set({ ...query, Outcome: key })}
-            >
-              {["全部", "失败", "成功", "未确认", "取消"][i]}
-            </button>
-          ),
-        )}
-        <div className="grow" />
-        <button onClick={() => set({ ...query, Outcome: q.Outcome })}>
-          刷新
-        </button>
-      </div>
       {error ? (
         <p role="alert">读取记录失败，请重试。</p>
       ) : !page ? (

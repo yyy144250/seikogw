@@ -22,8 +22,8 @@ export function Usage({
 }: Pick<DesktopUI, "state" | "running" | "usage" | "run" | "copy">) {
   return (
     <>
-      <OfflineUsage copy={copy} />
       <History
+        offline={<OfflineUsage copy={copy} />}
         names={new Map(state?.Providers.map((p) => [p.ID, p.Name])).set(
           -2,
           "ChatGPT 订阅",

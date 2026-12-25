@@ -48,9 +48,9 @@ article,
 .formDialog > form {
   background: white;
   border: 1px solid var(--line);
-  box-shadow: 0 2px 5px #11244d04;
-  border-radius: 14px;
-  padding: 21px;
+  box-shadow: 0 1px 2px #11244d05;
+  border-radius: 12px;
+  padding: 20px;
 }
 article + article {
   margin-top: 14px;
@@ -105,10 +105,12 @@ article + article {
   margin: 3px 0 20px;
 }
 h1 {
-  font-size: 24px;
+  font-size: 22px;
+  font-weight: 600;
 }
 h2 {
-  font-size: 17px;
+  font-size: 16px;
+  font-weight: 600;
 }
 .section button.link {
   font-size: 13px;

@@ -1,3 +1,5 @@
+import { SlidersHorizontal } from "lucide-react";
+import { incidentRows } from "./incidentRows";
 import { api } from "./desktop";
 import { clientName } from "./activity";
 import { useView, useRange, useReport, Sample, Figures } from "./Explore";
@@ -15,6 +17,7 @@ type Group = Required<Filters> & {
   First: number;
   Last: number;
   Samples: string[];
+  Status: number;
   Count: number;
   Reason: string;
   State: string;
@@ -35,6 +38,9 @@ export function Incidents({ names }: { names: Map<number, string> }) {
     "incidentFilters",
     { Offset: 0 },
   );
+  const [expanded, expand] = useView("incidentFiltersOpen", false);
+  const keys = Object.keys(fields) as (keyof Filters)[];
+  const active = keys.filter((k) => filters[k]);
   const args = { ...q, ...filters };
   const { data: d, notice } = useReport(
     [args, stamp],
@@ -57,39 +63,65 @@ export function Incidents({ names }: { names: Map<number, string> }) {
           : v;
   }
   return (
-    <div className="explore">
-      <div
-        onChange={() => set({ ...filters, Offset: 0 })}
-        onClick={(e) => {
-          if ((e.target as HTMLElement).closest("button"))
-            set({ ...filters, Offset: 0 });
-        }}
-      >
-        {toolbar}
+    <div className="explore diagnostics">
+      <div className="row">
+        <div
+          className="grow"
+          onChange={() => set({ ...filters, Offset: 0 })}
+          onClick={(e) => {
+            if ((e.target as HTMLElement).closest("button"))
+              set({ ...filters, Offset: 0 });
+          }}
+        >
+          {toolbar}
+        </div>
+        <button
+          className="incidentFilter"
+          aria-expanded={expanded}
+          onClick={() => expand(!expanded)}
+        >
+          <SlidersHorizontal /> 筛选{active.length > 0 && " · " + active.length}
+        </button>
       </div>
-      <div className="facets">
-        {(Object.keys(fields) as (keyof Filters)[]).map((k) => (
-          <select
-            key={k}
-            value={filters[k] || ""}
-            aria-label={fields[k]}
-            onChange={(e) =>
-              set({ ...filters, [k]: e.target.value, Offset: 0 })
-            }
-          >
-            <option value="">{fields[k]}</option>
-            {Array.from(new Set([filters[k], ...(d?.Choices[k] || [])])).map(
-              (v) =>
-                v && (
-                  <option key={v} value={v}>
-                    {label(k, v)}
-                  </option>
-                ),
-            )}
-          </select>
-        ))}
-        <button onClick={() => set({ Offset: 0 })}>重置</button>
-      </div>
+      {!expanded && active.length > 0 && (
+        <div className="row">
+          {active.map((k) => (
+            <button
+              key={k}
+              className="incidentFilter"
+              aria-label={"移除" + fields[k] + "筛选"}
+              onClick={() => set({ ...filters, [k]: "", Offset: 0 })}
+            >
+              {fields[k]} · {label(k, filters[k]!)} ×
+            </button>
+          ))}
+        </div>
+      )}
+      {expanded && (
+        <div className="facets">
+          {keys.map((k) => (
+            <select
+              key={k}
+              value={filters[k] || ""}
+              aria-label={fields[k]}
+              onChange={(e) =>
+                set({ ...filters, [k]: e.target.value, Offset: 0 })
+              }
+            >
+              <option value="">{fields[k]}</option>
+              {Array.from(new Set([filters[k], ...(d?.Choices[k] || [])])).map(
+                (v) =>
+                  v && (
+                    <option key={v} value={v}>
+                      {label(k, v)}
+                    </option>
+                  ),
+              )}
+            </select>
+          ))}
+          <button onClick={() => set({ Offset: 0 })}>重置</button>
+        </div>
+      )}
       {notice}
       {d && (
         <>
@@ -109,52 +141,90 @@ export function Incidents({ names }: { names: Map<number, string> }) {
           </article>
           <small>
             本机出口 · 按最近出现排序。取消 {d.Canceled}{" "}
-            次，默认单列。点开查看最近 6 条样本及处理建议。
+            次，默认单列。展开查看请求样本和处理建议。
           </small>
           <article>
             {!d.Groups?.length && <p>当前筛选下暂无待核对的请求。</p>}
-            {d.Groups?.map((g) => (
-              <details className="issueRow" key={g.Samples[0]}>
-                <summary>
-                  <div>
-                    <b>
-                      {g.Kind} · {g.Count} 次
-                    </b>
-                    <small>
-                      {clientName(g.Client)} · {g.Model} ·{" "}
-                      {label("Provider", g.Provider)} {g.Account}
-                    </small>
+            {incidentRows(d.Groups ?? []).map((items) => {
+              const g = items[0];
+              const folded = items.length > 1;
+              return (
+                <details className="issueRow" key={g.Samples[0]}>
+                  <summary>
+                    <div>
+                      <b>
+                        {g.Kind}
+                        {!!g.Status && ` · HTTP ${g.Status}`}{" "}
+                        <span className="issueCount">
+                          {folded
+                            ? `本页 ${items.length} 条相似记录`
+                            : `${g.Count} 次`}
+                        </span>
+                      </b>
+                      <small>
+                        {clientName(g.Client)} · {g.Model} ·{" "}
+                        {label("Provider", g.Provider)} {g.Account}
+                      </small>
+                    </div>
+                    <time title={date(g.Last)}>
+                      {new Date(g.Last).toLocaleString("zh-CN", {
+                        month: "numeric",
+                        day: "numeric",
+                        hour: "2-digit",
+                        minute: "2-digit",
+                        second: "2-digit",
+                        hour12: false,
+                      })}
+                    </time>
+                    <span
+                      className={
+                        g.State === "completed"
+                          ? "ok"
+                          : g.State === "failed"
+                            ? "bad"
+                            : ""
+                      }
+                    >
+                      {{
+                        completed: "后续正常",
+                        changed: "条件变化",
+                        failed: "仍有异常",
+                        handoff: "工具交接",
+                      }[g.State] || "待核对"}
+                    </span>
+                  </summary>
+                  <div className="evidence">
+                    {folded ? (
+                      <>
+                        <small>
+                          仅按显示信息折叠，未认定为同一故障。{g.Reason}
+                          {g.Project && " · " + g.Project}
+                        </small>
+                        <div className="row">
+                          {items.map((item) => (
+                            <Sample key={item.Samples[0]} id={item.Samples[0]}>
+                              {date(item.Last)} · {item.Samples[0].slice(0, 8)}
+                            </Sample>
+                          ))}
+                        </div>
+                      </>
+                    ) : (
+                      <>
+                        <small>
+                          首次 {date(g.First)}　最近 {date(g.Last)}　{g.Project}
+                        </small>
+                        <p>{g.Reason}</p>
+                        <div className="row">
+                          {g.Samples.map((id) => (
+                            <Sample key={id} id={id} />
+                          ))}
+                        </div>
+                      </>
+                    )}
                   </div>
-                  <span
-                    className={
-                      g.State === "completed"
-                        ? "ok"
-                        : g.State === "failed"
-                          ? "bad"
-                          : ""
-                    }
-                  >
-                    {{
-                      completed: "后续正常",
-                      changed: "条件变化",
-                      failed: "仍有异常",
-                      handoff: "工具交接",
-                    }[g.State] || "待核对"}
-                  </span>
-                </summary>
-                <div className="evidence">
-                  <small>
-                    首次 {date(g.First)}　最近 {date(g.Last)}　{g.Project}
-                  </small>
-                  <p>{g.Reason}</p>
-                  <div className="row">
-                    {g.Samples.map((id) => (
-                      <Sample key={id} id={id} />
-                    ))}
-                  </div>
-                </div>
-              </details>
-            ))}
+                </details>
+              );
+            })}
           </article>
           {d.Total > 30 && (
             <div className="row">

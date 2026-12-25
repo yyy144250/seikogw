@@ -106,6 +106,7 @@ export type Call = {
   Price: { Input: number; Cache: number; Output: number }; // 结算单价快照
 };
 export function History({
+  offline,
   names,
   children,
   active,
@@ -114,6 +115,7 @@ export function History({
   run,
 }: {
   names: Map<number, string>;
+  offline: React.ReactNode;
   children: React.ReactNode;
   active: string;
   task?: {
@@ -167,7 +169,14 @@ export function History({
     [offset, move] = useState(0);
   const seq = useRef(0);
   const scope = useRef("");
-  async function refresh(next = 0, snapshot = 0): Promise<void> {
+  const analysis = useRef<HTMLDivElement>(null);
+  // Do not prepend new requests under the pointer or behind a detail dialog.
+  const reading = () =>
+    tab === "请求" && (
+      !!analysis.current?.closest("main > section")?.scrollTop ||
+      !!analysis.current?.querySelector("dialog[open]")
+    );
+  async function refresh(next = 0, snapshot = 0, automatic = false): Promise<void> {
     const current = ++seq.current;
     const key = JSON.stringify([range, start, end, local]);
     if (scope.current !== key) {
@@ -187,7 +196,7 @@ export function History({
         snapshot,
         next,
       );
-      if (current !== seq.current) return;
+      if (current !== seq.current || (automatic && reading())) return;
       if (next > 0 && next >= data.Count) return refresh();
       remember({scope: key, offset: next, snapshot: data.Snapshot});
       report(data);
@@ -207,9 +216,11 @@ export function History({
   }, [gateway, range, start, end]);
   useEffect(() => {
     if (!gateway || offset || !page || page.Count > 1000) return;
-    const t = setInterval(() => refresh(), 8000);
+    const t = setInterval(() => {
+      if (!reading()) refresh(0, 0, true);
+    }, 8000);
     return () => clearInterval(t);
-  }, [gateway, offset, page, range, start, end]);
+  }, [gateway, offset, page, range, start, end, tab]);
   const { from, until } = period(range, start, end);
   const data = local ? (snap?.Rows ?? []) : events;
   const rows = data.filter(
@@ -251,8 +262,8 @@ export function History({
         "维度",
       ];
   return (
-    <div className="analysis">
-      <div className="row switcher">
+    <div className="analysis" ref={analysis}>
+      <div className="row switcher usageSources" role="group" aria-label="分析范围">
         {["桌面网关", "本地 Codex","跨设备","费用变化","供应商健康"].map((text) => (
           <button
             key={text}
@@ -271,7 +282,7 @@ export function History({
             <small>
               {page && page.Count > 1000
                 ? "历史快照 · 刷新回到首页"
-                : "每 8 秒刷新"}
+                : tab === "请求" ? "列表顶部每 8 秒刷新" : "每 8 秒刷新"}
             </small>
             <button onClick={() => refresh()} aria-label="刷新">
               <RefreshCw />
@@ -279,6 +290,8 @@ export function History({
           </>
         )}
       </div>
+      {/* Preserve unsaved offline input across source switches. */}
+      <div hidden={mode !== "跨设备"}>{offline}</div>
       {mode==="跨设备" ? <DeviceUsage/> : mode==="费用变化" ? <CostComparison/> : mode==="供应商健康" ? <ProviderHealth names={names}/> : <>
       {local ? (
         <LocalUsage
@@ -292,7 +305,7 @@ export function History({
         error && <p className="error">{error}</p>
       )}
       <article className="controls">
-        <div className="row switcher">
+        <div className="row switcher usageViews" role="group" aria-label="分析视图">
           {tabs.map((t) => (
             <button
               key={t}

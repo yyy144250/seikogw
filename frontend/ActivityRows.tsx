@@ -37,6 +37,15 @@ export function ActivityRows({
 }) {
   return (
     <div className="activityList">
+      {!!rows.length && (
+        <div className="activityColumns" aria-hidden="true">
+          <span>时间</span>
+          <span>来源</span>
+          <span>模型 / 耗时</span>
+          <span>Token</span>
+          <span>结果 / HTTP</span>
+        </div>
+      )}
       {rows.map((r) => (
         <button key={r.ID} onClick={() => open(r)}>
           <time title={new Date(r.At).toLocaleString()}>
@@ -48,7 +57,7 @@ export function ActivityRows({
               })}
             </small>
           </time>
-          <span>
+          <span className="callSource">
             <b>
               {isDemo(r.Model)
                 ? "模拟自检"
@@ -64,7 +73,7 @@ export function ActivityRows({
                 : r.Task?.Name || r.Project || "未关联任务"}
             </small>
           </span>
-          <span title={r.Model}>
+          <span className="callTarget" title={r.Upstream || r.Model}>
             {r.Upstream || r.Model}
             <small>
               {r.Path === "local"
@@ -77,9 +86,12 @@ export function ActivityRows({
                   " ms"}
             </small>
           </span>
-          <span>{r.Known ? fmt(r.Input + r.Output) + " tok" : "用量未知"}</span>
+          <span className="callTokens">
+            {r.Known ? fmt(r.Input + r.Output) + " tok" : "用量未知"}
+          </span>
           <span
-            className={
+            className="callOutcome"
+            data-tone={
               r.Outcome === "failure" || outcome(r) === "失败"
                 ? "bad"
                 : outcome(r) === "成功"

@@ -96,12 +96,12 @@
 }
 
 /* Keep inline controls compact and leave the request table grid intact. */
-.body details:not(.disclosure) > summary:not(.requestHead, .directoryList summary) {
+.body details:not(.disclosure, .issueRow) > summary:not(.requestHead, .directoryList summary) {
   min-height: 24px;
   line-height: 1.65;
   padding-block: 2px;
 }
-.body details:not(.disclosure) > summary::before {
+.body details:not(.disclosure, .issueRow) > summary::before {
   content: "";
   display: inline-block;
   flex-shrink: 0;
@@ -113,13 +113,13 @@
   transform: rotate(-45deg);
   opacity: 0.8;
 }
-.body details:not(.disclosure)[open] > summary::before {
+.body details:not(.disclosure, .issueRow)[open] > summary::before {
   transform: translateY(-1px) rotate(45deg);
 }
-.body details:not(.disclosure)[open] > summary:not(.requestHead) {
+.body details:not(.disclosure, .issueRow)[open] > summary:not(.requestHead) {
   margin-bottom: 8px;
 }
-.body details:not(.disclosure) > summary:not(.requestHead):hover {
+.body details:not(.disclosure, .issueRow) > summary:not(.requestHead):hover {
   color: var(--blue);
 }
 .modelLine .grow > details {

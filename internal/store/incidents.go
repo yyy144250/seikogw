@@ -9,7 +9,7 @@ import (
 type Incident struct {
 	Kind, Model, Client, Account, Provider, Project, Outcome string
 	First, Last                                              int64
-	Count                                                    int
+	Count, Status                                            int
 	Samples                                                  []string
 	State, Reason                                            string
 }
@@ -72,7 +72,7 @@ func (s *Store) Diagnose(q Scope) (Diagnosis, error) {
 		}
 		g := groups[k]
 		if g == nil {
-			g = &Incident{Kind: kind, Client: e.Client, Project: e.Project, Model: e.Model, Provider: provider, Account: e.AccountRef, Outcome: e.Outcome, Last: e.At, State: "unknown", Reason: "缺少可比证据"}
+			g = &Incident{Kind: kind, Status: e.Status, Client: e.Client, Project: e.Project, Model: e.Model, Provider: provider, Account: e.AccountRef, Outcome: e.Outcome, Last: e.At, State: "unknown", Reason: "缺少可比证据"}
 			groups[k] = g
 			d.Total++
 			if d.Total > q.Offset && len(d.Groups) < 30 {

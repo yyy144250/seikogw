@@ -37,41 +37,97 @@
   overflow-wrap: anywhere;
 }
 .activityList {
-  margin-top: 12px;
-}
-.activityList button {
-  height: auto;
-  display: grid;
-  grid-template-columns:
-    68px minmax(0, 1fr) minmax(0, 1.4fr) minmax(0, 1fr)
-    75px 16px;
-  gap: 10px;
-  padding: 11px 6px;
-  width: 100%;
-  text-align: left;
-  border: 0;
-  border-top: 1px solid var(--line);
-  border-radius: 0;
-  font-size: 13px;
+  container-type: inline-size;
+  margin-top: 14px;
   font-variant-numeric: tabular-nums;
 }
-.activityList :is(span, b, small) {
+.activityList :where(button, .activityColumns) {
+  display: grid;
+  grid-template-columns: 65px minmax(0, 1fr) minmax(0, 1.4fr) minmax(92px, 0.85fr) 110px 16px;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 8px;
+}
+.activityList .activityColumns {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding-block: 8px;
+  background: #f6f7f9;
+  color: var(--muted);
+  font-size: 12px;
+}
+.activityList button {
+  width: 100%;
+  height: auto;
+  text-align: left;
+  border: none;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+  font-size: 13px;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+.activityList button:hover {
+  background: #f6f8fb;
+}
+.activityList :is(.callSource, .callTarget, b, small) {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
+.activityList b {
+  font-weight: 500;
+}
 .activityList small {
-  margin-top: 4px;
+  margin-top: 3px;
 }
 .activityList svg {
-  color: var(--muted);
+  color: #8b96a6;
 }
-@media (max-width: 940px) {
-  .activityList button {
-    grid-template-columns: 60px minmax(0, 1fr) minmax(0, 1.3fr) 75px 16px;
-  }
-  .activityList button span:nth-child(4) {
+.activityList :is(.callTokens, .activityColumns span:nth-child(4), .activityColumns span:nth-child(5)) {
+  text-align: right;
+}
+.activityList .callTokens {
+  overflow-wrap: anywhere;
+}
+.callOutcome {
+  justify-self: end;
+  font-size: 12px;
+  font-weight: 500;
+  color: #4b596e;
+  background: #f0f2f5;
+  border-radius: 6px;
+  padding: 4px 7px;
+}
+.callOutcome[data-tone="bad"] {
+  color: #ad3926;
+  background: #fff0eb;
+}
+.callOutcome[data-tone="ok"] {
+  color: #107359;
+  background: #e6f7f0;
+}
+@container (max-width: 700px) {
+  .activityList .activityColumns {
     display: none;
+  }
+  .activityList button {
+    grid-template-columns: 60px minmax(0, 1fr) minmax(0, 1.2fr) 106px 14px;
+    grid-template-areas: "time source model result next" "time source model tokens next";
+    gap: 4px 8px;
+  }
+  .activityList time { grid-area: time; }
+  .callSource { grid-area: source; }
+  .callTarget { grid-area: model; }
+  .callTokens { grid-area: tokens; font-size: 12px; }
+  .callOutcome { grid-area: result; }
+  .activityList svg { grid-area: next; }
+}
+@container (max-width: 500px) {
+  .activityList button {
+    grid-template-columns: 60px minmax(0, 1fr) auto 14px;
+    grid-template-areas: "time source result next" "time model tokens next";
   }
 }
 .activityHome .hero p {
@@ -85,36 +141,97 @@
   margin: 12px 0;
 }
 .activityPanel {
-  overscroll-behavior: contain;
-  scroll-padding-block: 80px 18px;
-  width: min(790px, 94vw);
-  max-height: 90vh;
-  overflow: auto;
+  width: min(860px, 94vw);
+  max-height: min(90vh, calc(100vh - 48px));
+  overflow: hidden;
   overflow-wrap: anywhere;
-  padding: 0 22px 22px;
-  border-radius: 18px;
+  padding: 0;
+  border-radius: 15px;
   border: 1px solid var(--line);
   box-shadow: 0 18px 68px #18294330;
   color: inherit;
 }
+.activityPanel[open] {
+  display: flex;
+  flex-direction: column;
+}
+.activityPanel.withTools {
+  height: min(800px, 88vh);
+}
+.activityPanel:focus-visible {
+  outline: none;
+}
 .activityPanel::backdrop {
-  background: #101b3844;
+  background: #151c2c38;
 }
-.activityPanel .panelHead {
-  background: white;
-  position: sticky;
-  top: 0;
-  padding: 16px 0;
+.activityPanel :is(.panelHead, .panelTools) {
+  flex: none;
+  padding: 12px 20px;
   border-bottom: 1px solid var(--line);
-  z-index: 1;
 }
-.activityPanel > * + * {
-  margin-top: 14px;
+.activityPanel .panelHead h2 {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.activityPanel .panelHead button {
+  height: 30px;
+  width: 30px;
+}
+.activityPanel .panelTools {
+  justify-content: space-between;
+  padding-block: 10px;
+}
+.panelTools button {
+  height: 30px;
+  font-size: 13px;
+}
+.panelBody {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0 20px 18px;
+  scroll-padding-block: 42px 14px;
+}
+.panelBody::before {
+  content: "";
+  display: block;
+  height: 18px;
+}
+.panelBody > :first-child {
+  margin-top: 0;
+}
+.panelBody > * + :not(dialog) {
+  margin-top: 12px;
 }
 .activityPanel button[aria-pressed="true"] {
   background: #e8f0ff;
   color: var(--blue);
   border-color: #d2e2ff;
+}
+.resultFilter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  padding: 3px;
+  background: #f0f2f5;
+  border-radius: 9px;
+}
+.resultFilter button {
+  background: none;
+  border: 0;
+  padding-inline: 14px;
+  color: #536073;
+  border-radius: 6px;
+}
+.resultFilter button:hover {
+  background: #e4e8ef;
+}
+.activityPanel .resultFilter button[aria-pressed="true"] {
+  background: white;
+  color: #202d42;
+  box-shadow: 0 1px 3px #15254022;
 }
 .requestStory {
   display: grid;

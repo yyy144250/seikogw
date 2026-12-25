@@ -1,3 +1,4 @@
+import { X } from "lucide-react";
 import { useLayoutEffect, useRef, type ReactNode } from "react";
 
 type Props = { title: string; close: () => void; children: ReactNode };
@@ -48,16 +49,44 @@ export function Dialog({
     </dialog>
   );
 }
-export function Panel({ title, close, children }: Props) {
+export function Panel({
+  title,
+  close,
+  children,
+  toolbar,
+  scrollKey,
+}: Props & {
+  toolbar?: ReactNode;
+  scrollKey?: unknown;
+}) {
+  const body = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    body.current!.scrollTop = 0;
+  }, [scrollKey]);
   return (
-    <Dialog title={title} close={close} className="activityPanel">
+    <Dialog
+      title={title}
+      close={close}
+      className={toolbar ? "activityPanel withTools" : "activityPanel"}
+    >
       <div className="row panelHead">
-        <h2 className="grow">{title}</h2>
-        <button autoFocus onClick={close}>
-          关闭
+        <h2 className="grow" title={title}>
+          {title}
+        </h2>
+        <button
+          className="bare"
+          aria-label="关闭"
+          title="关闭 (Esc)"
+          data-initial-focus="true"
+          onClick={close}
+        >
+          <X />
         </button>
       </div>
-      {children}
+      {toolbar}
+      <div className="panelBody" ref={body}>
+        {children}
+      </div>
     </Dialog>
   );
 }

@@ -13,7 +13,6 @@ import {
   Network,
   ListChecks,
   GitBranch,
-  Layers,
   Plus,
   RefreshCw,
   ChevronRight,
@@ -39,7 +38,8 @@ import { Clients } from "./Clients";
 import { BatchChecks } from "./BatchChecks";
 import { ProviderHealth } from "./ProviderHealth";
 import { ProviderDialog } from "./ProviderDialog";
-import { groups, pages, Page } from "./navigation";
+import { Sidebar } from "./Sidebar";
+import { pages, Page } from "./navigation";
 import { lazy, Suspense } from "react";
 import { Navigate } from "./Advice";
 const Usage = lazy(() => import("./Usage").then(({ Usage }) => ({ default: Usage })));
@@ -118,44 +118,14 @@ function App() {
   const message = error && <div className="error" role="alert">{error}</div>;
   return (
     <Navigate.Provider value={nav}><div className="shell">
-      <aside>
-        <div className="brand">
-          <span>
-            <Layers />
-          </span>
-          SeikoGW
-        </div>
-        {groups.map(([name, ids]) => (
-          <div key={name}>
-            <label>{name}</label>
-            {ids.map((i) => {
-              const [n, Icon] = pages[i];
-              return (
-                <div key={n}>
-                  <button
-                    aria-current={page === i ? "page" : undefined}
-                    className={page === i ? "selected" : ""}
-                    onClick={() => nav(i)}
-                  >
-                    <Icon />
-                    {n}
-                    {i === 8 && pending > 0 && (
-                      <small role="status">待处理 {pending}</small>
-                    )}
-                  </button>
-                </div>
-              );
-            })}
-          </div>
-        ))}
-        <button className="status" onClick={() => nav(3)}>
-          <em className={running && state?.Active ? "green" : ""} />
-          <div>
-            网关{status}
-            <small>{state?.Address || "127.0.0.1:" + port}</small>
-          </div>
-        </button>
-      </aside>
+      <Sidebar
+        page={page}
+        nav={nav}
+        pending={pending}
+        active={!!(running && state?.Active)}
+        status={status}
+        address={state?.Address || "127.0.0.1:" + port}
+      />
       <main>
         <header>
           <button
