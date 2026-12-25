@@ -24,7 +24,8 @@ export function SessionSample({
   snapshot,
   id,
   children,
-}: Scope & { id: string; children?: ReactNode }) {
+  secondary,
+}: Scope & { id: string; children?: ReactNode; secondary?: boolean }) {
   const [row, open] = useState<Call>();
   const [status, note] = useState("");
   const reading = useRef(false);
@@ -57,7 +58,13 @@ export function SessionSample({
         {children || "查看请求"}
       </button>
       {status && <small role="status">{status}</small>}
-      {row && <RequestDetail row={row} close={() => open(undefined)} />}
+      {row && (
+        <RequestDetail
+          secondary={secondary}
+          row={row}
+          close={() => open(undefined)}
+        />
+      )}
     </>
   );
 }

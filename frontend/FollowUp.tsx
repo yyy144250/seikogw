@@ -37,11 +37,11 @@ export function FollowUp({
   return (
     <div className="followUp">
       <div className="row">
-        <button title="仅查本机此后 7 天的记录" disabled={busy} onClick={check}>
+        <button title="核对线路与条件 · 本机后续 7 天" disabled={busy} onClick={check}>
           {busy ? "正在查询…" : result || failed ? "重新核对" : "核对后续调用"}
         </button>
         {actions}
-        {!actions && <small>仅查本机此后 7 天的记录</small>}
+        {!actions && <small>核对线路与条件 · 本机后续 7 天</small>}
       </div>
       {failed && <p role="alert">无法读取原请求或后续记录，请重试。</p>}
       {result && (

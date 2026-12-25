@@ -31,7 +31,7 @@ func TestProgressAfterFailure(t *testing.T) {
 		}
 		p.Observe(&base, &e)
 	}
-	if p.Overlapping != 4 || p.Ordinary != 83 || p.Auxiliary != 2 || p.Unknown != 1 || p.Replies != 76 || p.Unconfirmed != 4 || p.Tools != 1 || p.Failures != 1 || p.Canceled != 1 {
+	if p.Overlapping != 4 || p.Ordinary != 83 || p.Auxiliary != 2 || p.Unknown != 1 || p.UnknownReplies != 1 || p.Replies != 76 || p.Unconfirmed != 4 || p.Tools != 1 || p.Failures != 1 || p.Canceled != 1 {
 		t.Fatal(p)
 	}
 	if len(p.Steps) != 9 || p.Steps[0].At != 14 || p.Steps[1].Purpose != "unknown" || p.Steps[3].State != "tools" || p.Steps[8].At != 99 {

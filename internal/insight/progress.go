@@ -18,6 +18,7 @@ type ProgressStep struct {
 }
 
 type Progress struct {
+	UnknownReplies, UnknownTools                    int
 	Ordinary, Auxiliary, Unknown, Overlapping       int
 	Replies, Tools, Failures, Canceled, Unconfirmed int // ordinary calls only
 	Steps                                           []ProgressStep
@@ -73,13 +74,19 @@ func (p *Progress) Observe(base, e *Event) {
 		}
 	case "unknown":
 		p.Unknown++
+		if step.State == "reply" {
+			p.UnknownReplies++
+		} else if step.State == "tools" {
+			p.UnknownTools++
+		}
 	default:
 		p.Auxiliary++
 	}
 	// Remove superseded examples without changing the chronological order.
 	if len(p.Steps) > 3 {
 		p.Steps = append(p.Steps[:3], slices.DeleteFunc(p.Steps[3:], func(s ProgressStep) bool {
-			return s.Purpose != "ordinary" || step.Purpose == "ordinary" && step.State == s.State
+			keep := s.Purpose == "ordinary" || s.Purpose == "unknown" && (s.State == "tools" || s.State == "reply")
+			return !keep || step.Purpose == s.Purpose && step.State == s.State
 		})...)
 	}
 	p.Steps = append(p.Steps, step)

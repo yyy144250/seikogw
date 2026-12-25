@@ -1,5 +1,6 @@
 import { lazy, Suspense } from "react";
 import { Brief } from "./Brief";
+import { SessionProgress } from "./SessionProgress";
 import { SessionLink } from "./SessionLink";
 import { purposeName, purposeEvidence } from "./purpose";
 import { DiagnosticCard } from "./DiagnosticCard";
@@ -89,6 +90,9 @@ export function RequestDetail({
           )}
         </div>
         {!local && <DiagnosticCard key={r.ID} row={r} secondary={secondary} />}
+        {!local && !demo && !r.RelayOnly && !secondary && r.ID && (
+          <SessionProgress key={r.ID} id={r.ID} />
+        )}
         {r.Failure && !r.Problem && <p className="bad">{r.Failure}</p>}
         {r.LauncherRevision && (
           <small>
@@ -289,7 +293,9 @@ export function RequestDetail({
             </>
           )}
         </Disclosure>
-        {!local && !demo && !r.RelayOnly && <SessionLink id={r.ID} />}
+        {!local && !demo && !r.RelayOnly && secondary && (
+          <SessionLink id={r.ID} />
+        )}
         {session && r.Session && (
           <button
             onClick={() => {
