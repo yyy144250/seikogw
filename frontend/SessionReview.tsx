@@ -1,3 +1,4 @@
+import { Brief } from "./Brief";
 import {
   SessionFindings,
   SessionSample,
@@ -85,6 +86,10 @@ export function SessionReview({
   }
   return (
     <section className="sessionReview">
+      <div className="row">
+        <b className="grow">消耗概览</b>
+        <Brief source={{ Kind: "session", ID: item.Key, Snapshot: snapshot }} />
+      </div>
       <Figures
         items={[
           ["快照内全部请求", fmt(t.Requests), fmt(d.Attempts) + " 次上游尝试"],

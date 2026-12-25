@@ -1,3 +1,4 @@
+import { Brief } from "./Brief";
 import { SessionLink } from "./SessionLink";
 import { purposeName, purposeEvidence } from "./purpose";
 import { DiagnosticCard } from "./DiagnosticCard";
@@ -53,6 +54,9 @@ export function RequestDetail({
   return (
     <Panel title={local ? "本地用量快照" : "请求详情"} close={close}>
       <div className="requestStory">
+        {!demo && !local && !r.RelayOnly && r.ID && (
+          <Brief source={{ Kind: "request", ID: r.ID }} />
+        )}
         <div className="row">
           <b className="grow">
             {demo

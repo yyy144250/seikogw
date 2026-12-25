@@ -1,3 +1,4 @@
+import { Brief } from "./Brief";
 import {
   points,
   qualityLabels,
@@ -368,6 +369,8 @@ export function QualityReview({
           同条件复核 {expanded ? "▴" : "▾"}
         </button>
         <small className="grow">用两期已存请求核对构成和结果</small>
+        {expanded && data && <Brief source={{ Kind: "quality", From: query.From, Until: query.Until, Snapshot: query.Snapshot,
+          Provider: query.Provider, Model: query.Model, Account: query.AccountRef, SourceKind: query.SourceKind, SingleAccount:query.SingleAccount }} />}
       </div>
       {expanded &&
         (data ? (

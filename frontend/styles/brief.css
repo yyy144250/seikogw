@@ -1,0 +1,32 @@
+button.briefTrigger {
+  color: var(--blue);
+  font-weight: 500;
+  white-space: nowrap;
+  height: 30px;
+  padding: 0 10px;
+  gap: 5px;
+  margin-left: auto;
+}
+.briefBody {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  font-size: 14px;
+}
+.briefBody .row {
+  flex-wrap: wrap;
+}
+.briefText {
+  margin: 0;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #f8f9fb;
+  font: inherit;
+  line-height: 1.8;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+  -webkit-user-select: text;
+  font-variant-numeric: tabular-nums;
+}
