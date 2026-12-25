@@ -75,3 +75,33 @@ func TestBriefQuestions(t *testing.T) {
 		}
 	}
 }
+
+func TestBriefRebuild(t *testing.T) {
+	build := func(opts Options) Preview {
+		b, err := New("session", opts)
+		if err != nil {
+			t.Fatal(err)
+		}
+		b.Session(metering.Totals{Requests: 7}, 7, 0, 0, 0)
+		for i, id := range []string{"first", "second", "third", "fourth", "fifth", "sixth", "seventh"} {
+			b.Request(insight.Event{ID: id, Upstream: id, Known: true, Priced: true, Cost: 0.12345, Input: int64(i + 1)})
+		}
+		p, err := b.Finish()
+		if err != nil {
+			t.Fatal(err)
+		}
+		return p
+	}
+	stats := build(Options{})
+	all := build(Options{Samples: true, Amounts: true})
+	cut := build(Options{Samples: true, Exclude: []string{"first"}})
+	if len(stats.Choices) != 0 || len(stats.Links) != 0 || strings.Contains(stats.JSON, "0.12345") {
+		t.Fatal(stats)
+	}
+	if len(all.Choices) != 5 || all.Omitted != 2 || all.Links["E3"] != "first" || !strings.Contains(all.Text, "0.12345") {
+		t.Fatal(all)
+	}
+	if cut.Omitted != 3 || cut.Choices[0].Key != "" || cut.Links["E3"] != "second" || strings.Contains(cut.Text+cut.JSON, "0.12345") || strings.Contains(cut.JSON, "first") {
+		t.Fatal(cut)
+	}
+}

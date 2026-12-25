@@ -69,24 +69,100 @@ export function Brief({ source }: { source: BriefSource }) {
 }
 
 function BriefBody({ source }: { source: BriefSource }) {
-  const options = initial;
+  const [options, set] = useState(initial);
   const { data, notice } = useReport([source, options], () =>
     api().AnalysisPreview(source, options),
   );
-  if (!data)
-    return (
-      <div className="briefBody">
-        {notice}
-        <small>如无法读取，请返回原页面刷新后重新选择。</small>
-      </div>
-    );
+  const group = source.Kind !== "request";
+  const amounts = source.Kind !== "quality" || options.Samples;
+  function toggle(id: string) {
+    set((o) => ({
+      ...o,
+      Exclude: o.Exclude.includes(id)
+        ? o.Exclude.filter((v) => v !== id)
+        : [...o.Exclude, id],
+    }));
+  }
   return (
-    <Share
-      key={JSON.stringify(options)}
-      source={source}
-      options={options}
-      preview={data}
-    />
+    <div className="briefBody">
+      <div className="row">
+        {group ? (
+          <div className="sources grow" aria-label="分享范围">
+            <button
+              aria-pressed={!options.Samples}
+              onClick={() =>
+                set((o) => ({
+                  ...o,
+                  Samples: false,
+                  Amounts: source.Kind !== "quality" && o.Amounts,
+                }))
+              }
+            >
+              仅统计
+            </button>
+            <button
+              aria-pressed={options.Samples}
+              onClick={() => set((o) => ({ ...o, Samples: true }))}
+            >
+              附关键样本
+            </button>
+          </div>
+        ) : (
+          <b className="grow">请求结果与计量</b>
+        )}
+        {amounts && (
+          <label className="briefChoice">
+            <input
+              type="checkbox"
+              checked={options.Amounts}
+              onChange={(e) => set({ ...options, Amounts: e.target.checked })}
+            />
+            包含已计价金额
+          </label>
+        )}
+      </div>
+      {data ? (
+        <>
+          <div>
+            <small>
+              本机脱敏 · 已隐去账号、地址、原名、请求编号和正文。M
+              表示临时模型名。
+              {data.Omitted > 0 ? "已省略 " + data.Omitted + " 项。" : ""}
+            </small>
+            {options.Samples && (
+              <div className="row briefSamples">
+                {data.Choices?.length ? (
+                  data.Choices.map(({ ID, Key }, index) => (
+                    <label className="briefChoice" key={ID}>
+                      <input
+                        type="checkbox"
+                        checked={!options.Exclude.includes(ID)}
+                        onChange={() => toggle(ID)}
+                      />
+                      样本 {index + 1}
+                      {Key ? " · " + Key : "（未分享）"}
+                    </label>
+                  ))
+                ) : (
+                  <small>本次没有可附的样本，仍可复制统计。</small>
+                )}
+              </div>
+            )}
+          </div>
+          <Share
+            key={JSON.stringify(options)}
+            source={source}
+            options={options}
+            preview={data}
+          />
+        </>
+      ) : (
+        <div>
+          {notice}
+          <small>如无法读取，请返回原页面刷新后重新选择。</small>
+        </div>
+      )}
+    </div>
   );
 }
 

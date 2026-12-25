@@ -30,3 +30,20 @@ button.briefTrigger {
   -webkit-user-select: text;
   font-variant-numeric: tabular-nums;
 }
+.briefChoice {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  font-size: 13px;
+}
+.briefChoice input[type="checkbox"] {
+  width: 15px;
+  height: 15px;
+  margin: 0;
+  accent-color: var(--blue);
+}
+.briefSamples {
+  margin-top: 10px;
+  gap: 10px 18px;
+}
