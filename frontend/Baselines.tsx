@@ -1,3 +1,4 @@
+import { EnvironmentDiff } from "./EnvironmentDiff";
 import { useState } from "react";
 import { ScanLine } from "lucide-react";
 import { Panel } from "./Panel";
@@ -22,7 +23,11 @@ export function EnvironmentCheck({ row }: { row?: Call }) {
   const [open, show] = useState(false);
   return (
     <>
-      <button className="incidentFilter" onClick={() => show(true)}>
+      <button
+        id={row ? undefined : "environment-check"}
+        className="incidentFilter"
+        onClick={() => show(true)}
+      >
         <ScanLine />
         {row ? "核对环境 / 保存基线" : "环境检查"}
       </button>
@@ -103,7 +108,10 @@ function Baselines({ row }: { row?: Call }) {
                   set(e.target.value);
                 }}
               />
-              <button disabled={busy || !name.trim() || !data} onClick={save}>
+              <button
+                disabled={busy || !name.trim() || !data || !!action}
+                onClick={save}
+              >
                 保存为新基线
               </button>
             </div>
@@ -180,6 +188,9 @@ function Baselines({ row }: { row?: Call }) {
                 确认{action === "delete" ? "删除" : "替换"}
               </button>
             </div>
+          )}
+          {b.Request !== row?.ID && (
+            <EnvironmentDiff baseline={b} other={row?.ID} />
           )}
         </>
       )}

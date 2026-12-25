@@ -209,6 +209,7 @@ declare global {
           ProjectOptions():Promise<Array<{Key:string;Label:string}>>;
           Portfolio(q:import("./Explore").Range & {Project?:string}):Promise<import("./Portfolio").Portfolio>;
           Diagnose(q:import("./Explore").Range):Promise<import("./Incidents").Diagnosis>;
+          CompareBaseline(id:number,base:string,request:string): Promise<import("./EnvironmentDiff").Check>;
           Baselines(): Promise<import("./Baselines").Baseline[]>;
           SaveBaseline(id:number,name:string,request:string): Promise<number>;
           DeleteBaseline(id:number): Action;

@@ -28,3 +28,12 @@ func (d *Desktop) DeleteBaseline(id int64) error {
 	defer db.Close()
 	return db.DeleteBaseline(id)
 }
+
+func (d *Desktop) CompareBaseline(id int64, request, other string) (store.EnvironmentCheck, error) {
+	db, err := openStore()
+	if err != nil {
+		return store.EnvironmentCheck{}, err
+	}
+	defer db.Close()
+	return db.CompareBaseline(id, request, other)
+}

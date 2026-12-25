@@ -20,7 +20,8 @@ type ObservedConfig struct {
 	Partial                                                                                            bool
 }
 
-func configuration(e *insight.Event) ObservedConfig {
+// ObserveConfig projects the same wire evidence for dashboard and per-call checks.
+func ObserveConfig(e *insight.Event) ObservedConfig {
 	c := ObservedConfig{ConfiguredWindow: e.ConfiguredWindow, Client: e.Client, Launcher: e.LauncherRevision, Expected: e.ExpectedModel, Entry: e.Model, Target: e.Upstream, Account: e.AccountRef, Source: e.SourceKind, Path: e.Path, Protocol: e.Protocol, Provider: e.Provider}
 	c.Partial = e.Client == "" || e.SourceKind == "" || e.Upstream == "" || e.AccountRef == "" || e.Protocol == "" || e.Provider == 0 || e.Wire == nil || e.Attempts != 1
 	if e.StreamRequested != nil {
@@ -54,7 +55,7 @@ func configuration(e *insight.Event) ObservedConfig {
 
 // ConfigurationKey links a dashboard observation to the exact comparison
 // group. The client never needs to reconstruct the configuration identity.
-func ConfigurationKey(e *insight.Event) string { return configuration(e).key() }
+func ConfigurationKey(e *insight.Event) string { return ObserveConfig(e).key() }
 
 func (c ObservedConfig) key() string {
 	b, _ := json.Marshal(c)
@@ -92,7 +93,7 @@ func (v *Variants) Add(e *insight.Event) {
 	if v.groups == nil {
 		v.groups = map[ObservedConfig]*Variant{}
 	}
-	c := configuration(e)
+	c := ObserveConfig(e)
 	g := v.groups[c]
 	if g == nil {
 		g = &Variant{ObservedConfig: c, Key: c.key(), projects: map[string]int{}, tasks: map[string]int{}}
