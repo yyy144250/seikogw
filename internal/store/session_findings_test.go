@@ -170,3 +170,28 @@ func TestSessionIndexedListPagination(t *testing.T) {
 		t.Fatal(err, got)
 	}
 }
+
+func TestFindingContextChange(t *testing.T) {
+	first := pairEvent("first", 1, 1000, 900)
+	second := pairEvent("second", 20, 4000, 3000)
+	third := pairEvent("third", 40, 4000, 100)
+	first.Inbound = &insight.Shape{Total: 100, Instructions: 60}
+	second.Inbound = &insight.Shape{Total: 10100, Instructions: 60, Results: 10000}
+	third.Inbound = &insight.Shape{Total: 10050, Instructions: 10, Results: 10000}
+	var o sessionObservations
+	for _, e := range []insight.Event{first, second, third} {
+		o.add(&e)
+	}
+	findings := o.report()
+	if len(findings) != 2 || findings[0].Part != "results" || findings[0].DeltaBytes != 10000 || findings[1].Part != "instructions" || findings[1].DeltaBytes != -50 {
+		t.Fatal(findings)
+	}
+	// No stale hint when a stronger example has tied or unclassified changes.
+	for _, next := range []insight.Shape{{Tools: 30, Messages: 30}, {Other: 100, Messages: 20}, {}} {
+		f := findings[0]
+		f.contextChange(&insight.Shape{}, &next, false)
+		if f.Part != "" || f.DeltaBytes != 0 {
+			t.Fatal(f)
+		}
+	}
+}

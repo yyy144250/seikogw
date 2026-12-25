@@ -10,6 +10,8 @@ import (
 // IDs are local links into the reviewed snapshot. Counts use a separate
 // denominator per observation, never the length of the displayed timeline.
 type SessionFinding struct {
+	Part                  string
+	DeltaBytes            int
 	Kind, ID, PreviousID  string
 	Hits, Samples         int64
 	Before, After         int64
@@ -71,6 +73,7 @@ func (o *sessionObservations) compare() {
 		if g.ID == "" || delta > g.After-g.Before {
 			g.ID, g.PreviousID = e.ID, prev.ID
 			g.Before, g.After = prev.Input, e.Input
+			g.contextChange(prev.Inbound, e.Inbound, false)
 		}
 	}
 	// Restrict cache comparisons to substantial requests of similar size.
@@ -87,6 +90,7 @@ func (o *sessionObservations) compare() {
 			d.ID, d.PreviousID = e.ID, prev.ID
 			d.Before, d.After = prev.Cached, e.Cached
 			d.BeforeRate, d.AfterRate = before, after
+			d.contextChange(prev.Inbound, e.Inbound, true)
 		}
 	}
 }
@@ -125,4 +129,36 @@ func (o *sessionObservations) report() []SessionFinding {
 		}
 	}
 	return out
+}
+
+// contextChange points to a single, measurable part of the incoming JSON.
+// Cache comparisons consider decreases too. Equal lengths cannot establish
+// that content or cache keys stayed the same.
+func (f *SessionFinding) contextChange(a, b *insight.Shape, both bool) {
+	f.Part, f.DeltaBytes = "", 0
+	largest := 0
+	for _, v := range []struct {
+		k     string
+		delta int
+	}{
+		{"instructions", b.Instructions - a.Instructions},
+		{"tools", b.Tools - a.Tools},
+		{"messages", b.Messages - a.Messages},
+		{"results", b.Results - a.Results},
+		{"other", b.Other - a.Other},
+	} {
+		size := v.delta
+		if both && size < 0 {
+			size = -size
+		}
+		if size <= 0 || size < largest {
+			continue
+		}
+		if size == largest || v.k == "other" {
+			f.Part, f.DeltaBytes = "", 0
+		} else {
+			f.Part, f.DeltaBytes = v.k, v.delta
+		}
+		largest = size
+	}
 }
