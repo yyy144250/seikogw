@@ -28,8 +28,7 @@
 .primary {
   background: var(--blue);
   color: white;
-  border: 1px solid #295dd6;
-  box-shadow: 0 3px 6px #174bb81c;
+  border: 1px solid var(--blue);
   padding: 0 16px;
 }
 .primary:hover {
@@ -48,12 +47,11 @@ article,
 .formDialog > form {
   background: white;
   border: 1px solid var(--line);
-  box-shadow: 0 1px 2px #11244d05;
-  border-radius: 12px;
+  border-radius: var(--panel-radius);
   padding: 20px;
 }
 article + article {
-  margin-top: 14px;
+  margin-top: var(--panel-gap);
 }
 .metrics article,
 .cards button {
@@ -175,7 +173,7 @@ footer svg {
 }
 p {
   line-height: 1.75;
-  color: #65748b;
+  color: var(--muted);
   margin: 12px 0 18px;
 }
 .row {
@@ -345,6 +343,12 @@ pre {
 }
 
 header button.updateLink {
+  max-width: 24vw;
+  min-width: 0;
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   background: #e7efff;
   color: var(--blue);
   --wails-draggable: no-drag;

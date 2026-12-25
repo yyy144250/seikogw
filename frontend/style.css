@@ -23,7 +23,7 @@
   overflow-wrap: anywhere;
 }
 .body :is(button, summary, input, select):focus-visible {
-  outline: 2px solid var(--blue);
+  outline: var(--focus);
   outline-offset: 2px;
 }
 .body summary { cursor: pointer; overflow-wrap: anywhere; }

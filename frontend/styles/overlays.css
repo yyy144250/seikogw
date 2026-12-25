@@ -7,12 +7,11 @@
   padding: 0;
   color: inherit;
   border: 0;
-  border-radius: 15px;
+  border-radius: var(--panel-radius);
   box-shadow: 0 22px 70px #13274730;
 }
 .formDialog::backdrop {
-  background: #101b384a;
-  backdrop-filter: blur(3px);
+  background: #151c2c38;
 }
 .formDialog > form {
   padding: 24px 26px;

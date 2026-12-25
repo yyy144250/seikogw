@@ -7,6 +7,10 @@ aside .extensionPin span {
   white-space: nowrap;
   text-overflow: ellipsis;
 }
+.activityPanel.withTools:has(.features) {
+  width: min(580px, 92vw);
+  height: auto;
+}
 .features .featureRow {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
@@ -23,12 +27,17 @@ aside .extensionPin span {
   padding-block: 8px;
   color: inherit;
 }
+.features .featureRow .bare:hover {
+  color: var(--blue);
+}
 .featureRow .bare span {
   overflow-wrap: anywhere;
   min-width: 0;
 }
 .featureRow .bare small {
   margin-top: 5px;
+  white-space: normal;
+  font-size: 12px;
   font-weight: 400;
 }
 .featureRow svg {

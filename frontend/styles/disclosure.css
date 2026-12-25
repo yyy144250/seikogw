@@ -1,10 +1,10 @@
 /* Block disclosures share the same hit area inside cards and between sections. */
 .body .disclosure {
-  margin-block: 14px;
+  margin-block: var(--panel-gap);
   padding: 0;
   border: 1px solid var(--line);
   border-radius: 10px;
-  background: #f7f9fc;
+  background: #f6f7f9;
 }
 .body > .disclosure:last-child,
 .body article > .disclosure:last-child {
@@ -12,7 +12,7 @@
 }
 .body > .disclosure {
   background: white;
-  border-radius: 14px;
+  border-radius: var(--panel-radius);
 }
 .body summary {
   list-style: none;
@@ -26,9 +26,9 @@
   gap: 9px;
   min-height: 42px;
   padding: 9px 13px;
-  color: #304360;
+  color: #303e50;
   font-size: 14px;
-  font-weight: 600;
+  font-weight: 500;
   line-height: 1.5;
   border-radius: inherit;
 }
@@ -76,7 +76,7 @@
 }
 .body > .disclosure > .disclosureBody {
   padding: 16px 20px 20px;
-  border-radius: 0 0 14px 14px;
+  border-radius: 0 0 var(--panel-radius) var(--panel-radius);
 }
 .disclosureBody > p:first-child {
   margin-top: 0;

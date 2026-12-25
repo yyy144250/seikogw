@@ -14,12 +14,15 @@ input {
 }
 body {
   margin: 0;
-  --control-height: 38px;
+  --control-height: 36px;
+  --control-radius: 7px;
+  --panel-radius: 12px;
   --panel-gap: 16px;
-  --blue-soft: #edf3ff;
-  background: #fafbfc;
-  --blue: #295fd9;
-  --muted: #687384;
+  --focus: 2px solid #5181db;
+  --blue-soft: #eef3fd;
+  background: #f8f9fb;
+  --blue: #295cca;
+  --muted: #637082;
   --line: #e3e6eb;
 }
 h1,
@@ -34,7 +37,7 @@ button,
 select,
 input {
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: var(--control-radius);
   background: white;
   padding: 0 14px;
   height: var(--control-height);
@@ -72,7 +75,8 @@ button:active {
   transform: translateY(1px);
 }
 :focus-visible {
-  outline: 2px solid #689af5;
+  outline: var(--focus);
+  outline-offset: 2px;
 }
 button,
 aside,
@@ -95,7 +99,7 @@ aside {
   min-height: 0;
   width: 210px;
   flex-shrink: 0;
-  background: #f4f5f7;
+  background: #f2f3f6;
   border-right: 1px solid var(--line);
   display: flex;
   flex-direction: column;
@@ -130,7 +134,7 @@ select {
   --wails-draggable: no-drag;
 }
 .sideNav > div + div {
-  margin-top: clamp(15px, 5vh - 25px, 24px);
+  margin-top: clamp(16px, 6vh - 22px, 30px);
 }
 .navLabel {
   margin: 0 12px 5px;
@@ -145,7 +149,7 @@ aside button {
   width: 100%;
   background: none;
   justify-content: flex-start;
-  height: clamp(36px, 6vh - 12px, 41px);
+  height: clamp(36px, 5vh, 42px);
   padding: 0 12px;
   color: #465161;
   gap: 12px;
@@ -157,20 +161,23 @@ aside button {
   transition: none;
 }
 .sideNav button + button {
-  margin-top: 2px;
+  margin-top: clamp(2px, 1vh - 5px, 4px);
 }
 .sideNav small {
   margin: 0 0 0 auto;
   font-size: 11px;
 }
 aside button:hover,
-header button:hover {
+header > button:hover {
   background: #192b4510;
 }
 .sideNav [aria-current] {
-  color: #1f56c8;
-  background: #e0e9fb;
-  font-weight: 600;
+  color: #1e2939;
+  background: #e2e6ec;
+  font-weight: 500;
+}
+.sideNav [aria-current] svg {
+  color: var(--blue);
 }
 header button[aria-pressed="true"] {
   background: #e2ebff;
@@ -208,20 +215,20 @@ main {
 header {
   --control-height: 32px;
   height: var(--toolbar-height);
-  padding: 0 34px;
+  padding: 0 clamp(16px, 3vw, 36px);
   border-bottom: 1px solid var(--line);
   font-size: 13px;
   background: white;
   --wails-draggable: drag;
 }
-header span,
+header > span,
 header > svg {
   color: var(--muted);
 }
 header > svg {
   width: 13px;
 }
-header button,
+header > button,
 .section button:not(.primary),
 .bare {
   border: none;
@@ -236,7 +243,7 @@ main > section {
   height: calc(100% - var(--toolbar-height));
 }
 .body {
-  padding: 28px 36px;
+  padding: 24px 36px;
   max-width: 1200px;
   margin: auto;
 }
