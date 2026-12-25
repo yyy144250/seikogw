@@ -17,11 +17,7 @@ type purposeBreakdown struct {
 }
 
 func usageKind(e *insight.Event) string {
-	switch e.Purpose {
-	case "ordinary", "title", "description", "suggestion", "safety", "approval", "review", "compact", "memory", "subagent":
-		return e.Purpose
-	}
-	return "unknown"
+	return e.PurposeKind()
 }
 
 // Accumulate before pagination. Drill-down uses the same predicates and watermark.
