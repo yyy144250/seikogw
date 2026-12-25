@@ -61,3 +61,53 @@ func TestBaselineComparison(t *testing.T) {
 		t.Fatal("stale client compared wrong reference")
 	}
 }
+
+func TestBaselineWindows(t *testing.T) {
+	s, err := Open(filepath.Join(t.TempDir(), "db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	a := sampleStream("a", 1000)
+	b := sampleStream("b", 1100)
+	b.Known = true
+	b.Input = 100
+	b.Cached = 80
+	boundary := sampleStream("start", 1001)
+	boundary.FirstMS = 12
+	boundary.Known = true
+	boundary.Input = 100
+	bad := sampleStream("unknown", 1100)
+	bad.StreamEnd = insight.MissingEnd
+	unrelated := sampleStream("other", 1050)
+	unrelated.AccountRef = "different"
+	title := sampleStream("helper", 1050)
+	title.Purpose = "title"
+	if err = s.write([]insight.Event{a, b, boundary, bad, unrelated, title}); err != nil {
+		t.Fatal(err)
+	}
+	id, err := s.SaveBaseline(0, "a", a.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, reverse := range []bool{false, true} {
+		if reverse {
+			a, b = b, a
+			id, err = s.SaveBaseline(id, "b", a.ID)
+			if err != nil {
+				t.Fatal(err)
+			}
+		}
+		r, err := s.BaselineMetrics(id, a.ID, b.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		x, y := r.Base, r.Selected
+		if reverse {
+			x, y = y, x
+		}
+		if x.Data.Requests != 1 || y.Data.Requests != 3 || y.Data.Completed != 2 || y.Data.FirstSamples != 1 || y.Data.P50 != 12 || y.CacheInput != 100 || y.CacheRead != 80 || x.Until != y.From || len(r.Notes) == 0 {
+			t.Fatalf("%+v %+v", x, y)
+		}
+	}
+}

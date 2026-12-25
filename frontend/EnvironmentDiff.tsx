@@ -1,3 +1,4 @@
+import { EnvironmentMetrics } from "./EnvironmentMetrics";
 import { useState } from "react";
 import { api } from "./desktop";
 import { Sample, useReport } from "./Explore";
@@ -115,6 +116,9 @@ export function EnvironmentDiff({
               {all ? "仅看变化" : "展开全部检查项"}
             </button>
           </div>
+          {b.At !== data.At && (
+            <EnvironmentMetrics baseline={b} request={data.Request} />
+          )}
         </>
       )}
     </>

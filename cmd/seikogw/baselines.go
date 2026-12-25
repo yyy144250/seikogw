@@ -37,3 +37,12 @@ func (d *Desktop) CompareBaseline(id int64, request, other string) (store.Enviro
 	defer db.Close()
 	return db.CompareBaseline(id, request, other)
 }
+
+func (d *Desktop) BaselineMetrics(id int64, request, other string) (store.EnvironmentMetrics, error) {
+	db, err := openStore()
+	if err != nil {
+		return store.EnvironmentMetrics{}, err
+	}
+	defer db.Close()
+	return db.BaselineMetrics(id, request, other)
+}
