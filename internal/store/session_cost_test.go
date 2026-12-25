@@ -2,11 +2,13 @@ package store
 
 import (
 	"fmt"
+	"math"
 	"path/filepath"
 	"reflect"
 	"testing"
 
 	"github.com/yyy144250/seikogw/internal/insight"
+	"github.com/yyy144250/seikogw/internal/metering"
 )
 
 // The most expensive request is outside both the first timeline and usage page.
@@ -64,5 +66,74 @@ func TestSessionCostSnapshot(t *testing.T) {
 	}
 	if db.LinkSession(key, snap, r.Revision, "") == nil {
 		t.Fatal("a stale session was editable")
+	}
+}
+
+func TestSessionGroupDrilldown(t *testing.T) {
+	db, key, snap := mixedSession(t)
+	r, err := db.SessionReview(key, snap)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = db.write([]insight.Event{{ID: "late", Client: "codex", Session: "same", At: 2, Status: 401, Attempts: 1}}); err != nil {
+		t.Fatal(err)
+	}
+	if len(r.Groups) != 6 || r.Groups["purpose:tokens"][0].Key != "suggestion" || r.Groups["purpose:cost"][0].Key != "ordinary" {
+		t.Fatal(r.Groups)
+	}
+	for _, dim := range []string{"purpose", "model", "result"} {
+		for _, metric := range []string{"tokens", "cost"} {
+			name := dim + ":" + metric
+			t.Run(name, func(t *testing.T) {
+				seen := map[string]bool{}
+				var combined metering.Totals
+				var share float64
+				var unknown, other bool
+				for _, g := range r.Groups[name] {
+					if g.Key == "entry" {
+						t.Fatal("entry alias presented as observed model")
+					}
+					if g.Other {
+						other = true
+					} else if g.Key == "" {
+						unknown = true
+						if g.Totals.Requests != 3 {
+							t.Fatal(g)
+						}
+					}
+					if g.Share == nil {
+						t.Fatal(g)
+					}
+					share += *g.Share
+					mergeSessionTotals(&combined, g.Totals)
+					q := ActivityQuery{Session: key, Snapshot: snap, Limit: 7, SessionGroup: &SessionMatch{Dimension: dim, Key: g.Key, Exclude: g.Exclude}}
+					for q.Offset < int(g.Totals.Requests) {
+						p, err := db.Activity(q)
+						if err != nil || p.Totals != g.Totals || len(p.Rows) == 0 {
+							t.Fatal(err, g, p.Totals)
+						}
+						for _, e := range p.Rows {
+							if seen[e.ID] || e.Session != key || e.ID == "late" || e.ID == "other-device" {
+								t.Fatal(e.ID)
+							}
+							seen[e.ID] = true
+						}
+						q.Offset += len(p.Rows)
+					}
+				}
+				if len(seen) != 37 || combined != r.Totals || math.Abs(share-1) > 1e-12 || dim == "model" && (!unknown || !other) {
+					t.Fatal(len(seen), combined, share)
+				}
+			})
+		}
+	}
+	for _, q := range []ActivityQuery{
+		{SessionGroup: &SessionMatch{Dimension: "model"}},
+		{Session: key, SessionGroup: &SessionMatch{Dimension: "result"}},
+		{Session: key, Snapshot: snap, SessionGroup: &SessionMatch{Dimension: "unsupported"}},
+	} {
+		if _, err := db.Activity(q); err == nil {
+			t.Fatal("unscoped drilldown", q)
+		}
 	}
 }

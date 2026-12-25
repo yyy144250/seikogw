@@ -1,4 +1,4 @@
-import { purposeName } from "./purpose";
+import { SessionGroups, type SessionGroup } from "./SessionGroups";
 import { useState } from "react";
 import { FolderOpen } from "lucide-react";
 import type { Activity } from "./activity";
@@ -15,8 +15,7 @@ export type SessionReport = {
   Unconfirmed: number;
   Unmetered: number;
   Unpriced: number;
-  Models: Record<string, number>;
-  Purposes: Record<string, number>;
+  Groups: Record<string, SessionGroup[]>;
   FirstSamples: number;
   MeanFirst: number;
   Canceled: number;
@@ -30,12 +29,6 @@ export type SessionReport = {
   Revision: string;
 };
 
-function mix(values: Record<string, number>, purpose = false) {
-  return Object.entries(values)
-    .sort((a, b) => b[1] - a[1])
-    .map(([key, n]) => (purpose ? purposeName(key) : key) + " × " + n)
-    .join(" · ");
-}
 export function SessionReview({
   item,
   snapshot,
@@ -95,7 +88,11 @@ export function SessionReview({
             "订阅请求",
             fmt(t.Subscription),
             d.Subscription.Known
-              ? fmt(d.Subscription.Input + d.Subscription.Output) + " tok"
+              ? fmt(d.Subscription.Input + d.Subscription.Output) +
+                " tok · " +
+                (d.Subscription.ReadReported
+                  ? "缓存读取 " + fmt(d.Subscription.Cached)
+                  : "缓存未报告")
               : t.Subscription
                 ? "用量未报告"
                 : "按次数单列",
@@ -112,8 +109,14 @@ export function SessionReview({
         {d.Unconfirmed} 条未确认。
         金额按请求记录估算，未计价不代表免费。关闭后刷新会话可查看新增请求。
       </small>
+      <SessionGroups
+        session={item.Key}
+        snapshot={snapshot}
+        groups={d.Groups}
+        totals={t}
+      />
       <details>
-        <summary>模型、用途与上下文</summary>
+        <summary>输入、输出与上下文</summary>
         <div>
           已报告输入 {t.Known ? fmt(t.Input) : "未知"} · 输出{" "}
           {t.Known ? fmt(t.Output) : "未知"} · 缓存读取{" "}
@@ -128,8 +131,6 @@ export function SessionReview({
               " 条"
             : "首段未知"}
         </div>
-        <div>模型 · {mix(d.Models)}</div>
-        <div>用途 · {mix(d.Purposes, true)}</div>
         {t.Known >= 2 && (
           <div>
             首末可见输入 · {fmt(d.InputStart)} → {fmt(d.InputEnd)} tok

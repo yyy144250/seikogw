@@ -224,7 +224,7 @@ declare global {
           LinkSession(key:string,snapshot:number,revision:string,id:string):Promise<void>;
           SessionCalls(key:string,snapshot:number,offset:number):Promise<Call[]>;
           RenameSession(key:string,name:string):Promise<void>;
-          Activity(query:import('./activity').Query):Promise<import('./activity').Activity>;
+          Activity(query:import('./activity').Query & { SessionGroup?: import('./SessionGroups').SessionMatch }):Promise<import('./activity').Activity>;
           RecentAlerts(snapshot:number): Promise<import("./alerts").AlertPage|null>;
           LiveRequests():Promise<import('./liveRequests').LiveSnapshot>;
           HomeActivity(snapshot:number,day:number):Promise<import('./homeFacts').HomeReport|null>;

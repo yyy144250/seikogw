@@ -1,0 +1,50 @@
+.sessionGroups {
+  min-width: 0;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.sessionGroups > .row {
+  flex-wrap: wrap;
+}
+.sessionGroups > .row select {
+  width: auto;
+  font-size: 13px;
+}
+.sessionGroups > small {
+  display: block;
+  margin: 6px 0 10px;
+  line-height: 1.5;
+}
+.sessionGroups > button {
+  display: grid;
+  width: 100%;
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr) minmax(
+      0,
+      1fr
+    ) 60px 14px;
+  gap: 10px;
+  height: auto;
+  padding: 9px 6px;
+  text-align: right;
+  font-size: 13px;
+  white-space: normal;
+  line-height: 1.5;
+  border: 0;
+  border-radius: 0;
+  border-top: 1px solid var(--line);
+}
+.sessionGroups > button span:first-child {
+  text-align: left;
+}
+.sessionGroups > button b {
+  font-weight: 550;
+}
+.sessionGroups > button small {
+  display: block;
+  font-size: 12px;
+}
+.sessionGroups > button svg {
+  color: var(--muted);
+  width: 14px;
+}

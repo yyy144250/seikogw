@@ -33,7 +33,9 @@ export function SessionTimeline({
                   <small>{new Date(r.At).toLocaleDateString()}</small>
                 </time>
                 <span>
-                  <b>{r.Upstream || r.Model}</b>
+                  <b>
+                    {r.Upstream || "出站未知 · 入口 " + (r.Model || "未知")}
+                  </b>
                   <small>
                     {observedPurpose(r)} ·{" "}
                     {r.CodexBuiltin ? "内置入口" : r.Path} ·{" "}

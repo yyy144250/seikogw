@@ -13,6 +13,7 @@ import (
 // ActivityQuery filters persisted gateway events. Until is exclusive.
 // Empty Client means all clients unless Shared requests unassigned traffic.
 type ActivityQuery struct {
+	SessionGroup                                 *SessionMatch
 	Purpose, Model, Account, Provider            string
 	WithPurposes                                 bool
 	Target, Session, Launcher, Line              string
@@ -62,6 +63,9 @@ func (s *Store) Activity(q ActivityQuery) (ActivityPage, error) {
 // Usage retains its legacy page size but shares the same billing and relay rules.
 func (s *Store) activity(q ActivityQuery, maxPage int) (ActivityPage, error) {
 	var p ActivityPage
+	if q.SessionGroup != nil && (q.Session == "" || q.Snapshot <= 0 || !q.SessionGroup.valid()) {
+		return p, errors.New("请重新选择会话分组")
+	}
 	if (q.ProjectID != "" && !projectID.MatchString(q.ProjectID)) || (q.Unassigned && (q.ProjectID != "" || q.Project != "")) {
 		return p, errors.New("无效的项目筛选")
 	}
@@ -135,6 +139,9 @@ func (s *Store) activity(q ActivityQuery, maxPage int) (ActivityPage, error) {
 		var e insight.Event
 		if err = json.Unmarshal(raw, &e); err != nil {
 			return p, err
+		}
+		if q.SessionGroup != nil && !q.SessionGroup.matches(&e) {
+			continue
 		}
 		if q.Outlet && !outlet(&e) || q.Target != "" && metering.Target(&e) != q.Target || q.Line != "" && metering.LineKey(&e) != q.Line || q.Launcher != "" && q.Launcher != e.LauncherRevision {
 			continue

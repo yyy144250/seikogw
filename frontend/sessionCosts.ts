@@ -45,7 +45,7 @@ export function sessionCosts(rows: Call[]) {
       r.Cached <= r.Input
     ) {
       const saving = (r.Cached * (r.Price.Input - r.Price.Cache)) / 1e6;
-      const model = r.Upstream || r.Model;
+      const model = r.Upstream || "出站未知";
       const key = JSON.stringify([r.Provider, model]);
       const line = routes.get(key) ?? {
         key,

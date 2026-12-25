@@ -13,6 +13,7 @@ import (
 )
 
 type SessionReview struct {
+	Groups                                    map[string][]SessionGroup
 	Totals, Subscription                      metering.Totals
 	Attempts, Failures, Unconfirmed           int
 	Unmetered, Unpriced                       int64
@@ -40,6 +41,7 @@ func reviewSession(tx *sql.Tx, key string, snapshot int64, collect bool) (Sessio
 		return r, nil, err
 	}
 	defer rows.Close()
+	groups := sessionGroups{}
 	r.Models = map[string]int{}
 	r.Purposes = map[string]int{}
 	h := sha256.New()
@@ -73,7 +75,8 @@ func reviewSession(tx *sql.Tx, key string, snapshot int64, collect bool) (Sessio
 			r.Subscription.Add(e)
 		}
 		r.Purposes[usageKind(&e)]++
-		target := metering.Target(&e)
+		groups.add(&e)
+		target := sessionField("model", &e)
 		if _, ok := r.Models[target]; !ok && len(r.Models) >= 24 {
 			target = "其他模型"
 		}
@@ -118,6 +121,7 @@ func reviewSession(tx *sql.Tx, key string, snapshot int64, collect bool) (Sessio
 	if r.Totals.Requests == 0 {
 		return r, nil, errors.New("会话没有可复盘记录")
 	}
+	r.Groups = groups.report(r.Totals)
 	r.Unmetered = r.Totals.Requests - r.Totals.Known
 	// Subscription requests can lack metering too, but never require a per-request price.
 	r.Unpriced = r.Totals.Requests - r.Totals.Subscription - r.Totals.Priced
