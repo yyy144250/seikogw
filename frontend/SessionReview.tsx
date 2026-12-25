@@ -1,3 +1,8 @@
+import {
+  SessionFindings,
+  SessionSample,
+  type SessionFinding,
+} from "./SessionFindings";
 import { SessionBilling, type Billing } from "./SessionBilling";
 import { SessionGroups, type SessionGroup } from "./SessionGroups";
 import { useState } from "react";
@@ -5,12 +10,14 @@ import { FolderOpen } from "lucide-react";
 import type { Activity } from "./activity";
 import { fmt, usd } from "./activity";
 import { api } from "./desktop";
-import { useReport, Figures, Sample } from "./Explore";
+import { useReport, Figures } from "./Explore";
 import type { SessionSummary } from "./sessionCenter";
 
 export type SessionReport = {
   Totals: Activity["Totals"];
   Billing: Billing;
+  Findings: SessionFinding[];
+  ComparablePairs: number;
   Subscription: Activity["Totals"];
   Attempts: number;
   Failures: number;
@@ -113,6 +120,12 @@ export function SessionReview({
         {d.Unconfirmed} 条未确认。
         金额按请求记录估算，未计价不代表免费。关闭后刷新会话可查看新增请求。
       </small>
+      <SessionFindings
+        session={item.Key}
+        snapshot={snapshot}
+        findings={d.Findings}
+        pairs={d.ComparablePairs}
+      />
       <SessionBilling billing={d.Billing} totals={t} />
       <SessionGroups
         session={item.Key}
@@ -143,7 +156,9 @@ export function SessionReview({
         {d.PeakID && (
           <div>
             最高已报告用量 ·{" "}
-            <Sample id={d.PeakID}>{fmt(d.PeakTokens)} tok ↗</Sample>
+            <SessionSample session={item.Key} snapshot={snapshot} id={d.PeakID}>
+              {fmt(d.PeakTokens)} tok ↗
+            </SessionSample>
           </div>
         )}
         {!!d.Carried && (

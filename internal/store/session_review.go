@@ -13,6 +13,8 @@ import (
 )
 
 type SessionReview struct {
+	Findings                                  []SessionFinding
+	ComparablePairs                           int64
 	Billing                                   metering.SessionBilling
 	Groups                                    map[string][]SessionGroup
 	Totals, Subscription                      metering.Totals
@@ -36,13 +38,14 @@ func reviewSession(tx *sql.Tx, key string, snapshot int64, collect bool) (Sessio
 	}
 	rows, err := tx.Query(sessionMembers+`
  SELECT c.event,coalesce(p.task,''),coalesce(p.project,'')
- FROM members m JOIN calls c ON c.rowid=m.seq `+projectJoin+`
+ FROM members m CROSS JOIN calls c ON c.rowid=m.seq `+projectJoin+`
  ORDER BY c.at,c.rowid`, sql.Named("snapshot", snapshot), sql.Named("sid", key))
 	if err != nil {
 		return r, nil, err
 	}
 	defer rows.Close()
 	groups := sessionGroups{}
+	var observations sessionObservations
 	r.Models = map[string]int{}
 	r.Purposes = map[string]int{}
 	h := sha256.New()
@@ -72,6 +75,7 @@ func reviewSession(tx *sql.Tx, key string, snapshot int64, collect bool) (Sessio
 		}
 		r.Totals.Add(e)
 		r.Billing.Add(&e)
+		observations.add(&e)
 		r.Attempts += e.Attempts
 		if e.SourceKind == "subscription" || e.Provider == -2 {
 			r.Subscription.Add(e)
@@ -124,6 +128,8 @@ func reviewSession(tx *sql.Tx, key string, snapshot int64, collect bool) (Sessio
 		return r, nil, errors.New("会话没有可复盘记录")
 	}
 	r.Groups = groups.report(r.Totals)
+	r.Findings = observations.report()
+	r.ComparablePairs = observations.growth.Samples
 	r.Unmetered = r.Totals.Requests - r.Totals.Known
 	// Subscription requests can lack metering too, but never require a per-request price.
 	r.Unpriced = r.Totals.Requests - r.Totals.Subscription - r.Totals.Priced

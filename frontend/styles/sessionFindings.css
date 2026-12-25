@@ -1,0 +1,18 @@
+.sessionFindings {
+  line-height: 1.55;
+}
+.sessionFindings > .row {
+  gap: 4px 10px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+  font-variant-numeric: tabular-nums;
+}
+.sessionFindings > .row > .grow {
+  flex-basis: 290px;
+}
+.sessionFindings > small,
+.sessionFindings > .row > .grow small {
+  display: block;
+  margin-top: 4px;
+  line-height: 1.5;
+}

@@ -1,3 +1,4 @@
+import type { Activity, Query } from "./activity";
 export type SessionQuery = {
   Snapshot?: number;
   Offset?: number;
@@ -47,4 +48,28 @@ export function sessionDuration(from: number, to: number) {
 }
 export function sessionTitle(item: SessionSummary) {
   return item.Name || "会话 " + item.Key.slice(0, 8);
+}
+
+// A stale or malformed response must never open a different sample.
+export async function sessionSample(
+  read: (query: Query) => Promise<Activity>,
+  session: string,
+  snapshot: number,
+  id: string,
+) {
+  const data = await read({
+    ID: id,
+    Session: session,
+    Snapshot: snapshot,
+    Limit: 1,
+  });
+  const row = data.Rows[0];
+  if (
+    !row ||
+    row.ID !== id ||
+    row.Session !== session ||
+    data.Snapshot !== snapshot
+  )
+    throw new Error("会话样本不可用");
+  return row;
 }

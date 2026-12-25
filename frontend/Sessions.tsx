@@ -78,7 +78,8 @@ export default function Sessions() {
                 <button
                   className="sessionRow"
                   aria-pressed={r.Key === last}
-                  onClick={() => {
+                  onClick={(e) => {
+                    e.currentTarget.focus({ preventScroll: true });
                     pick(r.Key);
                     mark(r.Key);
                   }}

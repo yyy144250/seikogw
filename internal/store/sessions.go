@@ -21,6 +21,7 @@ CREATE TABLE IF NOT EXISTS session_index (
  known INTEGER, tokens INTEGER, priced INTEGER, cost REAL
 );
 CREATE INDEX IF NOT EXISTS by_session ON session_index(sid,seq);
+CREATE INDEX IF NOT EXISTS session_recent ON session_index(sid,at,seq) WHERE sid<>'';
 CREATE INDEX IF NOT EXISTS by_parent ON session_index(scope,parent) WHERE parent<>'';
 CREATE INDEX IF NOT EXISTS by_response ON session_index(scope,response) WHERE response<>'';
 CREATE TABLE IF NOT EXISTS session_names(sid TEXT PRIMARY KEY,name TEXT NOT NULL);
@@ -156,6 +157,14 @@ func (s *Store) resolveSessionParents(events []insight.Event, snapshot int64) er
 	if err != nil {
 		return err
 	}
+	return s.sessionKeys(ids, snapshot, func(id, key string) {
+		events[slots[id]].Session = key
+	})
+}
+
+// Resolve an exact request before aggregating the session. In particular a
+// request deep in a parent chain must not cause a scan of every other session.
+func (s *Store) sessionKeys(ids []string, snapshot int64, set func(string, string)) error {
 	raw, err := json.Marshal(ids)
 	if err != nil {
 		return err
@@ -181,10 +190,34 @@ func (s *Store) resolveSessionParents(events []insight.Event, snapshot int64) er
 		if err = rows.Scan(&id, &key); err != nil {
 			return err
 		}
-		events[slots[id]].Session = key
+		set(id, key)
 	}
 	return rows.Err()
 }
+
+// The default list only needs the newest 30 session identities before
+// joining projects and summing every member. Read direct timestamps from
+// a covering index, plus only parent chains with actual unanchored children.
+const recentSessionMembers = `WITH RECURSIVE recent(identity,latest) AS (
+ SELECT sid,max(at) FROM session_index INDEXED BY session_recent
+ WHERE sid<>'' AND seq<=:snapshot GROUP BY sid
+ UNION ALL
+ SELECT m.identity,max(i.at) FROM (
+   WITH RECURSIVE members(seq,identity) AS (
+    SELECT DISTINCT p.seq,p.sid FROM session_index child
+    CROSS JOIN session_index p ON p.scope=child.scope AND p.response=child.parent
+    WHERE child.parent<>'' AND child.sid='' AND child.seq<=:snapshot
+    AND p.response<>'' AND p.sid<>'' AND p.seq<=:snapshot
+   ` + sessionChildren + `
+   SELECT seq,identity FROM members
+ ) m JOIN session_index i ON i.seq=m.seq
+ WHERE i.sid='' GROUP BY m.identity
+), page AS (
+ SELECT identity,count(*) over() AS total FROM recent GROUP BY identity
+ ORDER BY max(latest) DESC,identity LIMIT 30 OFFSET :pageOffset
+), members(seq,identity) AS (
+ SELECT seq,sid FROM session_index WHERE :sid='' AND sid IN (SELECT identity FROM page) AND seq<=:snapshot
+` + sessionChildren
 
 type SessionQuery struct {
 	Key, Request, Search, Client, Model, Project string
@@ -222,16 +255,30 @@ func (s *Store) Sessions(q SessionQuery) (SessionList, error) {
 		return out, err
 	}
 	// Model, project and issues select sessions, never slice their totals.
+	if q.Request != "" && q.Key == "" {
+		err = s.sessionKeys([]string{q.Request}, out.Snapshot, func(_, key string) { q.Key = key })
+		if err != nil || q.Key == "" {
+			return out, err
+		}
+	}
 	members := sessionMembers
+	total := "count(*) over()"
+	var args []any
 	if q.Key == "" {
 		members = allSessionMembers
+		if q.Client == "" && q.Search == "" && q.Model == "" && q.Project == "" && !q.Issues {
+			members = recentSessionMembers
+			total = "(SELECT total FROM page LIMIT 1)"
+			args = append(args, sql.Named("pageOffset", q.Offset))
+			q.Offset = 0
+		}
 	}
 	sqlText := members + `
  SELECT m.identity,coalesce(n.name,''),i.client,
  CASE WHEN min(i.model)=max(i.model) THEN min(i.model) ELSE '多个模型' END,
  CASE WHEN count(p.project)=0 THEN '' WHEN count(p.project)=count(*) AND min(p.project)=max(p.project) THEN min(p.project) ELSE '多种归属' END,
  min(i.at),max(i.ended),max(i.at),sum(i.known),sum(i.tokens),sum(i.priced),
- count(*),sum(i.attempts),sum(i.failed),sum(i.uncertain),sum(i.cost),count(*) over()
+ count(*),sum(i.attempts),sum(i.failed),sum(i.uncertain),sum(i.cost),` + total + `
  FROM members m JOIN session_index i ON i.seq=m.seq
  LEFT JOIN session_names n ON n.sid=m.identity` + sessionProject + `
  WHERE (:client='' OR i.client=:client)
@@ -242,9 +289,10 @@ func (s *Store) Sessions(q SessionQuery) (SessionList, error) {
  (:project='' OR max(instr(lower(p.project),lower(:project)))) AND
  (:issues=0 OR sum(i.failed+i.uncertain)>0)
  ORDER BY max(i.at) DESC,m.identity LIMIT 30 OFFSET :skip`
-	rows, err := s.db.Query(sqlText, sql.Named("snapshot", out.Snapshot), sql.Named("sid", q.Key),
+	args = append(args, sql.Named("snapshot", out.Snapshot), sql.Named("sid", q.Key),
 		sql.Named("client", q.Client), sql.Named("search", strings.TrimSpace(q.Search)), sql.Named("request", q.Request),
 		sql.Named("model", q.Model), sql.Named("project", q.Project), sql.Named("issues", q.Issues), sql.Named("skip", q.Offset))
+	rows, err := s.db.Query(sqlText, args...)
 	if err != nil {
 		return out, err
 	}
@@ -271,7 +319,7 @@ func (s *Store) SessionCalls(key string, snapshot int64, offset int) ([]insight.
 		return nil, err
 	}
 	rows, err := s.db.Query(sessionMembers+`
- SELECT c.event,`+projectFields+` FROM members m JOIN calls c ON c.rowid=m.seq `+projectJoin+`
+ SELECT c.event,`+projectFields+` FROM members m CROSS JOIN calls c ON c.rowid=m.seq `+projectJoin+`
  ORDER BY c.at DESC,c.rowid DESC LIMIT 31 OFFSET :skip`, sql.Named("snapshot", snapshot), sql.Named("sid", key), sql.Named("skip", offset))
 	if err != nil {
 		return nil, err

@@ -83,17 +83,20 @@ func (s *Store) activity(q ActivityQuery, maxPage int) (ActivityPage, error) {
 			return p, err
 		}
 	}
-	var prefix, membership string
+	var prefix string
+	source := " FROM calls c "
 	var args []any
 	if q.Session != "" {
 		if _, err := s.indexSessions(p.Snapshot); err != nil {
 			return p, err
 		}
 		prefix = sessionMembers
-		membership = " JOIN members m ON m.seq=c.rowid "
+		// Force the scoped member set to drive rowid lookups. A normal join
+		// can select by_time and walk every unrelated request just to sort.
+		source = " FROM members m CROSS JOIN calls c ON m.seq=c.rowid "
 		args = append(args, sql.Named("snapshot", p.Snapshot), sql.Named("sid", q.Session))
 	}
-	sql := prefix + "SELECT c.event," + projectFields + " FROM calls c " + membership + projectJoin + " WHERE c.rowid<=?"
+	sql := prefix + "SELECT c.event," + projectFields + source + projectJoin + " WHERE c.rowid<=?"
 	args = append(args, p.Snapshot)
 	add := func(condition string, value any) { sql += " AND " + condition + "?"; args = append(args, value) }
 	if q.From > 0 {

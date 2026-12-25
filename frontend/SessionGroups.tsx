@@ -85,7 +85,10 @@ export function SessionGroups({
           <button
             type="button"
             key={JSON.stringify([g.Other, g.Key])}
-            onClick={() => open(g)}
+            onClick={(e) => {
+              e.currentTarget.focus({ preventScroll: true });
+              open(g);
+            }}
             title={label + " · 查看请求"}
           >
             <span>
@@ -172,7 +175,14 @@ function GroupRequests({
         {data?.Rows.map((r) => {
           const sub = r.Provider === -2 || r.SourceKind === "subscription";
           return (
-            <button type="button" key={r.ID} onClick={() => open(r)}>
+            <button
+              type="button"
+              key={r.ID}
+              onClick={(e) => {
+                e.currentTarget.focus({ preventScroll: true });
+                open(r);
+              }}
+            >
               <span>
                 <b>{r.Upstream || "出站目标未知"}</b>
                 <small>{new Date(r.At).toLocaleString()}</small>

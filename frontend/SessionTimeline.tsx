@@ -25,7 +25,13 @@ export function SessionTimeline({
           const changes = sessionChanges(r, rows[i + 1]);
           return (
             <li key={r.ID} data-outcome={r.Outcome}>
-              <button onClick={() => open(r)} title="查看请求详情">
+              <button
+                onClick={(e) => {
+                  e.currentTarget.focus({ preventScroll: true });
+                  open(r);
+                }}
+                title="查看请求详情"
+              >
                 <time>
                   {new Date(r.At).toLocaleTimeString("zh-CN", {
                     hour12: false,
