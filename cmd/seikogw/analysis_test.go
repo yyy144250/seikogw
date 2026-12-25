@@ -261,3 +261,38 @@ func TestAnalysisHTTPBoundaries(t *testing.T) {
 		})
 	}
 }
+
+func TestAnalysisResponseIsUntrusted(t *testing.T) {
+	for _, tc := range []struct{ name, finish, extra, want string }{
+		{"truncated", "length", "", "截断"},
+		{"filtered", "content_filter", "", "过滤"},
+		{"missing-finish", "", "", "未收到"},
+		{"tool", "tool_calls", `,"tool_calls":[{"function":{"name":"send","arguments":"{}"}}]`, "工具"},
+		{"tool-on-stop", "stop", `,"tool_calls":[{"function":{"name":"send"}}]`, "工具"},
+		{"legacy-tool", "stop", `,"function_call":{"name":"send"}`, "工具"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var calls atomic.Int32
+			d, _ := analysisFixture(t, func(w http.ResponseWriter, r *http.Request) {
+				calls.Add(1)
+				io.WriteString(w, `{"choices":[{"finish_reason":"`+tc.finish+`","message":{"role":"assistant","content":"[E1] call-private"`+tc.extra+`}}],"usage":{"completion_tokens":3}}`)
+			})
+			p := prepareAnalysis(t, d, seedAnalysis(t))
+			r, err := d.ConfirmAnalysis(p.ID)
+			if err != nil || calls.Load() != 1 || !strings.Contains(r.Notice, tc.want) || r.Answer != "" || r.Output == nil || *r.Output != 3 {
+				t.Fatal("untrusted reply", err, r.Notice)
+			}
+		})
+	}
+}
+func TestAnalysisOutputCap(t *testing.T) {
+	for _, raw := range []string{
+		strings.Replace(analysisGood, "answer-private", strings.Repeat("a", analysisAnswerLimit+1), 1),
+		strings.Replace(analysisGood, `"completion_tokens":3`, `"completion_tokens":513`, 1),
+	} {
+		r := readAnalysis([]byte(raw), "secret-two", 512)
+		if r.Answer != "" || !strings.Contains(r.Notice, "过长") {
+			t.Fatal("unexpected answer over limit", r.Notice)
+		}
+	}
+}

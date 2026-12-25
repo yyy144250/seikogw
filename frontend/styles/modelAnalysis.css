@@ -40,3 +40,33 @@
   user-select: text;
   -webkit-user-select: text;
 }
+.analysisExplanation {
+  display: grid;
+  gap: 6px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.analysisExplanation .analysisText {
+  margin: 0;
+  max-height: 36vh;
+}
+.analysisExplanation dt {
+  font-weight: 600;
+}
+.analysisExplanation dd {
+  margin: 2px 0 0;
+}
+.analysisExplanation dl > div + div {
+  margin-top: 10px;
+}
+.analysisExplanation dd button {
+  display: inline-block;
+  padding: 0 5px;
+  height: 24px;
+  margin: 0 2px;
+  font-size: 12px;
+  color: var(--blue);
+  vertical-align: baseline;
+}
+.analysisExplanation [role="status"] {
+  color: #874b0c;
+}

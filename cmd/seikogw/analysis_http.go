@@ -53,10 +53,10 @@ func sendAnalysis(ctx context.Context, a preparedAnalysis) AnalysisResult {
 	if err != nil || len(raw) > analysisResponseLimit {
 		return AnalysisResult{Notice: "回复不完整或超出大小限制"}
 	}
-	return readAnalysis(raw, a.dest.key)
+	return readAnalysis(raw, a.dest.key, a.dest.target.MaxOutput)
 }
 
-func readAnalysis(raw []byte, key string) AnalysisResult {
+func readAnalysis(raw []byte, key string, maxOutput int) AnalysisResult {
 	var reply struct {
 		Error   json.RawMessage
 		Choices []struct {
@@ -91,7 +91,9 @@ func readAnalysis(raw []byte, key string) AnalysisResult {
 	switch {
 	case len(m.Calls) > 0 || m.Function != nil || c.Finish == "tool_calls" || c.Finish == "function_call":
 		r.Notice = "回复要求调用工具，已拒绝执行"
-	case c.Finish == "length" || len(m.Content) > analysisAnswerLimit:
+	case c.Finish == "content_filter":
+		r.Notice = "回答已被上游过滤，无法复核"
+	case c.Finish == "length" || len(m.Content) > analysisAnswerLimit || r.Output != nil && *r.Output > int64(maxOutput):
 		r.Notice = "回答截断或过长，无法复核"
 	case c.Finish == "stop" && m.Role == "assistant" && strings.TrimSpace(m.Content) != "" && !strings.Contains(m.Content, key):
 		r.Answer, r.Notice = m.Content, ""

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { api, type Price } from "./desktop";
 import type { BriefSource, BriefOptions, BriefPreview } from "./Brief";
+import { modelReply } from "./modelReply";
 import "./styles/modelAnalysis.css";
 
 export type AnalysisTarget = {
@@ -85,8 +86,8 @@ function Targets(props: Props) {
   return (
     <>
       <small>
-        上方为待分析的本机记录。请另选负责分析的 API
-        账号，仅显示本机目录中的可见 Chat 模型，尚未验证上游兼容性。
+        上方是本机计算的事实。请另选负责分析的 API 账号，仅显示本机目录中的可见
+        Chat 模型，尚未验证上游兼容性。
       </small>
       <select
         aria-label="负责分析的 API 账号和模型"
@@ -138,6 +139,7 @@ function SingleAnalysis({
   source,
   options,
   preview,
+  openEvidence,
 }: Props & { target: AnalysisTarget }) {
   const [plan, show] = useState<AnalysisPlan>();
   const [result, display] = useState<AnalysisResult>();
@@ -286,15 +288,54 @@ function SingleAnalysis({
             {result.Output ?? "未知"} Token
           </small>
           {result.Answer && (
-            <>
-              <b>模型解释 · 未核实</b>
-              <div className="analysisText" tabIndex={0}>
-                {result.Answer}
-              </div>
-            </>
+            <Explanation
+              answer={result.Answer}
+              preview={preview}
+              openEvidence={openEvidence}
+            />
           )}
         </>
       )}
     </>
+  );
+}
+
+function Explanation({
+  answer,
+  preview,
+  openEvidence,
+}: Pick<Props, "preview" | "openEvidence"> & { answer: string }) {
+  const reply = modelReply(answer, preview);
+  return (
+    <div className="analysisExplanation" role="region" aria-label="模型解释">
+      <b>模型解释 · 未核实</b>
+      <small>
+        上方摘要来自本机计算。可点击编号仅表示能查到对应请求，不能证明模型的说法。请核对后再采取行动。
+      </small>
+      {reply.warning && <small role="status">{reply.warning}</small>}
+      <dl className="analysisText" tabIndex={0}>
+        {reply.sections.map((section) => (
+          <div key={section.title}>
+            <dt>{section.title}</dt>
+            <dd>
+              {section.parts.map(({ text, link }, i) =>
+                link ? (
+                  <button
+                    type="button"
+                    aria-label={"回查原请求 " + link}
+                    key={i}
+                    onClick={() => openEvidence(link)}
+                  >
+                    {text} ↗
+                  </button>
+                ) : (
+                  text
+                ),
+              )}
+            </dd>
+          </div>
+        ))}
+      </dl>
+    </div>
   );
 }
