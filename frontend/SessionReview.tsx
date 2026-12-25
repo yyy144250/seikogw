@@ -1,3 +1,4 @@
+import { SessionHandoffs } from "./SessionHandoffs";
 import { Brief } from "./Brief";
 import {
   SessionFindings,
@@ -12,11 +13,12 @@ import type { Activity } from "./activity";
 import { fmt, usd } from "./activity";
 import { api } from "./desktop";
 import { useReport, Figures } from "./Explore";
-import type { SessionSummary } from "./sessionCenter";
+import type { SessionSummary, HandoffReport } from "./sessionCenter";
 
 export type SessionReport = {
   Totals: Activity["Totals"];
   Billing: Billing;
+  Handoffs: HandoffReport;
   Findings: SessionFinding[];
   ComparablePairs: number;
   Subscription: Activity["Totals"];
@@ -90,6 +92,13 @@ export function SessionReview({
         <b className="grow">消耗概览</b>
         <Brief source={{ Kind: "session", ID: item.Key, Snapshot: snapshot }} />
       </div>
+      {d.Handoffs && (
+        <SessionHandoffs
+          report={d.Handoffs}
+          session={item.Key}
+          snapshot={snapshot}
+        />
+      )}
       <Figures
         items={[
           ["快照内全部请求", fmt(t.Requests), fmt(d.Attempts) + " 次上游尝试"],

@@ -5,9 +5,11 @@ import { Page } from "./navigation";
 export const WithinSession = createContext(false);
 export function SessionLink({
   id,
+  snapshot,
   label = "查看关联会话",
 }: {
   id: string;
+  snapshot?: number;
   label?: string;
 }) {
   const nav = useContext(Navigate);
@@ -16,7 +18,7 @@ export function SessionLink({
   return (
     <button
       onClick={() => {
-        selectView("session-request", id);
+        selectView("session-request", { Request: id, Snapshot: snapshot });
         nav(Page.sessions);
       }}
     >

@@ -20,7 +20,7 @@ import "./styles/sessions.css";
 
 export default function Sessions() {
   const [q, set] = useView<SessionQuery>("session-filter", {});
-  const [request, jump] = useView("session-request", "");
+  const [request, jump] = useView<SessionQuery | null>("session-request", null);
   const [stamp, refresh] = useState(0);
   const [active, pick] = useState("");
   const [last, mark] = useView("session-last", "");
@@ -33,11 +33,11 @@ export default function Sessions() {
   useProjectUpdates(reload);
   const focus = useReport(
     [request, stamp],
-    () => api().Sessions({ Request: request }),
+    () => api().Sessions(request!),
     !!request,
   );
   const clear = () => {
-    jump("");
+    jump(null);
     pick("");
   };
   const item = request

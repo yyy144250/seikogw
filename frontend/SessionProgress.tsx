@@ -19,7 +19,13 @@ export function SessionProgress({ id }: { id: string }) {
     <section className="diagnosticCard" aria-label="原会话进展">
       <div className="row">
         <b className="grow">原会话进展</b>
-        {r?.Session && <SessionLink id={id} label="查看会话与工具交接" />}
+        {r?.Session && (
+          <SessionLink
+            id={id}
+            snapshot={r.Snapshot}
+            label="查看会话与工具交接"
+          />
+        )}
         <button className="bare" onClick={() => refresh((v) => v + 1)}>
           刷新进展
         </button>

@@ -43,3 +43,18 @@ test("会话样本从原快照按 ID 查回，拒绝错误会话、快照和记�
   ])
     await assert.rejects(() => get({ ...data, ...change }), /会话样本不可用/);
 });
+
+import { handoffSummary } from "./sessionCenter.ts";
+test("工具交接以配对数量为准，不按展示样本数判断执行结果", () => {
+  assert.equal(handoffSummary({}), "缺少可配对的工具记录");
+  assert.equal(
+    handoffSummary({
+      Matched: 8,
+      Pending: 2,
+      Ambiguous: 1,
+      Unattributed: 3,
+      Samples: [],
+    }),
+    "8 次可配对 · 2 次未见回传 · 1 次待核实 · 3 次仅见结果",
+  );
+});

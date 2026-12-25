@@ -73,3 +73,27 @@ export async function sessionSample(
     throw new Error("会话样本不可用");
   return row;
 }
+
+export type HandoffReport = {
+  Matched: number;
+  Pending: number;
+  Ambiguous: number;
+  Unattributed: number;
+  Partial: boolean;
+  Samples:
+    | { Proposed: string; Returned: string; At: number; ReturnAt: number }[]
+    | null;
+};
+
+export function handoffSummary(r: HandoffReport) {
+  if (!r.Matched && !r.Pending && !r.Unattributed && !r.Ambiguous)
+    return "缺少可配对的工具记录";
+  return [
+    r.Matched + " 次可配对",
+    r.Pending && r.Pending + " 次未见回传",
+    r.Ambiguous && r.Ambiguous + " 次待核实",
+    r.Unattributed && r.Unattributed + " 次仅见结果",
+  ]
+    .filter(Boolean)
+    .join(" · ");
+}
