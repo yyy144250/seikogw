@@ -146,3 +146,87 @@ func TestSessionLabels(t *testing.T) {
 		t.Fatal(list, err)
 	}
 }
+
+func TestScopedHistoryKeysAndSearch(t *testing.T) {
+	db, err := Open(filepath.Join(t.TempDir(), "history"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	shared := insight.Fingerprint("shared")
+	rows := []insight.Event{
+		{ID: "one", Client: "codex", Session: shared, At: 1, Response: "response"},
+		{ID: "two", Client: "codex", Session: shared, At: 2, OriginDevice: "device"},
+		{ID: "three", Client: "codex", Session: shared, At: 3, LauncherRevision: "other"},
+		{ID: "four", Client: "codex", Session: shared, At: 4, CodexBuiltin: true},
+		{ID: "child", Client: "codex", Parent: "response", At: 5},
+	}
+	if err = db.write(rows); err != nil {
+		t.Fatal(err)
+	}
+	list, err := db.Sessions(SessionQuery{Request: "child"})
+	if err != nil || len(list.Rows) != 1 {
+		t.Fatal(err, list)
+	}
+	key := list.Rows[0].Key
+	page, err := db.Activity(ActivityQuery{Session: key})
+	if err != nil || page.Count != 2 || page.Rows[0].Session != key || page.Rows[1].Session != key {
+		t.Fatal("scoped activity", err, page.Count)
+	}
+	page, err = db.Activity(ActivityQuery{Session: shared})
+	if err != nil || page.Count != 0 {
+		t.Fatal("unscoped filter", err, page.Count)
+	}
+	hist, err := db.History(10)
+	if err != nil || len(hist) != 5 {
+		t.Fatal(err)
+	}
+	seen := map[string]int{}
+	for _, e := range hist {
+		seen[e.Session]++
+	}
+	if len(seen) != 4 || seen[key] != 2 || seen[shared] != 0 {
+		t.Fatal(seen)
+	}
+	found, err := db.Sessions(SessionQuery{Search: hist[0].Session})
+	if err != nil || len(found.Rows) != 1 || found.Rows[0].Key != key {
+		t.Fatal("history search", found, err)
+	}
+	calls, err := db.SessionCalls(key, list.Snapshot, 0)
+	if err != nil || len(calls) != 2 || calls[0].Session != key || calls[1].Session != key {
+		t.Fatal("detail", err)
+	}
+	portfolio, err := db.Portfolio(Scope{From: 0, Until: 10})
+	if err != nil || portfolio.Sessions != 4 {
+		t.Fatal("portfolio", portfolio.Sessions, err)
+	}
+}
+
+func TestHistoryParentsAcrossPages(t *testing.T) {
+	db, err := Open(filepath.Join(t.TempDir(), "local"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	if err = db.write([]insight.Event{
+		{ID: "root", Session: "explicit", Response: "r", At: 10},
+		{ID: "leaf", Parent: "r", At: 11},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	page, err := db.Activity(ActivityQuery{Limit: 1})
+	if err != nil || len(page.Rows) != 1 || page.Rows[0].Session == "" {
+		t.Fatalf("missing off-page parent: %v %v", page.Rows, err)
+	}
+	if err = db.write([]insight.Event{{ID: "other", Response: "r", Session: "other", At: 1}}); err != nil {
+		t.Fatal(err)
+	}
+	calls, err := db.History(2)
+	if err != nil || len(calls) != 2 || calls[0].Session != "" {
+		t.Fatal("ambiguous parent outside page", err)
+	}
+	frozen, err := db.Activity(ActivityQuery{ID: "leaf", Snapshot: page.Snapshot})
+	if err != nil || len(frozen.Rows) != 1 || frozen.Rows[0].Session != page.Rows[0].Session {
+		t.Fatal("old snapshot changed", err)
+	}
+}

@@ -210,3 +210,30 @@ func TestCodexLoginCatalogDefault(t *testing.T) {
 		t.Fatal("custom models could preempt native default")
 	}
 }
+
+func TestCodexLoginConflictingSessions(t *testing.T) {
+	sink := new(capture)
+	peer := loginTransport(func(r *http.Request) (*http.Response, error) {
+		if r.Header.Get("Session_id") != "first" {
+			t.Fatal("changed official upstream header")
+		}
+		return &http.Response{StatusCode: 200, Header: http.Header{"Content-Type": {"application/json"}}, Body: io.NopCloser(strings.NewReader(`{"id":"next","output":[]}`))}, nil
+	})
+	var cfg config.Config
+	cfg.GatewayKey = "admin"
+	h, _, _ := newGateway(cfg, sink, "", peer)
+	var b CodexBinding
+	b.BindLogin("desktop", "demo", nil, nil)
+	gw := b.Handler(h, "admin")
+	for _, other := range []string{"Session_id", "Session-Id"} {
+		req := httptest.NewRequest(http.MethodPost, CodexBuiltinPath+"demo/responses", strings.NewReader(`{"model":"gpt-demo","previous_response_id":"old"}`))
+		req.Header.Set("Authorization", "Bearer fake-login")
+		req.Header.Add("Session_id", "first")
+		req.Header.Add(other, "second")
+		rec := httptest.NewRecorder()
+		gw.ServeHTTP(rec, req)
+		if rec.Code != 200 || sink.event.ID == "" || sink.event.Session != "" || sink.event.Parent != "" {
+			t.Errorf("conflict inherited a session via %s: HTTP %d, session=%q parent=%q", other, rec.Code, sink.event.Session, sink.event.Parent)
+		}
+	}
+}

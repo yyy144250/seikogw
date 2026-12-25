@@ -45,4 +45,11 @@ export function useTrayNavigation(
     if (env instanceof HTMLButtonElement) env.click();
     jump(undefined);
   }, [pending, page, blocked]);
+
+  // The alert button closes its own dialog in the same React update.
+  // Wait for that commit before cancelling the page's scroll restoration.
+  return () => {
+    nav(Page.home);
+    jump({ action: "live", page: Page.home });
+  };
 }

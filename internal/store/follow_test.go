@@ -109,3 +109,40 @@ func TestNoRecoveryFromGenerationLimits(t *testing.T) {
 		t.Error("missing stop reason presented as recovery")
 	}
 }
+
+func TestFollowUpPurpose(t *testing.T) {
+	db, err := Open(filepath.Join(t.TempDir(), "calls"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	turn := func(id string, at int64) insight.Event {
+		e := sampleStream(id, at)
+		e.Purpose = "ordinary"
+		return e
+	}
+	original := turn("base", 100)
+	original.StreamEnd = insight.StreamFailed
+	check := func(state, latest string, events ...insight.Event) {
+		t.Helper()
+		if err := db.write(events); err != nil {
+			t.Fatal(err)
+		}
+		r, err := db.FollowUp(original.ID)
+		if err != nil || r.State != state || r.Later == nil || r.Later.ID != latest {
+			t.Fatalf("%+v %v", r, err)
+		}
+	}
+	suggestion := turn("suggestion", 129)
+	suggestion.Purpose = "suggestion"
+	title := turn("title", 150)
+	title.Purpose = "title"
+	builtin := turn("builtin", 160)
+	builtin.CodexBuiltin = true
+	check("completed", "retry", original, suggestion, turn("retry", 130), title, builtin)
+	fail := turn("again", 170)
+	fail.StreamEnd = insight.StreamFailed
+	check("failed", "again", fail)
+	// Missing purpose evidence cannot be silently skipped to claim recovery.
+	check("unknown", "no-evidence", turn("ok", 180), sampleStream("no-evidence", 190))
+}

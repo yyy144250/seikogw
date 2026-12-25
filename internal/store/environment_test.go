@@ -111,3 +111,33 @@ func TestBaselineWindows(t *testing.T) {
 		}
 	}
 }
+
+func TestFallbackUsesEntryConditions(t *testing.T) {
+	native := sampleStream("native", 110)
+	native.Purpose = "ordinary"
+	bridge := sampleStream("bridge", 110)
+	bridge.Purpose = native.Purpose
+	bridge.Protocol = "/v1/chat/completions"
+	bridge.Wire.Attempts[0].Status = 405
+	bridge.Wire.Add(trace.Attempt{Protocol: bridge.Protocol, Effort: "high", Status: 200, Fallback: true})
+	bridge.Attempts = 2
+	missing := bridge
+	missing.Wire = &trace.Trace{Inbound: "high", Truncated: true}
+	relay := bridge
+	relay.Wire = &trace.Trace{Inbound: "high", Attempts: []trace.Attempt{{Relay: true}, {Fallback: true}}}
+	other := bridge
+	other.Purpose = "suggestion"
+	differentEffort := sampleStream("medium", 100)
+	differentEffort.Purpose = native.Purpose
+	differentEffort.Wire.Inbound = "medium"
+	for _, anchor := range []insight.Event{native, bridge} {
+		c := newCohort(anchor, 20)
+		for _, e := range []insight.Event{native, bridge, missing, relay, other, differentEffort} {
+			c.add(&e)
+		}
+		w := c.report()
+		if w.EntryRequests != 4 || w.FallbackSamples != 2 || w.FallbackCalls != 1 || w.Data.Requests != 1 {
+			t.Fatalf("anchor %s: %+v", anchor.ID, w)
+		}
+	}
+}

@@ -1,6 +1,7 @@
 package store
 
 import (
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"time"
@@ -78,8 +79,18 @@ func (s *Store) activity(q ActivityQuery, maxPage int) (ActivityPage, error) {
 			return p, err
 		}
 	}
-	sql := "SELECT c.event," + projectFields + " FROM calls c " + projectJoin + " WHERE c.rowid<=?"
-	args := []any{p.Snapshot}
+	var prefix, membership string
+	var args []any
+	if q.Session != "" {
+		if _, err := s.indexSessions(p.Snapshot); err != nil {
+			return p, err
+		}
+		prefix = sessionMembers
+		membership = " JOIN members m ON m.seq=c.rowid "
+		args = append(args, sql.Named("snapshot", p.Snapshot), sql.Named("sid", q.Session))
+	}
+	sql := prefix + "SELECT c.event," + projectFields + " FROM calls c " + membership + projectJoin + " WHERE c.rowid<=?"
+	args = append(args, p.Snapshot)
 	add := func(condition string, value any) { sql += " AND " + condition + "?"; args = append(args, value) }
 	if q.From > 0 {
 		add("c.at>=", q.From)
@@ -125,7 +136,7 @@ func (s *Store) activity(q ActivityQuery, maxPage int) (ActivityPage, error) {
 		if err = json.Unmarshal(raw, &e); err != nil {
 			return p, err
 		}
-		if q.Outlet && !outlet(&e) || q.Target != "" && metering.Target(&e) != q.Target || q.Session != "" && e.Session != q.Session || q.Line != "" && metering.LineKey(&e) != q.Line || q.Launcher != "" && q.Launcher != e.LauncherRevision {
+		if q.Outlet && !outlet(&e) || q.Target != "" && metering.Target(&e) != q.Target || q.Line != "" && metering.LineKey(&e) != q.Line || q.Launcher != "" && q.Launcher != e.LauncherRevision {
 			continue
 		}
 		e.Outcome = e.Result()
@@ -137,6 +148,11 @@ func (s *Store) activity(q ActivityQuery, maxPage int) (ActivityPage, error) {
 			continue
 		}
 		if p.Count >= q.Offset && len(p.Rows) < q.Limit {
+			if q.Session != "" {
+				e.Session = q.Session
+			} else {
+				e.Session = insight.SessionKey(&e)
+			}
 			p.Rows = append(p.Rows, e)
 		}
 		p.Count++
@@ -174,7 +190,12 @@ func (s *Store) activity(q ActivityQuery, maxPage int) (ActivityPage, error) {
 		}
 	}
 	p.Purposes, p.Choices = breakdown.report()
-	insight.Link(p.Rows)
+	if err = rows.Err(); err != nil {
+		return p, err
+	}
+	if err = s.resolveSessionParents(p.Rows, p.Snapshot); err != nil {
+		return p, err
+	}
 	insight.Diagnose(p.Rows)
-	return p, rows.Err()
+	return p, nil
 }

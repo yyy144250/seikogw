@@ -24,7 +24,7 @@ func (s *Store) Alerts(snapshot int64, now time.Time) (*AlertPage, error) {
 	if err != nil || end == snapshot && snapshot > 0 {
 		return nil, err
 	}
-	rows, err := s.rangeRows(300, now.Add(-insight.BurstWindow).UnixMilli(), now.UnixMilli()+1, end, 0)
+	rows, err := s.rangeObservations(300, now.Add(-insight.BurstWindow).UnixMilli(), now.UnixMilli()+1, end, 0)
 	if err != nil {
 		return nil, err
 	}

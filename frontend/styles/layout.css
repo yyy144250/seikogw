@@ -123,8 +123,10 @@ select {
   margin-inline: -12px;
   padding: 10px 12px;
   overflow-y: auto;
+  /* Fade clipped rows at the edges of a short sidebar. */
+  -webkit-mask-image: linear-gradient(transparent, black 8px, black calc(100% - 8px), transparent);
   overscroll-behavior: contain;
-  scroll-padding: 8px;
+  scroll-padding: 12px;
   --wails-draggable: no-drag;
 }
 .sideNav > div + div {

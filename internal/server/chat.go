@@ -72,7 +72,12 @@ func (g *gateway) handleBound(w http.ResponseWriter, r *http.Request, login *cod
 		return
 	}
 	// 鉴权和基础校验通过后才生成追踪记录，同一次请求的重试共用 ID。
-	event = insight.Event{Client: g.clientName, Session: insight.Session(r.Header), Parent: insight.Fingerprint(meta.Previous), ID: uuid.NewString(), At: rec.start.UnixMilli(), Model: meta.Model, Path: rec.path}
+	sessionID, conflict := insight.SessionEvidence(r.Header)
+	if conflict {
+		// Discard only the attribution hint; forward the original payload.
+		meta.Previous = ""
+	}
+	event = insight.Event{Client: g.clientName, Session: sessionID, Parent: insight.Fingerprint(meta.Previous), ID: uuid.NewString(), At: rec.start.UnixMilli(), Model: meta.Model, Path: rec.path}
 	if session != nil {
 		event.Client = "codex-app"
 	} else if entry, ok := r.Context().Value(launcherKey{}).(Launcher); ok {

@@ -23,10 +23,15 @@ export function Sidebar({
     const reveal = () => {
       const current = el.querySelector('[aria-current="page"]');
       if (!current) return;
-      const item = current.getBoundingClientRect();
       const frame = el.getBoundingClientRect();
-      if (item.top < frame.top || item.bottom > frame.bottom)
-        current.scrollIntoView({ block: "nearest" });
+      const group = current.closest('[role="group"]');
+      const target =
+        group && group.getBoundingClientRect().height + 24 <= frame.height
+          ? group
+          : current;
+      const item = target.getBoundingClientRect();
+      if (item.top < frame.top + 8 || item.bottom > frame.bottom - 8)
+        target.scrollIntoView({ block: "nearest" });
     };
     reveal();
     const observer = new ResizeObserver(reveal);

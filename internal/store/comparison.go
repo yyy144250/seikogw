@@ -49,7 +49,7 @@ func (s *Store) CompareUsage(before, after, dimension string) (metering.Comparis
 		case "project":
 			key = project
 		case "session":
-			key = r.Session
+			key = insight.SessionKey(&r)
 		}
 		if key == "" {
 			key = "未归属"

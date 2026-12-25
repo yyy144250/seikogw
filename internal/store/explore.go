@@ -55,6 +55,7 @@ func (s *Store) walkPeriods(q Scope, snapshot, previous, until int64, visit func
 			continue
 		}
 		e.Project, e.Revision, e.ProjectID, e.ProjectSource = project, revision, id, source
+		e.Session = insight.SessionKey(&e)
 		e.Outcome = e.Result()
 		visit(&e)
 	}

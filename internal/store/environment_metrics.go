@@ -4,19 +4,21 @@ import (
 	"errors"
 	"time"
 
+	"github.com/yyy144250/seikogw/internal/doctor"
 	"github.com/yyy144250/seikogw/internal/insight"
 	"github.com/yyy144250/seikogw/internal/metering"
 )
 
-// EnvironmentWindow counts only observations matching the anchor configuration.
+// EnvironmentWindow counts fallbacks at ingress, then restricts other metrics
+// to requests with the same observed destination and protocol as the anchor.
 // Keep the input denominator for cache reporting separate from all known input.
 type EnvironmentWindow struct {
-	From, Until                              int64
-	Data                                     *metering.Variant
-	TotalMS                                  float64
-	Timed                                    int
-	CacheInput, CacheRead                    int64
-	FallbackSamples, FallbackCalls, Attempts int
+	From, Until                                             int64
+	Data                                                    *metering.Variant
+	TotalMS                                                 float64
+	Timed                                                   int
+	CacheInput, CacheRead                                   int64
+	EntryRequests, FallbackSamples, FallbackCalls, Attempts int
 }
 type EnvironmentMetrics struct {
 	Base, Selected EnvironmentWindow
@@ -32,9 +34,32 @@ type cohort struct {
 func newCohort(anchor insight.Event, span int64) *cohort {
 	return &cohort{anchor: anchor, config: metering.ObserveConfig(&anchor), window: EnvironmentWindow{From: anchor.At + 1 - span, Until: anchor.At + 1}}
 }
+
+// Exclude all outbound and derived fields here. Matching on final protocol
+// or fallback status would force the fallback rate toward 0% or 100%.
+func sameEntry(a, b metering.ObservedConfig) bool {
+	return a.Client == b.Client && a.Launcher == b.Launcher && a.Expected == b.Expected &&
+		a.Entry == b.Entry && a.Path == b.Path && a.Stream == b.Stream && a.Inbound == b.Inbound &&
+		a.Limit == b.Limit && a.ConfiguredWindow == b.ConfiguredWindow
+}
+
 func (c *cohort) add(e *insight.Event) {
 	w := &c.window
-	if e.At < w.From || e.At >= w.Until || e.OriginDevice != c.anchor.OriginDevice || e.Purpose != c.anchor.Purpose || e.CodexBuiltin != c.anchor.CodexBuiltin || metering.ObserveConfig(e) != c.config {
+	if e.At < w.From || e.At >= w.Until || e.OriginDevice != c.anchor.OriginDevice || e.Purpose != c.anchor.Purpose || e.CodexBuiltin != c.anchor.CodexBuiltin {
+		return
+	}
+	cfg := metering.ObserveConfig(e)
+	if !sameEntry(cfg, c.config) {
+		return
+	}
+	w.EntryRequests++
+	if fallback, known := doctor.ProtocolFallback(e); known {
+		w.FallbackSamples++
+		if fallback {
+			w.FallbackCalls++
+		}
+	}
+	if cfg != c.config {
 		return
 	}
 	c.variants.Add(e)
@@ -47,15 +72,6 @@ func (c *cohort) add(e *insight.Event) {
 		w.CacheRead += e.Cached
 	}
 	w.Attempts += e.Attempts
-	if t := e.Wire; t != nil && !t.Truncated && len(t.Attempts) == e.Attempts && e.Attempts > 0 {
-		w.FallbackSamples++
-		for _, attempt := range t.Attempts {
-			if attempt.Fallback {
-				w.FallbackCalls++
-				break
-			}
-		}
-	}
 }
 func (c *cohort) report() EnvironmentWindow {
 	if options := c.variants.Report("", "").Options; len(options) > 0 {

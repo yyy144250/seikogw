@@ -157,13 +157,17 @@ export function ActivityPanel({
               ),
             )}
           </div>
-          <button
-            className="bare"
-            onClick={() => set({ ...query, Outcome: q.Outcome })}
-          >
-            <RefreshCw />
-            刷新
-          </button>
+          {query.Snapshot ? (
+            <small>固定快照 · 关闭后在原页刷新</small>
+          ) : (
+            <button
+              className="bare"
+              onClick={() => set({ ...query, Outcome: q.Outcome })}
+            >
+              <RefreshCw />
+              刷新
+            </button>
+          )}
         </div>
       }
     >

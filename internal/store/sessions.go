@@ -77,11 +77,7 @@ func (s *Store) sessionBatch(since, until int64) (int64, error) {
 		}
 		// Scope is derived solely from observed gateway context. A dedicated
 		// task or launcher partitions evidence but never creates a session.
-		scope := insight.SessionScope(&e)
-		var sid string
-		if e.Session != "" {
-			sid = insight.Fingerprint(scope + "|" + e.Session)
-		}
+		scope, sid := insight.SessionIdentity(&e)
 		var t metering.Totals
 		t.Add(e)
 		args = append(args, []any{next, e.ID, e.At, e.At + int64(e.DurationMS), scope, sid, e.Response, e.Parent, e.Client, e.Model, e.Task.ID, e.LauncherRevision, e.Attempts, e.Result() == "failure", e.Result() == "unknown", t.Known, t.Input + t.Output, t.Priced, t.Cost})
@@ -119,7 +115,9 @@ func (s *Store) sessionBatch(since, until int64) (int64, error) {
 // Every child has exactly one parent, so a cycle has no reachable anchor.
 const sessionMembers = `WITH RECURSIVE members(seq,identity) AS (
  SELECT seq,sid FROM session_index WHERE seq<=:snapshot AND sid<>'' AND (:sid='' OR sid=:sid)
- UNION ALL
+` + sessionChildren
+
+const sessionChildren = ` UNION ALL
  SELECT child.seq,m.identity FROM members m
  JOIN session_index p ON p.seq=m.seq
  JOIN session_index child ON child.scope=p.scope AND child.parent=p.response
@@ -127,6 +125,60 @@ const sessionMembers = `WITH RECURSIVE members(seq,identity) AS (
  AND NOT EXISTS (SELECT 1 FROM session_index other WHERE other.scope=p.scope
  AND other.response<>'' AND other.response=p.response AND other.seq<>p.seq AND other.seq<=:snapshot)
 ) `
+
+// Resolve only the page's unanchored chains, using the same snapshot as
+// the history query. A duplicate response outside the page still disqualifies
+// the edge. UNION (not UNION ALL) bounds the ancestor set even for cycles.
+func (s *Store) resolveSessionParents(events []insight.Event, snapshot int64) error {
+	slots := map[string]int{}
+	var ids []string
+	for i := range events {
+		e := &events[i]
+		if e.Session == "" && e.Parent != "" && outlet(e) {
+			ids = append(ids, e.ID)
+			slots[e.ID] = i
+		}
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+	latest, err := s.ActivitySnapshot()
+	if err != nil {
+		return err
+	}
+	snapshot, err = s.indexSessions(min(latest, snapshot))
+	if err != nil {
+		return err
+	}
+	raw, err := json.Marshal(ids)
+	if err != nil {
+		return err
+	}
+	rows, err := s.db.Query(`WITH RECURSIVE lineage(seq) AS (
+ SELECT seq FROM session_index WHERE id IN (SELECT value FROM json_each(:ids)) AND seq<=:snapshot
+ UNION
+ SELECT p.seq FROM lineage l
+ JOIN session_index child ON child.seq=l.seq
+ JOIN session_index p ON p.scope=child.scope AND p.response=child.parent
+ WHERE child.sid='' AND child.parent<>'' AND p.response<>'' AND p.seq<=:snapshot
+ ), members(seq,identity) AS (
+ SELECT seq,sid FROM session_index WHERE seq IN lineage AND sid<>''
+`+sessionChildren+`
+ SELECT i.id,m.identity FROM members m JOIN session_index i ON i.seq=m.seq
+ WHERE i.id IN (SELECT value FROM json_each(:ids))`, sql.Named("ids", string(raw)), sql.Named("snapshot", snapshot))
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var id, key string
+		if err = rows.Scan(&id, &key); err != nil {
+			return err
+		}
+		events[slots[id]].Session = key
+	}
+	return rows.Err()
+}
 
 type SessionQuery struct {
 	Key, Request, Search, Client, Model, Project string
@@ -226,6 +278,7 @@ func (s *Store) SessionCalls(key string, snapshot int64, offset int) ([]insight.
 		if err = json.Unmarshal(raw, &e); err != nil {
 			return nil, err
 		}
+		e.Session = key // includes members proved by the parent chain
 		e.Outcome = e.Result()
 		e.Project, e.Revision, e.ProjectID, e.ProjectSource = name, revision, id, source
 		events = append(events, e)

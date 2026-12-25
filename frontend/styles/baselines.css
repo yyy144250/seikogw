@@ -39,3 +39,22 @@
   background: #f5f7fa;
   border-radius: 8px;
 }
+
+.baselineView .environmentHeader {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  align-items: center;
+  background: #f6f8fb;
+  border-bottom: 1px solid var(--line);
+}
+.baselineView .pair {
+  line-height: 1.55;
+  font-variant-numeric: tabular-nums;
+}
+.baselineView .pair:not(.environmentHeader):hover {
+  box-shadow: inset 3px 0 0 #b3c6e8;
+}
+.baselineView .pair + small {
+  margin-block: 10px;
+}

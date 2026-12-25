@@ -390,6 +390,17 @@ export function Home({ ui }: { ui: DesktopUI }) {
           >
             <GitCompareArrows /> 对比昨日同期
           </button>
+          <button
+            className="bare"
+            onClick={() => {
+              selectView("usage.source", "请求用途");
+              selectView("purposeRange", { period: "今天" });
+              selectView("purposeFilter", {});
+              nav(Page.usage);
+            }}
+          >
+            请求用途
+          </button>
           <button className="bare" onClick={() => nav(Page.usage)}>
             用量分析
             <ChevronRight />

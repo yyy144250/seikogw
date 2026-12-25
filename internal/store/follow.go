@@ -14,7 +14,8 @@ type FollowUp struct {
 }
 
 // FollowUp compares the latest persisted request in the same client/task/device
-// and logical model. Do not skip newer unfavorable or ambiguous observations.
+// and logical model. Exclude distinct purposes before checking overlap, but
+// do not skip newer unfavorable or ambiguous observations.
 func (s *Store) FollowUp(id string) (FollowUp, error) {
 	var out FollowUp
 	var raw []byte
@@ -35,7 +36,8 @@ func (s *Store) FollowUp(id string) (FollowUp, error) {
  AND json_extract(event,'$.Client')=? AND json_extract(event,'$.Model')=?
  AND coalesce(json_extract(event,'$.Task.ID'),'')=?
  AND coalesce(json_extract(event,'$.OriginDevice'),'')=?
- ORDER BY at DESC,rowid DESC`, original.At, out.Until, id, original.Client, original.Model, original.Task.ID, original.OriginDevice)
+ AND coalesce(json_extract(event,'$.CodexBuiltin'),0)=?
+ ORDER BY at DESC,rowid DESC`, original.At, out.Until, id, original.Client, original.Model, original.Task.ID, original.OriginDevice, original.CodexBuiltin)
 	if err != nil {
 		return out, err
 	}
@@ -48,7 +50,12 @@ func (s *Store) FollowUp(id string) (FollowUp, error) {
 		if err = json.Unmarshal(raw, &e); err != nil {
 			return out, err
 		}
+		if original.Purpose != "" && original.Purpose != "unknown" &&
+			e.Purpose != "" && e.Purpose != "unknown" && e.Purpose != original.Purpose {
+			continue
+		}
 		if out.Later == nil {
+			e.Session = insight.SessionKey(&e)
 			e.Outcome = e.Result()
 			out.Later = &e
 			if float64(e.At-original.At) <= original.DurationMS {
@@ -64,7 +71,7 @@ func (s *Store) FollowUp(id string) (FollowUp, error) {
 		return out, err
 	}
 	if out.Later == nil {
-		out.Reason = "此范围内还没有同入口、任务、设备及请求模型的后续记录。"
+		out.Reason = "此范围内还没有同入口、任务、设备、用途及请求模型的后续记录。"
 		return out, nil
 	}
 	out.State, out.Reason = original.CompareLater(out.Later)

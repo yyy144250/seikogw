@@ -108,7 +108,11 @@ func (s *Store) write(batch []insight.Event) error {
 
 // History 返回最近的用量事件，并补上项目关联和会话串联。
 func (s *Store) History(limit int) ([]insight.Event, error) {
-	return s.rangeRows(limit, 0, 1<<62, 1<<62, 0)
+	snapshot, err := s.ActivitySnapshot()
+	if err != nil {
+		return nil, err
+	}
+	return s.rangeRows(limit, 0, 1<<62, snapshot, 0)
 }
 
 type UsagePage struct {
@@ -125,6 +129,16 @@ func (s *Store) Usage(from, until, snapshot int64, offset int) (UsagePage, error
 	return UsagePage{Rows: a.Rows, Snapshot: a.Snapshot, Count: int64(a.Count), Known: a.Totals.Known, Tokens: a.Totals.Input + a.Totals.Output, Priced: a.Totals.Priced, Cost: a.Totals.Cost}, nil
 }
 func (s *Store) rangeRows(limit int, from, until, snapshot int64, offset int) ([]insight.Event, error) {
+	events, err := s.rangeObservations(limit, from, until, snapshot, offset)
+	if err != nil {
+		return nil, err
+	}
+	return events, s.resolveSessionParents(events, snapshot)
+}
+
+// Background alerts need bounded observations only. Resolve historical
+// parent chains on demand when the user opens a request or session.
+func (s *Store) rangeObservations(limit int, from, until, snapshot int64, offset int) ([]insight.Event, error) {
 	rows, e := s.db.Query(`SELECT c.event,`+projectFields+` FROM
  (SELECT id,event,at,rowid AS seq FROM calls WHERE at>=? AND at<? AND rowid<=? ORDER BY at DESC,rowid DESC LIMIT ? OFFSET ?) c
  `+projectJoin+`
@@ -144,10 +158,13 @@ func (s *Store) rangeRows(limit int, from, until, snapshot int64, offset int) ([
 		if e = json.Unmarshal([]byte(data), &v); e != nil {
 			return nil, e
 		}
+		v.Session = insight.SessionKey(&v)
 		v.Outcome = v.Result()
 		v.Project, v.Revision, v.ProjectID, v.ProjectSource = project, revision, id, source
 		events = append(events, v)
 	}
-	insight.Link(events)
-	return events, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return events, nil
 }

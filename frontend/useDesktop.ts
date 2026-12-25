@@ -31,7 +31,7 @@ export function useDesktop() {
     name: string;
     value: string;
   }>();
-  useTrayNavigation(page, nav, busy || !!modal);
+  const revealLive = useTrayNavigation(page, nav, busy || !!modal);
   const [id, select] = useState(0),
     [catalogs, save] = useState<Record<string, string[]>>({}),
     [query, search] = useState(""),
@@ -207,6 +207,7 @@ export function useDesktop() {
     pickModel,
     page,
     go: nav,
+    revealLive,
     backPage,
     back,
     state,

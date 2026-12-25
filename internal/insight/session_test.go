@@ -15,3 +15,26 @@ func TestLink(t *testing.T) {
 		t.Fatal(r)
 	}
 }
+
+func TestSessionRejectsConflictingHeaders(t *testing.T) {
+	for _, values := range []struct {
+		headers map[string][]string
+		want    string
+	}{
+		{map[string][]string{"Session_id": {"first", "second"}}, ""},
+		{map[string][]string{"Session_id": {"first"}, "Session-Id": {"second"}}, ""},
+		{map[string][]string{"X-Seiko-Session": {"first"}, "X-Claude-Code-Session-Id": {"second"}}, ""},
+		{map[string][]string{"Session-Id": {"first, second"}}, ""},
+		{map[string][]string{"Session-Id": {" first ", "first"}, "Session_id": {"first"}}, "first"},
+	} {
+		h := http.Header{}
+		for name, xs := range values.headers {
+			for _, x := range xs {
+				h.Add(name, x)
+			}
+		}
+		if got := Session(h); got != Fingerprint(values.want) {
+			t.Errorf("unexpected session for %v: %q", h, got)
+		}
+	}
+}

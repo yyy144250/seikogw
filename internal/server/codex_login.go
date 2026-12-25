@@ -120,8 +120,10 @@ func (g *gateway) codexLoginRequest(w http.ResponseWriter, r *http.Request) {
 	}
 	req.Header = make(http.Header)
 	for _, k := range []string{"Session_id", "Session-Id"} {
-		if v := headers.Get(k); v != "" {
-			req.Header.Set(k, v)
+		// Keep duplicate values for local conflict detection. The official
+		// forwarding allowlist above remains unchanged.
+		for _, v := range r.Header.Values(k) {
+			req.Header.Add(k, v)
 		}
 	}
 	req.Header.Set("Authorization", "Bearer "+g.admin)

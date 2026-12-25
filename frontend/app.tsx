@@ -161,7 +161,7 @@ function App() {
           </button>
           <Alerts
             settings={() => { category("通用"); nav(Page.settings); }}
-            live={() => nav(Page.home)}
+            live={ui.revealLive}
           />
           <button
             title="设置"

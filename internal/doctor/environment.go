@@ -118,17 +118,28 @@ func tools(e *insight.Event) string {
 	return strconv.Itoa(e.Inbound.Tools)
 }
 func fallback(e *insight.Event) string {
+	seen, known := ProtocolFallback(e)
+	if !known {
+		return ""
+	}
+	if seen {
+		return "有"
+	}
+	return "无"
+}
+
+// ProtocolFallback requires the full sequence of local attempts. One request
+// contributes at most one fallback, even when there are multiple retries.
+func ProtocolFallback(e *insight.Event) (seen, known bool) {
 	w := e.Wire
 	if w == nil || w.Truncated || len(w.Attempts) != e.Attempts || e.Attempts == 0 {
-		return ""
+		return false, false
 	}
 	for _, a := range w.Attempts {
 		if a.Relay {
-			return ""
+			return false, false
 		}
-		if a.Fallback {
-			return "有"
-		}
+		seen = seen || a.Fallback
 	}
-	return "无"
+	return seen, true
 }

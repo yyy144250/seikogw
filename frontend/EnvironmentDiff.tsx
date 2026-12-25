@@ -99,7 +99,7 @@ export function EnvironmentDiff({
           </div>
           <div>
             {(all || d.Changes > 0) && (
-              <div className="pair">
+              <div className="pair environmentHeader">
                 <small>检查项</small>
                 <b>基线</b>
                 <b>{other ? "选中请求" : "最近请求"}</b>
