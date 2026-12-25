@@ -88,3 +88,13 @@ func (d *Desktop) ChangeExtension(id, action string) error {
 	}
 	return errors.New("未知扩展操作")
 }
+
+func (d *Desktop) EnableExtension(id, digest string, grants []string) error {
+	h := &d.ext
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if h.registry == nil {
+		return unavailableExtension
+	}
+	return h.registry.Enable(id, digest, grants)
+}

@@ -65,3 +65,24 @@ func TestExtensionPicker(t *testing.T) {
 		t.Fatal("cancel", e)
 	}
 }
+
+func TestExtensionConsent(t *testing.T) {
+	d, _ := testExtension(t)
+	p, err := d.PickExtension()
+	if err != nil || d.RegisterExtension(p.Digest) != nil {
+		t.Fatal(err)
+	}
+	if d.EnableExtension(p.ID, p.Digest, []string{extensions.UsageCost}) == nil {
+		t.Fatal("orphan cost grant")
+	}
+	if err := d.EnableExtension(p.ID, p.Digest, []string{extensions.UsageSummary}); err != nil {
+		t.Fatal(err)
+	}
+	lease, err := d.ext.registry.Start(p.ID, "overview")
+	if err != nil || d.ext.registry.Allowed(lease.Token, extensions.UsageCost) {
+		t.Fatal(err)
+	}
+	if err := d.ChangeExtension(p.ID, "disable"); err != nil || d.ext.registry.Allowed(lease.Token, "") {
+		t.Fatal(err)
+	}
+}

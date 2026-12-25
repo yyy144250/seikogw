@@ -94,7 +94,7 @@ export function ExtensionCenter({
         </button>
       </div>
       <p>
-        仅加载你已审阅的开发项目。作者信息由扩展自述。加载不会安装依赖或运行构建命令。
+        仅限已审阅的本地开发扩展，请勿加载来源不明的代码。作者信息由扩展自述。加载不会安装依赖或运行构建命令。
       </p>
       {message && (
         <div role="status" className="extNote">
@@ -140,7 +140,7 @@ export function ExtensionCenter({
                 disabled={busy}
                 onClick={() => change(item, "disable", "已停用")}
               >
-                停用
+                停用并撤销授权
               </button>
             )}
             <button
@@ -188,7 +188,19 @@ export function ExtensionCenter({
                 </small>
                 <code>{x.directory}</code>
                 <b>申请权限</b>
-                {x.permissions?.length ? (
+                {dialog.mode === "detail" &&
+                ["disabled", "active"].includes(x.state) ? (
+                  <Grants
+                    item={x}
+                    busy={busy}
+                    save={(grants) =>
+                      void act(async () => {
+                        show(undefined);
+                        await api().EnableExtension(x.id, x.digest, grants);
+                      }, "已启用，仅授予所选权限。")
+                    }
+                  />
+                ) : x.permissions?.length ? (
                   x.permissions.map((p) => (
                     <div key={p}>
                       {permission[p] || p} ·{" "}
@@ -219,5 +231,49 @@ export function ExtensionCenter({
       )}
       <small>内置功能由 SeikoGW 提供，在「更多功能」中管理侧栏显示。</small>
     </article>
+  );
+}
+
+function Grants({
+  item,
+  busy,
+  save,
+}: {
+  item: Extension;
+  busy: boolean;
+  save: (grants: string[]) => void;
+}) {
+  const [allowed, grant] = useState<string[]>(item.grants || []);
+  const summary = "usage:read-summary",
+    cost = "usage:read-cost";
+  return (
+    <>
+      <code>内容摘要 {item.digest}</code>
+      {item.permissions?.map((p) => (
+        <label key={p} className="row">
+          <input
+            type="checkbox"
+            checked={allowed.includes(p)}
+            disabled={busy || (p === cost && !allowed.includes(summary))}
+            onChange={(e) =>
+              grant(
+                e.target.checked
+                  ? [...allowed, p]
+                  : allowed.filter(
+                      (x) => x !== p && !(p === summary && x === cost),
+                    ),
+              )
+            }
+          />
+          {permission[p] || p}
+        </label>
+      ))}
+      <small>
+        只勾选需要的权限。金额依赖用量统计。更改授权会关闭已打开的扩展页面。
+      </small>
+      <button className="primary" disabled={busy} onClick={() => save(allowed)}>
+        {item.state === "active" ? "保存授权" : "确认并启用"}
+      </button>
+    </>
   );
 }

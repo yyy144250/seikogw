@@ -70,10 +70,11 @@ func (m Manifest) clone() Manifest {
 }
 
 type Manager struct {
-	mu      sync.Mutex
-	file    string
-	entries map[string]entry
-	closed  bool
+	mu        sync.Mutex
+	file      string
+	entries   map[string]entry
+	instances map[string]instanceLease
+	closed    bool
 }
 
 // Open 在启动时重新读取每个目录。磁盘上的登记文件只有来源、版本摘要和授权，
@@ -83,13 +84,22 @@ func Open(file string) (*Manager, error) {
 	if !filepath.IsAbs(file) || localfile.Read(file, &reg) != nil || reg.Version != 1 || len(reg.Entries) > maxExtensions {
 		return nil, errRegistry
 	}
-	m := &Manager{file: file, entries: map[string]entry{}}
+	m := &Manager{file: file, entries: map[string]entry{}, instances: map[string]instanceLease{}}
+	dirty := false
 	for _, r := range reg.Entries {
 		_, exists := m.entries[r.ID]
 		if !validID(r.ID) || exists || !label(r.Name, 64) || !filepath.IsAbs(r.Directory) {
 			return nil, errRegistry
 		}
-		m.entries[r.ID] = load(r)
+		e := load(r)
+		m.entries[r.ID] = e
+		dirty = dirty || r.Enabled && e.info.State != Active
+	}
+	// 已观察到变更或丢失的目录不能在恢复旧文件并重启后静默取回权限。
+	if dirty {
+		if err := m.save("", nil); err != nil {
+			return nil, err
+		}
 	}
 	return m, nil
 }
@@ -257,6 +267,20 @@ func (m *Manager) Uninstall(id string) error {
 
 // 必须持锁。先原子写入磁盘，再替换内存状态。nil 只移除登记，不操作源码目录。
 func (m *Manager) replace(id string, next *entry) error {
+	// 包括内容相同的重载，旧实例都不得再收发消息。
+	m.revoke(id)
+	if err := m.save(id, next); err != nil {
+		return err
+	}
+	if next == nil {
+		delete(m.entries, id)
+	} else {
+		m.entries[id] = *next
+	}
+	return nil
+}
+
+func (m *Manager) save(id string, next *entry) error {
 	reg := registry{Version: 1}
 	for k, v := range m.entries {
 		if k != id {
@@ -270,11 +294,6 @@ func (m *Manager) replace(id string, next *entry) error {
 	if localfile.Write(m.file, reg) != nil {
 		return errRegistry
 	}
-	if next == nil {
-		delete(m.entries, id)
-	} else {
-		m.entries[id] = *next
-	}
 	return nil
 }
 
@@ -282,5 +301,6 @@ func (m *Manager) Close() {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.closed = true
+	m.revoke("")
 	clear(m.entries)
 }
