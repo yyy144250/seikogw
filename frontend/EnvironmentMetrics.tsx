@@ -1,3 +1,4 @@
+import { ChevronRight } from "lucide-react";
 import { useState } from "react";
 import { api } from "./desktop";
 import { Sample, useReport } from "./Explore";
@@ -81,7 +82,12 @@ export function EnvironmentMetrics({
     c = r && values(r.Selected);
   return (
     <div>
-      <button className="bare" aria-expanded={open} onClick={() => set(!open)}>
+      <button
+        className="bare environmentExpand"
+        aria-expanded={open}
+        onClick={() => set(!open)}
+      >
+        <ChevronRight size={14} />
         {open ? "收起性能与计量" : "查看两侧的性能与计量"}
       </button>
       {open && notice}

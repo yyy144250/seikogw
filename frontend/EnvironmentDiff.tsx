@@ -1,3 +1,5 @@
+import { ChevronRight } from "lucide-react";
+import { EnvironmentActions } from "./EnvironmentActions";
 import { EnvironmentMetrics } from "./EnvironmentMetrics";
 import { useState } from "react";
 import { api } from "./desktop";
@@ -96,11 +98,13 @@ export function EnvironmentDiff({
             </small>
           </div>
           <div>
-            <div className="pair">
-              <small>检查项</small>
-              <b>基线</b>
-              <b>{other ? "选中请求" : "最近请求"}</b>
-            </div>
+            {(all || d.Changes > 0) && (
+              <div className="pair">
+                <small>检查项</small>
+                <b>基线</b>
+                <b>{other ? "选中请求" : "最近请求"}</b>
+              </div>
+            )}
             {d.Fields.filter((f) => all || f.State === "changed").map((f) => (
               <div key={f.Label} className={"pair " + f.State}>
                 <small>{f.Label}</small>
@@ -109,16 +113,21 @@ export function EnvironmentDiff({
               </div>
             ))}
             <button
-              className="bare"
+              className="bare environmentExpand"
               aria-expanded={all}
               onClick={() => set(!all)}
             >
+              <ChevronRight size={14} />
               {all ? "仅看变化" : "展开全部检查项"}
             </button>
           </div>
           {b.At !== data.At && (
             <EnvironmentMetrics baseline={b} request={data.Request} />
           )}
+          <EnvironmentActions
+            key={b.Request + "-" + data.Request}
+            check={data}
+          />
         </>
       )}
     </>

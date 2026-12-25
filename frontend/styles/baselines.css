@@ -11,6 +11,31 @@
   min-width: 0;
   flex: 1 1 180px;
 }
+.baselineView button.environmentExpand {
+  height: 32px;
+  padding-inline: 6px;
+  gap: 4px;
+  color: var(--blue);
+}
+.baselineView .pair + button.environmentExpand {
+  margin-top: 6px;
+}
+.environmentExpand[aria-expanded="true"] svg {
+  transform: rotate(90deg);
+}
 .baselineView .evidence {
   margin-bottom: 0;
+}
+.environmentPreview {
+  white-space: pre-wrap;
+  max-height: 220px;
+  overflow: auto;
+  font:
+    12px/1.65 Menlo,
+    monospace;
+  user-select: text;
+  padding: 12px;
+  margin: 0;
+  background: #f5f7fa;
+  border-radius: 8px;
 }
