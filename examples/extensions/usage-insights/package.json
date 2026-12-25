@@ -1,0 +1,21 @@
+{
+  "name": "seikogw-example-usage-insights",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc --noEmit && vite build",
+    "test": "npm run build && tsc --outDir .test && node --test test/*.test.mjs"
+  },
+  "dependencies": {
+    "@seikogw/extension-sdk": "file:../../../packages/extension-sdk",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "typescript": "5.8.3",
+    "vite": "6.4.6"
+  }
+}

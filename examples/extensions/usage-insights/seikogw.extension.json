@@ -1,0 +1,18 @@
+{
+  "id": "example.usage-insights",
+  "name": "用量洞察",
+  "version": "1.0.0",
+  "apiVersion": 1,
+  "description": "按时段核对本机网关的请求结果、Token 上报与计价覆盖。",
+  "author": "Seiko",
+  "engines": { "seikogw": ">=0.1.0" },
+  "permissions": ["usage:read-summary", "usage:read-cost"],
+  "contributes": {
+    "pages": [
+      { "id": "overview", "title": "用量洞察", "entry": "dist/index.html" }
+    ],
+    "commands": [
+      { "id": "open", "title": "打开用量洞察", "page": "overview" }
+    ]
+  }
+}

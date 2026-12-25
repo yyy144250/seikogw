@@ -1,0 +1,282 @@
+:root {
+  color-scheme: light;
+  --page: var(--seiko-bg, #f7f8fa);
+  --ink: var(--seiko-fg, #20252e);
+  --muted: var(--seiko-muted, #656d7a);
+  --line: var(--seiko-border, #e1e3e8);
+  --accent: var(--seiko-accent, #4256ca);
+  --paper: var(--seiko-surface, #fff);
+  --teal: #269e8c;
+  --failure: #db6354;
+  --cancel: #a1a9b8;
+  --unknown: #e0a039;
+  background: var(--page);
+  color: var(--ink);
+  font:
+    14px/1.5 -apple-system,
+    BlinkMacSystemFont,
+    "PingFang SC",
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --page: var(--seiko-bg, #17181c);
+  --ink: var(--seiko-fg, #f7f8fa);
+  --muted: var(--seiko-muted, #a7b0c1);
+  --line: var(--seiko-border, #383a40);
+  --paper: var(--seiko-surface, #212328);
+  --accent: var(--seiko-accent, #98a7ff);
+  --teal: #52cdb9;
+  --failure: #e68273;
+}
+
+* {
+  box-sizing: border-box;
+}
+body,
+h1,
+h2,
+p,
+dl,
+dd {
+  margin: 0;
+}
+main {
+  max-width: 960px;
+  padding: clamp(14px, 3vw, 30px);
+  margin: auto;
+  overflow-wrap: anywhere;
+}
+h1 {
+  font-size: 20px;
+  letter-spacing: -0.02em;
+}
+h2 {
+  font-size: 14px;
+  font-weight: 600;
+}
+p,
+dt,
+details {
+  color: var(--muted);
+  font-size: 13px;
+}
+header,
+.controls,
+.periods,
+button,
+.headline,
+.outcomes,
+dl > div,
+dt {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+header,
+.headline,
+dl > div {
+  justify-content: space-between;
+}
+header,
+.controls,
+.headline {
+  flex-wrap: wrap;
+}
+.periods {
+  gap: 0;
+  padding: 2px;
+  background: var(--line);
+  border-radius: 9px;
+}
+button {
+  appearance: none;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 13px;
+  padding: 5px 12px;
+  cursor: pointer;
+}
+button:hover,
+summary:hover {
+  color: var(--ink);
+}
+button[aria-pressed="true"] {
+  color: var(--ink);
+  font-weight: 600;
+  background: var(--paper);
+  box-shadow: 0 1px 3px #0001;
+}
+.refresh {
+  gap: 5px;
+  color: var(--ink);
+  background: var(--paper);
+  border: 1px solid var(--line);
+}
+.refresh:hover {
+  color: var(--accent);
+}
+button:disabled {
+  cursor: wait;
+  opacity: 0.6;
+}
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.scope {
+  margin-top: 5px;
+}
+section {
+  background: var(--paper);
+  border: 1px solid var(--line);
+  padding: clamp(16px, 2.5vw, 24px);
+  border-radius: 14px;
+}
+main > section,
+.details {
+  margin-top: 14px;
+}
+.state {
+  text-align: center;
+  padding-block: 54px;
+}
+.state p,
+details p {
+  margin-top: 8px;
+}
+strong {
+  display: block;
+  margin-top: 6px;
+  font-size: 22px;
+  letter-spacing: -0.02em;
+  line-height: 1.3;
+}
+.headline {
+  align-items: flex-end;
+}
+.headline strong {
+  font-size: clamp(24px, 4.6vw, 36px);
+}
+.headline p {
+  margin-bottom: 4px;
+}
+.split {
+  display: block;
+  margin-top: 16px;
+  border-radius: 5px;
+  overflow: hidden;
+}
+.in {
+  --mark: var(--accent);
+}
+.out,
+.ok {
+  --mark: var(--teal);
+}
+.fail {
+  --mark: var(--failure);
+}
+.cancel {
+  --mark: var(--cancel);
+}
+.unsure {
+  --mark: var(--unknown);
+}
+rect {
+  fill: var(--mark);
+}
+dt i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--mark);
+}
+dl {
+  display: grid;
+  gap: 8px;
+  margin-top: 16px;
+}
+dd {
+  font-weight: 550;
+}
+.metrics {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.metrics div {
+  display: block;
+}
+.metrics dd {
+  font-size: 17px;
+  margin-top: 3px;
+}
+.details {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+.outcomes {
+  margin-top: 20px;
+  gap: clamp(16px, 3vw, 32px);
+}
+.outcomes dl {
+  flex: 1;
+  margin-top: 0;
+}
+.dial {
+  position: relative;
+  width: 44%;
+  max-width: 124px;
+}
+.dial svg {
+  display: block;
+  width: 100%;
+  transform: rotate(-90deg);
+}
+.dial circle {
+  fill: none;
+  stroke: var(--mark);
+  stroke-width: 9;
+}
+.dial div {
+  position: absolute;
+  inset: 14%;
+  text-align: center;
+  display: grid;
+  align-content: center;
+}
+.dial strong {
+  margin: 0;
+  font-size: 18px;
+}
+details {
+  margin-top: 16px;
+}
+summary {
+  cursor: pointer;
+}
+@media (max-width: 660px) {
+  .details {
+    grid-template-columns: 100%;
+  }
+}
+@media (max-width: 450px) {
+  button {
+    padding-inline: 9px;
+  }
+  .metrics {
+    grid-template-columns: 100%;
+  }
+  .metrics div {
+    display: flex;
+  }
+  .metrics dd {
+    margin: 0;
+    font-size: 15px;
+  }
+}
