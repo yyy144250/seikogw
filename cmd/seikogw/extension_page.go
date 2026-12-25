@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 
+	"github.com/yyy144250/seikogw/internal/extensionbridge"
 	"github.com/yyy144250/seikogw/internal/extensions"
 	"github.com/yyy144250/seikogw/internal/extensionview"
 )
@@ -59,5 +60,9 @@ func (d *Desktop) OpenExtension(id, page string) error {
 }
 
 func servePage(ctx context.Context, m *extensions.Manager, token string, in <-chan string, v extensionview.View) {
-	<-ctx.Done()
+	bridge := extensionbridge.Session{
+		Allowed: func(p string) bool { return m.Allowed(token, p) },
+		Reply:   v.Reply,
+	}
+	bridge.Serve(ctx, in)
 }
