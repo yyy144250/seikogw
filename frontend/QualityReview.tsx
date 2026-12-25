@@ -1,3 +1,9 @@
+import {
+  points,
+  qualityLabels,
+  signalValues,
+  type Signals,
+} from "./qualityEvidence";
 import { useState } from "react";
 import { clientName } from "./activity";
 import { api } from "./desktop";
@@ -17,6 +23,7 @@ export type QualityQuery = {
   SingleAccount: boolean;
 };
 type Period = {
+  Adjusted: number;
   Requests: number;
   Success: number;
   Matched: number;
@@ -27,8 +34,11 @@ type Period = {
   Unmatched: number;
   Sample: string;
 };
-type Counts = Pick<Period, "Requests" | "Success" | "Sample">;
+type Counts = Pick<Period, "Requests" | "Success" | "Sample"> & {
+  Signals: Signals;
+};
 type Group = {
+  Weight: number;
   Client: string;
   Entry: string;
   Path: string;
@@ -47,6 +57,9 @@ type Group = {
   Current: Counts;
 };
 export type QualityReport = {
+  Verdict: keyof typeof qualityLabels;
+  RateChange: number;
+  MixChange: number;
   Common: number;
   Total: number;
   Overflow: boolean;
@@ -57,6 +70,40 @@ export type QualityReport = {
 };
 
 type Open = (id: string) => void;
+
+function Observations({ group: g }: { group: Group }) {
+  const before = signalValues(g.Previous.Signals),
+    after = signalValues(g.Current.Signals);
+  const fields = (Object.keys(before) as (keyof typeof before)[]).filter(
+    (k) => before[k] !== "—" || after[k] !== "—",
+  );
+  if (!fields.length) return <small>本组缺少可核实的协议或计量字段。</small>;
+  return (
+    <>
+      <table className="qualityTable">
+        <thead>
+          <tr>
+            <th>本组观察</th>
+            <th>上期</th>
+            <th>本期</th>
+          </tr>
+        </thead>
+        <tbody>
+          {fields.map((k) => (
+            <tr key={k}>
+              <th scope="row">{k}</th>
+              <td>{before[k]}</td>
+              <td>{after[k]}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <small>
+        分母取各自可核实的请求数。首段均值限有耗时且正常完成的请求，工具省略限记录到工具定义或省略的请求。标识差异可能来自版本别名。计量疑点含失败时收到的矛盾或文本偏高。
+      </small>
+    </>
+  );
+}
 
 function EntryPair({
   group: g,
@@ -123,6 +170,8 @@ function EntryPair({
               {g.Expected && " · 预期 " + g.Expected}
               {!!g.Window && " · 窗口 " + g.Window}
             </small>
+            {g.Weight > 0 && <small>两期统一权重 {rate(g.Weight, 1)}</small>}
+            <Observations group={g} />
             {before &&
               after &&
               (data ? (
@@ -210,6 +259,42 @@ function Comparison({
           </tr>
         </tbody>
       </table>
+      <div className="completionReview">
+        <b>{qualityLabels[r.Verdict]}</b>
+        {r.Common > 0 && (
+          <>
+            <div>
+              共有组实际完成率{" "}
+              {rate(r.Previous.MatchedSuccess, r.Previous.Matched)} →{" "}
+              {rate(r.Current.MatchedSuccess, r.Current.Matched)} · 同权重{" "}
+              {rate(r.Previous.Adjusted, 1)} → {rate(r.Current.Adjusted, 1)}
+            </div>
+            <div>
+              流量构成 {points(r.MixChange)} · 同组变化 {points(r.RateChange)}
+            </div>
+          </>
+        )}
+        <small>
+          拆分只解释共有组，未匹配和未知请求仅计入整体。协议完成无法证明答案质量。
+        </small>
+        <details>
+          <summary>计算公式与样本要求</summary>
+          <p>
+            每期在共有组内计算各组请求占比。每组统一权重为两期占比的平均值。同权重完成率
+            = 各组完成率 × 统一权重后求和。
+          </p>
+          <p>
+            同组变化 = 本期同权重完成率 − 上期同权重完成率。流量构成变化 =
+            各组占比变化 ×
+            该组两期完成率平均值后求和。两项之和等于共有组实际完成率变化，显示值可能有舍入差。
+          </p>
+          <p>
+            两期匹配各至少 20 条、覆盖各至少 80%、每个共有组每期至少 5
+            条且分组完整时，单项负向变化达到 10
+            个百分点才提示。样本有差异，不能据此认定原因。
+          </p>
+        </details>
+      </div>
       {pair.some((p) => p.Unverified > 0) && (
         <small>
           账号未核实 · 上期 {r.Previous.Unverified} 次，本期{" "}

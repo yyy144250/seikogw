@@ -16,17 +16,20 @@ type QualityQuery struct {
 }
 
 type QualityPeriod struct {
+	Adjusted                                   float64
 	Requests, Success, Matched, MatchedSuccess int
 	Excluded, Unknown, Unverified, Unmatched   int
 	Sample                                     string
 }
 
 type QualityReview struct {
-	Previous, Current QualityPeriod
-	Common, Total     int
-	Groups            []*QualityGroup
-	Samples           []string
-	Overflow          bool
+	Verdict               string
+	RateChange, MixChange float64
+	Previous, Current     QualityPeriod
+	Common, Total         int
+	Groups                []*QualityGroup
+	Samples               []string
+	Overflow              bool
 }
 
 // EntryConditions deliberately excludes observed outcomes, attempt counts,
@@ -39,11 +42,13 @@ type EntryConditions struct {
 }
 
 type QualityGroup struct {
+	Weight float64
 	EntryConditions
 	Current, Previous GroupCounts
 }
 
 type GroupCounts struct {
+	Signals           QualitySignals
 	Requests, Success int
 	Sample            string
 	flagged           bool
@@ -123,6 +128,7 @@ func (w *QualityWindow) Add(e *insight.Event) {
 	if previous {
 		n = &g.Previous
 	}
+	n.Signals.observe(e, result)
 	n.Requests++
 	if result == "success" {
 		n.Success++
@@ -158,6 +164,7 @@ func (w *QualityWindow) Report() QualityReview {
 			cmp.Compare(b.Current.Requests+b.Previous.Requests, a.Current.Requests+a.Previous.Requests),
 			cmp.Compare(a.Current.Sample, b.Current.Sample), cmp.Compare(a.Previous.Sample, b.Previous.Sample))
 	})
+	r.decompose()
 	add := func(id string) {
 		if id != "" && len(r.Samples) < 12 && !slices.Contains(r.Samples, id) {
 			r.Samples = append(r.Samples, id)

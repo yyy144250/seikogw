@@ -128,18 +128,6 @@ func fallback(e *insight.Event) string {
 	return "无"
 }
 
-// ProtocolFallback requires the full sequence of local attempts. One request
-// contributes at most one fallback, even when there are multiple retries.
 func ProtocolFallback(e *insight.Event) (seen, known bool) {
-	w := e.Wire
-	if w == nil || w.Truncated || len(w.Attempts) != e.Attempts || e.Attempts == 0 {
-		return false, false
-	}
-	for _, a := range w.Attempts {
-		if a.Relay {
-			return false, false
-		}
-		seen = seen || a.Fallback
-	}
-	return seen, true
+	return metering.ProtocolFallback(e)
 }

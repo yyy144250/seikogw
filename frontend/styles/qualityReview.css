@@ -38,3 +38,19 @@
   padding: 12px;
   line-height: 1.65;
 }
+.completionReview {
+  margin-block: 12px;
+  padding: 12px;
+  background: #f6f8fc;
+  border-radius: 10px;
+  line-height: 1.65;
+  font-size: 13px;
+}
+.completionReview summary {
+  cursor: pointer;
+  color: var(--blue);
+  padding-top: 5px;
+}
+.qualityPair .qualityTable thead th {
+  position: static;
+}

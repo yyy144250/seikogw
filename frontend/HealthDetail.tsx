@@ -1,5 +1,4 @@
-import { QualityReview } from "./QualityReview";
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { ListChecks, Gauge, Search, ArrowUpRight } from "lucide-react";
 import { useView } from "./Explore";
 import { api } from "./desktop";
@@ -22,6 +21,12 @@ import {
   type Series,
 } from "./health";
 import type { Call } from "./history";
+
+const QualityReview = lazy(() =>
+  import("./QualityReview").then(({ QualityReview }) => ({
+    default: QualityReview,
+  })),
+);
 
 function Trend({ m, open }: { m: Metrics; open: (id: string) => void }) {
   const [metric, pick] = useView<Chart>("health.chart", "completion");
@@ -306,19 +311,23 @@ export function HealthDetail({
           {m.UsageFlags} 次
         </b>
       )}
-      {!!(m.Requests + b.Requests) && <QualityReview
-        query={{
-          Provider: line.Provider,
-          Model: line.Model,
-          From: from,
-          Until: until,
-          Snapshot: snapshot,
-          SourceKind: account?.SourceKind ?? "",
-          AccountRef: account?.AccountRef ?? "",
-          SingleAccount: !!account,
-        }}
-        open={open}
-      />}
+      {!!(m.Requests + b.Requests) && (
+        <Suspense fallback={<small role="status">正在加载复核面板…</small>}>
+          <QualityReview
+            query={{
+              Provider: line.Provider,
+              Model: line.Model,
+              From: from,
+              Until: until,
+              Snapshot: snapshot,
+              SourceKind: account?.SourceKind ?? "",
+              AccountRef: account?.AccountRef ?? "",
+              SingleAccount: !!account,
+            }}
+            open={open}
+          />
+        </Suspense>
+      )}
       <Trend m={m} open={open} />
       {(!!examples.length || !!previous.length || !!recent?.length) && (
         <Disclosure
@@ -433,7 +442,14 @@ export function HealthDetail({
           </div>
         </Disclosure>
       )}
-      {request && <Request snapshot={snapshot} id={request} close={() => open("")} name={name} />}
+      {request && (
+        <Request
+          snapshot={snapshot}
+          id={request}
+          close={() => open("")}
+          name={name}
+        />
+      )}
     </article>
   );
 }
