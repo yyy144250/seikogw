@@ -67,6 +67,16 @@ test("损坏或过期的侧栏偏好无法新增内置页或复活停用扩展",
   assert.deepEqual(readPins(JSON.stringify(pins)), pins);
 });
 import { commands, findCommands, paletteShortcut } from "./navigation.ts";
+test("可按数据或操作搜索 AI 分析，选择只打开本地选择器", () => {
+  let opened = 0;
+  const all = commands(() => assert.fail(), { openAnalysis: () => opened++ });
+  for (const term of ["AI 分析", "复制给 Agent", "用我的模型分析", "会话 数据"]) {
+    const match = findCommands(all, term, []).find(x => x.id === "analysis");
+    assert.ok(match);
+    match.run();
+  }
+  assert.equal(opened, 4);
+});
 test("命令面板包含隐藏页、已启用扩展和中文别名，历史不能成为操作", () => {
   let result;
   const ext = {

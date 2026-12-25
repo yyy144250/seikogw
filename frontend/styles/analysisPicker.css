@@ -1,0 +1,68 @@
+.activityPanel.withTools:has(> .analysisPickerTools) {
+  width: min(680px, 92vw);
+  height: fit-content;
+  max-height: min(740px, 84vh);
+}
+.analysisPickerTools p {
+  margin: 0 0 10px;
+  font-size: 14px;
+}
+.analysisPicker > .row {
+  margin-bottom: 8px;
+}
+.analysisPicker .bare {
+  gap: 4px;
+  font-size: 13px;
+  color: var(--blue);
+  height: 28px;
+}
+.analysisPicker .bare svg {
+  width: 14px;
+}
+.analysisChoice {
+  width: 100%;
+  height: auto;
+  padding: 11px 8px;
+  border: 0;
+  border-radius: 0;
+  border-top: 1px solid var(--line);
+  text-align: left;
+  font-variant-numeric: tabular-nums;
+  font-size: 13px;
+}
+.analysisChoice:hover {
+  background: var(--blue-soft);
+  border-color: var(--line);
+}
+.analysisChoice > span:first-child {
+  flex: 1;
+  min-width: 0;
+}
+.analysisChoice > span:nth-child(2) {
+  max-width: 45%;
+}
+.analysisChoice :is(b, small) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.analysisChoice b {
+  font-size: 14px;
+  font-weight: 500;
+}
+.analysisChoice small {
+  font-weight: 400;
+  margin-top: 4px;
+}
+.analysisChoice svg {
+  color: var(--muted);
+}
+.analysisPicker > small {
+  display: block;
+  border-top: 1px solid var(--line);
+  padding-top: 14px;
+}
+.analysisPicker > p {
+  text-align: center;
+  padding-block: 42px;
+}

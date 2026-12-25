@@ -242,6 +242,16 @@ main > section {
   scroll-padding-block: 12px;
   height: calc(100% - var(--toolbar-height));
 }
+header > .openAnalysis {
+  gap: 6px;
+  color: var(--blue);
+  font-size: 13px;
+  white-space: nowrap;
+  flex: none;
+}
+header > .openAnalysis:hover {
+  background: var(--blue-soft);
+}
 .body {
   padding: 24px 36px;
   max-width: 1200px;

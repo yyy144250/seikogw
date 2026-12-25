@@ -13,6 +13,7 @@ import {
   GitBranch,
   Plus,
   RefreshCw,
+  Sparkles,
   ChevronRight,
   Check,
   Settings as Gear,
@@ -48,6 +49,7 @@ const Usage = lazy(() => import("./Usage").then(({ Usage }) => ({ default: Usage
 const Devices = lazy(() => import("./Devices").then(({ Devices }) => ({ default: Devices })));
 const RunCenter = lazy(() => import("./RunCenter").then(({ RunCenter }) => ({ default: RunCenter })));
 const Sessions = lazy(() => import("./Sessions"));
+const AnalysisPicker = lazy(() => import("./AnalysisPicker"));
 const Projects=lazy(()=>import("./Portfolio").then(({Projects})=>({default:Projects})));
 const Bench = lazy(() => import("./bench/Bench").then(({ Bench }) => ({ default: Bench })));
 function App() {
@@ -90,6 +92,9 @@ function App() {
   const [settings, category] = useState("通用");
   const manageExtensions = () => { category("扩展"); nav(Page.settings); };
   const extensions = useExtensions(manageExtensions);
+  const [analysis, showAnalysis] = useState(false);
+  const openAnalysis = () => showAnalysis(true);
+  const providers = new Map(rows.map(p => [p.ID, p.Name])).set(-2, "ChatGPT 订阅");
   const [testing, test] = useState(false);
   const [catalog, browse] = useState(false);
   useEffect(() => {
@@ -146,7 +151,11 @@ function App() {
           <ChevronRight />
           {pages[page][0]}
           <div className="grow" />
-          <CommandPalette extensions={extensions.entries} manageExtensions={manageExtensions} nav={nav} busy={busy} />
+          <button className="openAnalysis" title="选择本机数据，复制给 Agent 或用自己的模型分析"
+            aria-haspopup="dialog" onClick={openAnalysis}>
+            <Sparkles /> AI 分析
+          </button>
+          <CommandPalette extensions={extensions.entries} manageExtensions={manageExtensions} openAnalysis={openAnalysis} nav={nav} busy={busy} />
           {updates.result?.Available && (
             <button
               className="updateLink"
@@ -238,12 +247,7 @@ function App() {
                   </>
                 ) : (
                   <Suspense fallback={<p>正在加载供应商健康…</p>}>
-                    <ProviderHealth
-                      names={new Map(rows.map((p) => [p.ID, p.Name])).set(
-                        -2,
-                        "ChatGPT 订阅",
-                      )}
-                    />
+                    <ProviderHealth names={providers} />
                   </Suspense>
                 )}
               </>
@@ -316,6 +320,11 @@ function App() {
           </div>
         </PageSection>
       </main>
+      {analysis && (
+        <Suspense fallback={<div className="toast" role="status">正在打开 AI 分析…</div>}>
+          <AnalysisPicker names={providers} close={() => showAnalysis(false)} nav={nav} />
+        </Suspense>
+      )}
       {modal && <ProviderDialog {...ui} initial={modal} />}
       {toast && (
         <div className="toast" role="status">

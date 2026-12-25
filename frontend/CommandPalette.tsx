@@ -6,7 +6,7 @@ import {
   findCommands,
   paletteShortcut,
   type Command,
-  type ExtensionActions,
+  type CommandActions,
 } from "./navigation";
 import "./styles/commands.css";
 
@@ -20,7 +20,7 @@ function recentCommands(): string[] {
   return [];
 }
 
-type Props = ExtensionActions & { nav: (page: number) => void; busy: boolean };
+type Props = CommandActions & { nav: (page: number) => void; busy: boolean };
 export function CommandPalette(props: Props) {
   const [open, show] = useState(false);
   useEffect(() => {

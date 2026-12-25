@@ -1,5 +1,5 @@
 import { createContext, useContext, useState, lazy, Suspense } from "react";
-import { FileText } from "lucide-react";
+import { Sparkles } from "lucide-react";
 import { Panel } from "./Panel";
 import "./styles/brief.css";
 
@@ -49,21 +49,30 @@ export function Brief({ source }: { source: BriefSource }) {
           pick(source);
         }}
       >
-        <FileText size={15} />
-        分析
+        <Sparkles size={15} />
+        AI 分析
       </button>
       {selected && (
-        <InsideBrief.Provider value={true}>
-          <Panel
-            title={titles[selected.Kind] + "分析"}
-            close={() => pick(undefined)}
-          >
-            <Suspense fallback={<small role="status">正在准备本机摘要…</small>}>
-              <BriefBody source={selected} />
-            </Suspense>
-          </Panel>
-        </InsideBrief.Provider>
+        <BriefPanel source={selected} close={() => pick(undefined)} />
       )}
     </>
+  );
+}
+
+export function BriefPanel({
+  source,
+  close,
+}: {
+  source: BriefSource;
+  close: () => void;
+}) {
+  return (
+    <InsideBrief.Provider value={true}>
+      <Panel title={titles[source.Kind] + " · AI 分析"} close={close}>
+        <Suspense fallback={<small role="status">正在准备本机摘要…</small>}>
+          <BriefBody source={source} />
+        </Suspense>
+      </Panel>
+    </InsideBrief.Provider>
   );
 }

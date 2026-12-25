@@ -57,7 +57,7 @@ function Targets(props: Props) {
     api()
       .AnalysisTargets()
       .then((items) => {
-        if (mounted) list(items);
+        if (mounted) list(items ?? []);
       })
       .catch(() => {
         if (mounted) fail(true);
@@ -72,8 +72,8 @@ function Targets(props: Props) {
   if (!targets.length)
     return (
       <small role="status">
-        暂无可用的 API 对话模型。可直接复制给
-        Agent，或到模型库检查账号和模型可见性。
+        暂无可用的 API 对话模型。这里不列出订阅和路由组。你仍可复制给
+        Agent，或到模型库检查 API 账号和模型可见性。
       </small>
     );
   const target = targets.find((t) => t.Entry === entry);

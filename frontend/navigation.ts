@@ -1,5 +1,6 @@
 import {
   Puzzle,
+  Sparkles,
   FolderKanban,
   MessagesSquare,
   Stethoscope,
@@ -103,6 +104,7 @@ export type ExtensionActions = {
   extensions?: readonly ExtensionEntry[];
   manageExtensions?: () => void;
 };
+export type CommandActions = ExtensionActions & { openAnalysis?: () => void };
 
 // Keep installed extension identities disjoint from the numeric desktop routes.
 // Preferences are display hints only; rendering always checks active contributions.
@@ -167,7 +169,7 @@ export type Command = {
 // are host callbacks and must apply the same checks as opening via the UI.
 export function commands(
   nav: (page: number) => void,
-  { extensions = [], manageExtensions }: ExtensionActions = {},
+  { extensions = [], manageExtensions, openAnalysis }: CommandActions = {},
 ) {
   const builtin = [
     ...groups,
@@ -182,6 +184,15 @@ export function commands(
       run: () => nav(id),
     })),
   );
+  if (openAnalysis)
+    builtin.push({
+      id: "analysis",
+      title: "AI 分析",
+      hint: "复制给 Agent 或用我的模型分析",
+      keywords: "请求 会话 消耗 线路 变化 数据 摘要 API 脱敏 JSON Codex",
+      icon: Sparkles,
+      run: openAnalysis,
+    });
   if (manageExtensions)
     builtin.push({
       id: "manage",

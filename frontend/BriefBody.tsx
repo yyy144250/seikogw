@@ -182,7 +182,7 @@ function Share({
         />
       )}
       {status && <small role="status">{status}</small>}
-      <small>以下是完整复制内容。粘贴到外部工具后，数据由该工具处理。</small>
+      <small>复制后可粘贴到 Codex 等已有对话。以下是完整复制内容，请先核对。</small>
       <pre className="briefText" tabIndex={0} key={content}>
         {content}
       </pre>
