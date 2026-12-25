@@ -66,6 +66,13 @@ func TestSessionEvidence(t *testing.T) {
 	if len(fixed) != 3 || fixed[0].ID != "leaf" || fixed[2].ID != "root" {
 		t.Fatal(fixed)
 	}
+	boundary, err := db.SessionCalls(before.Rows[0].Key, before.Snapshot, 0)
+	check(err)
+	following, err := db.SessionCalls(before.Rows[0].Key, before.Snapshot, 30)
+	check(err)
+	if len(boundary) != 31 || len(following) != 31 || following[0].ID != boundary[30].ID {
+		t.Fatal("missing adjacent sample across page boundary")
+	}
 	older, err := db.SessionCalls(before.Rows[0].Key, before.Snapshot, 1000)
 	check(err)
 	if len(older) != 10 {
@@ -99,7 +106,7 @@ func BenchmarkSessions(b *testing.B) {
 				if err != nil || list.Total != n/50 {
 					b.Fatal(err, list.Total)
 				}
-				if rows, err := db.SessionCalls(list.Rows[0].Key, list.Snapshot, 0); err != nil || len(rows) != 30 {
+				if rows, err := db.SessionCalls(list.Rows[0].Key, list.Snapshot, 0); err != nil || len(rows) != 31 {
 					b.Fatal(err, len(rows))
 				}
 			}

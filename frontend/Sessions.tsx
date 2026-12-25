@@ -5,7 +5,7 @@ import { clientName, fmt, usd } from "./activity";
 import { useReport, useView, useProjectUpdates } from "./Explore";
 import { Panel } from "./Panel";
 import { RequestDetail } from "./RequestDetail";
-import { ActivityRows } from "./ActivityRows";
+import { SessionTimeline } from "./SessionTimeline";
 import type { Call } from "./history";
 import { WithinSession } from "./SessionLink";
 import {
@@ -295,7 +295,7 @@ function SessionDetail({
             {item.Known} 条有计量
           </small>
           {calls.notice}
-          {calls.data && <ActivityRows rows={calls.data} open={open} />}
+          {calls.data && <SessionTimeline rows={calls.data} open={open} />}
           {item.Count > 30 && (
             <div className="row sessionPager">
               <button disabled={!offset} onClick={() => page(offset - 30)}>

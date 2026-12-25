@@ -147,8 +147,6 @@ type SessionList struct {
 	Rows     []SessionSummary
 }
 
-const sessionPage = 30
-
 // Keep any one task or launcher association ahead of a display label.
 const sessionProject = ` LEFT JOIN project_links p ON p.task=coalesce(
  (SELECT task FROM project_links WHERE task=i.task),'launcher:'||i.launcher) `
@@ -198,7 +196,7 @@ func (s *Store) Sessions(q SessionQuery) (SessionList, error) {
 }
 
 // Read a stable, bounded page ordered by observed start time. Load full
-// payloads only for the selected entries. The scope key is never sent to
+// payloads for 30 entries and one previous sample for boundary comparisons. The scope key is never sent to
 // an upstream service.
 func (s *Store) SessionCalls(key string, snapshot int64, offset int) ([]insight.Event, error) {
 	if key == "" || offset < 0 {
@@ -210,7 +208,7 @@ func (s *Store) SessionCalls(key string, snapshot int64, offset int) ([]insight.
 	}
 	rows, err := s.db.Query(sessionMembers+`
  SELECT c.event,`+projectFields+` FROM members m JOIN calls c ON c.rowid=m.seq `+projectJoin+`
- ORDER BY c.at DESC,c.rowid DESC LIMIT 30 OFFSET :skip`, sql.Named("snapshot", snapshot), sql.Named("sid", key), sql.Named("skip", offset))
+ ORDER BY c.at DESC,c.rowid DESC LIMIT 31 OFFSET :skip`, sql.Named("snapshot", snapshot), sql.Named("sid", key), sql.Named("skip", offset))
 	if err != nil {
 		return nil, err
 	}
