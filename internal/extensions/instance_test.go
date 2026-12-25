@@ -73,7 +73,7 @@ func TestScopedTemplates(t *testing.T) {
 	manifest := strings.Replace(goodManifest, `"usage:read-cost"`, `"request:read-selected"`, 1)
 	manifest = strings.Replace(manifest, `"pages":`, `"actions":[{"id":"issue","title":"工单","location":"request.detail","template":"issue.md"}],"pages":`, 1)
 	put(t, dir, ManifestFile, manifest)
-	put(t, dir, "issue.md", "ticket")
+	put(t, dir, "issue.md", "ticket {{evidence}}")
 	m := openManager(t, managerFile(t))
 	p := register(t, m, dir)
 	must(t, m.Enable(p.ID, p.Digest, []string{UsageSummary}))
@@ -85,8 +85,8 @@ func TestScopedTemplates(t *testing.T) {
 	if len(inst.Grants) != 1 || m.Allowed(inst.Token, RequestSelected) {
 		t.Fatal("action grant leaked to page")
 	}
-	put(t, dir, "issue.md", "external changes")
-	if tmpl, err := m.Action(p.ID, "issue"); err != nil || tmpl != "ticket" {
+	put(t, dir, "issue.md", "external changes {{evidence}}")
+	if tmpl, err := m.Action(p.ID, "issue"); err != nil || tmpl != "ticket {{evidence}}" {
 		t.Fatal(err, tmpl)
 	}
 	must(t, m.Reload(p.ID))

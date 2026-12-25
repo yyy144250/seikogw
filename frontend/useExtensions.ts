@@ -36,6 +36,7 @@ export function useExtensions() {
     note("");
     try {
       await f();
+      window.dispatchEvent(new Event("seikogw:extensions-changed"));
       await refresh();
       note(ok);
     } catch (e) {

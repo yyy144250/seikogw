@@ -89,9 +89,15 @@ func TestDiscover(t *testing.T) {
 	if _, err := discover(dir); err == nil {
 		t.Fatal("missing template")
 	}
-	put(t, dir, "issue.md", "sample")
+	for _, invalid := range []string{"no evidence", "{{evidence}}{{evidence}}", "{{request}} {{evidence}}", "\u202e{{evidence}}"} {
+		put(t, dir, "issue.md", invalid)
+		if _, err := discover(dir); err == nil {
+			t.Errorf("accepted %q", invalid)
+		}
+	}
+	put(t, dir, "issue.md", "sample {{evidence}}")
 	report, err := discover(dir)
-	if err != nil || report.actions["issue"] != "sample" || len(report.pages) > 0 {
+	if err != nil || report.actions["issue"] != "sample {{evidence}}" || len(report.pages) > 0 {
 		t.Fatal(report, err)
 	}
 }

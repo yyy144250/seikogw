@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+	"unicode"
 	"unicode/utf8"
 
 	"golang.org/x/net/html"
@@ -89,7 +90,16 @@ func discover(dir string) (snapshot, error) {
 		if err != nil || len(bytes.TrimSpace(text)) == 0 {
 			return s, errAsset
 		}
-		s.actions[a.ID] = string(text)
+		// Only one substitution. No template interpreter or arbitrary fields.
+		raw := string(text)
+		rest := strings.Replace(raw, "{{evidence}}", "", 1)
+		if rest == raw || strings.Contains(rest, "{{") || strings.Contains(rest, "}}") ||
+			strings.IndexFunc(raw, func(c rune) bool {
+				return unicode.Is(unicode.Cf, c) || unicode.IsControl(c) && !strings.ContainsRune("\r\n\t", c)
+			}) != -1 {
+			return s, errors.New("工单模板须为纯文本，且仅包含一个 {{evidence}} 占位符")
+		}
+		s.actions[a.ID] = raw
 	}
 	s.digest = hex.EncodeToString(r.sum.Sum(nil))
 	return s, nil

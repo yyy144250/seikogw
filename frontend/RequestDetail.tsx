@@ -1,3 +1,4 @@
+import { lazy, Suspense } from "react";
 import { Brief } from "./Brief";
 import { SessionLink } from "./SessionLink";
 import { purposeName, purposeEvidence } from "./purpose";
@@ -11,6 +12,9 @@ import type { Call } from "./history";
 import { Disclosure } from "./Disclosure";
 import { RequestProject } from "./RequestProject";
 import { FileCode2 } from "lucide-react";
+
+const RequestTicket = lazy(() => import("./RequestTicket"));
+
 export function RequestDetail({
   row: r,
   secondary = false,
@@ -76,7 +80,12 @@ export function RequestDetail({
             </strong>
           )}
           {!demo && !local && !r.RelayOnly && r.ID && (
-            <Brief source={{ Kind: "request", ID: r.ID }} />
+            <>
+              <Brief source={{ Kind: "request", ID: r.ID }} />
+              <Suspense fallback={null}>
+                <RequestTicket key={r.ID} requestID={r.ID} />
+              </Suspense>
+            </>
           )}
         </div>
         {!local && <DiagnosticCard key={r.ID} row={r} secondary={secondary} />}

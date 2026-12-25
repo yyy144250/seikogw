@@ -99,7 +99,7 @@ func TestRecovery(t *testing.T) {
 	file := managerFile(t)
 	a, b := makePage(t), t.TempDir()
 	put(t, b, ManifestFile, actionManifest)
-	put(t, b, "issue.md", "issue summary")
+	put(t, b, "issue.md", "issue summary {{evidence}}")
 	m := openManager(t, file)
 	pa, pb := register(t, m, a), register(t, m, b)
 	if err := m.Enable(pb.ID, pb.Digest, pb.Permissions); err != nil {
