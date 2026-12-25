@@ -132,7 +132,10 @@ export type State = {
 type Action = Promise<void>;
 declare global {
   interface Window {
-    runtime: { ClipboardSetText(text: string): Promise<void> };
+    runtime: {
+      ClipboardSetText(text: string): Promise<void>;
+      EventsOn?(event: string, callback: (action: string) => void): () => void;
+    };
     go: {
       main: {
         Desktop: {

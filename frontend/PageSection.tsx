@@ -15,7 +15,7 @@ export function PageSection({
   useLayoutEffect(() => {
     const el = ref.current!;
     const target = positions.get(page) || 0;
-    const events = ["pointerdown", "wheel", "touchstart", "keydown"] as const;
+    const events = ["tray-jump", "pointerdown", "wheel", "touchstart", "keydown"] as const;
     const stop = () => {
       observer.disconnect();
       window.clearTimeout(timer);

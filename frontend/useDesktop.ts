@@ -1,3 +1,4 @@
+import { useTrayNavigation } from "./useTrayNavigation";
 import { backShortcut, visit } from "./viewState";
 import { Page } from './navigation';
 import { useRemoteChecks } from "./useRemoteChecks";
@@ -30,6 +31,7 @@ export function useDesktop() {
     name: string;
     value: string;
   }>();
+  useTrayNavigation(page, nav, busy || !!modal);
   const [id, select] = useState(0),
     [catalogs, save] = useState<Record<string, string[]>>({}),
     [query, search] = useState(""),
