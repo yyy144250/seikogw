@@ -19,6 +19,8 @@ type Audit struct {
 	Reported, Different, Changed, Invalid, TotalMismatch bool
 }
 type Event struct {
+	Purpose           string       `json:",omitempty"`
+	PurposeSource     string       `json:",omitempty"`
 	ConfiguredWindow  int          `json:",omitempty"`
 	LauncherRevision  string       `json:",omitempty"`
 	ExpectedModel     string       `json:",omitempty"`

@@ -28,6 +28,7 @@ var codexSlug = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9_.:+-]{0,159}$`)
 
 type codexLogin struct {
 	headers http.Header
+	signal  http.Header
 	compact bool
 	builtin bool
 }
@@ -96,7 +97,7 @@ func (g *gateway) codexLoginRequest(w http.ResponseWriter, r *http.Request) {
 		g.loginModels(w, r, extras, headers)
 		return
 	}
-	login := &codexLogin{builtin: builtin, headers: headers, compact: r.URL.Path == CodexLoginPath+"/responses/compact"}
+	login := &codexLogin{signal: r.Header, builtin: builtin, headers: headers, compact: r.URL.Path == CodexLoginPath+"/responses/compact"}
 	req := r.Clone(r.Context())
 	req.URL.Path, req.URL.RawPath, req.URL.RawQuery = responsesPath, "", ""
 	req.RequestURI = responsesPath

@@ -1,3 +1,4 @@
+import { purposeName, purposeEvidence } from "./purpose";
 import { isDemo } from "./remoteTask";
 import { useState } from "react";
 import { FollowUp } from "./FollowUp";
@@ -297,6 +298,12 @@ export function RequestDetail({
           <p>疑似重复执行 {r.Repeats} 次，检查是否反复读取未变化的内容。</p>
         )}
 
+        {!local && (
+          <small>
+            请求用途 · {purposeName(r.Purpose)} ·{" "}
+            {purposeEvidence(r.PurposeSource)}
+          </small>
+        )}
         <Disclosure icon={FileCode2} title="技术详情" meta="请求编号与结构">
           <small>请求 ID · {r.ID}</small>
           {r.Client === "codex-login" && (

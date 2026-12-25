@@ -81,6 +81,7 @@ func TestCodexLoginRouting(t *testing.T) {
 		r.Header.Set(CodexLoginHeader, key)
 		r.Header.Set("Authorization", "Bearer fake-login")
 		r.Header.Set("Cookie", "private")
+		r.Header.Set("X-OpenAI-Subagent", "ambient_suggestions")
 		r.Header.Set("ChatGPT-Account-ID", "test-account")
 		r.Header.Set("X-Codex-Turn-State", "state")
 		w := httptest.NewRecorder()
@@ -104,7 +105,7 @@ func TestCodexLoginRouting(t *testing.T) {
 	}
 	w := call("desktop", resp, input, 200)
 	e := sink.event
-	if w.Body.String() != done || e.Provider != -2 || e.SourceKind != "subscription" || e.AccountRef != "" || e.StreamEnd != insight.Completed || e.Input != 7 || e.Output != 3 || e.Priced || !b.Last().Native || b.Last().Outcome != "success" || stats().Calls != 1 || e.Wire.Inbound != "high" || e.Wire.Attempts[0].Effort != "high" || w.Header().Get("X-Codex-Turn-State") != "turn" {
+	if e.Purpose != "suggestion" || w.Body.String() != done || e.Provider != -2 || e.SourceKind != "subscription" || e.AccountRef != "" || e.StreamEnd != insight.Completed || e.Input != 7 || e.Output != 3 || e.Priced || !b.Last().Native || b.Last().Outcome != "success" || stats().Calls != 1 || e.Wire.Inbound != "high" || e.Wire.Attempts[0].Effort != "high" || w.Header().Get("X-Codex-Turn-State") != "turn" {
 		t.Fatal(e)
 	}
 	raw, _ := json.Marshal(e)
@@ -134,7 +135,7 @@ func TestCodexLoginRouting(t *testing.T) {
 		t.Fatal("not custom")
 	}
 	call("desktop", resp+"/compact", `{"model":"gpt-demo","input":[]}`, 200)
-	if path != codexOfficial+"/responses/compact" {
+	if sink.event.Purpose != "compact" || path != codexOfficial+"/responses/compact" {
 		t.Fatal("wrong compact URL")
 	}
 	stream = "data: {\"type\":\"response.output_text.delta\",\"delta\":\"ok\"}\n\n"

@@ -1,3 +1,4 @@
+import {purposeName} from "./purpose";
 import { isDemo } from "./remoteTask";
 import type { Call } from "./history";
 import { measures, clientName, fmt, outcome, type Activity } from "./activity";
@@ -70,7 +71,7 @@ export function ActivityRows({
                 ? r.Session
                   ? "会话 " + r.Session.slice(0, 8)
                   : "会话未知"
-                : r.Task?.Name || r.Project || "未关联任务"}
+                : r.Task?.Name || r.Project || purposeName(r.Purpose)}
             </small>
           </span>
           <span className="callTarget" title={r.Upstream || r.Model}>

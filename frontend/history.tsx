@@ -30,6 +30,8 @@ export type Page = {
   Cost: number;
 };
 export type Call = {
+  Purpose?: string;
+  PurposeSource?: string;
   CodexBuiltin?: boolean;
   StreamRequested?: boolean;
   ReasoningReported?: boolean;

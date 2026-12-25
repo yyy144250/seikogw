@@ -58,9 +58,10 @@ func (g *gateway) handleBound(w http.ResponseWriter, r *http.Request, login *cod
 	// 请求体只能读一次。最多缓存 16 MiB，每次重试都从这份数据重新读取。
 	data, e := io.ReadAll(http.MaxBytesReader(w, r.Body, 16<<20))
 	var meta struct {
-		Previous string `json:"previous_response_id"`
-		Model    string
-		Stream   bool
+		ClientMetadata purposeMetadata `json:"client_metadata"`
+		Previous       string          `json:"previous_response_id"`
+		Model          string
+		Stream         bool
 	}
 	if e != nil {
 		fail(413, "cannot read request body")
@@ -77,6 +78,11 @@ func (g *gateway) handleBound(w http.ResponseWriter, r *http.Request, login *cod
 	} else if entry, ok := r.Context().Value(launcherKey{}).(Launcher); ok {
 		event.ConfiguredWindow = entry.ConfiguredWindow
 		event.Client, event.LauncherRevision, event.ExpectedModel = entry.Client, entry.Revision, entry.Model
+	}
+	if login != nil {
+		event.Purpose, event.PurposeSource = codexPurpose(login.signal, login.compact, meta.ClientMetadata)
+	} else if session != nil || event.Client == "codex" {
+		event.Purpose, event.PurposeSource = codexPurpose(r.Header, false, meta.ClientMetadata)
 	}
 	// 先保留原始请求模型用于诊断，再绑定桌面选择。别名映射仍由 adapt 完成。
 	switch {
