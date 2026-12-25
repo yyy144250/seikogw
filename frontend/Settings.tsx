@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { BackupView } from "./desktop";
 import { api } from "./desktop";
+import { AlertSettings } from "./AlertCenter";
 import { Switch } from "./common";
 import type { DesktopUI } from "./useDesktop";
 export function Settings({
@@ -42,6 +43,7 @@ export function Settings({
           </div>
         </article>
       )}
+      {category === "通用" && <AlertSettings />}
       {category === "备份与诊断" && (
         <article className="routeEditor">
           <h2>本机备份与诊断</h2>

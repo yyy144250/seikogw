@@ -28,6 +28,7 @@ import { useDesktop } from "./useDesktop";
 import { ProviderList } from "./ProviderList";
 import { QuickAdd } from "./QuickAdd";
 import { AccountTransfer } from "./AccountTransfer";
+import { Alerts } from "./AlertCenter";
 import { Settings } from "./Settings";
 import { Routes } from "./routes";
 import { Models, Discovery } from "./Models";
@@ -158,6 +159,10 @@ function App() {
           >
             <RefreshCw className={busy ? "spin" : ""} />
           </button>
+          <Alerts
+            settings={() => { category("通用"); nav(Page.settings); }}
+            live={() => nav(Page.home)}
+          />
           <button
             title="设置"
             aria-label="设置"

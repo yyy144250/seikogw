@@ -1,6 +1,7 @@
 package insight
 
 import (
+	"fmt"
 	"sort"
 	"time"
 )
@@ -8,6 +9,7 @@ import (
 // Bursts summarise symptoms in newest-first journal order. No recovery or
 // root cause is inferred, even for entries with the same visible labels.
 type Burst struct {
+	Group                          string `json:"-"`
 	Client, Model, Purpose, Sample string
 	First, Last                    int64
 	Status, Count                  int
@@ -44,7 +46,7 @@ func (b *Bursts) Observe(e *Event) {
 		return
 	}
 	if !seen {
-		r = &Burst{Client: e.Client, Model: e.Model, Purpose: e.Purpose, Status: e.Status, Last: e.At, Sample: e.ID}
+		r = &Burst{Group: Fingerprint(fmt.Sprintf("%#v/%d", k, e.Status)), Client: e.Client, Model: e.Model, Purpose: e.Purpose, Status: e.Status, Last: e.At, Sample: e.ID}
 		b.recent[k] = r
 	}
 	r.First = e.At
