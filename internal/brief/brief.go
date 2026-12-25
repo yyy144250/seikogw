@@ -62,11 +62,12 @@ type document struct {
 type fact struct{ Ref, Observation string }
 
 type Builder struct {
-	kind    string
-	d       document
-	options Options
-	local   Preview
-	aliases map[string]int
+	kind             string
+	d                document
+	options          Options
+	local            Preview
+	aliases          map[string]int
+	connectionReview bool
 }
 
 func New(kind string, opts Options) (*Builder, error) {
@@ -267,6 +268,7 @@ func (b *Builder) Request(e insight.Event) {
 	status := httpStatus(e.Status)
 	s := fmt.Sprintf("网关 HTTP %s，结果 %s，流结束 %s，生成原因 %s，尝试 %d 次", status, e.Result(), end, generation, e.Attempts)
 	problem := e.Explain()
+	b.connectionReview = b.kind == "request" && connectionProblem(problem)
 	if b.kind == "request" && problem == nil {
 		s = b.local.Summary + " " + s
 	}
@@ -295,7 +297,12 @@ func (b *Builder) Request(e insight.Event) {
 		}
 	}
 	if p := problem; p != nil {
-		s += "。" + p.Stage + "：" + p.Title + "。建议：" + p.Hint
+		s += "。" + p.Stage + "：" + p.Title
+		// A generic next step for a single event may contradict the
+		// observed follow-up. Keep observations separate from advice.
+		if !b.options.Related || !b.connectionReview {
+			s += "。建议：" + p.Hint
+		}
 		if p.UpstreamStatus != 0 {
 			s += fmt.Sprintf("。最后一次上游响应 HTTP %d", p.UpstreamStatus)
 		}
@@ -342,6 +349,9 @@ func (b *Builder) Finish() (Preview, error) {
 			fmt.Fprintf(&out, "省略 %d 项。\n", d.Omitted)
 		}
 		fmt.Fprintf(&out, "说明 · %s\n%s", d.Limits, answerHint)
+		if b.connectionReview {
+			out.WriteString(" 排查连接问题时先说现在是否需要处理。不要逐项复述统计和相邻请求。若原对话仍在继续，不建议重发。若卡住，先确认上一步是否执行。只发生一次时不要直接建议改代理或换线路。除非用户询问，省略费用和无关记录。")
+		}
 		// The first line of the default text is the replaceable question.
 		// Reserve its full UTF-8 budget so editing a question never changes
 		// the evidence, references, or data-only JSON in the open preview.

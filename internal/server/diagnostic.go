@@ -8,8 +8,10 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"math"
 	"net"
+	"syscall"
 	"time"
 )
 
@@ -23,6 +25,12 @@ func transportFailure(err error) (code, label string) {
 		return "timeout", "上游连接或响应超时"
 	case errors.As(err, &dns):
 		return "dns", "上游域名解析失败"
+	case errors.Is(err, syscall.ECONNREFUSED):
+		return "refused_connection", "上游连接被拒绝"
+	case errors.Is(err, syscall.ECONNRESET):
+		return "reset_connection", "收到响应头前连接被重置"
+	case errors.Is(err, io.EOF), errors.Is(err, io.ErrUnexpectedEOF):
+		return "early_eof", "响应头接收完成前连接关闭"
 	case errors.As(err, &cert):
 		return "tls", "上游 TLS 证书不受信任"
 	default:

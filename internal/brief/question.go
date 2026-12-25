@@ -35,6 +35,9 @@ func requestSummary(e insight.Event) (string, string) {
 	case "failure":
 		question := "这次请求为什么失败？我先检查哪里？"
 		if p := e.Explain(); p != nil {
+			if connectionProblem(p) {
+				question = "这次失败需要我处理吗？如果原对话还在继续，我要不要重发？"
+			}
 			text := p.Title + "。" + p.Hint
 			if p.Code == "unknown_502" {
 				text = "这次请求失败了（HTTP 502），记录里没有更具体的原因。" + p.Hint

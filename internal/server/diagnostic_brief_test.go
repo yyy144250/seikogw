@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"syscall"
 	"testing"
 
 	"github.com/yyy144250/seikogw/internal/brief"
@@ -23,6 +24,9 @@ func TestCodexDiagnosticBrief(t *testing.T) {
 	seen := map[string]string{}
 	for _, v := range []example{
 		{"timeout", 0, "", context.DeadlineExceeded},
+		{"reset_connection", 0, "", &net.OpError{Op: "read", Err: syscall.ECONNRESET}},
+		{"refused_connection", 0, "", &net.OpError{Op: "dial", Err: syscall.ECONNREFUSED}},
+		{"early_eof", 0, "", io.ErrUnexpectedEOF},
 		{"dns", 0, "", &net.DNSError{IsNotFound: true, Name: "fake.invalid"}},
 		{"html", 200, "<html>demo</html>", nil},
 		{"empty", 200, "", nil},
@@ -48,7 +52,10 @@ func TestCodexDiagnosticBrief(t *testing.T) {
 		if w.Code != 502 || e.Status != 502 {
 			t.Fatalf("%s status %d / %d", v.name, w.Code, e.Status)
 		}
-		want := map[string]string{"timeout": "timeout", "dns": "dns", "html": "html", "empty": "empty", "502": "upstream"}[v.name]
+		want := v.name
+		if want == "502" {
+			want = "upstream"
+		}
 		if e.FailureCode != want || e.Explain() == nil {
 			t.Errorf("wrong code for %s: %q", v.name, e.FailureCode)
 		}

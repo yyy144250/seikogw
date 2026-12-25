@@ -31,7 +31,15 @@ func (b *Builder) Related(base *insight.Event, c insight.RequestContext) {
 		if c.Calls > 1 && c.Canceled < c.Calls {
 			text += fmt.Sprintf("。排除取消后，成功率 %.1f%%", 100*float64(c.Completed)/float64(c.Calls-c.Canceled))
 		}
-		add(text+"。含本次，只统计已记录的请求。", "")
+		text += "。含本次，只统计已记录的请求。"
+		if p := base.Explain(); connectionProblem(p) {
+			b.local.Summary = connectionAdvice(p, c)
+			if c.Calls > 1 && c.Completed == c.Calls-1 && c.FollowState != "failed" && c.FollowState != "completed" {
+				b.local.Summary = fmt.Sprintf("附近 %d 次请求里，只有这次连接出了问题。", c.Calls) + b.local.Summary
+			}
+			text += windowBreakdown(c)
+		}
+		add(text, "")
 	}
 	if c.PreviousVersionKnown {
 		text := "与此前最近一次有版本记录的请求相比，启动器版本相同。"
