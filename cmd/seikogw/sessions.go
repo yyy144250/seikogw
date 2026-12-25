@@ -66,3 +66,13 @@ func (d *Desktop) LinkSession(key string, snapshot int64, revision, id string) e
 	defer db.Close()
 	return db.LinkSession(key, snapshot, revision, id)
 }
+
+// SessionProgress only reads local evidence. Looking again gets a new snapshot.
+func (d *Desktop) SessionProgress(id string, snapshot int64) (store.SessionProgress, error) {
+	db, err := openStore()
+	if err != nil {
+		return store.SessionProgress{}, err
+	}
+	defer db.Close()
+	return db.SessionProgress(id, snapshot)
+}
