@@ -63,7 +63,7 @@ func Tools(data []byte) []Tool {
 		calls[id] = Tool{ID: Fingerprint(id), Name: name, Action: Fingerprint(name + string(args))}
 	}
 	finish := func(id string, value json.RawMessage) {
-		if id == "" {
+		if id == "" || len(value) == 0 || string(value) == "null" {
 			return
 		}
 		t, ok := calls[id]
