@@ -1,4 +1,5 @@
 import { purposeName } from "./purpose";
+import { EnvironmentCheck } from "./Baselines";
 import { SlidersHorizontal } from "lucide-react";
 import { incidentRows } from "./incidentRows";
 import { api } from "./desktop";
@@ -87,6 +88,7 @@ export function Incidents({ names }: { names: Map<number, string> }) {
         >
           {toolbar}
         </div>
+        <EnvironmentCheck />
         <button
           className="incidentFilter"
           aria-expanded={expanded}

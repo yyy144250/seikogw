@@ -209,6 +209,9 @@ declare global {
           ProjectOptions():Promise<Array<{Key:string;Label:string}>>;
           Portfolio(q:import("./Explore").Range & {Project?:string}):Promise<import("./Portfolio").Portfolio>;
           Diagnose(q:import("./Explore").Range):Promise<import("./Incidents").Diagnosis>;
+          Baselines(): Promise<import("./Baselines").Baseline[]>;
+          SaveBaseline(id:number,name:string,request:string): Promise<number>;
+          DeleteBaseline(id:number): Action;
           FollowUp(id:string):Promise<import("./FollowUp").FollowResult>;
           Sessions(q:import('./sessionCenter').SessionQuery):Promise<import('./sessionCenter').SessionList>;
           SessionReview(key:string,snapshot:number):Promise<import('./SessionReview').SessionReport>;

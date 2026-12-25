@@ -1,0 +1,9 @@
+.baselineView {
+  display:grid;
+  gap:14px;
+  grid-template-columns:minmax(0, 1fr);
+  overflow-wrap:anywhere;
+}
+.baselineView .row { flex-wrap:wrap; }
+.baselineView .grow { min-width:0; flex:1 1 180px; }
+.baselineView .evidence { margin-bottom:0; }

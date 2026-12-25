@@ -1,5 +1,6 @@
 import { SessionLink } from "./SessionLink";
 import { purposeName, purposeEvidence } from "./purpose";
+import { EnvironmentCheck } from "./Baselines";
 import { isDemo } from "./remoteTask";
 import { useState } from "react";
 import { FollowUp } from "./FollowUp";
@@ -124,6 +125,7 @@ export function RequestDetail({
           <RequestDetail secondary row={later} close={() => show(undefined)} />
         )}
         {r.Failure && <p className="bad">{r.Failure}</p>}
+        {!local && !demo && !r.RelayOnly && <EnvironmentCheck key={r.ID} row={r} />}
         {r.LauncherRevision && (
           <small>
             启动器版本 {r.LauncherRevision.slice(0, 8)} · 预期入口{" "}
