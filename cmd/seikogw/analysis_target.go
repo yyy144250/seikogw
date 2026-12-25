@@ -36,8 +36,8 @@ func analysisEndpoint(base, gateway string) (host, endpoint string) {
 }
 
 type analysisDestination struct {
-	target                AnalysisTarget
-	endpoint, key, keyRef string
+	target                                    AnalysisTarget
+	base, endpoint, key, keyRef, modelVersion string
 }
 
 // 选择、预览、确认共用同一条只读目录路径。绝不触发 SyncSource 或探测。
@@ -69,7 +69,7 @@ func analysisModel(i index, m models.Model, rows []config.SavedProvider, gateway
 			t.Quote = "参考报价"
 		}
 	}
-	return analysisDestination{t, endpoint, key, k.Ref}, true
+	return analysisDestination{t, p.URL, endpoint, key, k.Ref, m.Meta.Version}, true
 }
 
 func (d *Desktop) AnalysisTargets() ([]AnalysisTarget, error) {

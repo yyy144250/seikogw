@@ -73,6 +73,7 @@ func main() {
 		OnDomReady: func(ctx context.Context) { app.tray(ctx, menuCtx) }, HideWindowOnClose: true,
 		OnShutdown: func(context.Context) {
 			stopMenu()
+			app.analysis.shutdown()
 			app.bench.shutdown()
 			if err := app.suspendSharing(); err != nil {
 				log.Print("未保存共享：", err)

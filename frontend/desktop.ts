@@ -283,6 +283,13 @@ declare global {
           CodeBuddyQuota(
             key: string,
           ): Promise<import("./CodeBuddyQuota").Quota>;
+          PrepareAnalysis(
+            source: import("./Brief").BriefSource,
+            options: import("./Brief").BriefOptions,
+            entry: string,
+          ): Promise<import("./ModelAnalysis").AnalysisPlan>;
+          ConfirmAnalysis(id: string): Promise<import("./ModelAnalysis").AnalysisResult>;
+          CancelAnalysis(id: string): Action;
           AnalysisTargets(): Promise<import("./ModelAnalysis").AnalysisTarget[]>;
           ProbeEntry(entry:string,kind:string): Promise<string>;
           Probe(id: number, model: string, kind: string): Promise<string>;
