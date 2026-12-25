@@ -4,7 +4,8 @@ import { identityLabel } from "./subscription";
 import { RestartCodex } from "./RestartCodex";
 import { useEffect, useRef, useState } from "react";
 import { codexAdditions } from "./selection";
-import { Monitor, RefreshCw } from "lucide-react";
+import { RefreshCw } from "lucide-react";
+import codexIcon from "@lobehub/icons-static-svg/icons/codex-color.svg";
 import { api } from "./desktop";
 import type { DesktopUI } from "./useDesktop";
 import { DirectoryPicker } from "./DirectoryPicker";
@@ -36,7 +37,7 @@ export function CodexApp({
     : provider === -3
       ? menu[0] || ""
       : (running && state?.Model) ||
-        (draft?.id === provider
+        (draft && draft.id === provider
           ? draft.model
           : provider === ui.id
             ? ui.model
@@ -171,7 +172,9 @@ export function CodexApp({
         ui.say(
           connected
             ? "已还原配置，请重开 Codex"
-            : "配置已写入，请重开 Codex 并新建会话",
+            : builtin
+              ? "已写入配置，保存任务并重开 Codex 后可继续原 OpenAI 对话"
+              : "配置已写入，请重开 Codex 并新建会话",
         );
       } catch (e) {
         if (!connected && !running) await api().Stop();
@@ -195,15 +198,21 @@ export function CodexApp({
   return (
     <div className="agentBox">
       <div className="row">
-        <Monitor />
+        <img src={codexIcon} width="24" alt="" />
         <div className="grow">
           <b>Codex 桌面端</b>
-          <small>
+          <small
+            className={
+              issue || preview?.Conflict || last?.Outcome === "failure"
+                ? "bad"
+                : ""
+            }
+          >
             {issue ||
               (!preview
                 ? "检查配置中…"
                 : !connected
-                  ? "使用原配置 · Responses"
+                  ? "未接入 · 使用原配置"
                   : preview.Conflict
                     ? "检测到外部更改 · 已保护配置"
                     : preview.Current
@@ -336,6 +345,7 @@ export function CodexApp({
             preview.InUse ||
             (!connected && !login && !model)
           }
+          className={preview && !connected ? "primary" : undefined}
           onClick={prepare}
         >
           {connected ? "断开并还原" : "接入"}
@@ -349,9 +359,21 @@ export function CodexApp({
       {(multiple || (!connected && canLogin)) && (
         <div className="codexMode">
           {connected ? (
-            <b>{mode}</b>
+            <span>
+              {mode}
+              {login &&
+                (builtin
+                  ? " · 包含已有的 OpenAI 对话"
+                  : " · 未接入已有的 OpenAI 对话")}
+            </span>
+          ) : provider !== -3 && !ui.rows.length && login ? (
+            <span>{mode}</span>
           ) : (
-            <div className="row" role="group" aria-label="Codex 模型菜单">
+            <div
+              className="row segments"
+              role="group"
+              aria-label="Codex 模型菜单"
+            >
               <button
                 disabled={busy}
                 aria-pressed={login}
@@ -377,15 +399,17 @@ export function CodexApp({
               </button>
             </div>
           )}
-          <small>
-            {login
-              ? "保留 Codex 的 ChatGPT 模型，可在同一菜单追加 HY 等模型。原生请求经本机网关转发到 OpenAI，追加项按各自来源计费。"
-              : separate
-                ? "原来的默认供应商和菜单不变。在 Codex 设置中切换到 SeikoGW 后新建对话。"
-                : multiple
-                  ? "只显示勾选项，均经网关。订阅模型使用在 SeikoGW 单独授权的账号。"
-                  : "使用单一来源转发模型请求。"}
-          </small>
+          {!connected && (
+            <small>
+              {login
+                ? "保留原生模型，经网关转发至 OpenAI。可追加其他来源的模型，按各自来源计费。"
+                : separate
+                  ? "原来的默认供应商和菜单不变。在 Codex 设置中切换到 SeikoGW 后新建对话。"
+                  : multiple
+                    ? "只显示勾选项，均经网关。订阅模型使用在 SeikoGW 单独授权的账号。"
+                    : "使用单一来源转发模型请求。"}
+            </small>
+          )}
           {login && !connected && (
             <label className="row codexBuiltin">
               <input
@@ -397,18 +421,9 @@ export function CodexApp({
               同时接入已有的 OpenAI 对话（仅 ChatGPT 登录的官方模型）
             </label>
           )}
-          {login && connected && (
-            <small className={preview?.Switched ? "bad" : ""}>
-              {preview?.Switched
-                ? "默认供应商已改变，使用追加模型请切回 SeikoGW 并新建对话。"
-                : builtin
-                  ? "已配置内置入口。完全退出并重开 Codex，继续原 OpenAI 对话，核对上方是否显示「Codex 内置入口」。"
-                  : "当前仅接入 SeikoGW 供应商。要接入旧 OpenAI 对话，请断开还原后勾选「同时接入已有的 OpenAI 对话」。"}
-            </small>
-          )}
-          {login && connected && (
-            <small>
-              最近请求可能来自 Codex 后台建议或重试。请核对模型和时间。
+          {login && connected && preview?.Switched && (
+            <small className="bad">
+              默认供应商已改变，使用追加模型请切回 SeikoGW 并新建对话。
             </small>
           )}
           {preview?.InUse ? (
@@ -416,11 +431,8 @@ export function CodexApp({
               当前配置仍在使用 SeikoGW，请先在 Codex
               切回原供应商和原模型，再断开。
             </small>
-          ) : connected ? (
-            <small>
-              更换方式或模型请先断开并还原。仍可用的模型会在本页保留勾选。
-            </small>
           ) : (
+            !connected &&
             multiple &&
             !login &&
             !separate && (
@@ -450,24 +462,49 @@ export function CodexApp({
           )}
         </div>
       )}
-      <div className="row codexIdentity">
-        <button onClick={() => ui.nav(6)} title="查看登录身份和额度">
-          {account ? identityLabel(account, ui.masked) : "查看 Codex 登录账号"}
-          {account?.Identity?.Type === "chatgpt" &&
-            account.Identity.PlanType &&
-            " · " + account.Identity.PlanType}
-        </button>
-        <small>
-          {account &&
-            "身份查询于 " + new Date(account.At).toLocaleString() + " · "}
-          {login
-            ? "原生模型使用 Codex 当前登录，无需在 SeikoGW 重复授权。"
-            : preview?.Current
-              ? separate
-                ? "仅选择 SeikoGW 时使用网关配置的账号。"
-                : "网关按所选线路使用账号，登录身份不决定计费。"
-              : "登录身份取自本机 Codex，切换账号后请刷新。"}
-        </small>
+      <div className="clientOptions">
+        <details>
+          <summary>登录账号与接入说明</summary>
+          <div className="row codexIdentity">
+            <button onClick={() => ui.nav(6)} title="查看登录身份和额度">
+              {account
+                ? identityLabel(account, ui.masked)
+                : "查看 Codex 登录账号"}
+              {account?.Identity?.Type === "chatgpt" &&
+                account.Identity.PlanType &&
+                " · " + account.Identity.PlanType}
+            </button>
+            <small>
+              {account &&
+                "身份查询于 " + new Date(account.At).toLocaleString() + " · "}
+              {login
+                ? "原生模型使用 Codex 当前登录，无需在 SeikoGW 重复授权。"
+                : preview?.Current
+                  ? separate
+                    ? "仅选择 SeikoGW 时使用网关配置的账号。"
+                    : "网关按所选线路使用账号，登录身份不决定计费。"
+                  : "登录身份取自本机 Codex，切换账号后请刷新。"}
+            </small>
+          </div>
+          {connected && multiple && (
+            <small>
+              更换方式或模型请先断开并还原。仍可用的模型会在本页保留勾选。
+            </small>
+          )}
+          {login && (
+            <small>
+              {builtin
+                ? "接入后完全退出并重开 Codex，继续原对话，核对上方是否显示「Codex 内置入口」。"
+                : "若要接入旧对话，请在接入前勾选「同时接入已有的 OpenAI 对话」。"}
+              最近请求也可能来自后台建议或重试，请核对模型和时间。
+            </small>
+          )}
+          <small>
+            旧对话报 404
+            时，请先保存任务。若显示「恢复接入」，请先恢复，再完全退出并重开
+            Codex，避免继续使用失效的地址。
+          </small>
+        </details>
       </div>
       {preview && (preview.Current || (restored && !connected)) && (
         <div className="row bindingActions">

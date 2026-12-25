@@ -46,3 +46,21 @@ export function difference(
     ? "与昨日同期持平"
     : "较昨日同期 " + (delta > 0 ? "+" : "−") + print(Math.abs(delta));
 }
+
+// Codex can be connected with its own login and no saved API providers.
+export function setupHint(source: boolean, connected: boolean) {
+  if (connected)
+    return {
+      title: "等待首次调用",
+      note: "在已接入的工具中正常使用模型，回来查看线路、用量和响应结果。",
+    };
+  if (source)
+    return {
+      title: "接入开发工具",
+      note: "选好客户端和模型，按接入提示打开开发工具。",
+    };
+  return {
+    title: "连接第一个开发工具",
+    note: "已有 Codex 登录可直接接入。使用其他来源时，请先添加订阅或 API 供应商。",
+  };
+}

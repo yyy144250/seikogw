@@ -36,7 +36,7 @@ export function Trend({
     <div className="usageTrend">
       <div className="row">
         <h2 className="grow">使用趋势</h2>
-        <div className="sources">
+        <div className="sources segments">
           {measures.map((key) => (
             <button
               key={key}

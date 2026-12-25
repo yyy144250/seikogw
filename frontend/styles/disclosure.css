@@ -90,10 +90,6 @@
 .disclosureBody > .row {
   flex-wrap: wrap;
 }
-.library > .catalogHint {
-  margin: 12px 0 16px;
-  line-height: 1.65;
-}
 
 /* Keep inline controls compact and leave the request table grid intact. */
 .body details:not(.disclosure, .issueRow) > summary:not(.requestHead, .directoryList summary) {

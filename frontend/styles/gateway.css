@@ -1,0 +1,53 @@
+.gatewayWorkspace :is(.gatewayStatus, .gatewayAddress, .gatewayClients) {
+  flex-wrap: wrap;
+}
+.gatewayStatus .grow {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.gatewayStatus > button,
+.gatewayAddress > button,
+.gatewayClients > button {
+  font-size: 13px;
+  height: 33px;
+  padding-inline: 11px;
+}
+.gatewayStatus + .gatewayActions {
+  margin: 16px 0 8px;
+}
+.gatewayFacts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  margin: 18px 0;
+  font-weight: 500;
+}
+.gatewayAddress {
+  background: #f5f7fa;
+  padding: 12px 14px;
+  margin-bottom: 12px;
+  border-radius: 9px;
+}
+.gatewayAddress code {
+  font-size: 13px;
+}
+.gatewayAddress > .grow {
+  flex: 1 1 210px;
+}
+.gatewayWorkspace :is(.gatewayAddress, .gatewayFacts) small {
+  margin: 0 0 4px;
+}
+.gatewayClients > .grow {
+  flex: 1 1 300px;
+}
+.gatewayClients details {
+  margin-top: 8px;
+  color: #52647a;
+  font-size: 13px;
+}
+.gatewayClients summary {
+  width: fit-content;
+}

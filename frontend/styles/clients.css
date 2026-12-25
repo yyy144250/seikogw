@@ -1,0 +1,121 @@
+.clientWorkspace {
+  container-type: inline-size;
+  display: grid;
+  gap: 26px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.clientGroupTitle {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 5px 12px;
+  margin: 0 0 10px 2px;
+}
+.clientGroupTitle h2 {
+  font-size: 15px;
+}
+.clientGroupTitle small,
+.clientHub small {
+  font-size: 12px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+article.clientHub {
+  padding: 0 18px;
+  --indent: 36px;
+}
+.clientHub > :is(.clientHeader, p, button) {
+  margin-block: 14px;
+}
+.clientHub .agentBox {
+  padding: 16px 0;
+}
+.clientHub .agentBox > .row,
+.clientHub .clientHeader,
+.clientHub .clientAccounts .row {
+  flex-wrap: wrap;
+  gap: 10px 12px;
+}
+.clientHub .agentBox > .row:first-child > .grow,
+.clientHub .clientHeader .grow {
+  min-width: 155px;
+  overflow-wrap: anywhere;
+}
+.clientHub .agentBox > .row:first-child > svg {
+  width: 24px;
+  height: 21px;
+}
+.clientHub .agentBox > .row:first-child > img,
+.clientHub > .row.agentBox > img {
+  width: 24px;
+  height: 24px;
+  flex: none;
+}
+.clientWorkspace > details.disclosure {
+  margin: 0;
+  background: white;
+}
+.clientHub .clientOptions p {
+  font-size: 13px;
+  margin: 8px 0 10px;
+}
+.clientHub .agentBox .grow > small {
+  margin-top: 3px;
+}
+.clientHub .agentBox > .row:first-child > button:not([role="switch"]) {
+  font-size: 13px;
+  min-height: 32px;
+  height: auto;
+  padding: 6px 11px;
+}
+.clientHub .agentBox .modelChoice {
+  max-width: 228px;
+}
+.clientHub button[aria-label="重新检查配置"] {
+  border-color: transparent;
+  color: var(--muted);
+}
+.clientHub button[aria-label="重新检查配置"]:hover {
+  color: var(--blue);
+  background: var(--blue-soft);
+}
+.clientHub .bindingActions,
+.clientHub .codexMode,
+.clientHub .clientOptions {
+  margin: 10px 0 0 var(--indent);
+}
+.clientOptions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 22px;
+}
+.clientOptions details[open] {
+  flex: 1 1 100%;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.clientHub .clientOptions summary {
+  margin: 0;
+  width: fit-content;
+  color: #52647a;
+  font-size: 12px;
+  font-weight: 500;
+}
+.clientHub .clientOptions .codexIdentity {
+  margin: 0;
+}
+.clientHub .launchOption {
+  margin-block: 10px;
+}
+@container (max-width: 720px) {
+  .clientHub .agentBox > .row:first-child > .grow {
+    flex: 1 1 calc(100% - var(--indent));
+  }
+  .clientHub .agentBox > .row:first-child > button:first-of-type {
+    margin-left: var(--indent);
+  }
+  .clientHub .agentBox > .row:first-child > .modelChoice {
+    flex: 1 0 145px;
+    max-width: none;
+  }
+}

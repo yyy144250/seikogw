@@ -11,7 +11,6 @@ import {
   GitCompareArrows,
   ListChecks,
   Radio,
-  Server,
   ChevronRight,
   AlertCircle,
 } from "lucide-react";
@@ -32,7 +31,7 @@ import { Disclosure } from "./Disclosure";
 import { Sample, selectView, useView } from "./Explore";
 import { Trend, Rankings } from "./UsageCharts";
 import { money, tokens, when, type Slice } from "./usageFacts";
-import { type HomeReport, difference } from "./homeFacts";
+import { type HomeReport, difference, setupHint } from "./homeFacts";
 import "./styles/activity.css";
 import "./styles/home.css";
 
@@ -106,7 +105,7 @@ function Tile({
   label: string;
   value: ReactNode;
   note: string;
-  delta: string;
+  delta?: string;
   open: () => void;
   warn?: boolean;
 }) {
@@ -118,7 +117,7 @@ function Tile({
       </span>
       <b>{value}</b>
       <small>{note}</small>
-      <small>{delta}</small>
+      {delta && <small>{delta}</small>}
     </button>
   );
 }
@@ -130,23 +129,18 @@ function Setup({ ui }: { ui: DesktopUI }) {
     ui.state?.Managed?.length ||
     ui.state?.LatestProject
   );
+  const hint = setupHint(source, connected);
   return (
     <article className="homeSetup">
-      <h2>
-        {!source
-          ? "连接第一个模型来源"
-          : !connected
-            ? "接入开发工具"
-            : "等待首次调用"}
-      </h2>
-      <p>
-        添加模型来源，选择客户端和模型，再从客户端发一条日常请求。这里会显示它走的线路、用量和响应结果。
-      </p>
-      <button
-        className="primary"
-        onClick={() => ui.nav(source ? Page.clients : Page.providers)}
-      >
-        {source ? "打开客户端接入" : "添加模型来源"}
+      <div>
+        <h2>{hint.title}</h2>
+        <p>{hint.note}</p>
+      </div>
+      {!source && !connected && (
+        <button onClick={() => ui.nav(Page.providers)}>添加供应商</button>
+      )}
+      <button className="primary" onClick={() => ui.nav(Page.clients)}>
+        打开客户端接入
         <ArrowRight />
       </button>
     </article>
@@ -243,7 +237,8 @@ function Alerts({ ui }: { ui: DesktopUI }) {
       {notices.map(([title, page]) => (
         <button key={page} onClick={() => ui.nav(page)}>
           <AlertCircle />
-          {title}
+          <span className="grow">{title}</span>
+          <ChevronRight />
         </button>
       ))}
     </div>
@@ -259,12 +254,14 @@ export function Home({ ui }: { ui: DesktopUI }) {
   );
   const [drill, show] = useState<{ title: string; query: Query }>();
   const [selected, open] = useState<Call>();
+  const [compare, setCompare] = useState(false);
   if (!state || !data)
     return (
-      <div role="status">
+      <article className="overviewPending" role="status">
         {error || ui.error ? (
           <>
-            <p>无法读取本机概览。</p>
+            <AlertCircle />
+            <span>无法读取本机概览</span>
             <button
               onClick={() => {
                 reload();
@@ -277,10 +274,14 @@ export function Home({ ui }: { ui: DesktopUI }) {
         ) : (
           "正在读取本机概览…"
         )}
-      </div>
+      </article>
     );
   const { Today: t, Previous: b, Launches: pair } = data;
   const a = t.Summary;
+  const delta = (metric: Parameters<typeof difference>[2]) =>
+    compare && b.Requests
+      ? difference(a, b, metric, metric === "Cost" ? usd : fmt)
+      : undefined;
   const requests = (title: string, q: Query = {}) =>
     show({
       title,
@@ -328,13 +329,15 @@ export function Home({ ui }: { ui: DesktopUI }) {
   const first = !data.Recent.length;
   return (
     <div className="activityHome workbench">
-      <div className="homeStatus">
+      <div className="homeStatus" role="group" aria-label="网关与资源">
         <button onClick={() => nav(Page.gateway)}>
-          <Server />
+          <em className={running && state.Active ? "green" : ""} />
           <span>
-            <b>
-              <em className={running && state.Active ? "green" : ""} />
-              {running ? route : "网关"} · {ui.status}
+            <b className="gatewayIdentity">
+              <span title={running ? route : "网关"}>
+                {running ? route : "网关"}
+              </span>
+              <span>· {ui.status}</span>
             </b>
             <small>{running ? state.Address : "查看网关设置"}</small>
           </span>
@@ -342,7 +345,7 @@ export function Home({ ui }: { ui: DesktopUI }) {
         <button onClick={() => nav(Page.clients)}>
           <Monitor />
           <span>
-            <b>活跃客户端 {data.ActiveClients}</b>
+            <b>{data.ActiveClients} 个活跃客户端</b>
             <small>今日可识别</small>
           </span>
         </button>
@@ -370,12 +373,21 @@ export function Home({ ui }: { ui: DesktopUI }) {
       <Alerts ui={ui} />
       {first && <Setup ui={ui} />}
       <article className="homeSummary">
-        <div className="row">
-          <h2>今天</h2>
-          <small className="grow">
-            本机出口 · 截至 {new Date(data.AsOf).toLocaleTimeString()} ·
-            不含纯中转与设备自检
-          </small>
+        <div className="row overviewHeading">
+          <div className="grow">
+            <h2>今日用量</h2>
+            <small>
+              本机出口 · 截至 {new Date(data.AsOf).toLocaleTimeString()} ·
+              不含纯中转与设备自检
+            </small>
+          </div>
+          <button
+            className="compareToday"
+            aria-pressed={compare}
+            onClick={() => setCompare(!compare)}
+          >
+            <GitCompareArrows /> 对比昨日同期
+          </button>
           <button className="bare" onClick={() => nav(Page.usage)}>
             用量分析
             <ChevronRight />
@@ -387,7 +399,7 @@ export function Home({ ui }: { ui: DesktopUI }) {
             title="重新汇总本机记录"
             onClick={reload}
           >
-            <RefreshCw />
+            <RefreshCw className={busy ? "spin" : ""} />
           </button>
         </div>
         <div className="homeTiles">
@@ -395,21 +407,21 @@ export function Home({ ui }: { ui: DesktopUI }) {
             label="请求"
             value={fmt(a.Requests)}
             note={a.Completed + " 次完成 · " + a.Canceled + " 次取消"}
-            delta={difference(a, b, "Requests", fmt)}
+            delta={delta("Requests")}
             open={() => requests("今天的出口请求")}
           />
           <Tile
             label="已上报 Token"
             value={tokens(a)}
             note={a.Known + " / " + a.Requests + " 次有计量"}
-            delta={difference(a, b, "Tokens", fmt)}
+            delta={delta("Tokens")}
             open={() => project("总览")}
           />
           <Tile
-            label="已计价估算"
+            label="预估费用"
             value={money(a)}
             note={a.Priced + " 次计价 · " + a.Subscription + " 次订阅"}
-            delta={difference(a, b, "Cost", usd)}
+            delta={delta("Cost")}
             open={() => project("费用变化")}
           />
           <Tile
@@ -417,54 +429,86 @@ export function Home({ ui }: { ui: DesktopUI }) {
             value={fmt(a.Issues)}
             warn={a.Issues > 0}
             note={a.Truncated + " 次截断 · " + a.Limited + " 次限流"}
-            delta={difference(a, b, "Issues", fmt)}
+            delta={delta("Issues")}
             open={diagnostics}
           />
         </div>
-      </article>
-      {!!a.Requests && (
-        <div className="homeSplit">
-          <article>
-            <Trend
-              series={t.Series}
-              open={(s) =>
-                requests("按小时查看 · " + when(s.From), {
-                  From: s.From,
-                  Until: Math.min(data.AsOf + 1, s.Until),
-                })
-              }
-            />
-          </article>
-          <article>
-            <div className="row">
-              <h2 className="grow">用量排行</h2>
-              <div className="sources">
-                {(["Project", "Target", "Client"] as const).map((k) => (
-                  <button
-                    key={k}
-                    aria-pressed={dim === k}
-                    onClick={() => choose(k)}
-                  >
-                    {{ Project: "项目", Target: "模型", Client: "客户端" }[k]}
-                  </button>
-                ))}
-              </div>
+        {compare && !b.Requests && (
+          <small role="status">昨日同期无请求，暂时无法对比。</small>
+        )}
+        {!!a.Requests && (
+          <div className="homeSplit">
+            <div>
+              <Trend
+                series={t.Series}
+                open={(s) =>
+                  requests("按小时查看 · " + when(s.From), {
+                    From: s.From,
+                    Until: Math.min(data.AsOf + 1, s.Until),
+                  })
+                }
+              />
             </div>
-            <small>按已上报 Token · 前 5 项</small>
-            <Rankings
-              items={dim === "Project" ? t.Projects : (t.Ranks[dim] ?? [])}
-              dim={dim}
-              total={a.Input + a.Output}
-              open={rank}
-            />
-          </article>
-        </div>
-      )}
-      {!first && !a.Requests && (
-        <small>今日暂无本机出口请求。下方仍可查看近期网关记录。</small>
+            <div>
+              <div className="row">
+                <h2 className="grow">用量排行</h2>
+                <div className="sources segments">
+                  {(["Project", "Target", "Client"] as const).map((k) => (
+                    <button
+                      key={k}
+                      aria-pressed={dim === k}
+                      onClick={() => choose(k)}
+                    >
+                      {{ Project: "项目", Target: "模型", Client: "客户端" }[k]}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <small>按已上报 Token · 前 5 项</small>
+              <Rankings
+                items={dim === "Project" ? t.Projects : (t.Ranks[dim] ?? [])}
+                dim={dim}
+                total={a.Input + a.Output}
+                open={rank}
+              />
+            </div>
+          </div>
+        )}
+        {!first && !a.Requests && (
+          <small>今日暂无本机出口请求。下方仍可查看近期网关记录。</small>
+        )}
+        {!!t.Problems?.length && (
+          <div className="homeProblems">
+            <button className="bare" onClick={diagnostics}>
+              <AlertCircle />
+              查看 {a.Issues} 条异常与提示
+              <ArrowRight />
+            </button>
+            {t.Problems.slice(0, 2).map((p) => (
+              <Sample key={p.ID} id={p.ID}>
+                <time>{when(p.At)}</time>
+                <span title={p.Model}>{p.Model}</span>
+                <span>{p.Note}</span>
+              </Sample>
+            ))}
+          </div>
+        )}
+      </article>
+      {!first && (
+        <article>
+          <div className="row overviewHeading">
+            <h2>最近活动</h2>
+            <small className="grow">含中转与自检，按请求发起时间排列</small>
+            <button className="bare" onClick={reload} disabled={busy}>
+              <RefreshCw className={busy ? "spin" : ""} />
+              刷新活动
+            </button>
+          </div>
+          <ActivityRows rows={data.Recent} open={open} />
+        </article>
       )}
       <article className="homeReview">
-        <div className="row">
+        <div className="row overviewHeading">
           <h2 className="grow">用后核对</h2>
           <button className="bare" onClick={() => nav(Page.clients)}>
             <Monitor />
@@ -479,19 +523,6 @@ export function Home({ ui }: { ui: DesktopUI }) {
             新建任务
           </button>
         </div>
-        {!!t.Problems?.length && (
-          <div className="homeProblems">
-            <button className="bare" onClick={diagnostics}>
-              今日异常与提示 {a.Issues} 条 · 去诊断
-              <ArrowRight />
-            </button>
-            {t.Problems.slice(0, 2).map((p) => (
-              <Sample key={p.ID} id={p.ID}>
-                {when(p.At)} · {p.Model} · {p.Note}
-              </Sample>
-            ))}
-          </div>
-        )}
         <div className="homeLinks">
           <button onClick={() => project("配置对比")}>
             <GitCompareArrows />
@@ -530,18 +561,6 @@ export function Home({ ui }: { ui: DesktopUI }) {
         )}
         <Connections ui={ui} />
       </article>
-      {!first && (
-        <article>
-          <div className="row">
-            <h2 className="grow">最近活动</h2>
-            <small>含中转与自检，按请求发起时间排列</small>
-            <button className="bare" onClick={reload}>
-              刷新活动
-            </button>
-          </div>
-          <ActivityRows rows={data.Recent} open={open} />
-        </article>
-      )}
       {drill && (
         <ActivityPanel
           title={drill.title}

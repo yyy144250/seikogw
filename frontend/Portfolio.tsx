@@ -55,7 +55,7 @@ export function Projects({ names }: { names: Map<number, string> }) {
     });
   return (
     <div className="explore">
-      <div className="sources">
+      <div className="sources pageTabs">
         {["总览", "费用变化", "配置对比"].map((t) => (
           <button key={t} onClick={() => showTab(t)} aria-pressed={t === tab}>
             {t}

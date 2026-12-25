@@ -235,37 +235,6 @@ select {
 .restartDialog::backdrop {
   background: #18294355;
 }
-.clientHub {
-  padding: 0 18px 8px;
-}
-.clientHeader {
-  flex-wrap: wrap;
-  margin: 0 -18px;
-  padding: 14px 18px;
-  background: #f5f8ff;
-  border-radius: 14px 14px 0 0;
-  border-bottom: 1px solid var(--line);
-}
-.clientHeader .grow {
-  min-width: 180px;
-  overflow-wrap: anywhere;
-}
-.clientHeader small {
-  display: block;
-  margin-top: 5px;
-}
-.clientSection {
-  font-size: 12px;
-  color: var(--muted);
-  padding: 10px 0;
-  border-bottom: 1px solid var(--line);
-}
-.clientHub .agentBox > .row {
-  flex-wrap: wrap;
-}
-.clientHub .agentBox > .row > .grow {
-  min-width: 156px;
-}
 .pickerSources {
   padding: 10px 6px 6px;
 }
@@ -276,12 +245,6 @@ select {
   background: #e6eeff;
   color: #2457cd;
 }
-.clientHub .agentBox { padding: 13px 16px; }
-.clientHub .agentBox > .row {flex-wrap:wrap; gap:10px}
-.clientHub .agentBox .modelChoice {max-width:min(32vw,262px)}
-.clientHub .agentBox summary {font-size:12px;margin-top:7px;color:var(--muted)}
-.clientHub .clientHeader { flex-wrap:wrap; }
-.clientHub .launchOption {margin:10px 0}
 
 .providerHeading,
 .routeEditorHeading {
@@ -339,4 +302,86 @@ select {
 .publishedGroup > .syncIssue small {
   margin: 0;
   color: #b54523;
+}
+
+.publishedLibrary {
+  container-type: inline-size;
+}
+.catalogSearch {
+  margin-bottom: 14px;
+}
+.catalogSearch label {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.catalogSearch svg {
+  position: absolute;
+  left: 12px;
+  color: var(--muted);
+  pointer-events: none;
+}
+.catalogSearch input {
+  width: 100%;
+  padding-left: 37px;
+  height: 35px;
+}
+.publishedLibrary > .sources > button[aria-pressed="false"] {
+  background: transparent;
+  color: #526175;
+}
+.publishedLibrary > .sources > button[aria-pressed="false"]:hover {
+  background: #f3f5f8;
+}
+.catalogSummary {
+  margin: 12px 0 16px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  align-items: baseline;
+  color: var(--muted);
+  font-size: 12px;
+}
+.catalogSummary > small {
+  margin: 0;
+  flex: 1 1 300px;
+}
+.catalogSummary details[open] {
+  flex-basis: 100%;
+}
+.catalogEmpty {
+  color: var(--muted);
+  font-size: 13px;
+}
+.publishedGroup > .row:first-child {
+  padding-block: 4px;
+}
+.publishedGroup .modelLine > .grow b {
+  font-weight: 500;
+}
+.publishedGroup .modelLine .modelWindow {
+  width: 58px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.publishedGroup .modelLine > button {
+  flex: none;
+}
+@container (max-width: 650px) {
+  .publishedGroup .modelLine {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto auto;
+    gap: 3px 10px;
+    padding-left: 12px;
+  }
+  .publishedGroup .modelLine .modelProtocols {
+    grid-row: 2;
+    grid-column: 1 / -1;
+  }
+  .publishedGroup .modelLine:has(details[open]) > .grow {
+    grid-column: 1 / -1;
+  }
+  .publishedGroup .modelLine:has(details[open]) .modelWindow {
+    grid-column: 2;
+  }
 }

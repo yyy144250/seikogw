@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { difference } from "./homeFacts.ts";
+import { difference, setupHint } from "./homeFacts.ts";
 test("distinguish actual zero from unreported usage and partial pricing", () => {
   const a = {
     Requests: 2,
@@ -19,4 +19,11 @@ test("distinguish actual zero from unreported usage and partial pricing", () => 
   assert.match(difference({ ...a, Priced: 1 }, b, "Cost", String), /计价不全/);
   assert.match(difference(a, { ...b, Known: 0 }, "Tokens", String), /计量不全/);
   assert.match(difference(a, { Requests: 0 }, "Requests", String), /无请求/);
+});
+
+test("native Codex can be configured before adding a separate provider", () => {
+  assert.match(setupHint(false, false).note, /Codex/);
+  assert.equal(setupHint(false, true).title, "等待首次调用");
+  assert.equal(setupHint(true, true).title, "等待首次调用");
+  assert.equal(setupHint(true, false).title, "接入开发工具");
 });

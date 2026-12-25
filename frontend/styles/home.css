@@ -1,26 +1,34 @@
+/* 概览在窄窗口按内容区宽度换行，避免依赖侧栏宽度。 */
 .workbench {
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
   gap: 16px;
+  container-type: inline-size;
 }
 .workbench article {
   min-width: 0;
   padding: 19px 21px;
 }
-.homeStatus,
-.homeTiles {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+.workbench .bare {
+  font-size: 13px;
+  gap: 6px;
 }
+.overviewPending {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  color: var(--muted);
+}
+
 .homeStatus {
-  padding: 5px;
-  border-radius: 13px;
-  border: 1px solid #d5e2f6;
-  background: #f0f5ff;
+  display: grid;
+  gap: 6px;
+  grid-template-columns: 1.25fr 1fr 1fr 1.25fr;
 }
 .homeStatus > button {
   border: 0;
-  padding: 10px 12px;
+  padding: 7px 10px;
   text-align: left;
   justify-content: flex-start;
   background: transparent;
@@ -28,37 +36,92 @@
   font-size: 13px;
   gap: 10px;
 }
+
 .homeStatus > button:hover {
-  background: #fff;
-}
-.homeStatus > button > svg,
-.homeLinks > button > svg:first-child {
-  color: var(--blue);
-  width: 19px;
-  height: 19px;
+  background: #eef1f5;
 }
 .homeStatus > button > span,
 .homeStatus b {
   min-width: 0;
 }
 .homeStatus b {
+  font-weight: 500;
+}
+.homeStatus .gatewayIdentity {
   display: flex;
-  align-items: center;
-  gap: 8px;
+  gap: 5px;
+  white-space: nowrap;
+}
+.gatewayIdentity > span:first-child,
+.homeSummary .homeProblems .sampleLink span[title] {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.homeStatus small {
+  margin-top: 3px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.homeStatus > button > svg {
+  display: block;
+  color: var(--muted);
+  width: 17px;
+  height: 17px;
 }
 .homeStatus em {
   flex: none;
+  margin-inline: 4px 5px;
 }
-.homeStatus small {
-  font-size: 11.5px;
-  margin-top: 3px;
-  color: #556984;
+.workbench .homeSetup {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px;
+  background: var(--blue-soft);
+  border-color: #d7e4ff;
 }
-.homeSummary > .row > small {
-  margin: 0;
+.homeSetup div {
+  flex: 1 1 240px;
 }
+.homeSetup p {
+  color: #46566e;
+  margin: 5px 0 0;
+  font-size: 13px;
+}
+.homeLaunchers > button {
+  height: auto;
+  padding-block: 9px;
+}
+.workbench .attention {
+  gap: 6px;
+  font-size: 13px;
+}
+.workbench .attention button {
+  font-size: inherit;
+}
+.overviewHeading > .grow {
+  flex-basis: 230px;
+}
+.overviewHeading > button {
+  font-size: 13px;
+  height: 32px;
+}
+.overviewHeading .compareToday {
+  padding-inline: 10px;
+  gap: 6px;
+}
+.compareToday[aria-pressed="true"] {
+  color: var(--blue);
+  background: var(--blue-soft);
+  border-color: #d7e4ff;
+}
+
 .homeTiles {
-  margin: 12px -10px -8px;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin: 14px -8px 0;
+  gap: 4px;
 }
 .homeTile {
   display: grid;
@@ -68,7 +131,7 @@
   text-align: left;
   background: transparent;
   border: 1px solid transparent;
-  padding: 11px 13px;
+  padding: 10px 8px;
   gap: 4px;
   grid-template-columns: minmax(0, 1fr);
 }
@@ -77,45 +140,64 @@
   align-items: center;
   gap: 5px;
   font-size: 13px;
-  color: #475f82;
 }
 .homeTile > span svg {
   width: 14px;
   height: 14px;
   color: #8394b0;
 }
-.homeTile b {
-  font-size: clamp(21px, 2.1vw, 29px);
-  letter-spacing: -0.04em;
-  line-height: 1.3;
-  margin: 2px 0;
-  color: #17366b;
+.workbench .homeTile:hover {
+  background: #f6f8fb;
+  border-color: transparent;
 }
-.homeTile[data-warn="true"] b {
-  color: #b45417;
+.workbench .homeTile :is(span, small) {
+  color: var(--muted);
 }
-.homeTile small {
-  color: #647794;
+.workbench .homeTile small {
   margin: 0;
   line-height: 1.4;
-}
-.homeSplit {
-  display: grid;
-  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
-  gap: 16px;
-}
-.homeSplit .sources {
-  margin: 0;
-  gap: 5px;
-}
-.homeSplit .sources button {
   font-size: 12px;
-  padding-inline: 9px;
+}
+.workbench .homeTile b {
+  line-height: 1.3;
+  margin: 2px 0;
+  color: #222a36;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  font-size: clamp(21px, 3.1cqi, 29px);
+  letter-spacing: -0.03em;
+}
+.workbench .homeTile[data-warn="true"] b {
+  color: #af4a1c;
+}
+.workbench .homeTile:hover > span,
+.workbench .homeTile:hover svg {
+  color: var(--blue);
+}
+.workbench .homeSplit {
+  display: grid;
+  border-top: 1px solid var(--line);
+  margin-top: 12px;
+  padding-top: 18px;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  gap: 22px;
+}
+.homeSplit > div + div {
+  border-left: 1px solid var(--line);
+  padding-left: 22px;
+}
+.homeSplit h2 {
+  font-size: 14px;
+}
+.homeSplit .usageTrend > small,
+.homeSplit .axisDates small {
+  margin: 0;
 }
 .homeSplit .rankRow {
   padding: 9px 0;
 }
 .homeSplit .rankRow b {
+  font-weight: 500;
   white-space: nowrap;
   text-overflow: ellipsis;
   overflow: hidden;
@@ -125,6 +207,7 @@
   font-size: 11px;
 }
 .homeSplit .rankRow i {
+  background: #82a5f3;
   height: 2px;
   margin-top: 4px;
 }
@@ -165,16 +248,22 @@
   gap: 10px;
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
+
 .homeLinks > button {
   height: auto;
   text-align: left;
-  padding: 14px;
+  padding: 8px;
   border-color: transparent;
-  background: #f6f8fc;
+  background: transparent;
 }
 .homeLinks > button:hover {
-  background: #edf3ff;
-  border-color: #bbd0fc;
+  background: #f6f8fb;
+  border-color: transparent;
+}
+.homeLinks > button > svg:first-child {
+  color: var(--blue);
+  width: 19px;
+  height: 19px;
 }
 .homeLinks > button > svg:last-child {
   color: var(--muted);
@@ -189,7 +278,6 @@
 }
 .homeProblems {
   display: grid;
-  gap: 6px;
   justify-items: start;
 }
 .homeProblems .bare {
@@ -202,37 +290,61 @@
   border: 0;
   font-size: 13px;
 }
-.homeSetup {
-  background: #f6f9ff;
+.homeSplit .rankRow div:last-child {
+  max-width: 45%;
 }
-.workbench .bare {
-  font-size: 13px;
-  gap: 6px;
+.homeSplit .rankRow div:last-child b {
+  white-space: normal;
 }
-@media (max-width: 1080px) {
-  .homeSplit {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .homeStatus > button {
-    padding-inline: 7px;
-    font-size: 12px;
-  }
-  .homeStatus > button > svg {
-    display: none;
-  }
-  .homeTile {
-    padding-inline: 8px;
-  }
-  .homeTile small {
-    font-size: 11px;
-  }
+.homeSummary .homeProblems {
+  border-top: 1px solid var(--line);
+  padding-top: 14px;
+  margin-top: 14px;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 3px 20px;
 }
-@media (max-width: 850px) {
-  .homeTiles,
-  .homeStatus {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
+.homeSummary .homeProblems .bare {
+  grid-row: 1 / 3;
+}
+.homeSummary .homeProblems .sampleLink {
+  grid-column: 2;
+  min-width: 0;
+  color: #465161;
+}
+.homeSummary .homeProblems time {
+  flex: none;
+  color: var(--muted);
+}
+.homeSummary .homeProblems .sampleLink span[title] {
+  max-width: 45%;
+}
+.homeSummary .homeProblems .sampleLink:hover {
+  color: var(--blue);
+}
+@container (max-width: 765px) {
   .homeLinks {
     grid-template-columns: minmax(0, 1fr);
+  }
+  .workbench .homeStatus,
+  .workbench .homeTiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .workbench .homeSplit {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+  .homeSplit > div + div {
+    border-top: 1px solid var(--line);
+    border-left: none;
+    padding: 16px 0 0;
+  }
+}
+@container (max-width: 560px) {
+  .homeSummary .homeProblems {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .homeSummary .homeProblems .bare,
+  .homeSummary .homeProblems .sampleLink {
+    grid-area: auto;
   }
 }

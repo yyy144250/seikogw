@@ -263,7 +263,7 @@ export function History({
       ];
   return (
     <div className="analysis" ref={analysis}>
-      <div className="row switcher usageSources" role="group" aria-label="分析范围">
+      <div className="row switcher usageSources pageTabs" role="group" aria-label="分析范围">
         {["桌面网关", "本地 Codex","跨设备","费用变化","供应商健康"].map((text) => (
           <button
             key={text}
@@ -336,7 +336,7 @@ export function History({
               onChange={(e) => search(e.target.value)}
             />
           </label>
-          <div className="row switcher periods" aria-label="时间范围">
+          <div className="row switcher periods segments" aria-label="时间范围">
             {(
               [
                 [-1, "今天"],

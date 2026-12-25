@@ -1,0 +1,216 @@
+/* Quiet list rows share one surface. Keep controls outside the expansion button. */
+.providerList,
+.providerEmpty {
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.providerEmpty {
+  padding: 20px;
+  font-size: 13px;
+}
+.providerList .providerItem {
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+.providerList .providerItem + .providerItem {
+  border-top: 1px solid var(--line);
+}
+.providerItem .providerSummary {
+  gap: 16px;
+  padding: 6px 18px 6px 8px;
+}
+.providerSummary .providerToggle {
+  flex: 1;
+  min-width: 0;
+  height: auto;
+  padding: 9px 10px;
+  gap: 14px;
+  text-align: left;
+  border: none;
+}
+.providerToggle:hover,
+.providerToggle[aria-expanded="true"] {
+  background: #f6f8fb;
+}
+.providerToggle > :first-child,
+.providerDirectory img {
+  width: 26px;
+  height: 26px;
+  flex: none;
+}
+.providerToggle > svg:last-child {
+  color: var(--muted);
+}
+.providerIdentity {
+  min-width: 0;
+  flex: 1;
+}
+.providerIdentity b,
+.providerIdentity small {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.providerIdentity b {
+  font-size: 15px;
+  font-weight: 600;
+}
+.providerToggle[aria-expanded="true"] .providerIdentity :is(b, small) {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.providerCounts {
+  text-align: right;
+  font-weight: 400;
+  font-size: 13px;
+  color: #505e72;
+  font-variant-numeric: tabular-nums;
+}
+.providerToggle small,
+.providerKey small {
+  margin-top: 3px;
+  font-size: 12px;
+}
+.providerDetail {
+  margin: 0 18px;
+  padding-bottom: 14px;
+  font-size: 13px;
+}
+.providerDetail .row,
+.providerSearchBar {
+  flex-wrap: wrap;
+}
+.providerKey {
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+}
+.providerKey .grow {
+  flex: 1 1 130px;
+}
+.providerKey .row > svg {
+  color: var(--muted);
+}
+.providerKey b,
+.planAccount b {
+  font-weight: 500;
+}
+.providerTools {
+  margin-top: 12px;
+}
+.row.providerActions {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.providerActions > button:not([role="switch"]),
+.planSources button {
+  min-height: 31px;
+  height: auto;
+  padding: 6px 10px;
+  gap: 5px;
+  font-size: 13px;
+}
+.providerSummary [role="switch"],
+.providerActions [role="switch"] {
+  flex-shrink: 0;
+}
+.providerActions [role="switch"] {
+  margin-left: 10px;
+}
+.providerActions button svg {
+  width: 15px;
+  height: 15px;
+}
+button.providerLink {
+  color: #2354ba;
+  background: var(--blue-soft);
+  border-color: transparent;
+}
+button.providerLink:enabled:hover {
+  background: #e2ebff;
+}
+button.providerRemove {
+  border-color: transparent;
+  color: #9f3a2d;
+}
+button.providerRemove:enabled:hover,
+.planAccount .planRevoke {
+  background: #fff4f0;
+}
+.planAccount .planRevoke {
+  margin-top: 10px;
+  padding: 10px;
+  border-radius: 8px;
+}
+.planSources .providerWarning,
+.providerList .providerWarning {
+  color: #aa4124;
+}
+.planSources .planNotes {
+  margin: 10px 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+.planNotes details {
+  margin-top: 5px;
+}
+.planSources .planAccount {
+  border-top: 1px solid var(--line);
+  margin-top: 14px;
+  padding-top: 14px;
+  font-size: 13px;
+}
+.planAccount .grow {
+  flex: 1 1 230px;
+}
+.planAccount .quotaHistory {
+  margin-top: 8px;
+  gap: 8px;
+}
+.planAccount .quotaHistory small {
+  margin: 0;
+}
+.planAccount .quotaHistory button {
+  color: var(--blue);
+  border-color: transparent;
+}
+.providerSearch {
+  display: flex;
+  align-items: center;
+  position: relative;
+  flex: 1 1 250px;
+  min-width: 0;
+}
+.providerSearch svg {
+  color: var(--muted);
+  position: absolute;
+  left: 12px;
+  pointer-events: none;
+}
+.providerSearch input {
+  padding-left: 36px;
+}
+.providerDirectory .providerGroup h2 {
+  margin-bottom: 10px;
+  font-size: 14px;
+}
+.providerDirectory .providerGroup .cards {
+  gap: 10px;
+}
+.providerDirectory .providerGroup .cards button {
+  background: white;
+  border: 1px solid var(--line);
+}
+.providerDirectory .cards button:enabled:hover {
+  background: #f6f8fb;
+  border-color: #b7caef;
+}
+.providerDirectory .cards b {
+  font-size: 14px;
+  font-weight: 500;
+}

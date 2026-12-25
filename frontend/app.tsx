@@ -4,7 +4,6 @@ import { taskNotice } from "./runBudget";
 import { Disclosure } from "./Disclosure";
 import { UnifiedGroups } from "./UnifiedGroups";
 import { Updates, useUpdates } from "./Updates";
-import { NativeModels } from "./NativeModels";
 import { useEffect, useState } from "react";
 import { PlanGateway } from "./PlanGateway";
 import { Accounts } from "./Accounts";
@@ -33,7 +32,6 @@ import { Settings } from "./Settings";
 import { Routes } from "./routes";
 import { Models, Discovery } from "./Models";
 import { Gateway } from "./Gateway";
-import { ClientActivity } from "./ClientActivity";
 import { Clients } from "./Clients";
 import { BatchChecks } from "./BatchChecks";
 import { ProviderHealth } from "./ProviderHealth";
@@ -207,7 +205,7 @@ function App() {
             {page === Page.bench && <Suspense fallback={<p>读取评测工具…</p>}><Bench /></Suspense>}
             {page === 10 && (
               <>
-                <div className="sources">
+                <div className="sources pageTabs">
                   <button aria-pressed={!testing} onClick={() => test(false)}>
                     健康报告
                   </button>
@@ -272,7 +270,7 @@ function App() {
             {page === 6 && <Accounts {...ui} />}
             {page === 7 && (
               <>
-                <div className="sources" aria-label="设置分类">
+                <div className="sources pageTabs" aria-label="设置分类">
                   {["通用", "备份与诊断", "账号迁移", "软件更新"].map(
                     (label) => (
                       <button
@@ -293,21 +291,7 @@ function App() {
               </>
             )}
 
-            {page === Page.clients && <ClientActivity ui={ui} />}
-            {page === 5 &&
-              (rows.length || running || ui.directory.length ? (
-                <Clients {...ui} picker={picker} />
-              ) : (
-                <>
-                  <article>
-                    <button onClick={() => nav(1)}>
-                      授权 ChatGPT 订阅网关
-                    </button>
-                    <NativeModels ui={ui} />
-                  </article>
-                  {empty}
-                </>
-              ))}
+            {page === Page.clients && <Clients {...ui} picker={picker} />}
           </div>
         </PageSection>
       </main>

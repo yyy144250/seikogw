@@ -28,7 +28,7 @@ export function Models(ui: DesktopUI & { empty: React.ReactNode }) {
   const count = groups.reduce((n, g) => n + g.items.length, 0);
   return (
     <>
-      <div className="sources">
+      <div className="sources pageTabs">
         {["统一目录", "供应商测试与收藏"].map((name, i) => (
           <button
             key={name}
@@ -42,20 +42,58 @@ export function Models(ui: DesktopUI & { empty: React.ReactNode }) {
       {probe ? (
         <Discovery {...ui} />
       ) : (
-        <article className="library">
-          <div className="row">
-            <Search />
-            <input
-              placeholder="搜索供应商、账号或模型 ID"
-              value={term}
-              onChange={(e) => search(e.target.value)}
-            />
+        <article className="library publishedLibrary">
+          <div className="row catalogSearch">
+            <label className="grow">
+              <Search aria-hidden="true" />
+              <input
+                type="search"
+                aria-label="搜索供应商、账号或模型 ID"
+                placeholder="搜索供应商、账号或模型 ID"
+                value={term}
+                onChange={(e) => search(e.target.value)}
+              />
+            </label>
             <button onClick={() => ui.nav(1)}>管理供应商</button>
           </div>
-          <p>
-            {groups.length} 个来源 · {count} 个模型 ·
-            关闭后统一网关不再转发，独立线路不受影响。
-          </p>
+          {ui.planError && (
+            <p role="alert">无法读取订阅账号，请检查供应商设置。</p>
+          )}
+          {!ui.sources.length && (
+            <p>
+              {term.trim()
+                ? "没有匹配的来源或模型"
+                : "在供应商中登录订阅账号或启用 API 密钥，模型会自动同步。"}
+            </p>
+          )}
+          <div className="sources" aria-label="按模型名推断的类别">
+            {["全部", ...new Set(ui.directory.map((m) => m.Kind))].map((k) => (
+              <button
+                key={k}
+                aria-pressed={k === kind}
+                onClick={() => setKind(k)}
+              >
+                {k}{" "}
+                {
+                  ui.directory.filter((m) => k === "全部" || m.Kind === k)
+                    .length
+                }
+              </button>
+            ))}
+          </div>
+          <div className="catalogSummary">
+            <small role="status">
+              {groups.length} 个来源 · {count}{" "}
+              个模型。关闭后统一网关不再转发，独立线路不受影响。
+            </small>
+            <details>
+              <summary>同步与分类说明</summary>
+              <small>
+                启动时及每 6
+                小时刷新，失败保留旧目录。按名称推断分类，协议标签只代表网关支持。实际兼容性请查看供应商测试。
+              </small>
+            </details>
+          </div>
           <Disclosure
             icon={BookOpen}
             title="公开模型参考库"
@@ -96,35 +134,19 @@ export function Models(ui: DesktopUI & { empty: React.ReactNode }) {
               <small role="status">{ui.reference.status}</small>
             </div>
           </Disclosure>
-          {ui.planError && (
-            <p role="alert">无法读取订阅账号，请检查供应商设置。</p>
-          )}
-          {!ui.sources.length && (
-            <p>
-              {term.trim()
-                ? "没有匹配的来源或模型"
-                : "在供应商中登录订阅账号或启用 API 密钥，模型会自动同步。"}
-            </p>
-          )}
-          <div className="sources" aria-label="按模型名推断的类别">
-            {["全部", ...new Set(ui.directory.map((m) => m.Kind))].map((k) => (
+          {ui.sources.length > 0 && !groups.length && (
+            <div className="row catalogEmpty">
+              <span className="grow">当前条件下没有匹配的模型。</span>
               <button
-                key={k}
-                aria-pressed={k === kind}
-                onClick={() => setKind(k)}
+                onClick={() => {
+                  search("");
+                  setKind("全部");
+                }}
               >
-                {k}{" "}
-                {
-                  ui.directory.filter((m) => k === "全部" || m.Kind === k)
-                    .length
-                }
+                清除筛选
               </button>
-            ))}
-          </div>
-          <small className="catalogHint">
-            启动时及每 6
-            小时刷新，失败保留旧目录。分类根据名称推断。入口标签表示网关支持，实际兼容性请查看供应商测试。
-          </small>
+            </div>
+          )}
           {groups.map(({ source, items, total }) => {
             const key = sourceKey(source);
             const issue = ui.sourceStatus[key];
@@ -195,7 +217,7 @@ export function Models(ui: DesktopUI & { empty: React.ReactNode }) {
                         <b>{m.Name}</b>
                         <ModelInfo m={m} ui={ui} />
                       </div>
-                      <small>
+                      <small className="modelProtocols">
                         {m.Kind} ·{" "}
                         {[
                           m.Chat && "Chat",
@@ -205,7 +227,9 @@ export function Models(ui: DesktopUI & { empty: React.ReactNode }) {
                           .filter(Boolean)
                           .join(" / ") || "不分发"}
                       </small>
-                      {!!m.Context && <small>{m.Context / 1000}K</small>}
+                      <small className="modelWindow" title="上下文窗口">
+                        {m.Context ? m.Context / 1000 + "K" : "—"}
+                      </small>
                       <button
                         title="复制统一模型 ID"
                         onClick={() =>
@@ -233,7 +257,10 @@ export function Models(ui: DesktopUI & { empty: React.ReactNode }) {
 }
 export function Discovery(ui: DesktopUI & { empty: React.ReactNode }) {
   const { rows, query, search, catalog, busy, refreshModels } = ui;
-  const [closed, fold] = useView<Record<number, boolean>>("library.test.fold", {});
+  const [closed, fold] = useView<Record<number, boolean>>(
+    "library.test.fold",
+    {},
+  );
   const [marks, mark] = useState(readMarks);
   const [tab, filter] = useView("library.test.tab", "全部");
   function toggle(key: string, mode: "star" | "hide") {

@@ -339,9 +339,6 @@ pre {
   justify-content: flex-end;
 }
 
-h2 + .gatewayActions {
-  margin: 16px 0;
-}
 .gatewayActions input[type="number"] {
   flex: 0 1 140px;
   margin-right: auto;

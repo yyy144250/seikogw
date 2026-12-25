@@ -4,15 +4,13 @@ import { ModelPicker } from "./ModelPicker";
 import { useState } from "react";
 import { Server, KeyRound, ArrowRight, Copy, Play, Square } from "lucide-react";
 import { api } from "./desktop";
-import { Switch } from "./common";
+import "./styles/gateway.css";
 
 import type { DesktopUI } from "./useDesktop";
 export function Gateway({
   selectable,
   refreshModels,
   error,
-  login,
-  setLogin,
   state,
   busy,
   id,
@@ -36,8 +34,6 @@ export function Gateway({
   | "selectable"
   | "refreshModels"
   | "error"
-  | "login"
-  | "setLogin"
   | "state"
   | "busy"
   | "id"
@@ -56,34 +52,62 @@ export function Gateway({
   | "status"
 > & { picker: React.ReactNode; empty: React.ReactNode }) {
   const [chatID, only] = useState<number>();
+  const configured = state?.Managed?.includes("codex-app");
   return (
-    <>
+    <div className="gatewayWorkspace">
       <article>
-        <h2>
-          桌面网关 · {status}
-          {running && state?.ChatOnly ? " · 强制 Chat" : ""}
-        </h2>
+        <div className="row gatewayStatus">
+          <h2>
+            <Server /> 桌面网关
+          </h2>
+          <span className="grow">
+            <em className={running && state?.Active ? "green" : ""} />
+            {status}
+          </span>
+          {running && (
+            <button
+              disabled={busy}
+              onClick={() => run(() => api().Stop(), "网关已停止")}
+            >
+              <Square />
+              停止网关
+            </button>
+          )}
+        </div>
         {running && state ? (
           <>
-            <p>
-              {state.Route === -3
-                ? "统一网关"
-                : state.PlanID
-                  ? "ChatGPT 订阅 · " + state.PlanID.slice(0, 8)
-                  : state.Route === -1
-                    ? "别名路由 · " +
-                      (state.Strategy === "cost"
-                        ? "低价优先"
-                        : state.Strategy === "speed"
-                          ? "速度优先"
-                          : "加权轮询")
-                    : selected?.Name || "已移除"}
-              　/　
-              {state.Account > 0 && "密钥 #" + state.Account + " · "}
-              {state.Model || "全部模型"}　/　{state.Active} 个可用上游
-            </p>
-            <div className="row">
-              <code className="grow">{base}</code>
+            <div className="gatewayFacts">
+              <div>
+                <small>转发方式</small>
+                {state.Route === -3
+                  ? "统一网关"
+                  : state.PlanID
+                    ? "ChatGPT 订阅 · " + state.PlanID.slice(0, 8)
+                    : state.Route === -1
+                      ? "别名路由 · " +
+                        (state.Strategy === "cost"
+                          ? "低价优先"
+                          : state.Strategy === "speed"
+                            ? "速度优先"
+                            : "加权轮询")
+                      : selected?.Name || "已移除"}
+                {state.Account > 0 && " · 密钥 #" + state.Account}
+                {state.ChatOnly && " · 强制 Chat"}
+              </div>
+              <div>
+                <small>模型范围</small>
+                {state.Model || "不限单一模型"}
+              </div>
+              <div>
+                <small>可用上游</small>
+                {state.Active} 个
+              </div>
+            </div>
+            <div className="row gatewayAddress">
+              <div className="grow">
+                <small>手动接入 · Base URL</small>
+                <code>{base}</code>
+              </div>
               <button onClick={() => run(() => copy(base), "地址已复制")}>
                 <Copy />
                 复制地址
@@ -107,19 +131,16 @@ export function Gateway({
                 请勿设置输出上限。
               </p>
             )}
-            <p>
-              手动接入密钥随每次启动更新。停止网关或退出应用将断开正在进行的请求。
-            </p>
-            <button onClick={() => run(() => api().Stop(), "网关已停止")}>
-              <Square />
-              停止网关
-            </button>
+            <small>
+              手动接入密钥在每次启动时更新。停止网关或退出应用会中断正在进行的请求。
+            </small>
           </>
         ) : (
           <>
             <div className="row gatewayActions">
-              <label>本机端口</label>
+              <label htmlFor="gatewayPort">本机端口</label>
               <input
+                id="gatewayPort"
                 type="number"
                 value={port}
                 onChange={(e) => listen(e.target.value)}
@@ -134,6 +155,9 @@ export function Gateway({
                 启动统一网关
               </button>
             </div>
+            <small>
+              仅监听 127.0.0.1。若 CLI 网关也在运行，请使用不同端口。
+            </small>
             <Disclosure icon={Server} title="单供应商模式">
               {rows.length ? (
                 <>
@@ -214,17 +238,27 @@ export function Gateway({
           </>
         )}
       </article>
-      <article>
-        <h2>客户端配置</h2>
-        <p>
-          将客户端的 Base URL 和 API Key 指向本地网关。已运行的 CLI
-          网关属于独立进程，请选择不同端口。
-        </p>
+      <article className="row gatewayClients">
+        <div className="grow">
+          <h2>客户端接入</h2>
+          <small>
+            {configured
+              ? "已登记 Codex 桌面端。可在接入页核对最近一次请求和已有对话的接入状态。"
+              : "使用 Codex 登录时，请在接入页配置专用入口，无需手动粘贴地址或密钥。"}
+          </small>
+          <details>
+            <summary>旧对话提示 404 怎么办？</summary>
+            <small>
+              先保存任务，检查「Codex 桌面端」是否包含已有的 OpenAI
+              对话。如果显示「恢复接入」，先恢复。完全退出并重开
+              Codex，让旧对话重新读取配置。
+            </small>
+          </details>
+        </div>
         <button onClick={() => nav(5)}>
-          查看客户端接入
-          <ArrowRight />
+          查看接入 <ArrowRight />
         </button>
       </article>
-    </>
+    </div>
   );
 }

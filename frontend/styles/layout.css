@@ -57,9 +57,8 @@ button {
   font-weight: 500;
   cursor: pointer;
   justify-content: center;
-  transition:
-    background 0.15s,
-    border-color 0.15s;
+  /* When the action changes after loading, text and surface must change together. */
+  transition: border-color 0.15s;
 }
 button:hover {
   background: #eff5ff;

@@ -82,7 +82,7 @@ export function Bench() {
       }}
     >
       <div className="benchLine">
-        <div className="sources">
+        <div className="sources pageTabs">
           {["内置示例", "实验记录", "任务库"].map((t) => (
             <button
               key={t}

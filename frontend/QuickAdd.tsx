@@ -1,6 +1,6 @@
 // QuickAdd.tsx：从常用供应商模板快速添加地址，保存后再展开填写密钥。
 import { useState } from "react";
-import { Plus, ChevronLeft, Check } from "lucide-react";
+import { Plus, ChevronLeft, Check, Search } from "lucide-react";
 import { presets } from "./common";
 import type { DesktopUI } from "./useDesktop";
 
@@ -18,26 +18,27 @@ export function QuickAdd({
     ? query.trim()
     : "";
   return (
-    <div className="directory">
-      <div className="row">
-        {rows.length > 0 && (
-          <button onClick={back}>
-            <ChevronLeft />
-            返回已添加 · {rows.length}
-          </button>
-        )}
-        <input
-          className="grow"
-          type="search"
-          aria-label="查找供应商"
-          placeholder="查找供应商、域名或粘贴 API 地址"
-          value={query}
-          onChange={(e) => set(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Escape") set("");
-          }}
-        />
-        <button className="link" onClick={() => add("", address)}>
+    <div className="directory providerDirectory">
+      <div className="row providerSearchBar">
+        <button onClick={back}>
+          <ChevronLeft />
+          返回供应商
+        </button>
+        <label className="providerSearch">
+          <Search aria-hidden="true" />
+          <input
+            className="grow"
+            type="search"
+            aria-label="查找供应商"
+            placeholder="查找供应商、域名或粘贴 API 地址"
+            value={query}
+            onChange={(e) => set(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Escape") set("");
+            }}
+          />
+        </label>
+        <button className="providerLink" onClick={() => add("", address)}>
           <Plus />
           自定义供应商
         </button>
@@ -55,10 +56,10 @@ export function QuickAdd({
                 return (
                   <button key={url} title={url} onClick={() => add(name, url)}>
                     <img src={img} alt="" />
-                    <div className="grow">
+                    <span className="grow">
                       <b>{name}</b>
                       <small>{new URL(url).host}</small>
-                    </div>
+                    </span>
                     {saved ? <Check aria-label="已添加" /> : <Plus />}
                   </button>
                 );
@@ -67,7 +68,7 @@ export function QuickAdd({
         </div>
       ))}
       {!matches.length && (
-        <p>
+        <p className="providerEmpty" role="status">
           {address
             ? "点击「自定义供应商」使用此地址。"
             : "没有匹配的供应商。试试其他关键词，或添加自定义供应商。"}

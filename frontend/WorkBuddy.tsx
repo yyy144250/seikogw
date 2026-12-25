@@ -79,7 +79,7 @@ export function WorkBuddy({
                   (ui.state?.Route === -3 && ui.running
                     ? " · 网关运行中，改动后请重启"
                     : " · 网关未连接")
-                : "选择要出现在原生菜单中的模型")}
+                : "未接入 · 可自定义模型菜单")}
           </small>
         </div>
         <DirectoryPicker
@@ -106,34 +106,53 @@ export function WorkBuddy({
           }}
         />
       </div>
-      {ide && (
-        <details className="clientAccounts">
-          <summary>
-            CodeBuddy CLI · {active ? "复制启动命令" : "请先同步上方模型"}
-          </summary>
-          <small>
-            与 IDE 共享用户目录。请在已安装 codebuddy
-            的终端执行，项目级模型设置可能覆盖全局配置。
-          </small>
-          {view?.IDs?.map((id) => (
-            <div key={id} className="row">
-              <code className="grow">{id}</code>
-              <button
-                disabled={!ui.running || ui.busy}
-                onClick={() =>
-                  ui.run(
-                    async () =>
-                      ui.copy(await api().CodeBuddyCommand(id, view.Revision)),
-                    "已复制启动命令",
-                  )
-                }
-              >
-                复制启动命令
-              </button>
-            </div>
-          ))}
+      <div className="clientOptions">
+        <details>
+          <summary>配置说明与重启</summary>
+          <p>
+            {view?.Path} ·
+            仅同步所选模型，保留其他来源。订阅不支持输出上限，客户端发送该参数时会失败。
+          </p>
+          {(!ide || !view?.Warning) && (
+            <button
+              disabled={ui.busy || !view || !!issue || !!view.Warning}
+              onClick={() => apply()}
+            >
+              重启 {name}
+            </button>
+          )}
         </details>
-      )}
+        {ide && (
+          <details className="clientAccounts">
+            <summary>
+              CodeBuddy CLI · {active ? "复制启动命令" : "请先同步上方模型"}
+            </summary>
+            <small>
+              与 IDE 共享用户目录。请在已安装 codebuddy
+              的终端执行，项目级模型设置可能覆盖全局配置。
+            </small>
+            {view?.IDs?.map((id) => (
+              <div key={id} className="row">
+                <code className="grow">{id}</code>
+                <button
+                  disabled={!ui.running || ui.busy}
+                  onClick={() =>
+                    ui.run(
+                      async () =>
+                        ui.copy(
+                          await api().CodeBuddyCommand(id, view.Revision),
+                        ),
+                      "已复制启动命令",
+                    )
+                  }
+                >
+                  复制启动命令
+                </button>
+              </div>
+            ))}
+          </details>
+        )}
+      </div>
       <dialog
         className="restartDialog"
         ref={ref}
@@ -199,21 +218,6 @@ export function WorkBuddy({
           </>
         )}
       </dialog>
-      <details>
-        <summary>详情</summary>
-        <p>
-          {view?.Path} ·
-          仅同步所选模型，保留其他来源。订阅不支持输出上限，客户端发送该参数时会失败。
-        </p>
-        {(!ide || !view?.Warning) && (
-          <button
-            disabled={ui.busy || !view || !!issue || !!view.Warning}
-            onClick={() => apply()}
-          >
-            重启 {name}
-          </button>
-        )}
-      </details>
     </div>
   );
 }
