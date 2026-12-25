@@ -21,13 +21,17 @@ export type Extension = {
     actions: Item[] | null;
   };
 };
-export function useExtensions() {
+export function useExtensions(onOpenError?: () => void) {
   const [list, set] = useState<Extension[]>(),
     [message, note] = useState(""),
     [busy, lock] = useState(false);
   const held = useRef(false);
   async function refresh() {
-    set((await api().Extensions()) || []);
+    const next = (await api().Extensions()) || [];
+    set(next);
+    // Only registry changes invalidate a ticket being previewed.
+    if (list && JSON.stringify(list) !== JSON.stringify(next))
+      window.dispatchEvent(new Event("seikogw:extensions-changed"));
   }
   async function act(f: () => Promise<unknown>, ok = "") {
     if (held.current) return;
@@ -36,14 +40,16 @@ export function useExtensions() {
     note("");
     try {
       await f();
-      window.dispatchEvent(new Event("seikogw:extensions-changed"));
       await refresh();
       note(ok);
     } catch (e) {
       note(typeof e === "string" ? e : "扩展操作失败，请重新检查目录与权限。");
       try {
         await refresh();
-      } catch {}
+      } catch {
+        set(undefined);
+        window.dispatchEvent(new Event("seikogw:extensions-changed"));
+      }
     } finally {
       held.current = false;
       lock(false);
@@ -53,7 +59,14 @@ export function useExtensions() {
     void act(async () => {});
   }, []);
   const open = (id: string, page: string) =>
-    act(() => api().OpenExtension(id, page));
+    act(async () => {
+      try {
+        await api().OpenExtension(id, page);
+      } catch (error) {
+        onOpenError?.();
+        throw error;
+      }
+    });
   return {
     list,
     message,

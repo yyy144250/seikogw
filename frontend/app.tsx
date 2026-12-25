@@ -6,7 +6,6 @@ import { UnifiedGroups } from "./UnifiedGroups";
 import { Updates, useUpdates } from "./Updates";
 import { useEffect, useState } from "react";
 import { PlanGateway } from "./PlanGateway";
-import { Accounts } from "./Accounts";
 import { logo } from "./common";
 import {
   Network,
@@ -33,17 +32,18 @@ import { useExtensions } from "./useExtensions";
 import { Settings } from "./Settings";
 import { Routes } from "./routes";
 import { Models, Discovery } from "./Models";
-import { Gateway } from "./Gateway";
 import { Clients } from "./Clients";
 import { BatchChecks } from "./BatchChecks";
-import { ProviderHealth } from "./ProviderHealth";
 import { ProviderDialog } from "./ProviderDialog";
 import { CommandPalette } from "./CommandPalette";
 import { Sidebar } from "./Sidebar";
 import { pages, Page, related } from "./navigation";
 import { lazy, Suspense } from "react";
-const ExtensionCenter = lazy(async () => ({default: (await import("./ExtensionCenter")).ExtensionCenter}));
 import { Navigate } from "./Advice";
+const ExtensionCenter = lazy(() => import("./ExtensionCenter").then(({ ExtensionCenter }) => ({ default: ExtensionCenter })));
+const Accounts = lazy(() => import("./Accounts").then(({ Accounts }) => ({ default: Accounts })));
+const ProviderHealth = lazy(() => import("./ProviderHealth").then(({ ProviderHealth }) => ({ default: ProviderHealth })));
+const Gateway = lazy(() => import("./Gateway").then(({ Gateway }) => ({ default: Gateway })));
 const Usage = lazy(() => import("./Usage").then(({ Usage }) => ({ default: Usage })));
 const Devices = lazy(() => import("./Devices").then(({ Devices }) => ({ default: Devices })));
 const RunCenter = lazy(() => import("./RunCenter").then(({ RunCenter }) => ({ default: RunCenter })));
@@ -88,8 +88,8 @@ function App() {
     </div>
   );
   const [settings, category] = useState("通用");
-  const extensions = useExtensions();
   const manageExtensions = () => { category("扩展"); nav(Page.settings); };
+  const extensions = useExtensions(manageExtensions);
   const [testing, test] = useState(false);
   const [catalog, browse] = useState(false);
   useEffect(() => {
@@ -237,12 +237,14 @@ function App() {
                     <Discovery {...ui} empty={empty} />
                   </>
                 ) : (
-                  <ProviderHealth
-                    names={new Map(rows.map((p) => [p.ID, p.Name])).set(
-                      -2,
-                      "ChatGPT 订阅",
-                    )}
-                  />
+                  <Suspense fallback={<p>正在加载供应商健康…</p>}>
+                    <ProviderHealth
+                      names={new Map(rows.map((p) => [p.ID, p.Name])).set(
+                        -2,
+                        "ChatGPT 订阅",
+                      )}
+                    />
+                  </Suspense>
                 )}
               </>
             )}
@@ -283,9 +285,9 @@ function App() {
                 </>
               ))}
             {page === 2 && <Models {...ui} empty={empty} />}
-            {page === 3 && <Gateway {...ui} picker={picker} empty={empty} />}
+            {page === 3 && <Suspense fallback={<p>正在加载网关…</p>}><Gateway {...ui} picker={picker} empty={empty} /></Suspense>}
             {page === 4 && <Suspense fallback={<p>正在加载用量…</p>}><Usage {...ui} /></Suspense>}
-            {page === 6 && <Accounts {...ui} />}
+            {page === 6 && <Suspense fallback={<p>正在加载账号…</p>}><Accounts {...ui} /></Suspense>}
             {page === 7 && (
               <>
                 <div className="sources pageTabs" aria-label="设置分类">

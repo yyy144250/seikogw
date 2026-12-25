@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"github.com/yyy144250/seikogw/internal/extensions"
+	"strconv"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -100,5 +101,25 @@ func TestRevocation(t *testing.T) {
 	in <- call("1")
 	if read().Error.Code != "permission_denied" {
 		t.Fatal("late data")
+	}
+}
+
+func TestSessionReadBudgetAndCost(t *testing.T) {
+	var count atomic.Int32
+	in, read := start(t, Session{Allowed: func(string) bool { return true }, Query: func(_ context.Context, period string) (Summary, error) {
+		count.Add(1)
+		zero := 0.0
+		return Summary{Period: period, Priced: 1, CostUSD: &zero}, nil
+	}})
+	for i := 1; i <= 30; i++ {
+		in <- call(strconv.Itoa(i))
+		r := read()
+		if r.Value == nil || !r.Value.CostAccess || r.Value.CostUSD == nil || *r.Value.CostUSD != 0 {
+			t.Fatal(r)
+		}
+	}
+	in <- call("31")
+	if r := read(); r.Error == nil || r.Error.Code != "rate_limited" || count.Load() != 30 {
+		t.Fatal(r)
 	}
 }

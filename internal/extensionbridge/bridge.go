@@ -95,10 +95,14 @@ func (s Session) Serve(ctx context.Context, in <-chan string) {
 	if s.timeout == 0 {
 		s.timeout = 4 * time.Second
 	}
+	// A canceled request retains its slot until the reader returns. A nil
+	// entry also suppresses a completion already waiting in the done queue.
 	active := map[string]context.CancelFunc{}
 	defer func() {
 		for _, cancel := range active {
-			cancel()
+			if cancel != nil {
+				cancel()
+			}
 		}
 	}()
 	done := make(chan finished, 3)
@@ -137,6 +141,7 @@ func (s Session) Serve(ctx context.Context, in <-chan string) {
 			if kind == "cancel" && len(req) == 2 {
 				if cancel := active[id]; cancel != nil {
 					cancel()
+					active[id] = nil
 				}
 				continue
 			}
@@ -181,8 +186,12 @@ func (s Session) Serve(ctx context.Context, in <-chan string) {
 				}
 			}()
 		case x := <-done:
-			active[x.id]()
+			cancel := active[x.id]
 			delete(active, x.id)
+			if cancel == nil {
+				continue
+			}
+			cancel()
 			switch {
 			case errors.Is(x.err, context.Canceled):
 				continue

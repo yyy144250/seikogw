@@ -1,5 +1,13 @@
 # 架构
 
+## 桌面扩展的运行边界
+
+[扩展注册表](../internal/extensions)解析用户选择的目录，将清单与所用文件一起计算摘要。登记与授权保存在本机，插件代码和临时实例标识不写入登记文件。启动和重载会重新核对摘要。前端从同一份启用清单构建页面、命令和固定入口。
+
+[桌面入口](../cmd/seikogw/extension_page.go)只接收扩展与页面 ID。每个实例使用独立的[非持久 WebView](../internal/extensionview)。原生回调绑定窗口，Go 保留实例身份。网页收到主题、公开标识和 MessagePort，无法自行指定访问身份。重载、停用、换授权、关窗与退出均取消实例上下文。
+
+[消息处理](../internal/extensionbridge)限制方法、时段、并发和频次。用量查询沿用 Store.Activity 的出口口径，仅汇总 DTO 经过消息端口。工单走另一条路径，由桌面读取当前请求的 AnalysisPreview 并填充纯文本模板，JavaScript 页面无权索取单条记录。参见[使用与验收](EXTENSIONS.md)。
+
 ## 从请求到工作台
 
 1. 网关按协议提取流结束标记与标准化的生成停止原因。insight.Event 同时保留 HTTP、StreamEnd、Generation 和计量。Result 负责结果分类，Incident 选取主要提示，CompareLater 核对后续七天的观察证据。工具交接不代表执行成功。
