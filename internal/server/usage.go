@@ -5,7 +5,6 @@ package server
 import (
 	"encoding/json"
 	"github.com/yyy144250/seikogw/internal/insight"
-	"time"
 
 	"github.com/openai/openai-go/v4"
 	"github.com/openai/openai-go/v4/responses"
@@ -19,7 +18,7 @@ func (r *record) readChat(c openai.ChatCompletion) {
 	if r.first == 0 && len(c.Choices) > 0 {
 		message := c.Choices[0].Message
 		if message.Content != "" || len(message.ToolCalls) > 0 {
-			r.first = time.Since(r.start)
+			r.firstContent()
 		}
 	}
 }
@@ -32,7 +31,7 @@ func (r *record) readChunk(c openai.ChatCompletionChunk) {
 	if r.first == 0 && len(c.Choices) > 0 {
 		delta := c.Choices[0].Delta
 		if delta.Content != "" || len(delta.ToolCalls) > 0 {
-			r.first = time.Since(r.start)
+			r.firstContent()
 		}
 	}
 }
@@ -57,7 +56,7 @@ func (r *record) readResponsesEvent(data []byte) {
 	}
 	// created 只表示请求已受理，首个非空文本或工具参数增量才算产生输出。
 	if r.first == 0 && event.Delta != "" && (event.Type == "response.output_text.delta" || event.Type == "response.function_call_arguments.delta") {
-		r.first = time.Since(r.start)
+		r.firstContent()
 	}
 	if event.Response.JSON.Usage.Valid() {
 		r.input, r.output = event.Response.Usage.InputTokens, event.Response.Usage.OutputTokens

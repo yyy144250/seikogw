@@ -124,6 +124,8 @@ func (g *gateway) handleBound(w http.ResponseWriter, r *http.Request, login *cod
 	if g.sink != nil {
 		event.StreamRequested = &meta.Stream
 		event.Wire = &trace.Trace{OutputLimit: trace.OutputLimit(rec.path, data), Inbound: trace.Effort(rec.path, data)}
+		rec.live = observe(r.Context(), &event)
+		defer rec.live.finish()
 		event.Tools = insight.Tools(data)
 		event.Inbound = insight.Measure(data)
 		defer func() {
@@ -255,6 +257,7 @@ func (g *gateway) handleBound(w http.ResponseWriter, r *http.Request, login *cod
 			event.Adapted = insight.Measure(plan.body)
 		}
 		event.OmittedTools = 0
+		rec.waiting(&event)
 		if t.Relay != nil {
 			event.RelayOnly = true
 			res, err = t.Relay.Forward(r.Context(), path, plan.body)
@@ -289,6 +292,7 @@ func (g *gateway) handleBound(w http.ResponseWriter, r *http.Request, login *cod
 				if event.Inbound != nil {
 					event.Adapted = insight.Measure(next.body)
 				}
+				rec.waiting(&event)
 				res, err = g.sendAttempt(t, next, retry, event.Wire, true)
 			}
 		}
@@ -337,6 +341,7 @@ func (g *gateway) handleBound(w http.ResponseWriter, r *http.Request, login *cod
 			fail(status, "upstream rejected request")
 			return
 		}
+		rec.live.update(func(c *LiveCall) { c.Stage = "receiving" })
 		rec.target = t
 		if t.Driver == nil && t.Relay == nil && len(plan.body) <= 128<<10 {
 			finalBody = plan.body

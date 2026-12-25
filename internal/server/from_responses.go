@@ -9,7 +9,6 @@ import (
 	"io"
 	"net/http"
 	"strings"
-	"time"
 
 	"github.com/openai/openai-go/v4"
 	"github.com/yyy144250/seikogw/internal/protocol"
@@ -143,7 +142,7 @@ func fromResponses(w http.ResponseWriter, body io.Reader, r *record, model strin
 			}
 			buf.WriteString(v.Delta)
 			if r.first == 0 {
-				r.first = time.Since(r.start)
+				r.firstContent()
 			}
 			if e = emit(obj{"content": v.Delta}, nil, nil); e != nil {
 				return e

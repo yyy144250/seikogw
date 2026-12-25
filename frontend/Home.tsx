@@ -1,3 +1,4 @@
+import { InFlight } from "./InFlight";
 import { useState, useEffect, type ReactNode } from "react";
 import {
   ArrowUpRight,
@@ -370,6 +371,7 @@ export function Home({ ui }: { ui: DesktopUI }) {
           <button onClick={reload}>重试</button>
         </div>
       )}
+      {running && <InFlight open={open} />}
       <Alerts ui={ui} />
       {first && <Setup ui={ui} />}
       <article className="homeSummary">

@@ -211,6 +211,7 @@ declare global {
           Diagnose(q:import("./Explore").Range):Promise<import("./Incidents").Diagnosis>;
           FollowUp(id:string):Promise<import("./FollowUp").FollowResult>;
           Activity(query:import('./activity').Query):Promise<import('./activity').Activity>;
+          LiveRequests():Promise<import('./liveRequests').LiveSnapshot>;
           HomeActivity(snapshot:number,day:number):Promise<import('./homeFacts').HomeReport|null>;
           Overview(snapshot:number,day:number):Promise<import('./activity').Overview|null>;
           RestartBuddy(client: string, revision: string): Action;

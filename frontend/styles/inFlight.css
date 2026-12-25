@@ -1,0 +1,58 @@
+.liveStrip {
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 8px 20px;
+  font-size: 13px;
+}
+.liveHeader {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-height: 32px;
+}
+.liveHeader > svg {
+  color: var(--blue);
+}
+.liveHeader strong {
+  margin-right: auto;
+  font-weight: 500;
+}
+.liveStrip .bare {
+  height: 30px;
+}
+.liveList {
+  max-height: min(280px, 35vh);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.liveLine {
+  display: grid;
+  align-items: center;
+  gap: 12px;
+  grid-template-columns: minmax(0, 1fr) minmax(170px, 30%) 84px;
+  padding: 11px 0;
+  border-top: 1px solid var(--line);
+}
+.liveLine b,
+.liveLine small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.liveLine b {
+  font-weight: 600;
+}
+.liveLine > div {
+  min-width: 0;
+}
+.liveLine small {
+  margin-top: 3px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.liveLine time {
+  text-align: right;
+  color: var(--blue);
+}

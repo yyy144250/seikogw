@@ -23,6 +23,7 @@ import (
 
 // Desktop 的公开方法可由 WebView 调用。只返回展示字段，不把密钥和引用序列化到页面。
 type Desktop struct {
+	live            *server.LiveMonitor
 	projectLaunches []launcher
 	chooseProject   func() (string, error)
 	openTerminal    func(dir, script string) error
@@ -381,7 +382,8 @@ func (d *Desktop) serveGateway(cfg config.Config, id int64, model string, port i
 	d.tracker = &insight.Tracker{Sink: d.journal}
 	h, replace, stats := server.NewTracked(cfg, d.tracker)
 	// 请求先按客户端令牌分流，再检查 Codex 桌面接入令牌，最后进入共享网关。
-	srv := &http.Server{Handler: d.clients.handler(d.codexBinding.Handler(h, cfg.GatewayKey)), ReadHeaderTimeout: 10 * time.Second}
+	d.live = new(server.LiveMonitor)
+	srv := &http.Server{Handler: d.live.Handler(d.clients.handler(d.codexBinding.Handler(h, cfg.GatewayKey))), ReadHeaderTimeout: 10 * time.Second}
 	d.shared = h
 	d.srv, d.replace, d.stats = srv, replace, stats
 	d.route, d.model, d.address, d.token, d.active = id, model, l.Addr().String(), cfg.GatewayKey, len(cfg.Policy.Targets)
@@ -399,6 +401,14 @@ func (d *Desktop) serveGateway(cfg config.Config, id int64, model string, port i
 	return nil
 }
 
+// LiveRequests 仅查询当前桌面监听器的内存快照，不扫描请求历史。
+func (d *Desktop) LiveRequests() server.LiveSnapshot {
+	d.mu.Lock()
+	m := d.live
+	d.mu.Unlock()
+	return m.Snapshot()
+}
+
 // AccessKey 返回本次桌面网关的访问密钥。网关停止后为空。
 func (d *Desktop) AccessKey() string { d.mu.Lock(); defer d.mu.Unlock(); return d.token }
 func (d *Desktop) clear() {
@@ -409,6 +419,7 @@ func (d *Desktop) clear() {
 	for id := range d.runs {
 		d.dropRun(id)
 	}
+	d.live = nil
 	d.tracker = nil
 	d.applyGrants(serviceProfile{}, config.Config{})
 	d.clearClients()
