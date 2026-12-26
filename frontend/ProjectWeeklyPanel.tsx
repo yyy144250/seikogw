@@ -13,6 +13,7 @@ import { useReport, useView } from "./Explore";
 import { fmt, type Query } from "./activity";
 import { ActivityPanel } from "./ActivityPanel";
 import { ProjectHealthCase } from "./ProjectHealthCase";
+import { WeeklyCopy } from "./WeeklyCopy";
 import { money, tokens } from "./usageFacts";
 import {
   comparison,
@@ -73,6 +74,7 @@ export function ProjectWeeklyPanel({ stamp }: { stamp: number }) {
           )}
         </div>
         <div className="grow" />
+        {data && <WeeklyCopy report={data} />}
         <button
           className="bare"
           aria-label="刷新周报"
