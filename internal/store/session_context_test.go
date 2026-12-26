@@ -89,3 +89,31 @@ func TestContextReportAcrossPages(t *testing.T) {
 		t.Fatal(p, err)
 	}
 }
+
+func TestGrowthSummaryAtDayBoundary(t *testing.T) {
+	noon := time.Date(2026, 3, 8, 12, 0, 0, 0, time.Local)
+	day := Today(noon).From
+	a := pairEvent("before", day-100, 0, 0)
+	b := pairEvent("today", day, 70, 0)
+	c := pairEvent("after", day+30, 40, 0)
+	a.Inbound = insight.Measure([]byte("{}"))
+	b.Inbound = insight.Measure([]byte(`{"input":"long message"}`))
+	c.Inbound = insight.Measure([]byte(`{"input":"x"}`))
+	db, key := recheckStore(t, b, a, c)
+	snap, err := db.ActivitySnapshot()
+	if err != nil {
+		t.Fatal(err)
+	}
+	d, err := db.DailySpend(noon, snap)
+	if err != nil {
+		t.Fatal(err)
+	}
+	full, err := db.SessionReview(key, d.Snapshot)
+	if err != nil {
+		t.Fatal(err)
+	}
+	today, g := d.Contexts[key].Growth, full.Context.Growth
+	if today.Requests != 2 || today.Compared != 1 || today.Rise != nil || today.Fall.Index != 2 || g.Requests != 3 || g.Compared != 2 || g.Rise.Index != 2 || g.Fall.Index != 3 {
+		t.Fatal(today, g)
+	}
+}
