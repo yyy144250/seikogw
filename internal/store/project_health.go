@@ -24,12 +24,17 @@ type ProjectHealth struct {
 // ProjectHealth projects local identity at read time. The two windows share
 // a journal watermark and a single SQL read, including any late arrivals.
 func (s *Store) ProjectHealth(now time.Time, days int) (ProjectHealth, error) {
-	var r ProjectHealth
 	period, err := metering.ProjectPeriods(now, days)
 	if err != nil {
-		return r, err
+		return ProjectHealth{}, err
 	}
-	r.Period = period
+	return s.projectHealthFor(period, nil)
+}
+
+// The weekly chart consumes assigned calls during the same snapshot read.
+func (s *Store) projectHealthFor(period metering.ProjectPeriod, assigned func(*insight.Event)) (ProjectHealth, error) {
+	r := ProjectHealth{Period: period}
+	var err error
 	if r.Snapshot, err = s.ActivitySnapshot(); err != nil {
 		return ProjectHealth{}, err
 	}
@@ -47,6 +52,9 @@ func (s *Store) ProjectHealth(now time.Time, days int) (ProjectHealth, error) {
 			return
 		}
 		add(&r.Assigned)
+		if assigned != nil {
+			assigned(e)
+		}
 		row := projects[e.ProjectID]
 		if row == nil {
 			row = &ProjectHealthRow{Key: e.ProjectID, Label: metering.ProjectName(e)}
