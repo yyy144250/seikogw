@@ -1,3 +1,4 @@
+import { CostCheckPanel } from "./CostCheckPanel";
 import { CostFocus } from "./CostFocus";
 import { type CostOpportunity, otherFindings } from "./costOpportunity";
 import { SessionSpend } from "./SpendBreakdown";
@@ -105,6 +106,7 @@ export function SessionReview({
           snapshot={snapshot}
         />
       )}
+      <CostCheckPanel key={item.Key} session={item.Key} />
       {d.Handoffs && (
         <SessionHandoffs
           report={d.Handoffs}

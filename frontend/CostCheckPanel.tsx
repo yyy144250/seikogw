@@ -1,0 +1,185 @@
+import { useEffect, useRef, useState } from "react";
+import { RefreshCw } from "lucide-react";
+import { api } from "./desktop";
+import { usd } from "./activity";
+import { SessionSample } from "./SessionFindings";
+import {
+  checkHint,
+  checkRows,
+  excludedReasons,
+  hasMarker,
+  runCheck,
+  type CheckAction,
+  type CostCheck,
+} from "./costCheck";
+import "./styles/costCheck.css";
+
+type Status = {
+  check: CostCheck | null;
+  busy?: CheckAction;
+  failed?: boolean;
+  readAt?: number;
+  cleared?: boolean;
+};
+
+export function CostCheckPanel({ session }: { session: string }) {
+  const [state, set] = useState<Status>({ check: null, busy: "read" });
+  const { check, busy, failed, readAt, cleared } = state;
+  const saved = hasMarker(check);
+  const revision = useRef(0);
+
+  async function run(action: CheckAction) {
+    const request = ++revision.current;
+    set({ check, readAt, busy: action });
+    try {
+      const result = await runCheck(api(), session, action, check);
+      if (request === revision.current)
+        set({ check: result, readAt: Date.now(), cleared: action === "clear" });
+    } catch {
+      if (request === revision.current) set({ check: null, failed: true });
+    }
+  }
+
+  useEffect(() => {
+    void run("read");
+    return () => {
+      revision.current++;
+    };
+  }, [session]);
+
+  return (
+    <section className="costCheck" aria-label="调整前后复查" aria-busy={!!busy}>
+      <div className="row">
+        <b className="grow">调整前后复查</b>
+        {saved && (
+          <button
+            className="bare"
+            disabled={!!busy}
+            onClick={() => run("clear")}
+          >
+            {busy === "clear" ? "正在清除…" : "清除标记"}
+          </button>
+        )}
+        {saved || failed || busy === "read" ? (
+          <button disabled={!!busy} onClick={() => run("read")}>
+            <RefreshCw className={busy === "read" ? "spin" : ""} />
+            {busy === "read" ? "正在读取…" : failed ? "重新读取" : "刷新复查"}
+          </button>
+        ) : (
+          <button disabled={!!busy} onClick={() => run("start")}>
+            {busy === "start" ? "正在标记…" : "从现在开始"}
+          </button>
+        )}
+      </div>
+      {failed ? (
+        <span role="alert">无法确认标记状态，请重新读取后再操作。</span>
+      ) : (
+        <>
+          {(!busy || saved) && (
+            <p role="status">
+              {cleared && "已清除标记，原始请求已保留。"}
+              {checkHint(check)}
+            </p>
+          )}
+          {check && saved && (
+            <>
+              <small>
+                标记于 {new Date(check.CutAt).toLocaleString()}
+                {readAt &&
+                  " · 最近核对 " + new Date(readAt).toLocaleTimeString()}
+                {" · "}仅此处包含标记后的新请求
+              </small>
+              {check.State !== "changed" && (
+                <>
+                  {check.State === "waiting" && check.After.Excluded > 0 && (
+                    <small>
+                      未纳入后续样本的原因包括{excludedReasons(check.After)}。
+                    </small>
+                  )}
+                  <Comparison check={check} session={session} />
+                </>
+              )}
+            </>
+          )}
+        </>
+      )}
+    </section>
+  );
+}
+
+function Comparison({
+  check: c,
+  session,
+}: {
+  check: CostCheck;
+  session: string;
+}) {
+  const rows = checkRows(c, usd);
+  return (
+    <div className="sessionBilling">
+      {c.Limited && (
+        <small>Codex 原生登录未记录账号，只对比本会话的输入和工具体积。</small>
+      )}
+      {rows.length > 0 && (
+        <table aria-label="调整前后请求对比">
+          <thead>
+            <tr>
+              <th scope="col">指标</th>
+              <th scope="col">调整前 · {c.Before.Samples} 次</th>
+              <th scope="col">调整后 · {c.After.Samples} 次</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map(({ label, before, after, bars }) => (
+              <tr key={label}>
+                <th scope="row">{label}</th>
+                {[before, after].map((text, i) => (
+                  <td key={i}>
+                    {text}
+                    {bars && (
+                      <span aria-hidden className="costBar">
+                        <i style={{ width: bars[i] * 100 + "%" }} />
+                      </span>
+                    )}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+      <details className="sessionFindings">
+        <summary>
+          核对样本 · 调整前 {c.Before.Samples} 次，调整后 {c.After.Samples} 次
+        </summary>
+        <small>
+          只取条件相符、成功且有计量的普通请求。标记前取最近 3 次，之后取最早 3
+          次。按时间从早到晚排列。清除标记后可重新开始。
+        </small>
+        {[c.Before, c.After].map((w, i) => (
+          <div className="row" key={i}>
+            <div className="grow">
+              {i ? "调整后" : "调整前"} · 选取 {w.Samples} 次
+              <small>
+                不符合条件 {w.Excluded} 次 · 超过上限 {w.Overflow} 次
+              </small>
+              {w.Excluded > 0 && <small>{excludedReasons(w)}</small>}
+            </div>
+            <div className="spendLinks">
+              {w.IDs?.map((id, j) => (
+                <SessionSample
+                  session={session}
+                  snapshot={c.Latest}
+                  id={id}
+                  key={c.Latest + ":" + id}
+                >
+                  {i ? "调整后" : "调整前"}第 {j + 1} 条
+                </SessionSample>
+              ))}
+            </div>
+          </div>
+        ))}
+      </details>
+    </div>
+  );
+}

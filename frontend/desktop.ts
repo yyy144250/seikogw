@@ -233,6 +233,9 @@ declare global {
           Sessions(q:import('./sessionCenter').SessionQuery):Promise<import('./sessionCenter').SessionList>;
           SessionProgress(id:string,snapshot:number):Promise<import('./progress').ProgressReport>;
           SessionReview(key:string,snapshot:number):Promise<import('./SessionReview').SessionReport>;
+          CostCheck(key:string):Promise<import('./costCheck').CostCheck|null>;
+          StartCostCheck(key:string):Promise<import('./costCheck').CostCheck>;
+          ClearCostCheck(key:string,cutAt:number):Promise<void>;
           PickSessionProject():Promise<string>;
           LinkSession(key:string,snapshot:number,revision:string,id:string):Promise<void>;
           SessionCalls(key:string,snapshot:number,offset:number):Promise<Call[]>;

@@ -1,0 +1,51 @@
+.costCheck {
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+  line-height: 1.6;
+}
+.costCheck > .row > b {
+  flex-basis: 130px;
+  font-size: 14px;
+}
+.costCheck > .row > button {
+  font-size: 13px;
+  height: auto;
+  min-height: 32px;
+  padding: 5px 10px;
+}
+.costCheck > [role] {
+  display: block;
+  margin-top: 6px;
+}
+.costCheck > [role="alert"] {
+  color: #ad451f;
+}
+.costCheck table {
+  table-layout: fixed;
+}
+.costCheck td {
+  overflow-wrap: anywhere;
+}
+.costCheck .costBar {
+  display: flex;
+  width: 64%;
+  height: 4px;
+  margin: 4px 0 2px auto;
+  background: var(--line);
+  border-radius: 3px;
+}
+.costBar i {
+  border-radius: inherit;
+  background: #8797ae;
+}
+.costCheck td:last-child .costBar i {
+  background: var(--blue);
+}
+.costCheck .sessionBilling > details {
+  border: none;
+  padding: 4px 0;
+}
+.costCheck .sessionBilling > details > summary {
+  color: var(--blue);
+  font-weight: 500;
+}

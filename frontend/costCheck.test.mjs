@@ -1,0 +1,129 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  checkHint,
+  checkRows,
+  excludedReasons,
+  hasMarker,
+  runCheck,
+} from "./costCheck.ts";
+
+const ready = {
+  State: "ready",
+  CutAt: 145,
+  Snapshot: 8,
+  Latest: 12,
+  Before: {
+    Samples: 3,
+    MeanInput: 2048,
+    MeanResultBytes: 320,
+    CacheRatio: null,
+    MeanCost: null,
+  },
+  After: {
+    Samples: 1,
+    MeanInput: 900,
+    MeanResultBytes: 0,
+    CacheRatio: 0,
+    MeanCost: 0,
+  },
+};
+const money = (n) => "$" + n;
+
+test("重新打开复查只读，清除时使用对应会话的原始时间戳，不能覆盖已有标记", async () => {
+  const calls = [];
+  const api = {
+    CostCheck: async (...args) => {
+      calls.push(["read", ...args]);
+      return ready;
+    },
+    StartCostCheck: async (...args) => {
+      calls.push(["start", ...args]);
+      return ready;
+    },
+    ClearCostCheck: async (...args) => {
+      calls.push(["clear", ...args]);
+    },
+  };
+  const check = await runCheck(api, "a", "read", null);
+  assert.equal(check, ready);
+  for (const State of ["ready", "waiting", "changed"]) {
+    await assert.rejects(runCheck(api, "a", "start", { ...check, State }));
+  }
+  assert.equal(await runCheck(api, "a", "clear", check), null);
+  await assert.rejects(runCheck(api, "a", "clear", null));
+  assert.equal(await runCheck(api, "a", "start", null), ready);
+  assert.deepEqual(calls, [
+    ["read", "a"],
+    ["clear", "a", 145],
+    ["start", "a"],
+  ]);
+});
+
+test("没有可用基准时不视为已保存，可以再次开始，遇到冲突不擅自清除", async () => {
+  const empty = { State: "unavailable" };
+  assert.equal(hasMarker(empty), false);
+  assert.equal(hasMarker(null), false);
+  assert.match(checkHint(empty), /未保存标记/);
+  const waiting = { ...ready, State: "waiting" };
+  const api = {
+    StartCostCheck: async () => waiting,
+    ClearCostCheck: async () => {
+      throw Error("stale");
+    },
+  };
+  assert.equal(await runCheck(api, "a", "start", empty), waiting);
+  assert.match(checkHint(waiting), /普通请求后刷新/);
+  assert.match(checkHint({ State: "changed" }), /归属.*清除/);
+  await assert.rejects(runCheck(api, "a", "clear", waiting), /stale/);
+});
+
+test("历史变化、样本不足与刚开始都不展示前后数值", () => {
+  for (const State of ["waiting", "changed", "unavailable"]) {
+    assert.deepEqual(checkRows({ ...ready, State }, money), []);
+  }
+  assert.deepEqual(checkRows({ ...ready, After: { Samples: 0 } }, money), []);
+  assert.deepEqual(checkRows({ ...ready, Before: { Samples: 0 } }, money), []);
+});
+
+test("展示实测平均输入变化和排除原因，不把几次变化外推为省钱", () => {
+  assert.match(checkHint(ready), /减少.*Token.*无法/);
+  assert.match(checkHint({ ...ready, After: ready.Before }), /持平/);
+  assert.match(
+    checkHint({ ...ready, Before: ready.After, After: ready.Before }),
+    /增加/,
+  );
+  const msg = excludedReasons({
+    Excluded: 3,
+    ExcludedBy: { Timing: 1, Conditions: 2, Evidence: 0, Purpose: 0 },
+  });
+  assert.match(msg, /时间重叠.*1 次.*条件不同 2 次/);
+  assert.doesNotMatch(msg, /0 次/);
+});
+
+test("真实零与未知分别展示，缓存使用汇总占比，不推算节省金额", () => {
+  const rows = checkRows(ready, money);
+  assert.deepEqual([rows[1].before, rows[1].after], ["320", "0"]);
+  assert.deepEqual([rows[2].before, rows[2].after], ["未知", "0.0%"]);
+  assert.deepEqual([rows[3].before, rows[3].after], ["未知", "$0"]);
+  assert.deepEqual(rows[1].bars, [1, 0]);
+  assert.equal(rows[2].bars, null);
+  assert.equal(rows[3].bars, null);
+  const before = { ...ready.Before, CacheRatio: 0.156, MeanResultBytes: null };
+  const known = checkRows({ ...ready, Before: before }, money);
+  assert.deepEqual(known[2].bars, [0.156, 0]);
+  assert.equal(known[2].before, "15.6%");
+  assert.equal(known[1].before, "未知");
+});
+
+test("原生登录无账号时只呈现输入和工具体积，不读取估算费用", () => {
+  const limited = { ...ready, Limited: true };
+  const rows = checkRows(limited, () => assert.fail("不应格式化金额"));
+  assert.equal(rows.length, 2);
+  assert.match(rows[0].label, /输入/);
+  assert.match(rows[1].label, /工具/);
+  assert.doesNotMatch(
+    JSON.stringify(rows) + checkHint(limited),
+    /缓存|费用|同账号|已优化/,
+  );
+});
