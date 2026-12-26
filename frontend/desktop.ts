@@ -232,6 +232,8 @@ declare global {
           FollowUp(id:string):Promise<import("./FollowUp").FollowResult>;
           Sessions(q:import('./sessionCenter').SessionQuery):Promise<import('./sessionCenter').SessionList>;
           SessionProgress(id:string,snapshot:number):Promise<import('./progress').ProgressReport>;
+          SessionGrowth(key:string,snapshot:number,index:number):Promise<import('./sessionGrowth').GrowthPage>;
+          SessionCarryTrail(key:string,snapshot:number,id:string):Promise<import('./sessionGrowth').CarryTrail>;
           SessionReview(key:string,snapshot:number):Promise<import('./SessionReview').SessionReport>;
           CostCheck(key:string):Promise<import('./costCheck').CostCheck|null>;
           CostWatches():Promise<import('./CostWatches').CostWatch[]|null>;

@@ -1,0 +1,91 @@
+import type { RecordedShape } from "./contextShape";
+
+export type GrowthChange = {
+  Index: number;
+  Delta: number;
+  Part: string;
+  PartDelta: number;
+};
+export type GrowthSummary = {
+  Requests: number;
+  Compared: number;
+  Increases: number;
+  Decreases: number;
+  Rise: GrowthChange | null;
+  Fall: GrowthChange | null;
+};
+export type GrowthPoint = {
+  Index: number;
+  ID: string;
+  At: number;
+  Shape: RecordedShape | null;
+  Purpose: string;
+  Outcome: string;
+  Input: number | null;
+  Cached: number | null;
+  HasTools: boolean;
+  Change: GrowthChange | null;
+  Gap: string;
+};
+export type GrowthPage = {
+  Snapshot: number;
+  Total: number;
+  Start: number;
+  Size: number;
+  Previous: GrowthPoint | null;
+  Points: GrowthPoint[];
+};
+export type CarryTrail = {
+  NewResults: number;
+  ExistingResults: number;
+  Repeats: number;
+  UnknownRepeats: number;
+  RepeatBytes: number;
+  Partial: boolean;
+  Items:
+    | {
+        Name: string;
+        Bytes: number;
+        RepeatedBytes: number;
+        Repeats: number;
+        NextID: string;
+        LastID: string;
+      }[]
+    | null;
+};
+
+export function firstSelection(summary: GrowthSummary) {
+  return summary.Rise?.Index ?? summary.Requests;
+}
+
+// Reject stale pages before using a local request ID to open a detail panel.
+export function checkedPage(
+  page: GrowthPage,
+  snapshot: number,
+  total: number,
+  index: number,
+) {
+  const { Start, Size, Points, Previous } = page;
+  if (
+    page.Snapshot !== snapshot ||
+    page.Total !== total ||
+    Start < 1 ||
+    Size < 1 ||
+    index < Start ||
+    index > total ||
+    index >= Start + Size ||
+    Points.length !== Math.min(Size, total - Start + 1) ||
+    !Points.every((point, i) => point.Index === Start + i && !!point.ID) ||
+    (Start === 1 ? !!Previous : Previous?.Index !== Start - 1 || !Previous.ID)
+  )
+    throw new Error("会话记录已发生变化，请重新打开时间线");
+  return page;
+}
+
+export function selectedPair(page: GrowthPage, index: number) {
+  const offset = index - page.Start;
+  return {
+    point: page.Points[offset],
+    previous: offset === 0 ? page.Previous : page.Points[offset - 1],
+  };
+}

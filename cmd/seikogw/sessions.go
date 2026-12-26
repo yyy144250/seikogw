@@ -86,3 +86,21 @@ func (d *Desktop) DailySpend(asOf, snapshot int64) (store.DailySpend, error) {
 	defer db.Close()
 	return db.DailySpend(time.UnixMilli(asOf), snapshot)
 }
+
+func (d *Desktop) SessionGrowth(key string, snapshot int64, index int) (store.GrowthPage, error) {
+	db, err := openStore()
+	if err != nil {
+		return store.GrowthPage{}, err
+	}
+	defer db.Close()
+	return db.SessionGrowth(key, snapshot, index)
+}
+
+func (d *Desktop) SessionCarryTrail(key string, snapshot int64, id string) (store.CarryTrail, error) {
+	db, err := openStore()
+	if err != nil {
+		return store.CarryTrail{}, err
+	}
+	defer db.Close()
+	return db.SessionCarryTrail(key, snapshot, id)
+}
