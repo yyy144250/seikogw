@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   composition,
+  recorded,
   coverage,
   jsonSize,
   repeatedSummary,
@@ -95,4 +96,14 @@ test("repeated summary uses all results, preserves partial and unknown flags", (
     repeatedSummary({ RepeatCount: 0, Partial: true }),
     "未观察到重复携带工具结果（工具记录不全）",
   );
+});
+
+test("请求明细只展示可识别版本和大小的单次 JSON，累计不套单次上限", () => {
+  assert.equal(recorded(shape).total, 1000);
+  assert.equal(recorded({ ...shape, Version: 1 }).total, 1000);
+  assert.equal(recorded({ ...shape, Version: 2 }), undefined);
+  const huge = { ...shape, Messages: 2 ** 21, Total: 2 ** 21 + 700 };
+  assert.equal(recorded(huge), undefined);
+  assert.equal(composition(huge).total, huge.Total);
+  assert.equal(recorded({ ...shape, Other: -1 }), undefined);
 });

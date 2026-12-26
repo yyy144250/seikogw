@@ -1,5 +1,12 @@
 # 架构
 
+## 上下文结构和重复携带
+
+- [requestshape](../internal/requestshape) 按五部分测量最多 2 MiB 的 JSON 对象，记录分类版本。单次测量先校验版本、范围和分项之和，跨请求累计用 64 位整数。Profile 按请求时间和入库顺序保留峰值与最近有效样本，另计持续偏大的请求次数。无需保存原文。
+- [会话证据](../internal/store/session_context.go)在一次遍历里更新相邻请求、携带索引和结构统计。日报只查当天榜内会话。复盘按同一快照解析完整会话，支持跨天、父请求关联和分页外样本。两种统计均不写新表。
+- [携带索引](../internal/store/session_carriage.go)用调用编号与结果摘要区分结果，最多一万种组合。每个请求对同一结果只计一次。名称冲突时隐藏名称，大小未知或矛盾时只计次数，不进额外字节榜。单次工具摘要达到 128 项时也标记可能不全。
+- [界面](../frontend/ContextProfile.tsx)复用[组成和范围计算](../frontend/contextMetrics.ts)。调整前后按各组实际样本数算均值，先算差值再舍入。跨分类版本的请求分开处理。只读接口通过[白名单](../internal/agentdata/context.go)导出计数和体积，不序列化整份本机报告。
+
 ## 从会话证据到调整前后复查
 
 - [会话观察](../internal/store/session_findings.go)延迟一条请求再判断相邻样本，排除时间重叠。输入与缓存检查复用入口、模型、账号、协议和配置证据。[优化建议](../internal/store/cost_opportunity.go)从工具重复携带和可比请求中选取一个例子。日报仅按[当天范围和入库快照](../internal/store/daily_opportunities.go)读取前五会话的证据，跨天复盘复用相同选择逻辑。

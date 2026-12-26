@@ -8,7 +8,7 @@ import { isDemo } from "./remoteTask";
 import { Panel } from "./Panel";
 import { clientName, outcome, fmt, usd } from "./activity";
 import { auditSignals } from "./anomaly";
-import { buckets } from "./contextShape";
+import { RequestContext } from "./RequestContext";
 import type { Call } from "./history";
 import { Disclosure } from "./Disclosure";
 import { RequestProject } from "./RequestProject";
@@ -281,16 +281,8 @@ export function RequestDetail({
             </small>
           )}
           {r.Session && <small>会话摘要 · {r.Session}</small>}
-          {r.Inbound && (
-            <>
-              <small>JSON 字节数 · 入口 → 协议适配后，非最终发包大小</small>
-              {(Object.keys(buckets) as (keyof typeof buckets)[]).map((k) => (
-                <p key={k}>
-                  {buckets[k]} · {r.Inbound?.[k] ?? "—"} →{" "}
-                  {r.Adapted?.[k] ?? "—"}
-                </p>
-              ))}
-            </>
+          {!local && (
+            <RequestContext inbound={r.Inbound} adapted={r.Adapted} />
           )}
         </Disclosure>
         {!local && !demo && !r.RelayOnly && secondary && (

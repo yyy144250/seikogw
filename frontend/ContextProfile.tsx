@@ -5,6 +5,7 @@ import { SessionSample } from "./SessionFindings";
 import { buckets } from "./contextShape";
 import {
   composition,
+  recorded,
   coverage,
   jsonSize,
   repeatedSummary,
@@ -29,8 +30,8 @@ export function ContextProfile({
   const [view, select] = useState<View>("Total");
   const charts = {
     Total: profile?.Measured ? composition(profile.Total) : undefined,
-    Peak: composition(profile?.Peak?.Shape),
-    Latest: composition(profile?.Latest?.Shape),
+    Peak: recorded(profile?.Peak?.Shape),
+    Latest: recorded(profile?.Latest?.Shape),
   };
   const current = charts[view] ? view : "Total";
   const chart = charts[current];
@@ -125,7 +126,7 @@ export function ContextProfile({
           )}
           {profile.RepeatCount > 0 && (
             <small>
-              调用编号和结果摘要相同的结果从第二次携带起计数。一次请求里同一份只算一次，多份分别计次。历史消息也会带回结果，无法据此判断重复执行。
+              调用编号和结果摘要都相同，才算同一份。只统计首次之后的携带次数。一次请求里同一份只算一次，多份分别计次。历史消息也会带回结果，无法据此判断重复执行。
               {profile.UnknownRepeats > 0 &&
                 "其中 " +
                   profile.UnknownRepeats.toLocaleString() +
@@ -137,7 +138,7 @@ export function ContextProfile({
               部分工具结果未完整记录，最多跟踪一万种调用编号与结果摘要组合。
             </small>
           )}
-          {!!repeats?.length && <b>会话内重复携带体积前 {repeats.length} 项</b>}
+          {!!repeats?.length && <b>重复携带最多的工具结果 · {repeats.length} 项</b>}
           {repeats?.map((item, index) => (
             <div className="row" key={index}>
               <div className="grow">

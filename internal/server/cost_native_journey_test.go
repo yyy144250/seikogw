@@ -90,6 +90,7 @@ func TestNativeCodexCostJourney(t *testing.T) {
 	}{{end.Before, first, 2000}, {end.After, second, 2200}} {
 		w := tc.window
 		if w.Samples != 1 || len(w.IDs) != 1 || w.IDs[0] != tc.id || w.MeanInput != tc.input ||
+			w.Context == nil || w.Context.Total != int64(len(body)) || w.Context.Results != int64(len(item)) ||
 			w.MeanResultBytes != float64(len(item)) || w.MeanCost != nil || w.CacheRatio != nil {
 			t.Fatal(w)
 		}
@@ -109,6 +110,13 @@ func TestNativeCodexCostJourney(t *testing.T) {
 	if err != nil || review.Purposes["ordinary"] != 2 || review.Subscription.Known != 2 ||
 		review.Subscription.ReadReported != 2 || review.Subscription.Cached != 1600 || review.ComparablePairs != 0 {
 		t.Fatal(err, review.Purposes, review.Subscription, review.ComparablePairs)
+	}
+	c := review.Context
+	if c.Measured != 2 || c.Requests != 2 || c.Legacy != 0 || c.Total.Total != 2*int64(len(body)) ||
+		c.Total.Results != 2*int64(len(item)) || c.RepeatCount != 1 || c.RepeatBytes != int64(len(output)) ||
+		c.Peak == nil || c.Peak.ID != first || c.Latest == nil || c.Latest.ID != second ||
+		len(c.Repeated) != 1 || c.Repeated[0].FirstID != first || c.Repeated[0].RepeatID != second {
+		t.Fatal("inconsistent context or duplicate accounting", c)
 	}
 	if o := review.Opportunity; o == nil || o.Kind != "tool_carry" || o.Hits != 1 ||
 		o.Bytes != int64(len(output)) || o.PreviousID != first || o.ID != second {

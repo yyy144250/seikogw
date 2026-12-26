@@ -2,6 +2,7 @@ package main
 
 import (
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -20,12 +21,13 @@ func TestDesktopCostJourney(t *testing.T) {
 			t.Fatal(err)
 		}
 		j := db.Journal()
+		body := []byte(`{"input":"` + strings.Repeat("q", int(input)) + `"}`)
 		j.Record(insight.Event{
 			ID: id, At: at, DurationMS: 50, Session: "session", Client: "codex",
 			Provider: 1, SourceKind: "api", AccountRef: "test", Model: "alias", Upstream: "upstream",
 			Path: "/v1/responses", Protocol: "/v1/responses", Purpose: "ordinary",
 			Status: 200, Attempts: 1, Known: true, Input: input,
-			Inbound: &insight.Shape{Total: 5000, Messages: 4900, Other: 100}, Adapted: &insight.Shape{Total: 5000, Messages: 4900, Other: 100},
+			Inbound: insight.Measure(body), Adapted: insight.Measure(body),
 		})
 		j.Close()
 	}
@@ -58,6 +60,17 @@ func TestDesktopCostJourney(t *testing.T) {
 	check, err := d.CostCheck(watches[0].Key)
 	if err != nil || check == nil || check.State != "ready" || check.Before.MeanInput != 2100 || check.After.MeanInput != 1000 {
 		t.Fatal(check, err)
+	}
+	// The JSON string size includes both quotes. Each view must use its own snapshot.
+	today := day.Contexts[key]
+	full, err := d.SessionReview(key, check.Latest)
+	if err != nil || today.Measured != 2 || today.Total.Messages != 4404 ||
+		full.Context.Measured != 4 || full.Context.Total.Messages != 7308 ||
+		full.Context.Peak == nil || full.Context.Peak.ID != "second" ||
+		full.Context.Latest == nil || full.Context.Latest.ID != "after" ||
+		check.Before.Context == nil || check.Before.Context.Messages != 6306 ||
+		check.After.Context == nil || check.After.Context.Messages != 1002 {
+		t.Fatal(err, today, full.Context, check)
 	}
 	if err := d.ClearCostCheck(key, watches[0].CutAt); err != nil {
 		t.Fatal(err)

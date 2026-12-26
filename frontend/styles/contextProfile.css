@@ -42,19 +42,19 @@
 .contextLeader > .grow {
   flex-basis: 220px;
 }
-:is(.contextProfile, .contextBar) i[data-part="Instructions"] {
+:is(.contextProfile, .contextBar, .requestContext) i[data-part="Instructions"] {
   background: #7552bd;
 }
-:is(.contextProfile, .contextBar) i[data-part="Tools"] {
+:is(.contextProfile, .contextBar, .requestContext) i[data-part="Tools"] {
   background: #c6811e;
 }
-:is(.contextProfile, .contextBar) i[data-part="Messages"] {
+:is(.contextProfile, .contextBar, .requestContext) i[data-part="Messages"] {
   background: #3868da;
 }
-:is(.contextProfile, .contextBar) i[data-part="Results"] {
+:is(.contextProfile, .contextBar, .requestContext) i[data-part="Results"] {
   background: #098574;
 }
-:is(.contextProfile, .contextBar) i[data-part="Other"] {
+:is(.contextProfile, .contextBar, .requestContext) i[data-part="Other"] {
   background: #8592a6;
 }
 .contextBar {
@@ -62,6 +62,9 @@
   display: flex;
   overflow: hidden;
   border-radius: 6px;
+}
+.contextBar > i {
+  flex-basis: 0;
 }
 .contextLegend,
 .contextLegend span,
@@ -76,6 +79,7 @@
   gap: 5px 14px;
   font-size: 12px;
 }
+.requestContext th > i[data-part],
 .contextLegend i,
 .contextParts i {
   flex: none;
@@ -117,4 +121,37 @@
 .dailyContext .row small {
   margin: 0;
   font-variant-numeric: tabular-nums;
+}
+
+.requestContext {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  font-variant-numeric: tabular-nums;
+}
+.requestContext .row {
+  flex-wrap: wrap;
+}
+.requestContext table {
+  table-layout: fixed;
+  width: 100%;
+  border-collapse: collapse;
+}
+.requestContext :is(th, td) {
+  text-align: right;
+  white-space: normal;
+  padding: 6px 3px;
+  overflow-wrap: anywhere;
+}
+.requestContext th:first-child {
+  width: 32%;
+  text-align: left;
+}
+.requestContext th > i {
+  display: inline-block;
+  margin-right: 6px;
+}
+.requestContext tbody tr:last-child {
+  font-weight: 600;
+  background: #f6f9ff;
 }

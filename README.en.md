@@ -10,6 +10,8 @@ In the macOS development build, open **设置 → Agent 数据** to let Codex or
 
 In the development build, open **概览 → 成本优化与日报** for suggestions based on today's five highest-token sessions. Inspect the evidence, then open **查看完整会话 → 从现在开始** before trying one change in the same chat. Use **概览 → 复查消耗** to compare up to three qualifying calls on each side. Changes in workload can also affect the numbers.
 
+Open **会话 → 上下文分析** in a session to inspect the measured JSON bytes for instructions, tool definitions, messages, tool results and other fields. Switch between cumulative, peak and latest measured sizes. Open **核对明细** to trace repeated tool results to their first and latest requests. Use **上下文变化** to compare per-request averages after an adjustment. Payload size alone cannot establish waste, cache use or monetary savings.
+
 These development previews use isolated sample data. Click an hour on the dashboard to inspect requests, or open an issue to check whether the protocol ended and why generation stopped. After a fix, inspect a later call without replaying traffic.
 
 ![Daily workspace](docs/screenshots/dashboard.png)

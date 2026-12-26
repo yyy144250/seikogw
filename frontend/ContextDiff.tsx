@@ -1,11 +1,18 @@
+import { recorded } from "./contextMetrics";
 import { useState } from "react";
 import type { Call } from "./history";
-import { buckets, previous, partDiff, differentClassification, type Shape } from "./contextShape";
+import {
+  buckets,
+  previous,
+  partDiff,
+  differentClassification,
+  type Shape,
+} from "./contextShape";
 const describe = (r: Call) =>
   new Date(r.At).toLocaleString() + " · " + r.Model + " · " + r.ID.slice(0, 8);
 export function ContextDiff({ rows }: { rows: Call[] }) {
   const [id, select] = useState("");
-  const choices = rows.filter((r) => r.Inbound);
+  const choices = rows.filter((r) => recorded(r.Inbound));
   const r = choices.find((r) => r.ID === id) ?? choices[0];
   if (!r?.Inbound)
     return (
@@ -16,6 +23,8 @@ export function ContextDiff({ rows }: { rows: Call[] }) {
     );
   const source = r.Inbound;
   const prev = previous(rows, r);
+  const before = recorded(prev?.Inbound) && prev?.Inbound;
+  const after = recorded(r.Adapted) && r.Adapted;
   return (
     <article className="runPanel">
       <h2>请求结构 · JSON 字节</h2>
@@ -47,9 +56,9 @@ export function ContextDiff({ rows }: { rows: Call[] }) {
           </thead>
           <tbody>
             {(Object.keys(buckets) as (keyof Shape)[]).map((k) => {
-              const a = prev?.Inbound?.[k],
+              const a = before?.[k],
                 b = source[k],
-                c = r.Adapted?.[k];
+                c = after?.[k];
               return (
                 <tr key={k}>
                   <td>
@@ -76,9 +85,9 @@ export function ContextDiff({ rows }: { rows: Call[] }) {
                   </td>
                   <td>{a?.toLocaleString() ?? "—"}</td>
                   <td>{b.toLocaleString()}</td>
-                  <td>{partDiff(k, prev?.Inbound, source)}</td>
+                  <td>{partDiff(k, before, source)}</td>
                   <td>{c?.toLocaleString() ?? "—"}</td>
-                  <td>{partDiff(k, source, r.Adapted)}</td>
+                  <td>{partDiff(k, source, after)}</td>
                 </tr>
               );
             })}
@@ -86,10 +95,10 @@ export function ContextDiff({ rows }: { rows: Call[] }) {
         </table>
       </div>
       <small>
-        {(differentClassification(prev?.Inbound, source) ||
-          differentClassification(source, r.Adapted)) &&
+        {(differentClassification(before, source) ||
+          differentClassification(source, after)) &&
           "分类版本不同，消息和工具结果不计算跨版本差值。"}
-        {prev
+        {prev && before
           ? "上次入口取自 " + describe(prev)
           : "当前筛选页内没有可确定的同会话前序请求"}
         。横条为入口字节占比，与 Token

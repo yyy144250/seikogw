@@ -1,5 +1,5 @@
 import type { CostCheck } from "./costCheck";
-import type { Shape } from "./contextShape";
+import type { RecordedShape, Shape } from "./contextShape";
 
 type Sample = { ID: string; Shape: Shape };
 type RepeatedResult = {
@@ -137,4 +137,10 @@ export function contextChange(check: CostCheck) {
       : (total > 0 ? "平均每次增加 " : "平均每次减少 ") +
         (size < 1024 ? format(size) + " 字节" : jsonSize(Math.round(size)));
   return { rows, summary };
+}
+
+export function recorded(s?: RecordedShape) {
+  const v = s?.Version ?? 0;
+  if (!s || (v !== 0 && v !== 1) || s.Total < 2 || s.Total > 2 << 20) return;
+  return composition(s);
 }
