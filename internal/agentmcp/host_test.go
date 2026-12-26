@@ -47,7 +47,13 @@ func TestRevocation(t *testing.T) {
 	if _, err = old.call(t.Context(), q); err != nil {
 		t.Fatal(err)
 	}
+	if v := h.Activity(); v.Clients != 1 || v.Calls != 1 || v.LastCall <= 0 {
+		t.Fatal(v)
+	}
 	h.Disable()
+	if v := h.Activity(); v != (Activity{}) {
+		t.Fatal(v)
+	}
 	if err = h.Enable(dir, db, true); err != nil {
 		t.Fatal(err)
 	}

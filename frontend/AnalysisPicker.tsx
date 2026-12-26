@@ -1,3 +1,4 @@
+import { AgentEntry } from "./AgentEntry";
 import { useState } from "react";
 import { ArrowUpRight, ChevronRight, RefreshCw } from "lucide-react";
 import { api } from "./desktop";
@@ -115,7 +116,7 @@ export default function AnalysisPicker({ names, close, nav }: Props) {
               )}
             </div>
           ) : (
-            <p>选择本机记录，预览后可复制给 Agent，或用自己的 API 模型分析。</p>
+            <p>一次分享可预览后复制，也可用自己的 API 模型分析。持续查询请连接 Agent。</p>
           )}
           <div className="row">
             <div className="sources grow" role="group" aria-label="数据来源">
@@ -150,6 +151,7 @@ export default function AnalysisPicker({ names, close, nav }: Props) {
       <div className="analysisPicker">
         <div className="row">
           <small className="grow">{tab.purpose}</small>
+          <AgentEntry />
           <button
             className="bare"
             onClick={() => {

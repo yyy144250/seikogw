@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Cable, Copy } from "lucide-react";
 import { api } from "./desktop";
-import { type Access, configText } from "./agentAccess";
+import { type Access, configText, connection, questions } from "./agentAccess";
 import "./styles/agentAccess.css";
 
 export default function AgentAccess() {
@@ -10,21 +10,36 @@ export default function AgentAccess() {
   const [client, choose] = useState<"Codex" | "Claude Code">("Codex");
   const [notice, say] = useState("");
   useEffect(() => {
+    if (busy) return;
     let alive = true;
-    api()
-      .AgentAccess()
-      .then(
-        (v) => {
-          if (alive) set(v);
-        },
-        () => {
-          if (alive) say("无法读取授权状态，请重新打开此页。");
-        },
-      );
+    let timer: number;
+    async function refresh() {
+      try {
+        const v = await api().AgentAccess();
+        if (!alive) return;
+        set(v);
+        if (v.Enabled) timer = window.setTimeout(refresh, 3000);
+      } catch {
+        if (alive) {
+          set(undefined);
+          say("无法读取授权状态，请重新打开此页。");
+        }
+      }
+    }
+    refresh();
     return () => {
       alive = false;
+      window.clearTimeout(timer);
     };
-  }, []);
+  }, [busy]);
+  const copy = async (text: string, label: string) => {
+    try {
+      await window.runtime.ClipboardSetText(text);
+      say("已复制" + label + "。");
+    } catch {
+      say("复制失败，请手动选取。");
+    }
+  };
   if (!view) return <p role="status">{notice || "正在读取本机授权…"}</p>;
   const change = async (enabled: boolean, amounts: boolean) => {
     lock(true);
@@ -84,8 +99,20 @@ export default function AgentAccess() {
             共享估算金额
           </label>
         </div>
+        {view.Enabled && (
+          <div className="agentActivity">
+            <strong>{connection(view)}</strong>
+            {!view.Clients ? (
+              <p>请检查应用路径并在客户端重新连接。</p>
+            ) : (
+              !view.Calls && (
+                <p>在已有对话中试试下方问题，确认客户端允许调用工具。</p>
+              )
+            )}
+          </div>
+        )}
         <small>
-          变更金额权限会断开所有连接。撤销后，客户端已收到的摘要仍可能保留。
+          变更金额权限会断开连接并清空计数。撤销无法收回已发送的摘要。
         </small>
       </article>
       <article>
@@ -109,17 +136,7 @@ export default function AgentAccess() {
             ))}
           </div>
           <span className="grow" />
-          <button
-            disabled={!text}
-            onClick={async () => {
-              try {
-                await window.runtime.ClipboardSetText(text);
-                say("已复制 " + client + " 配置。");
-              } catch {
-                say("复制失败，请手动选取下方配置。");
-              }
-            }}
-          >
+          <button disabled={!text} onClick={() => copy(text, client + " 配置")}>
             <Copy />
             复制配置
           </button>
@@ -135,6 +152,15 @@ export default function AgentAccess() {
         </pre>
       </article>
       <div role="status">{notice}</div>
+      <details className="agentExamples">
+        <summary>在已有对话中提问 · 3 个示例</summary>
+        {questions.map((q) => (
+          <div className="row" key={q}>
+            <p className="grow">{q}</p>
+            <button onClick={() => copy(q, "示例问题")}>复制问题</button>
+          </div>
+        ))}
+      </details>
     </div>
   );
 }

@@ -1,3 +1,4 @@
+import { AgentEntry } from "./AgentEntry";
 import { Brief } from "./Brief";
 import { useState } from "react";
 import { useReport } from "./Explore";
@@ -35,7 +36,7 @@ export function DailySpend({
         (data.Totals.Requests ? (
           <Report d={data} />
         ) : (
-          <p>今天还没有本机出口请求。</p>
+          <div className="row"><span className="grow">今天还没有本机出口请求。</span><AgentEntry /></div>
         ))}
     </Panel>
   );
@@ -77,6 +78,7 @@ function Report({ d }: { d: DaySpend }) {
       <section className="diagnosticCard">
         <div className="row">
           <strong className="grow">{amounts(t)}</strong>
+          <AgentEntry />
           <Brief
             source={{
               Kind: "daily",

@@ -1,5 +1,8 @@
 export type Access = {
   Enabled: boolean;
+  Clients: number;
+  Calls: number;
+  LastCall: number;
   Amounts: boolean;
   Codex: string;
   Claude: string;
@@ -8,3 +11,21 @@ export type Access = {
 export function configText(view: Access, client: "Codex" | "Claude Code") {
   return client === "Codex" ? view.Codex : view.Claude;
 }
+
+export function connection(v: Access) {
+  if (!v.Enabled) return "";
+  const count = v.Clients ? v.Clients + " 个本机连接" : "当前无连接";
+  const calls = v.Calls
+    ? "本次已收到 " +
+      v.Calls +
+      " 次调用 · 最近 " +
+      new Date(v.LastCall).toLocaleString()
+    : "尚未收到工具调用";
+  return count + " · " + calls;
+}
+
+export const questions = [
+  "请调用 SeikoGW 的 today_usage 和 today_sessions，今天用量主要花在哪？标出缺少计量的部分。",
+  "请调用 SeikoGW 的 today_sessions，再用第一名的 ref 调用 session_review。区分今天与完整会话，检查输入增长和工具结果重复携带。",
+  "请调用 SeikoGW 的 recent_failures，找到最近一次 502，再用它的 ref 调用 failure_progress。原对话后来有普通回复吗？证据不足请直说。",
+];

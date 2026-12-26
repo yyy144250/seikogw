@@ -48,3 +48,28 @@
   outline: 2px solid var(--blue);
   outline-offset: 3px;
 }
+.agentActivity {
+  border-left: 3px solid var(--blue);
+  padding: 3px 10px;
+  font-size: 13px;
+}
+.agentAccess .agentActivity strong {
+  font-size: 13px;
+}
+.agentExamples summary {
+  cursor: pointer;
+  color: var(--blue);
+  font-size: 14px;
+}
+.agentExamples .row {
+  padding-block: 10px;
+  border-bottom: 1px solid var(--line);
+}
+.agentExamples p {
+  flex-basis: 260px;
+  -webkit-user-select: text;
+  user-select: text;
+}
+.agentAccess [role="status"]:empty {
+  display: none;
+}

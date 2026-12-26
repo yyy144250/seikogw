@@ -25,15 +25,35 @@ type Host struct {
 }
 
 type grant struct {
-	ctx      context.Context
-	cancel   context.CancelFunc
-	lock     *os.File
-	listener *net.UnixListener
-	db       *store.Store
-	amounts  bool
-	workers  sync.WaitGroup
-	mu       sync.Mutex
-	clients  map[net.Conn]bool
+	ctx             context.Context
+	cancel          context.CancelFunc
+	lock            *os.File
+	listener        *net.UnixListener
+	db              *store.Store
+	amounts         bool
+	workers         sync.WaitGroup
+	mu              sync.Mutex
+	clients         map[net.Conn]bool
+	calls, lastCall int64
+}
+
+// Activity is per-grant and memory-only. It records valid tool invocations,
+// including unsuccessful lookups, never arguments, outputs or client names.
+type Activity struct {
+	Clients         int
+	Calls, LastCall int64
+}
+
+func (h *Host) Activity() Activity {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	g := h.active
+	if g == nil {
+		return Activity{}
+	}
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	return Activity{len(g.clients), g.calls, g.lastCall}
 }
 
 // Enable borrows db until Disable returns. Changing permissions requires
@@ -121,6 +141,10 @@ func (g *grant) serve(c net.Conn) {
 		if !bytes.Equal(frame, b[:len(b)-1]) {
 			return
 		}
+		g.mu.Lock()
+		g.calls++
+		g.lastCall = time.Now().UnixMilli()
+		g.mu.Unlock()
 		ctx, cancel := context.WithTimeout(g.ctx, timeout)
 		report, err := lookup(ctx, reader, q)
 		result := response{Expired: errors.Is(err, agentdata.ErrReference)}

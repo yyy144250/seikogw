@@ -23,6 +23,8 @@ type agentAccess struct {
 type AgentAccessView struct {
 	Enabled, Amounts bool
 	Codex, Claude    string
+	Clients          int
+	Calls, LastCall  int64
 }
 
 func agentConfigs(path string) (string, string) {
@@ -38,7 +40,8 @@ func agentConfigs(path string) (string, string) {
 func (a *agentAccess) view() AgentAccessView {
 	path, _ := os.Executable()
 	codex, claude := agentConfigs(path)
-	return AgentAccessView{Enabled: a.db != nil, Amounts: a.amounts, Codex: codex, Claude: claude}
+	activity := a.host.Activity()
+	return AgentAccessView{Clients: activity.Clients, Calls: activity.Calls, LastCall: activity.LastCall, Enabled: a.db != nil, Amounts: a.amounts, Codex: codex, Claude: claude}
 }
 
 func (d *Desktop) AgentAccess() AgentAccessView {
