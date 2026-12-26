@@ -103,11 +103,11 @@ export default function AgentAccess() {
           </button>
         </div>
         <p>
-          允许本机同一系统用户下的客户端读取今日出口用量、今日前五会话的跨天统计、工具交接和优化建议，以及近
+          允许本机同一系统用户下的客户端读取今日出口用量、今日前五会话的当日与跨天统计、上下文各部分的字节数、工具交接和优化建议，以及近
           24 小时最近 12 次失败和后续进展。
         </p>
         <p>
-          报告不含会话名、模型名、原始编号、对话正文、工具参数、路径和密钥。客户端可能把摘要发给模型。退出应用会撤销授权，关闭窗口仍会共享。
+          报告不含会话名、模型名、原始编号、对话正文、工具名和参数、路径和密钥。客户端可能把摘要发给模型。退出应用会撤销授权，关闭窗口仍会共享。
         </p>
         <div className="row">
           <span className="grow">
@@ -172,7 +172,7 @@ export default function AgentAccess() {
       </article>
       <div role="status">{notice}</div>
       <details className="agentExamples">
-        <summary>在已有对话中提问 · 3 个示例</summary>
+        <summary>在已有对话中提问 · {questions.length} 个示例</summary>
         {questions.map((q) => (
           <div className="row" key={q}>
             <p className="grow">{q}</p>

@@ -17,6 +17,7 @@ type reference struct {
 type SessionRank struct {
 	Ref         string        `json:"ref"`
 	Today       Usage         `json:"today"`
+	Context     *Context      `json:"today_context,omitempty"`
 	Opportunity *Optimization `json:"today_optimization,omitempty"`
 }
 
@@ -37,7 +38,7 @@ func (r *Reader) Sessions(now time.Time) (Sessions, error) {
 	for _, s := range d.Sessions.Tokens {
 		ref := "s_" + rand.Text()
 		r.sessions[ref] = reference{s.Kind, d.Snapshot, out.AsOf}
-		row := SessionRank{Ref: ref, Today: r.usage(s.Totals)}
+		row := SessionRank{Ref: ref, Today: r.usage(s.Totals), Context: contextSummary(d.Contexts[s.Kind].Profile)}
 		for _, tip := range d.Opportunities {
 			if tip.Session == s.Kind {
 				row.Opportunity = optimization(&tip.Opportunity)
@@ -75,6 +76,7 @@ type Review struct {
 	Tools       Handoffs      `json:"tool_handoffs"`
 	Comparable  int64         `json:"comparable_input_pairs"`
 	Changes     []Change      `json:"input_or_cache_changes"`
+	Context     *Context      `json:"session_context,omitempty"`
 	Opportunity *Optimization `json:"session_optimization,omitempty"`
 }
 
@@ -89,6 +91,7 @@ func (r *Reader) Review(ref string) (Review, error) {
 	}
 	h, c := s.Handoffs, s.Carriage
 	out := Review{Ref: ref, AsOf: link.asOf, Full: r.usage(s.Totals), Categories: r.categories(s.Attribution),
+		Context:     contextSummary(s.Context.Profile),
 		Opportunity: optimization(s.Opportunity),
 		Tools:       Handoffs{h.Matched, h.Pending, h.Unattributed, h.Ambiguous, h.Partial || c.Partial, c.Bytes, c.Unknown},
 		Comparable:  s.ComparablePairs, Changes: []Change{}}

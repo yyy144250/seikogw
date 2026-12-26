@@ -31,10 +31,20 @@ func TestDiscoveryAndCalls(t *testing.T) {
 	if err != nil || len(list.Tools) != 5 {
 		t.Fatal(list, err)
 	}
+	fields := map[string]string{"today_sessions": "today_context", "session_review": "session_context"}
 	for _, tool := range list.Tools {
 		if !tool.Annotations.ReadOnlyHint || *tool.Annotations.OpenWorldHint {
 			t.Fatal(tool)
 		}
+		if field, ok := fields[tool.Name]; ok {
+			if !strings.Contains(tool.Description, field) {
+				t.Fatal(tool.Description)
+			}
+			delete(fields, tool.Name)
+		}
+	}
+	if len(fields) != 0 {
+		t.Fatal(fields)
 	}
 	result, err := c.CallTool(ctx, &mcp.CallToolParams{Name: "today_usage", Arguments: map[string]any{}})
 	if err != nil || result.IsError || result.StructuredContent == nil || result.Content[0].(*mcp.TextContent).Text != `{"requests":7}` {
@@ -58,6 +68,9 @@ func TestDiscoveryAndCalls(t *testing.T) {
 }
 
 func TestOnlyReference(t *testing.T) {
+	if _, ok := tools[1].parse([]byte(`{"include_ids":true}`)); ok {
+		t.Fatal("accepted extra arguments")
+	}
 	ref := "s_" + strings.Repeat("A", 26)
 	for _, raw := range []string{`{}`, `null`, `{"Ref":"` + ref + `"}`, `{"ref":"` + ref + `","ref":"` + ref + `"}`, `{"ref":"` + ref + `","path":"."}`} {
 		if _, ok := tools[2].parse([]byte(raw)); ok {

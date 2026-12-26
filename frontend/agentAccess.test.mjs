@@ -36,3 +36,9 @@ test("a completed connection does not imply a broken path", () => {
   assert.match(connectionHint({ ...idle, Calls: 0 }), /路径/);
   assert.equal(connectionHint({ ...idle, Clients: 1 }), "");
 });
+
+test("上下文提问区分当日与完整会话并要求说明覆盖率", () => {
+  const q = questions.find((text) => text.includes("today_context"));
+  assert.match(q, /today_sessions.*同一连接.*session_review.*session_context/);
+  assert.match(q, /覆盖.*不能直接换算/);
+});

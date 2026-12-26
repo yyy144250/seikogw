@@ -1,0 +1,87 @@
+package agentdata
+
+import (
+	"encoding/json"
+	"reflect"
+	"testing"
+
+	"github.com/yyy144250/seikogw/internal/insight"
+	"github.com/yyy144250/seikogw/internal/store"
+)
+
+// Check the wire fields, including the absence of extra nested fields.
+func checkContext(t *testing.T, report any, key, want string) {
+	t.Helper()
+	data, err := json.Marshal(report)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var fields map[string]any
+	var expected map[string]any
+	if json.Unmarshal(data, &fields) != nil || json.Unmarshal([]byte(want), &expected) != nil || !reflect.DeepEqual(fields[key], expected) {
+		t.Fatalf("unexpected %s: %v", key, fields[key])
+	}
+}
+
+func TestContextWindows(t *testing.T) {
+	day := store.Today(now).From
+	tool := insight.Tool{ID: private + "-id", Name: private + "-tool", Result: private + "-digest", Action: private + "-args", Bytes: 8192}
+	e := insight.Event{ID: private, At: day - 1, Session: private, Tools: []insight.Tool{tool}, Known: true, Input: 1000, Priced: true, Cost: 7,
+		Inbound: &insight.Shape{Total: 80, Instructions: 10, Tools: 15, Messages: 20, Results: 30, Other: 5}}
+	today := e
+	today.ID, today.At = private+"-today", day
+	today.Inbound = &insight.Shape{Version: 1, Total: 34, Instructions: 3, Messages: 6, Results: 20, Other: 5}
+	last := today
+	last.ID, last.At, last.Inbound = private+"-last", day+1, insight.Measure([]byte("{}"))
+	missing := today
+	missing.ID, missing.At, missing.Inbound = private+"-missing", day+2, nil
+	invalid := today
+	invalid.ID, invalid.At, invalid.Inbound = private+"-invalid", day+3, &insight.Shape{Total: 20, Tools: 30}
+	db := seed(t, e, today, last, missing, invalid)
+	for _, amounts := range []bool{false, true} {
+		r := New(db, amounts)
+		list, err := r.Sessions(now)
+		if err != nil || len(list.Top) != 1 {
+			t.Fatal(list, err)
+		}
+		row := list.Top[0]
+		full, err := r.Review(row.Ref)
+		if err != nil || (row.Today.USD != nil) != amounts || (full.Full.USD != nil) != amounts {
+			t.Fatal(full, err)
+		}
+		if !amounts {
+			checkPrivate(t, list)
+			checkPrivate(t, full)
+		}
+		checkContext(t, row, "today_context", `{
+			"requests":4,"measured":2,"invalid":1,"legacy":0,"total_json_bytes":36,
+			"parts_json_bytes":{"instructions":3,"tools":0,"messages":6,"results":20,"other":7},
+			"peak_request_json_bytes":34,"latest_measured_request_json_bytes":2
+		}`)
+		checkContext(t, full, "session_context", `{
+			"requests":5,"measured":3,"invalid":1,"legacy":1,"total_json_bytes":116,
+			"parts_json_bytes":{"instructions":13,"tools":15,"messages":26,"results":50,"other":12},
+			"peak_request_json_bytes":80,"latest_measured_request_json_bytes":2
+		}`)
+	}
+}
+
+func TestContextMissingSizes(t *testing.T) {
+	day := store.Today(now).From
+	db := seed(t,
+		insight.Event{ID: "missing", Session: private, At: day, Known: true, Input: 42},
+		insight.Event{ID: "invalid", Session: private, At: day + 1, Inbound: &insight.Shape{Total: -5}},
+	)
+	r := New(db, false)
+	list, err := r.Sessions(now)
+	if err != nil || len(list.Top) != 1 {
+		t.Fatal(list, err)
+	}
+	const coverage = `{"requests":2,"measured":0,"invalid":1,"legacy":0}`
+	checkContext(t, list.Top[0], "today_context", coverage)
+	full, err := r.Review(list.Top[0].Ref)
+	if err != nil {
+		t.Fatal(err)
+	}
+	checkContext(t, full, "session_context", coverage)
+}
