@@ -1,3 +1,4 @@
+import { GrowthTrail } from "./GrowthTrail";
 import { SessionSample } from "./SessionFindings";
 import { purposeName } from "./purpose";
 import { buckets, diff } from "./contextShape";
@@ -66,7 +67,7 @@ export function GrowthDetail({
                   <strong>
                     第 {p.Index} 次 · {requestLabel(p)}
                   </strong>
-                  <SessionSample {...{ session, snapshot }} id={p.ID}>
+                  <SessionSample secondary {...{ session, snapshot }} id={p.ID}>
                     {p === point ? "查看这次" : "查看上次"}
                   </SessionSample>
                 </div>
@@ -111,6 +112,13 @@ export function GrowthDetail({
             </tbody>
           </table>
         </details>
+      )}
+      {point.HasTools ? (
+        <GrowthTrail session={session} snapshot={snapshot} id={point.ID} />
+      ) : (
+        !!after?.Results && (
+          <small>记录里有工具结果字节数，缺少可用于追踪的工具标识。</small>
+        )
       )}
     </section>
   );

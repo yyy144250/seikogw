@@ -108,3 +108,11 @@ export function gapReason(reason: string) {
       return "缺少比较依据";
   }
 }
+
+export function carryLinks(item: NonNullable<CarryTrail["Items"]>[number]) {
+  if (!item.NextID) return [];
+  const links = [{ id: item.NextID, label: "下次携带" }];
+  if (item.LastID && item.NextID !== item.LastID)
+    links.push({ id: item.LastID, label: "最后携带" });
+  return links;
+}

@@ -1,0 +1,30 @@
+.growthTrail {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 7px;
+}
+.growthTrail > button {
+  padding: 0 10px;
+  justify-self: start;
+  font-size: 12px;
+  height: 30px;
+  color: var(--blue);
+}
+.growthTrail strong {
+  font-weight: 600;
+}
+.growthTrail small {
+  margin-top: 0;
+  line-height: 1.6;
+}
+.growthTrail .growthNav > span {
+  flex: 1 1 245px;
+}
+.growthTrail .growthNav bdi {
+  font-weight: 600;
+  color: var(--ink, #243149);
+}
+.growthTrail .growthNav .sampleLink {
+  height: auto;
+  padding: 2px;
+}

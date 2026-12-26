@@ -145,3 +145,25 @@ export function recorded(s?: RecordedShape) {
   if (!s || (v !== 0 && v !== 1) || s.Total < 2 || s.Total > 2 << 20) return;
   return composition(s);
 }
+
+export function carrySummary(t: import("./sessionGrowth").CarryTrail) {
+  if (!t.NewResults)
+    return t.ExistingResults
+      ? "能识别的工具结果都在之前出现过"
+      : "没有可追踪的工具结果";
+  const first = "首次看到 " + t.NewResults + " 份工具结果";
+  if (!t.Repeats) return first + "，暂未观察到后续携带";
+  const sizes = t.RepeatBytes ? "已知 " + jsonSize(t.RepeatBytes) : "体积未知";
+  const missing =
+    t.UnknownRepeats && t.RepeatBytes
+      ? "，另有 " + t.UnknownRepeats + " 次大小未知"
+      : "";
+  return (
+    first +
+    "，后续携带 " +
+    t.Repeats.toLocaleString() +
+    " 次 · " +
+    sizes +
+    missing
+  );
+}
