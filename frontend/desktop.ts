@@ -236,7 +236,7 @@ declare global {
           SessionCarryTrail(key:string,snapshot:number,id:string):Promise<import('./sessionGrowth').CarryTrail>;
           SessionReview(key:string,snapshot:number):Promise<import('./SessionReview').SessionReport>;
           CostCheck(key:string):Promise<import('./costCheck').CostCheck|null>;
-          CostWatches():Promise<import('./CostWatches').CostWatch[]|null>;
+          CostWatches():Promise<import('./costCheck').CostWatch[]|null>;
           StartContextCheck(key:string,target: import('./contextCoach').CoachTarget):Promise<import('./costCheck').CostCheck>;
           StartCostCheck(key:string):Promise<import('./costCheck').CostCheck>;
           ClearCostCheck(key:string,cutAt:number):Promise<void>;

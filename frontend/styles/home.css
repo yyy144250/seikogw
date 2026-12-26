@@ -370,3 +370,32 @@
     grid-area: auto;
   }
 }
+.costWatches > .watchPeek {
+  height: 30px;
+  padding-inline: 10px;
+  font-size: 13px;
+}
+.costWatches > .watchSummary {
+  flex-basis: 100%;
+  padding: 10px 0 6px;
+  border-top: 1px solid #e1e8f4;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.watchSummary strong {
+  display: block;
+  margin-bottom: 3px;
+  font-weight: 600;
+}
+.watchSummary small {
+  margin-top: 4px;
+}
+.watchSummary p {
+  margin: 0;
+  line-height: inherit;
+  font-size: 12px;
+}
+.costWatches > small.grow {
+  margin: 0;
+}

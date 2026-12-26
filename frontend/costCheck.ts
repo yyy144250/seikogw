@@ -155,3 +155,22 @@ export function checkRows(check: CostCheck, usd: (n: number) => string) {
   }
   return rows;
 }
+
+export type CostWatch = Pick<CostCheck, "CutAt" | "Target"> & {
+  Key: string;
+  Name: string;
+};
+
+// A mark can be cleared or replaced from another window after the overview
+// loaded. Do not show the new comparison below the old target or start date.
+export async function readWatch(
+  api: Pick<CheckAPI, "CostCheck">,
+  item: CostWatch,
+) {
+  const current = await api.CostCheck(item.Key);
+  return current &&
+    current.CutAt === item.CutAt &&
+    (current.Target ?? "") === (item.Target ?? "")
+    ? current
+    : null;
+}

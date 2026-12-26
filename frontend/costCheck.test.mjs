@@ -7,6 +7,7 @@ import {
   excludedReasons,
   hasMarker,
   runCheck,
+  readWatch,
 } from "./costCheck.ts";
 
 const ready = {
@@ -305,4 +306,20 @@ test("每次平均体积按两侧各自样本数计算，目标和总量可能�
       /不能比较/,
     );
   }
+});
+
+test("概览仅读取选中标记，忽略已删除、被重建或换目标的结果", async () => {
+  const marker = { Key: "key", CutAt: ready.CutAt, Target: "results" };
+  const result = { ...ready, Target: marker.Target };
+  const calls = [];
+  const read = (value) => readWatch({
+    CostCheck: async (key) => { calls.push(key); return value; }
+  }, marker);
+  assert.equal(await read(null), null);
+  assert.equal(await read({ ...result, CutAt: 41 }), null);
+  assert.equal(await read({ ...result, Target: "tools" }), null);
+  assert.equal(await read(result), result);
+  assert.deepEqual(calls, Array(4).fill("key"));
+  const old = { Key:"a", CutAt:ready.CutAt };
+  assert.equal(await readWatch({ CostCheck: async () => ready },old),ready);
 });
