@@ -36,3 +36,22 @@ test("only jump within the frozen page and keep the previous page boundary", () 
     assert.throws(() => checkedPage({ ...page, ...change }, 99, 26, 25));
   for (const i of [24, 27]) assert.throws(() => checkedPage(page, 99, 26, i));
 });
+
+import { gapReason } from "./sessionGrowth.ts";
+test("distinguish why the adjacent byte comparison is unavailable", () => {
+  const reasons = [
+    "missing",
+    "previous_missing",
+    "first",
+    "timing",
+    "overlap",
+    "version",
+    "future",
+  ].map(gapReason);
+  assert.equal(new Set(reasons).size, 7);
+  assert.match(reasons[1], /上次缺少/);
+  assert.match(reasons[4], /重叠/);
+  assert.match(reasons[5], /分类版本/);
+  for (const reason of reasons)
+    assert.doesNotMatch(reason, /节省|增长了|减少了|0 字节/);
+});

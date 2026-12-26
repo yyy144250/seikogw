@@ -1,3 +1,4 @@
+import { GrowthDetail } from "./GrowthDetail";
 import { useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { api } from "./desktop";
@@ -114,6 +115,13 @@ export function GrowthTimeline({
                 </div>
               </div>
             )}
+            <GrowthDetail
+              key={selected}
+              page={page}
+              index={selected}
+              session={session}
+              snapshot={snapshot}
+            />
           </>
         ) : (
           <div className="growthNav">

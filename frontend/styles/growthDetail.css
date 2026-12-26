@@ -1,0 +1,43 @@
+.growthDetail {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  border-top: 1px solid var(--line);
+  padding-top: 14px;
+}
+.growthDetail > b {
+  font-size: 14px;
+}
+.growthPair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(265px, 100%), 1fr));
+  background: #f5f7fb;
+  border-radius: 10px;
+  gap: 2px;
+}
+.growthPair > div {
+  display: grid;
+  gap: 4px;
+  padding: 10px 14px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.growthPair strong {
+  color: var(--ink, #243149);
+}
+.growthPair .growthNav .sampleLink {
+  height: auto;
+  padding: 2px 0;
+}
+.growthDetail > details.requestContext {
+  display: block;
+  border: 0;
+  padding: 0;
+  font-size: 12px;
+}
+.growthDetail > details.requestContext summary {
+  color: var(--blue);
+}
+.growthDetail .growthLeader {
+  color: var(--blue);
+}

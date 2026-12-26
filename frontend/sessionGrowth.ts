@@ -89,3 +89,22 @@ export function selectedPair(page: GrowthPage, index: number) {
     previous: offset === 0 ? page.Previous : page.Points[offset - 1],
   };
 }
+
+export function gapReason(reason: string) {
+  switch (reason) {
+    case "missing":
+      return "这次缺少入口 JSON 记录，无法计算变化";
+    case "previous_missing":
+      return "上次缺少入口 JSON 记录，不能跳过它比较";
+    case "first":
+      return "这是会话的首次请求，作为起点";
+    case "timing":
+      return "缺少有效时间，无法核实请求先后";
+    case "overlap":
+      return "请求时间有重叠，无法确认上下文承接关系";
+    case "version":
+      return "两次记录的分类版本不同，不计算增减";
+    default:
+      return "缺少比较依据";
+  }
+}
