@@ -1,0 +1,169 @@
+.projectHealth,
+.healthCase {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.55;
+  container-type: inline-size;
+}
+.projectHealth small {
+  margin: 0;
+  line-height: 1.55;
+}
+.projectPeriod small {
+  flex-basis: 225px;
+}
+.projectHealth .bare {
+  height: auto;
+  min-height: 28px;
+  font-size: 13px;
+  color: var(--blue);
+  padding: 3px 0;
+}
+.projectHealth .bare svg,
+.projectHealthRow svg,
+.projectFind svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+.projectHealth .projectLead {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr);
+  gap: 16px;
+  align-items: center;
+  background: linear-gradient(108deg, #f1f6ff, #fff 72%);
+  border-color: #d9e4f5;
+}
+.projectLead h2 {
+  font-size: 19px;
+  line-height: 1.4;
+  margin: 6px 0 2px;
+}
+.projectLead b {
+  font-size: 21px;
+  font-weight: 600;
+}
+.projectLead p,
+.projectEmpty p {
+  margin: 6px 0 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+.projectLead > div + div {
+  padding-left: 18px;
+  border-left: 1px solid #dbe3ef;
+}
+.projectFind {
+  position: relative;
+  max-width: 176px;
+}
+.projectFind input {
+  width: 100%;
+  height: 32px;
+  padding: 0 8px 0 29px;
+  font-size: 12px;
+}
+.projectFind svg {
+  position: absolute;
+  left: 8px;
+  top: 8px;
+  color: var(--muted);
+}
+.projectColumns {
+  display: grid;
+  align-items: center;
+  gap: 10px;
+  grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr) minmax(0, 1fr) minmax(
+      0,
+      0.88fr
+    ) minmax(0, 0.85fr) 16px;
+  width: 100%;
+  height: auto;
+  padding: 12px 4px;
+  text-align: right;
+  font-size: 12px;
+  color: var(--muted);
+}
+.projectRanking > div.projectColumns {
+  margin-top: 10px;
+  padding-block: 9px;
+}
+.projectColumns > span:first-child {
+  text-align: left;
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  min-width: 0;
+}
+.projectColumns b {
+  font-size: 14px;
+  font-weight: 560;
+}
+.projectColumns svg {
+  color: var(--muted);
+}
+.projectColumns small,
+.projectGap {
+  font-size: 11.5px;
+  color: var(--muted);
+}
+.projectHealthRow {
+  color: inherit;
+  border: none;
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.projectHealthRow:hover {
+  background: #f6f9ff;
+}
+.projectHealthRow strong {
+  font-weight: 500;
+}
+.projectDelta {
+  color: #345b9f;
+}
+.caseError {
+  color: #a63e24;
+}
+.projectUnassigned {
+  padding: 0 4px;
+}
+@container (max-width:660px) {
+  .projectColumns {
+    grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr) minmax(
+        0,
+        1fr
+      ) minmax(0, 0.9fr) minmax(0, 0.86fr) 14px;
+    gap: 6px;
+  }
+  .projectColumns > span:first-child svg {
+    display: none;
+  }
+  .projectLead > div + div {
+    padding-left: 10px;
+  }
+  .projectLead b {
+    font-size: 17px;
+  }
+  .projectHealth .projectLead {
+    gap: 10px;
+  }
+}
+@container (max-width:505px) {
+  .projectHealth .projectLead {
+    grid-template-columns: 1fr 1fr;
+  }
+  .projectLead > div:first-child {
+    grid-column: 1 / -1;
+  }
+  .projectColumns {
+    grid-template-columns: minmax(0, 1.4fr) 1fr 1fr 1fr 14px;
+  }
+  .projectColumns > span:nth-child(5) {
+    display: none;
+  }
+}

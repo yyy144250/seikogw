@@ -1,5 +1,6 @@
 import { Variants } from "./Variants";
 import { Drivers } from "./Drivers";
+import { ProjectHealth } from "./ProjectHealthPanel";
 import { useState } from "react";
 import { ActivityPanel } from "./ActivityPanel";
 import {
@@ -27,13 +28,13 @@ const dims = {
 };
 export function Projects({ names }: { names: Map<number, string> }) {
   const { q, stamp, toolbar } = useRange("portfolio");
-  const [tab, showTab] = useView("projectTab", "总览");
+  const [tab, showTab] = useView("projectTab", "健康分析");
   const [project, pick] = useView("project", "");
   const [dim, split] = useView<keyof typeof dims>("dimension", "Target");
   const [drill, open] = useState<Query>();
   const query = { ...q, Project: project };
   const overview = tab === "总览";
-  const valid = q.Until > q.From;
+  const valid = tab !== "健康分析" && q.Until > q.From;
   const menu = useReport(
     [stamp],
     () => api().ProjectOptions(),
@@ -56,35 +57,41 @@ export function Projects({ names }: { names: Map<number, string> }) {
   return (
     <div className="explore">
       <div className="sources pageTabs">
-        {["总览", "费用变化", "配置对比"].map((t) => (
+        {["健康分析", "总览", "费用变化", "配置对比"].map((t) => (
           <button key={t} onClick={() => showTab(t)} aria-pressed={t === tab}>
             {t}
           </button>
         ))}
       </div>
-      {toolbar}
-      <div className="row">
-        <select
-          aria-label="项目"
-          value={project}
-          onChange={(e) => pick(e.target.value)}
-        >
-          <option value="">全部项目</option>
-          {options?.map((s) => (
-            <option key={s.Key} value={s.Key}>
-              {s.Label}
-            </option>
-          ))}
-          {project && !options?.some((s) => s.Key === project) && (
-            <option value={project}>
-              {project === "-" ? "未归属" : project}
-            </option>
-          )}
-        </select>
-        <small className="grow">本机出口 · 排除纯中转与连接自检</small>
-        <button onClick={() => pick("-")}>未归属</button>
-      </div>
-      {overview ? notice : menu.notice}
+      {tab === "健康分析" ? (
+        <ProjectHealth stamp={stamp} />
+      ) : (
+        <>
+          {toolbar}
+          <div className="row">
+            <select
+              aria-label="项目"
+              value={project}
+              onChange={(e) => pick(e.target.value)}
+            >
+              <option value="">全部项目</option>
+              {options?.map((s) => (
+                <option key={s.Key} value={s.Key}>
+                  {s.Label}
+                </option>
+              ))}
+              {project && !options?.some((s) => s.Key === project) && (
+                <option value={project}>
+                  {project === "-" ? "未归属" : project}
+                </option>
+              )}
+            </select>
+            <small className="grow">本机出口 · 排除纯中转与连接自检</small>
+            <button onClick={() => pick("-")}>未归属</button>
+          </div>
+          {overview ? notice : menu.notice}
+        </>
+      )}
       {tab === "配置对比" && valid && (
         <Variants query={query} names={names} stamp={stamp} />
       )}
