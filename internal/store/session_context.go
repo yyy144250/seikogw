@@ -16,6 +16,7 @@ type ContextReport struct {
 	RepeatBytes                 int64
 	Partial                     bool
 	Repeated                    []ToolCarrier
+	Coach                       []ContextAdvice
 }
 
 type sessionEvidence struct {
@@ -33,9 +34,11 @@ func (g *sessionEvidence) add(e *insight.Event) {
 }
 
 func (g *sessionEvidence) context(c Carriage) ContextReport {
-	return ContextReport{
+	r := ContextReport{
 		Profile: g.profile, Growth: g.sequence.Report(), Pattern: g.profile.Recurring(),
 		RepeatCount: c.Count, UnknownRepeats: c.Unknown, RepeatBytes: c.Bytes,
 		Partial: c.Partial, Repeated: g.carriage.leaders(),
 	}
+	r.Coach = contextAdvice(r)
+	return r
 }
