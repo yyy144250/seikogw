@@ -1,11 +1,13 @@
 package store
 
 import (
+	"slices"
+	"testing"
+	"time"
+
 	"github.com/google/uuid"
 	"github.com/yyy144250/seikogw/internal/insight"
 	"github.com/yyy144250/seikogw/internal/metering"
-	"testing"
-	"time"
 )
 
 func TestProjectWeeklyJournal(t *testing.T) {
@@ -58,5 +60,35 @@ func TestProjectWeeklyJournal(t *testing.T) {
 	}
 	if _, err = db.ProjectWeekly(now, 8); err == nil {
 		t.Fatal("invalid offset")
+	}
+}
+
+func TestProjectWeeklyFocus(t *testing.T) {
+	row := func(key string, after, failures int64) ProjectHealthRow {
+		r := ProjectHealthRow{Key: key, Label: "private label"}
+		r.After.Requests, r.Before.Requests = 4, 4
+		r.After.Known, r.Before.Known = 4, 4
+		r.After.Input, r.Before.Input = after, 4000
+		r.After.FailedCalls = failures
+		return r
+	}
+	rows := []ProjectHealthRow{row("d", 12000, 2), row("b", 5000, 0), row("c", 8000, 0), row("a", 4000, 2), row("e", 4000, 0), row("f", 1500, 0)}
+	assert := func() {
+		got := projectSignals(rows)
+		want := []string{"a/failures", "d/failures", "c/mean_up", "b/mean_up", "f/mean_down", "d/mean_up"}
+		if len(got) != len(want) {
+			t.Fatal(got)
+		}
+		for i, item := range got {
+			if item.Key+"/"+item.Kind != want[i] {
+				t.Fatal(i, item)
+			}
+		}
+	}
+	assert()
+	slices.Reverse(rows)
+	assert()
+	if empty := projectSignals(nil); empty == nil || len(empty) > 0 {
+		t.Fatal(empty)
 	}
 }

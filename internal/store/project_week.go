@@ -1,6 +1,8 @@
 package store
 
 import (
+	"cmp"
+	"slices"
 	"time"
 
 	"github.com/yyy144250/seikogw/internal/insight"
@@ -16,6 +18,7 @@ type WeekDay struct {
 
 type ProjectWeekReport struct {
 	ProjectHealth
+	Signals                    []ProjectSignal
 	Offset, Active, Comparable int
 	Days                       [7]WeekDay
 }
@@ -51,5 +54,34 @@ func (s *Store) ProjectWeekly(now time.Time, offset int) (ProjectWeekReport, err
 			r.Comparable++
 		}
 	}
+	r.Signals = projectSignals(r.Rows)
 	return r, nil
+}
+
+// A report keeps every observation. The first pass of the list gives
+// each project a turn before any project receives a second recommendation.
+type ProjectSignal struct {
+	Key string
+	metering.WeeklySignal
+}
+
+func projectSignals(rows []ProjectHealthRow) []ProjectSignal {
+	primary := make([]ProjectSignal, 0)
+	var more []ProjectSignal
+	for _, row := range rows {
+		for i, signal := range metering.WeeklySignals(row.ProjectPulse) {
+			item := ProjectSignal{Key: row.Key, WeeklySignal: signal}
+			if i == 0 {
+				primary = append(primary, item)
+			} else {
+				more = append(more, item)
+			}
+		}
+	}
+	order := func(a, b ProjectSignal) int {
+		return cmp.Or(cmp.Compare(a.Priority, b.Priority), cmp.Compare(b.Magnitude, a.Magnitude), cmp.Compare(a.Key, b.Key))
+	}
+	slices.SortFunc(primary, order)
+	slices.SortFunc(more, order)
+	return append(primary, more...)
 }
