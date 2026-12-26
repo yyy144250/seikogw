@@ -97,7 +97,7 @@ function useHome() {
       clearTimeout(timer);
     };
   }, [refresh]);
-  return { data, error, devices, busy, reload: () => reload((v) => v + 1) };
+  return { data, error, devices, busy, refresh, reload: () => reload((v) => v + 1) };
 }
 
 function Tile({
@@ -252,7 +252,7 @@ function Alerts({ ui }: { ui: DesktopUI }) {
 }
 
 export function Home({ ui }: { ui: DesktopUI }) {
-  const { data, error, devices, busy, reload } = useHome();
+  const { data, error, devices, busy, refresh, reload } = useHome();
   const { state, nav, running, rows } = ui;
   const [dim, choose] = useView<"Project" | "Target" | "Client">(
     "homeRank",
@@ -428,7 +428,7 @@ export function Home({ ui }: { ui: DesktopUI }) {
             <RefreshCw className={busy ? "spin" : ""} />
           </button>
         </div>
-        <CostWatches nav={nav} />
+        <CostWatches nav={nav} refresh={refresh} />
         <div className="homeTiles">
           <Tile
             label="请求"

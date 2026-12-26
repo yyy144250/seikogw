@@ -78,9 +78,9 @@ export function CostFocus({
 }
 
 export function DailyFocus({ report }: { report: DaySpend }) {
-  const [index, select] = useState(0);
+  const [key, select] = useState<string>();
   const rows = report.Opportunities ?? [];
-  const current = rows[index];
+  const current = rows.find((r) => r.Session === key) ?? rows[0];
   const name = (key: string) => {
     const label = report.Names[key] || "会话 " + key.slice(0, 8);
     const totals = report.Sessions.Tokens?.find((r) => r.Kind === key)?.Totals;
@@ -98,12 +98,12 @@ export function DailyFocus({ report }: { report: DaySpend }) {
         {rows.length > 1 ? (
           <select
             aria-label="切换优化建议对应的会话"
-            value={index}
+            value={current.Session}
             title={name(current.Session)}
-            onChange={(e) => select(Number(e.target.value))}
+            onChange={(e) => select(e.target.value)}
           >
             {rows.map((r, i) => (
-              <option value={i} key={r.Session}>
+              <option value={r.Session} key={r.Session}>
                 {i + 1} / {rows.length} · {name(r.Session)}
               </option>
             ))}

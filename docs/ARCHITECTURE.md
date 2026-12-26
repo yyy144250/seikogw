@@ -1,5 +1,12 @@
 # 架构
 
+## 从会话证据到调整前后复查
+
+- [会话观察](../internal/store/session_findings.go)延迟一条请求再判断相邻样本，排除时间重叠。输入与缓存检查复用入口、模型、账号、协议和配置证据。[优化建议](../internal/store/cost_opportunity.go)从工具重复携带和可比请求中选取一个例子。日报仅按[当天范围和入库快照](../internal/store/daily_opportunities.go)读取前五会话的证据，跨天复盘复用相同选择逻辑。
+- [观察标记](../internal/store/cost_watch.go)按本机会话键保存在 SQLite，只增加会话键、入库水位和毫秒时间。重复创建不会覆盖旧标记，删除要匹配创建时间。概览只查标记和名称。进入会话或手动刷新时，[复查查询](../internal/store/cost_recheck.go)在两个水位分别解析会话归属，先检查时间重叠，再按基准侧最近一条合格请求固定条件。新入库但早于时间切点的请求不能充当后续样本。
+- [桌面面板](../frontend/CostCheckPanel.tsx)独立刷新复查结果，保持原复盘的历史快照。建议和前后样本都可以在对应快照打开。只读 MCP 通过[独立字段映射](../internal/agentdata/optimization.go)提供建议，不暴露本机链接和观察标记。
+- 用 `go test ./internal/server ./cmd/seikogw -run '^Test(NativeCodex|Desktop)CostJourney$'` 核对原生订阅的受限指标、旧日报和实时标记的边界。测试使用模拟响应和临时数据库。
+
 ## 本机 Agent 的只读通道
 
 - [桌面授权](../cmd/seikogw/agent_access.go)只在显式开启时创建授权实例并持有独立 Store。金额权限单独控制。停用或更改权限时先取消授权、关闭监听和现有连接，再等待已有查询收尾并关闭 Store。应用退出不保留授权，隐藏窗口仍运行。

@@ -8,12 +8,16 @@ export type CostWatch = { Key: string; Name: string; CutAt: number };
 
 export function CostWatches({
   nav,
+  refresh,
 }: {
   nav: (page: typeof Page.sessions) => void;
+  refresh: number;
 }) {
-  const { data } = useReport("cost-watches", () => api().CostWatches());
-  const [index, choose] = useState(0);
-  const item = data?.[index];
+  const { data } = useReport(["cost-watches", refresh], () =>
+    api().CostWatches(),
+  );
+  const [key, choose] = useState<string>();
+  const item = data?.find((w) => w.Key === key) ?? data?.[0];
   if (!item || !data) return null;
   const label = (w: CostWatch) =>
     (w.Name || "会话 " + w.Key.slice(0, 8)) +
@@ -32,11 +36,11 @@ export function CostWatches({
         <select
           className="grow"
           aria-label="选择已标记的会话"
-          value={index}
-          onChange={(e) => choose(Number(e.target.value))}
+          value={item.Key}
+          onChange={(e) => choose(e.target.value)}
         >
-          {data.map((w, i) => (
-            <option key={w.Key} value={i}>
+          {data.map((w) => (
+            <option key={w.Key} value={w.Key}>
               {label(w)}
             </option>
           ))}
