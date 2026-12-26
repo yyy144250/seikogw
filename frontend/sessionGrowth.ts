@@ -8,13 +8,15 @@ export type GrowthChange = {
 };
 export type GrowthSummary = {
   Spikes?: number;
-  Spike?: (GrowthChange & {
-    Before: number;
-    After: number;
-    State: "sustained" | "reverted" | "uncertain";
-    Followups: number;
-    Last: number;
-  }) | null;
+  Spike?:
+    | (GrowthChange & {
+        Before: number;
+        After: number;
+        State: "sustained" | "reverted" | "uncertain";
+        Followups: number;
+        Last: number;
+      })
+    | null;
   Requests: number;
   Compared: number;
   Increases: number;
@@ -62,7 +64,14 @@ export type CarryTrail = {
     | null;
 };
 
-export function firstSelection(summary: GrowthSummary) {
+export function firstSelection(summary: GrowthSummary, initialIndex?: number) {
+  if (
+    initialIndex &&
+    Number.isInteger(initialIndex) &&
+    initialIndex > 0 &&
+    initialIndex <= summary.Requests
+  )
+    return initialIndex;
   return summary.Rise?.Index ?? summary.Requests;
 }
 

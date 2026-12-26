@@ -1,0 +1,100 @@
+.contextCoach {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  padding: 15px 16px;
+  background: #fff;
+  border: 1px solid #d7e0ef;
+  border-radius: var(--panel-radius);
+  font-size: 13px;
+  line-height: 1.55;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.contextCoach > .row,
+.contextCoach .costCheck > .row {
+  flex-wrap: wrap;
+}
+.coachHead > h2 {
+  font-size: 14px;
+}
+.coachHead > h2 svg {
+  color: var(--blue);
+}
+.contextCoach .coachHead > small {
+  margin: 0;
+}
+.coachChoices {
+  margin-left: auto;
+}
+.coachFinding strong {
+  font-weight: 600;
+  font-size: 16px;
+}
+.coachFinding p {
+  margin-top: 3px;
+  color: var(--muted);
+}
+.coachLinks {
+  margin-top: -6px;
+  gap: 14px;
+}
+.coachLinks > button:is(.sampleLink, .coachJump) {
+  background: none;
+  padding: 0;
+  color: var(--blue);
+  border: 0;
+  font-size: 12px;
+  height: 26px;
+  gap: 3px;
+}
+.coachLinks > button:hover {
+  text-decoration: underline;
+}
+.coachLinks > button > svg {
+  width: 14px;
+  height: 14px;
+}
+.coachAction {
+  background: #f2f6fd;
+  padding: 12px;
+  border-radius: 9px;
+  gap: 10px 16px;
+}
+.coachAction > .grow {
+  flex-basis: 240px;
+}
+.coachAction > button {
+  height: auto;
+  min-height: 32px;
+  font-size: 13px;
+  padding: 6px 12px;
+}
+.coachAction > small {
+  flex-basis: 100%;
+  color: #a5392d;
+}
+.contextCoach > details.coachPreview {
+  padding: 0;
+  border: 0;
+}
+.contextCoach > .coachPreview > summary {
+  color: var(--muted);
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 500;
+}
+.coachPreview > p {
+  white-space: pre-wrap;
+  -webkit-user-select: text;
+  user-select: text;
+  line-height: 1.7;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: #f7f8fa;
+  margin-top: 10px;
+}
+.contextCoach .coachPreview > small {
+  display: block;
+  margin: 6px 0 0;
+}

@@ -19,15 +19,19 @@ export function GrowthTimeline({
   snapshot,
   summary,
   legacy,
+  initialIndex,
   close,
 }: {
   session: string;
   snapshot: number;
   summary: GrowthSummary;
   legacy: number;
+  initialIndex?: number;
   close: () => void;
 }) {
-  const [selected, select] = useState(() => firstSelection(summary));
+  const [selected, select] = useState(() =>
+    firstSelection(summary, initialIndex),
+  );
   const [anchor, load] = useState(selected);
   const [attempt, retry] = useState(0);
   const [metric, setMetric] = useState<Metric>("json");

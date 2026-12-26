@@ -1,8 +1,14 @@
+import { ContextCoach } from "./ContextCoachPanel";
+import { coachTips } from "./contextCoach";
+import { jsonSize, type ContextReport } from "./contextMetrics";
 import { ContextProfile } from "./ContextProfile";
-import type { ContextReport } from "./contextMetrics";
 import { CostCheckPanel } from "./CostCheckPanel";
 import { CostFocus } from "./CostFocus";
-import { contextTrial, type CostOpportunity, otherFindings } from "./costOpportunity";
+import {
+  contextTrial,
+  type CostOpportunity,
+  otherFindings,
+} from "./costOpportunity";
 import { SessionSpend } from "./SpendBreakdown";
 import type { Spend, Carriage } from "./sessionSpend";
 import { SessionHandoffs } from "./SessionHandoffs";
@@ -71,6 +77,7 @@ export function SessionReview({
   if (!data) return notice;
   const d = data,
     t = d.Totals;
+  const tips = coachTips(d.Context, jsonSize);
   const focus = d.Opportunity ?? contextTrial(d.Context);
   const count = t.Requests - d.Protected;
   async function choose() {
@@ -105,6 +112,15 @@ export function SessionReview({
         <b className="grow">消耗概览</b>
         <Brief source={{ Kind: "session", ID: item.Key, Snapshot: snapshot }} />
       </div>
+      {d.Context && tips.length > 0 && (
+        <ContextCoach
+          key={item.Key + ":" + snapshot}
+          tips={tips}
+          report={d.Context}
+          session={item.Key}
+          snapshot={snapshot}
+        />
+      )}
       {d.Context && (
         <ContextProfile
           key={"context-" + item.Key}
@@ -114,14 +130,19 @@ export function SessionReview({
           snapshot={snapshot}
         />
       )}
-      {focus && (
-        <CostFocus
-          key={item.Key + focus.Kind}
-          opportunity={focus}
-          session={item.Key}
-          snapshot={snapshot}
-        />
-      )}
+      {focus &&
+        (!tips.length ||
+          (focus.Kind === "tool_carry" &&
+            !tips.some((t) => t.kind === "carry")) ||
+          focus.Kind === "input_growth" ||
+          focus.Kind === "cache_drop") && (
+          <CostFocus
+            key={item.Key + focus.Kind}
+            opportunity={focus}
+            session={item.Key}
+            snapshot={snapshot}
+          />
+        )}
       <CostCheckPanel key={item.Key} session={item.Key} />
       {d.Handoffs && (
         <SessionHandoffs

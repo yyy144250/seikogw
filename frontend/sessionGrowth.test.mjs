@@ -95,3 +95,10 @@ test("keep unknown tool sizes out of byte totals", () => {
     /之前出现过/,
   );
 });
+
+test("助手指定增长点可不同于最大增长，越界则沿用时间线默认选中项", () => {
+  const summary = { Requests: 42, Rise: { Index: 25 } };
+  assert.equal(firstSelection(summary, 8), 8);
+  for (const bad of [0, 43, 1.5, -1, NaN])
+    assert.equal(firstSelection(summary, bad), 25);
+});
