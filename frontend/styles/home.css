@@ -420,11 +420,12 @@
   flex: 1;
   min-width: 0;
 }
-.weekReminder .bare b {
+.weekReminder .bare:first-child > span > b {
+  display: inline;
   color: #2450a6;
   font-size: 14px;
 }
-.weekReminder .bare small {
+.weekReminder .bare:first-child > span > small {
   display: inline;
   margin-left: 6px;
 }

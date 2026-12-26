@@ -110,6 +110,13 @@ test("Weeks without assigned traffic exclude empty fractions and keep unassigned
   assert.match(text, /未归属（单列） · 无记录 → 2 次请求/);
 });
 
+test("A nonzero mean must not disappear when usage is spread over many calls", () => {
+  const r = sample();
+  r.Rows[0].Before = usage(30000, 0);
+  r.Rows[0].After = usage(30000, 1000);
+  assert.match(weeklyMarkdown(r), /上升（0 → 0\.033）/);
+});
+
 test("Unexpected strings in numeric fields never reach Markdown or the clipboard", async () => {
   const r = sample();
   Object.assign(r.Rows[0].After, {

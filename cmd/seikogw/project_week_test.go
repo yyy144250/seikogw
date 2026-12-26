@@ -49,8 +49,12 @@ func TestDesktopWeeklyJourney(t *testing.T) {
 		t.Fatal(r, err)
 	}
 	preview, err := d.ProjectWeeklyPreview()
-	if err != nil || preview.Active != 1 || preview.Count != 2 || preview.Until != r.Period.Until || preview.Label != r.Rows[0].Label || preview.Fact != r.Signals[0].Fact {
+	if err != nil || preview.Active != 1 || preview.Count != 2 || preview.Until != r.Period.Until || preview.Label != "fixture" || preview.Fact != r.Signals[0].Fact {
 		t.Fatal(preview, err)
+	}
+	r.Rows = append(r.Rows, store.ProjectHealthRow{Key: "duplicate", Label: "fixture / duplicate"})
+	if weeklyPreview(r).Label != r.Rows[0].Label {
+		t.Fatal("ambiguous project name in preview")
 	}
 	key := r.Signals[0].Key
 	page, err := d.Activity(store.ActivityQuery{ProjectID: key, Snapshot: r.Snapshot, From: r.Period.From, Until: r.Period.Until, Outcome: "failure", Outlet: true})

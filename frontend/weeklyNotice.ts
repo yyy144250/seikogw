@@ -14,6 +14,9 @@ export function noticeWeek(day: number) {
   time.setDate(time.getDate() - ((time.getDay() + 6) % 7));
   return time.getTime();
 }
+export function reportBoundary(now: number, rolling: boolean) {
+  return rolling ? new Date(now).setHours(0,0,0,0) : noticeWeek(now);
+}
 export function showWeek(
   p: WeeklyPreview | undefined,
   until: number,

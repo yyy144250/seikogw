@@ -8,6 +8,8 @@ In the macOS development build, open **设置 → Agent 数据** to let Codex or
 
 ## Trace a request from the workspace
 
+In the development build, open **项目分析 → 项目周报** for a [weekly report](docs/screenshots/project-weekly.png). Compare two completed Monday–Sunday weeks, review older weeks, or switch to the last seven full days. Follow findings to the original calls. Preview a Markdown summary with project aliases and optional questions for an agent. Amounts are off by default. Nothing is sent automatically.
+
 Open **项目分析 → 健康分析** in the development build to compare two seven-day periods ending yesterday, two 30-day periods or two rolling 24-hour windows. Select a project to separate request volume from average usage per request, inspect a failed call or follow a context signal to a session. Token differences require complete metering. [Example with synthetic data](docs/screenshots/project-health.png) · [Coverage and limits](docs/ACTIVITY.md#项目健康分析)
 
 In the development build, open **概览 → 成本优化与日报** for suggestions based on today's five highest-token sessions. Open **查看完整会话 → 上下文优化助手** and inspect repeated tool results, abrupt increases or a recurring large component. Select a category and click **开始跟踪** before trying one change in the same chat. Use **概览 → 看变化** to compare up to three qualifying calls on each side. Changes in workload can also affect the numbers.

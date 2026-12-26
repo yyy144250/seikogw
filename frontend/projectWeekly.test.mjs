@@ -1,6 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { chartDays, weekHeadline, weekRange } from "./projectWeekly.ts";
+import {
+  chartDays,
+  weekHeadline,
+  weekRange,
+  weeklyFact,
+} from "./projectWeekly.ts";
 const u = (Requests, Known, Input = 0) => ({
   Requests,
   Known,
@@ -48,4 +53,10 @@ test("Weekly headline counts comparable projects only", () => {
 test("Last date is inclusive on screen across the year boundary", () => {
   const s = weekRange(+new Date(2025, 11, 29), +new Date(2026, 0, 5));
   assert.match(s, /2025.*12.*29.*2026.*1.*4/);
+});
+test("Format the magnitude without rounding away numeric evidence", () => {
+  assert.equal(
+    weeklyFact("216000 Token / 18 次，约 +648000.5 Token。"),
+    "216,000 Token / 18 次，约 +648,000.5 Token。",
+  );
 });

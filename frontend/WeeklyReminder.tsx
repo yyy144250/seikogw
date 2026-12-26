@@ -2,6 +2,7 @@ import { CalendarDays, ChevronRight, X } from "lucide-react";
 import { useState, useEffect } from "react";
 import { api } from "./desktop";
 import { selectView } from "./Explore";
+import { weeklyFact } from "./projectWeekly";
 import {
   showWeek,
   noticeWeek,
@@ -61,7 +62,7 @@ export function WeeklyReminder({
           </small>
           <span>
             {preview.Fact
-              ? preview.Label + " · " + preview.Fact
+              ? preview.Label + " · " + weeklyFact(preview.Fact)
               : "查看各项目用量和每日变化"}
           </span>
         </span>

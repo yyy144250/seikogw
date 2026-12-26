@@ -1,6 +1,7 @@
 package main
 
 import (
+	"strings"
 	"time"
 
 	"github.com/yyy144250/seikogw/internal/store"
@@ -28,15 +29,25 @@ func (d *Desktop) ProjectWeeklyPreview() (WeeklyPreview, error) {
 	if err != nil {
 		return WeeklyPreview{}, err
 	}
+	return weeklyPreview(r), nil
+}
+
+func weeklyPreview(r store.ProjectWeekReport) WeeklyPreview {
 	p := WeeklyPreview{Until: r.Period.Until, Active: r.Active, Count: len(r.Signals)}
 	if p.Count > 0 {
 		lead := r.Signals[0]
 		for _, row := range r.Rows {
 			if row.Key == lead.Key {
-				p.Label, p.Fact = row.Label, lead.Fact
+				p.Label, p.Fact = strings.TrimSuffix(row.Label, " / "+row.Key), lead.Fact
+				for _, other := range r.Rows {
+					if other.Key != row.Key && strings.TrimSuffix(other.Label, " / "+other.Key) == p.Label {
+						p.Label = row.Label
+						break
+					}
+				}
 				break
 			}
 		}
 	}
-	return p, nil
+	return p
 }

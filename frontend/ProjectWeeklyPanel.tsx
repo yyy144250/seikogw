@@ -1,4 +1,5 @@
-import { useState, type MouseEvent } from "react";
+import { useEffect, useState, type MouseEvent } from "react";
+import { reportBoundary } from "./weeklyNotice";
 import {
   ArrowDownRight,
   ArrowUpRight,
@@ -23,6 +24,7 @@ import {
 } from "./projectHealth";
 import {
   weekRange,
+  weeklyFact,
   chartDays,
   weekHeadline,
   oldestWeek,
@@ -32,13 +34,43 @@ import {
 } from "./projectWeekly";
 import "./styles/projectWeekly.css";
 
+// A relative week can change while the window is open or asleep. Don't
+// replace the underlying report while someone is checking a nested dialog.
+function useReportBoundary(rolling: boolean) {
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    let timer = 0;
+    const check = () => {
+      clearTimeout(timer);
+      const next = new Date();
+      next.setHours(24, 0, 0, 0);
+      const blocked = !!document.querySelector("dialog[open]");
+      if (!blocked) setNow(Date.now());
+      timer = window.setTimeout(
+        check,
+        blocked ? 5000 : Math.max(1000, next.getTime() - Date.now()),
+      );
+    };
+    check();
+    window.addEventListener("focus", check);
+    document.addEventListener("visibilitychange", check);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener("focus", check);
+      document.removeEventListener("visibilitychange", check);
+    };
+  }, []);
+  return reportBoundary(now, rolling);
+}
+
 export function ProjectWeeklyPanel({ stamp }: { stamp: number }) {
   const [offset, select] = useView("weeklyOffset", 0);
   const [refresh, tick] = useState(0);
-  const { data, notice } = useReport([stamp, offset, refresh], () =>
+  const rolling = offset === -1;
+  const boundary = useReportBoundary(rolling);
+  const { data, notice } = useReport([stamp, offset, refresh, boundary], () =>
     api().ProjectWeekly(offset),
   );
-  const rolling = offset === -1;
   return (
     <div className="projectHealth projectWeekly">
       <div className="row weeklyToolbar">
@@ -149,7 +181,7 @@ function Report({ report: r }: { report: WeeklyReport }) {
                 · 对比 {weekRange(r.Period.Previous, r.Period.From)}
               </small>
               <h2>{weekHeadline(r)}</h2>
-              {r.Rows.length > 0 && (
+              {r.Active > 0 && (
                 <div className="weekFigures">
                   <div>
                     <small>已归属请求</small>
@@ -322,10 +354,10 @@ function Signal({
         <b>
           {name} <small>{alias}</small>
         </b>
-        <span>{s.Fact}</span>
+        <span>{weeklyFact(s.Fact)}</span>
         <details>
           <summary>判断依据与下一步</summary>
-          <p>{s.Evidence}</p>
+          <p>{weeklyFact(s.Evidence)}</p>
           <p>{s.Action}</p>
         </details>
       </div>

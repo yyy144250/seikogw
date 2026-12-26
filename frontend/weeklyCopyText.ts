@@ -86,11 +86,16 @@ function insight(kind: string, row: HealthRow) {
   )
     return;
   if (kind === "volume_up" && b.Requests > a.Requests)
-    return `请求从 ${count(a.Requests)} 次增至 ${count(b.Requests)} 次。核对任务量和重试次数的变化。`;
+    return `请求从 ${count(a.Requests)} 次增至 ${count(b.Requests)} 次。对比各用途的请求次数。`;
   const oldMean = before / a.Requests,
     newMean = after / b.Requests;
   const mean = (n: number) =>
-    n.toLocaleString("en-US", { maximumFractionDigits: 1 });
+    n.toLocaleString(
+      "en-US",
+      n > 0 && n < 1
+        ? { maximumSignificantDigits: 2 }
+        : { maximumFractionDigits: 1 },
+    );
   const shift = mean(oldMean) + " → " + mean(newMean);
   if (kind === "mean_up" && newMean > oldMean)
     return `单次平均 Token 上升（${shift}）。对比同类任务的输入长度和输出规模。`;

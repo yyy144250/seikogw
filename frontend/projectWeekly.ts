@@ -17,6 +17,11 @@ export type WeeklyReport = HealthReport & {
 };
 
 export const oldestWeek = 7;
+export function weeklyFact(text: string) {
+  return text.replace(/\d{4,}/g, (digits) =>
+    digits.replace(/\B(?=(\d{3})+(?!\d))/g, ","),
+  );
+}
 export function weekRange(from: number, until: number) {
   const date = (ms: number) =>
     new Date(ms).toLocaleDateString("zh-CN", {

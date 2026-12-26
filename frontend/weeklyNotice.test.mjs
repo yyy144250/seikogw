@@ -1,6 +1,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { noticeWeek, showWeek, mutedWeek, muteWeek } from "./weeklyNotice.ts";
+import {
+  noticeWeek,
+  showWeek,
+  mutedWeek,
+  muteWeek,
+  reportBoundary,
+} from "./weeklyNotice.ts";
 test("Reminder rolls at local Monday midnight, including year and clock changes", () => {
   for (const monday of [
     new Date(2026, 0, 5),
@@ -34,4 +40,12 @@ test("Stale, absent, inactive and muted weeks stay quiet. Next week reopens", ()
   delete globalThis.localStorage;
   muteWeek(20);
   assert.equal(mutedWeek(), 20);
+});
+test("The rolling report expires daily and a closed week only changes on Monday", () => {
+  const monday = +new Date(2026, 0, 5);
+  const tuesday = +new Date(2026, 0, 6);
+  assert.equal(reportBoundary(tuesday, false), monday);
+  assert.equal(reportBoundary(tuesday, true), tuesday);
+  assert.equal(reportBoundary(tuesday - 1, true), monday);
+  assert.notEqual(reportBoundary(monday - 1, false), monday);
 });

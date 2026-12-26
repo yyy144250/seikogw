@@ -1,5 +1,12 @@
 # 架构
 
+## 项目周报
+
+- [ProjectWeek](../internal/metering/project_week.go) 从本地日历计算完整周。偏移 0 表示上周，1 至 7 表示更早的完整周，−1 表示截至昨天的 7 天。返回项目健康查询已有的两期边界。
+- [ProjectWeekly](../internal/store/project_week.go) 在项目健康查询的一次遍历中，同时按项目和本地星期累加。每个项目的 [WeeklySignals](../internal/metering/weekly_signal.go) 独立判定，按优先级、同类影响幅度、项目编号排序。原请求明细与周报共享入库序号上界。周报按需计算，不保存额外的历史快照。
+- [桌面接口](../cmd/seikogw/project_week.go) 提供完整周报和概览摘要。[概览提醒](../frontend/WeeklyReminder.tsx) 进入页面、手动刷新、更新归属或跨周时读取。日常请求轮询不重复汇总整周。关闭提醒仅在本机记住日期。跨日与跨周刷新会避开已打开的对话框。
+- [复制预览](../frontend/weeklyCopyText.ts) 使用数字校验和固定枚举生成文本，不插入后端自由文本、项目标签或请求标识。新增洞察类型时需单独定义导出语义，未识别类型默认略过。运行 `go test ./cmd/seikogw -run '^TestDesktopWeeklyJourney$' -count=1` 验证提醒、原请求和项目详情使用的证据。
+
 ## 项目健康分析
 
 - [ProjectPeriods 和 ProjectPulse](../internal/metering/project_pulse.go) 计算相邻的半开时间区间和可比差额。完整日使用本地日历，滚动窗口使用实际时长。计量或价格覆盖不足时保留已知小计，不补零推算差额。
