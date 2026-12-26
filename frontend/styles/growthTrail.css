@@ -24,7 +24,3 @@
   font-weight: 600;
   color: var(--ink, #243149);
 }
-.growthTrail .growthNav .sampleLink {
-  height: auto;
-  padding: 2px;
-}

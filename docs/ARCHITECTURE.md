@@ -7,6 +7,12 @@
 - [携带索引](../internal/store/session_carriage.go)用调用编号与结果摘要区分结果，最多一万种组合。每个请求对同一结果只计一次。名称冲突时隐藏名称，大小未知或矛盾时只计次数，不进额外字节榜。单次工具摘要达到 128 项时也标记可能不全。
 - [界面](../frontend/ContextProfile.tsx)复用[组成和范围计算](../frontend/contextMetrics.ts)。调整前后按各组实际样本数算均值，先算差值再舍入。跨分类版本的请求分开处理。只读接口通过[白名单](../internal/agentdata/context.go)导出计数和体积，不序列化整份本机报告。
 
+### 增长时间线
+
+- [Sequence 和 Difference](../internal/requestshape/growth.go)按请求开始时间、入库顺序处理同一会话。保留两个相邻样本和最晚结束时间，等下一次开始才确定重叠。缺少有效结构或时间、分类版本不同以及时间重叠时不计算变化。按毫秒保守判断，结束与开始落在同一毫秒也算重叠。日报从 `session_busy` 索引补充跨零点的结束时间，不带入昨天的体积。
+- [SessionGrowth](../internal/store/session_growth.go)在快照内的会话索引上计算序号、前序最晚结束和下一次开始，仅读取目标页及前一条事件。换页仍能对照相邻请求。分页限制的是事件解析与传输，排序仍需处理整段会话的索引行。[GrowthTimeline](../frontend/GrowthTimeline.tsx)校验快照、页边界和全局序号，页内选点复用已加载的记录。
+- 点追踪时，[SessionCarryTrail](../internal/store/session_carry_trail.go)按同一快照扫描工具摘要，复用调用编号和结果摘要索引。桌面通过本机记录编号查看前后样本，MCP 只传合计与分类增减。
+
 ## 从会话证据到调整前后复查
 
 - [会话观察](../internal/store/session_findings.go)延迟一条请求再判断相邻样本，排除时间重叠。输入与缓存检查复用入口、模型、账号、协议和配置证据。[优化建议](../internal/store/cost_opportunity.go)从工具重复携带和可比请求中选取一个例子。日报仅按[当天范围和入库快照](../internal/store/daily_opportunities.go)读取前五会话的证据，跨天复盘复用相同选择逻辑。

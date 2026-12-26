@@ -54,8 +54,14 @@ export function GrowthTimeline({
         <div className="growthNav">
           <span>整段会话 · {total.toLocaleString()} 次请求</span>
           <span>
-            可比较 {Compared.toLocaleString()} / {(total - 1).toLocaleString()}{" "}
-            对相邻请求
+            {total === 1 ? (
+              "还没有相邻请求"
+            ) : (
+              <>
+                可比较 {Compared.toLocaleString()} /{" "}
+                {(total - 1).toLocaleString()} 对相邻请求
+              </>
+            )}
           </span>
         </div>
         <div
@@ -68,7 +74,8 @@ export function GrowthTimeline({
               aria-pressed={selected === Rise.Index}
               onClick={() => jump(Rise.Index)}
             >
-              最大增长 <b>+{jsonSize(Rise.Delta)}</b>
+              {metric === "input" && "JSON "}最大增长{" "}
+              <b>+{jsonSize(Rise.Delta)}</b>
             </button>
           )}
           {Fall && (
@@ -76,7 +83,8 @@ export function GrowthTimeline({
               aria-pressed={selected === Fall.Index}
               onClick={() => jump(Fall.Index)}
             >
-              最大回落 <b>−{jsonSize(-Fall.Delta)}</b>
+              {metric === "input" && "JSON "}最大回落{" "}
+              <b>−{jsonSize(-Fall.Delta)}</b>
             </button>
           )}
           <button aria-pressed={selected === total} onClick={() => jump(total)}>

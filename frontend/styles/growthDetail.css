@@ -25,9 +25,15 @@
 .growthPair strong {
   color: var(--ink, #243149);
 }
-.growthPair .growthNav .sampleLink {
-  height: auto;
-  padding: 2px 0;
+.growthDetail .growthNav .sampleLink {
+  min-height: 26px;
+  padding: 3px 8px;
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+}
+.growthDetail .growthNav .sampleLink:hover {
+  background: var(--blue-soft);
 }
 .growthDetail > details.requestContext {
   display: block;

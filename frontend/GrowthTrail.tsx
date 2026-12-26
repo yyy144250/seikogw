@@ -66,7 +66,7 @@ function Trail({ session, snapshot, id }: Scope) {
         </div>
       ))}
       <small>
-        按开始时间排序，只追踪本次首次看到的结果。
+        只追踪本次首次看到的结果。
         {data.ExistingResults > 0 &&
           "已在之前出现的 " + data.ExistingResults + " 份不再追踪。"}
         一份结果在一次请求中只计一次。多份分别计次，无法据此判断工具重复执行。

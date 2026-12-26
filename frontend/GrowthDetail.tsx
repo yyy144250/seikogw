@@ -73,8 +73,14 @@ export function GrowthDetail({
                 </div>
                 <span>入口 {p.Shape ? jsonSize(p.Shape.Total) : "未记录"}</span>
                 <span>
-                  输入 {p.Input?.toLocaleString() ?? "未知"} · 缓存读取{" "}
-                  {p.Cached?.toLocaleString() ?? "未知"} Token
+                  输入{" "}
+                  {p.Input == null
+                    ? "未知"
+                    : p.Input.toLocaleString() + " Token"}{" "}
+                  · 缓存读取{" "}
+                  {p.Cached == null
+                    ? "未知"
+                    : p.Cached.toLocaleString() + " Token"}
                 </span>
               </div>
             ),

@@ -122,4 +122,43 @@ func TestNativeCodexCostJourney(t *testing.T) {
 		o.Bytes != int64(len(output)) || o.PreviousID != first || o.ID != second {
 		t.Fatal(o)
 	}
+
+	// Append a second result to the native JSON fixture, keeping the
+	// first one. Its item contributes to the step; only its output value
+	// contributes to any later carryover.
+	extra := `{"type":"function_call_output","call_id":"call_2","output":"additional output"}`
+	body = strings.TrimSuffix(body, "]}") + "," + extra + "]}"
+	time.Sleep(2 * time.Millisecond)
+	third := call(3300, 1800)
+	latest, err := db.ActivitySnapshot()
+	if err != nil {
+		t.Fatal(err)
+	}
+	current, err := db.SessionReview(key, latest)
+	if err != nil || current.Context.Growth.Rise == nil || current.Context.Growth.Rise.Index != 3 {
+		t.Fatal(current.Context.Growth, err)
+	}
+	page, err := db.SessionGrowth(key, latest, 3)
+	if err != nil || len(page.Points) != 3 {
+		t.Fatal(page, err)
+	}
+	p := page.Points[2]
+	if p.ID != third || p.Change == nil || *p.Change != *current.Context.Growth.Rise || p.Change.Delta != 1+len(extra) ||
+		p.Change.Part != "results" || p.Change.PartDelta != len(extra) ||
+		p.Input == nil || *p.Input != 3300 || p.Cached == nil || *p.Cached != 1800 {
+		t.Fatal(p, p.Change)
+	}
+	trail, err := db.SessionCarryTrail(key, latest, first)
+	if err != nil || trail.Repeats != 2 || trail.RepeatBytes != 2*int64(len(output)) || len(trail.Items) != 1 ||
+		trail.Items[0].NextID != second || trail.Items[0].LastID != third {
+		t.Fatal(trail, err)
+	}
+	changed, err := db.SessionCarryTrail(key, latest, third)
+	if err != nil || changed.ExistingResults != 1 || changed.NewResults != 1 || changed.Repeats != 0 {
+		t.Fatal(changed, err)
+	}
+	old, err := db.SessionGrowth(key, end.Latest, 2)
+	if err != nil || old.Total != 2 || old.Points[1].Change == nil || old.Points[1].Change.Delta != 0 {
+		t.Fatal(old, err)
+	}
 }

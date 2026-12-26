@@ -1,7 +1,7 @@
 .growthTimeline {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 14px;
+  gap: 12px;
   font-size: 13px;
   line-height: 1.5;
   font-variant-numeric: tabular-nums;
@@ -35,11 +35,47 @@
   font-size: 12px;
 }
 .growthJumps {
-  padding-bottom: 14px;
-  border-bottom: 1px solid var(--line);
+  justify-content: flex-end;
 }
-.growthJumps button:last-child {
-  margin-left: auto;
+.growthTimeline > .growthChart {
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+}
+@media (min-width: 740px) {
+  .growthTimeline {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .growthTimeline > .growthNav:first-child {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+  }
+  .growthTimeline > .growthNav:first-child span:first-child {
+    font-size: 13px;
+    color: var(--ink, #243149);
+    font-weight: 600;
+  }
+  .growthTimeline > :nth-child(n + 3) {
+    grid-column: 1/-1;
+  }
+}
+@media (max-height: 720px) {
+  .growthTimeline,
+  .growthTimeline .growthChart {
+    gap: 8px;
+  }
+  .growthTimeline .growthPlot {
+    height: 112px;
+    margin-top: 4px;
+  }
+  .growthTimeline .growthDetail {
+    gap: 6px;
+    padding-top: 8px;
+  }
+  .growthTimeline .growthPair > div {
+    gap: 2px;
+    padding-block: 6px;
+  }
 }
 .growthTimeline > small {
   margin: 0;
