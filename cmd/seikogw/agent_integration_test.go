@@ -134,7 +134,9 @@ func TestAgentStdio(t *testing.T) {
 	if v := d.AgentAccess(); v.Clients != 1 || v.Calls != 5 {
 		t.Fatal(v)
 	}
-	set(true, false)
+	if v, err := d.SetAgentAmounts(false); err != nil || v.Amounts || !v.Enabled {
+		t.Fatal(v, err)
+	}
 	call(a, "today_usage", nil, nil)
 	b := connect()
 	defer b.Close()

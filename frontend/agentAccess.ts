@@ -29,3 +29,12 @@ export const questions = [
   "请调用 SeikoGW 的 today_sessions，再用第一名的 ref 调用 session_review。区分今天与完整会话，检查输入增长和工具结果重复携带。",
   "请调用 SeikoGW 的 recent_failures，找到最近一次 502，再用它的 ref 调用 failure_progress。原对话后来有普通回复吗？证据不足请直说。",
 ];
+
+export function connectionHint(v: Access) {
+  if (!v.Enabled) return "";
+  if (!v.Clients)
+    return v.Calls
+      ? "本次连接已结束，下次使用时由客户端重新连接。"
+      : "请在客户端连接 SeikoGW。若连接失败，请核对配置中的应用路径。";
+  return v.Calls ? "" : "在已有对话中试试下方问题，确认客户端允许调用工具。";
+}

@@ -51,6 +51,9 @@ func TestAgentAccess(t *testing.T) {
 			t.Fatal(v, err)
 		}
 	}
+	if v, err := d.SetAgentAmounts(true); err == nil || v.Enabled || v.Amounts {
+		t.Fatal("stale form reopened access", v, err)
+	}
 	d.agent.shutdown()
 	if _, err = d.SetAgentAccess(true, true); err == nil {
 		t.Fatal("enabled after shutdown")

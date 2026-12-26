@@ -1,14 +1,33 @@
 import { useEffect, useState } from "react";
 import { Cable, Copy } from "lucide-react";
 import { api } from "./desktop";
-import { type Access, configText, connection, questions } from "./agentAccess";
+import {
+  type Access,
+  configText,
+  connection,
+  connectionHint,
+  questions,
+} from "./agentAccess";
 import "./styles/agentAccess.css";
+
+// One settings page may sit beneath the AI analysis dialog. Invalidate
+// pending reads in both views immediately after a permission change.
+const changes = new EventTarget();
 
 export default function AgentAccess() {
   const [view, set] = useState<Access>();
   const [busy, lock] = useState(false);
   const [client, choose] = useState<"Codex" | "Claude Code">("Codex");
   const [notice, say] = useState("");
+  const [revision, changed] = useState(0);
+  useEffect(() => {
+    const update = () => {
+      say("");
+      changed((n) => n + 1);
+    };
+    changes.addEventListener("change", update);
+    return () => changes.removeEventListener("change", update);
+  }, []);
   useEffect(() => {
     if (busy) return;
     let alive = true;
@@ -31,7 +50,7 @@ export default function AgentAccess() {
       alive = false;
       window.clearTimeout(timer);
     };
-  }, [busy]);
+  }, [busy, revision]);
   const copy = async (text: string, label: string) => {
     try {
       await window.runtime.ClipboardSetText(text);
@@ -45,13 +64,19 @@ export default function AgentAccess() {
     lock(true);
     say("");
     try {
-      set(await api().SetAgentAccess(enabled, amounts));
+      const v =
+        enabled && view.Enabled
+          ? await api().SetAgentAmounts(amounts)
+          : await api().SetAgentAccess(enabled, false);
+      changes.dispatchEvent(new Event("change"));
+      set(v);
       say(
         enabled
           ? "请在客户端连接或重新连接 SeikoGW。"
           : "已停止共享，旧连接失效。",
       );
     } catch {
+      changes.dispatchEvent(new Event("change"));
       try {
         set(await api().AgentAccess());
       } catch {
@@ -102,13 +127,7 @@ export default function AgentAccess() {
         {view.Enabled && (
           <div className="agentActivity">
             <strong>{connection(view)}</strong>
-            {!view.Clients ? (
-              <p>请检查应用路径并在客户端重新连接。</p>
-            ) : (
-              !view.Calls && (
-                <p>在已有对话中试试下方问题，确认客户端允许调用工具。</p>
-              )
-            )}
+            {connectionHint(view) && <p>{connectionHint(view)}</p>}
           </div>
         )}
         <small>

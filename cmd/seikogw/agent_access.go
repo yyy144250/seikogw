@@ -70,9 +70,21 @@ func (a *agentAccess) shutdown() {
 // Changing either permission closes the old grant before attempting to
 // replace it. A failed change therefore leaves no prior access behind.
 func (d *Desktop) SetAgentAccess(enabled, amounts bool) (AgentAccessView, error) {
+	return d.setAgentAccess(enabled, amounts, false)
+}
+
+// An old checkbox must never be able to turn a revoked grant back on.
+func (d *Desktop) SetAgentAmounts(amounts bool) (AgentAccessView, error) {
+	return d.setAgentAccess(true, amounts, true)
+}
+
+func (d *Desktop) setAgentAccess(enabled, amounts, requireActive bool) (AgentAccessView, error) {
 	a := &d.agent
 	a.mu.Lock()
 	defer a.mu.Unlock()
+	if requireActive && a.db == nil {
+		return a.view(), errors.New("共享已停止，请重新开启")
+	}
 	a.stop()
 	if !enabled {
 		return a.view(), nil

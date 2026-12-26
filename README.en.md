@@ -4,6 +4,8 @@
 
 Run Codex CLI and Claude Code through a local model gateway. Choose models per task, limit the number of requests, and see which tasks use the most tokens. The desktop UI is in Chinese. The previews use sample data.
 
+In the macOS development build, open **设置 → Agent 数据** to let Codex or Claude Code read [local MCP reports](docs/MCP.md) on usage, sessions and failures. Sharing is off by default. The grant covers local clients running as the same OS user. Amounts require a separate opt-in. Clients may send reports to a model.
+
 ## Trace a request from the workspace
 
 These development previews use isolated sample data. Click an hour on the dashboard to inspect requests, or open an issue to check whether the protocol ended and why generation stopped. After a fix, inspect a later call without replaying traffic.

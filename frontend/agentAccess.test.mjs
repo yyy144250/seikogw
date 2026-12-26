@@ -16,7 +16,7 @@ test("copy only the selected client configuration, independent of permission", (
   );
 });
 
-import { connection, questions } from "./agentAccess.ts";
+import { connection, connectionHint, questions } from "./agentAccess.ts";
 test("distinguish current connections from calls during this grant", () => {
   const empty = { Enabled: true, Clients: 0, Calls: 0, LastCall: 0 };
   assert.match(connection(empty), /当前无连接.*尚未收到/);
@@ -27,4 +27,12 @@ test("distinguish current connections from calls during this grant", () => {
   );
   assert.equal(connection({ ...empty, Enabled: false }), "");
   assert.ok(questions.every((q) => q.includes("SeikoGW")));
+});
+
+test("a completed connection does not imply a broken path", () => {
+  const idle = { Enabled: true, Clients: 0, Calls: 1 };
+  assert.match(connectionHint(idle), /已结束/);
+  assert.doesNotMatch(connectionHint(idle), /路径/);
+  assert.match(connectionHint({ ...idle, Calls: 0 }), /路径/);
+  assert.equal(connectionHint({ ...idle, Clients: 1 }), "");
 });
