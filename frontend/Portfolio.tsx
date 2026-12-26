@@ -1,6 +1,7 @@
 import { Variants } from "./Variants";
 import { Drivers } from "./Drivers";
 import { ProjectHealth } from "./ProjectHealthPanel";
+import { ProjectWeeklyPanel } from "./ProjectWeeklyPanel";
 import { useState } from "react";
 import { ActivityPanel } from "./ActivityPanel";
 import {
@@ -34,7 +35,7 @@ export function Projects({ names }: { names: Map<number, string> }) {
   const [drill, open] = useState<Query>();
   const query = { ...q, Project: project };
   const overview = tab === "总览";
-  const valid = tab !== "健康分析" && q.Until > q.From;
+  const valid = tab !== "健康分析" && tab !== "项目周报" && q.Until > q.From;
   const menu = useReport(
     [stamp],
     () => api().ProjectOptions(),
@@ -57,7 +58,7 @@ export function Projects({ names }: { names: Map<number, string> }) {
   return (
     <div className="explore">
       <div className="sources pageTabs">
-        {["健康分析", "总览", "费用变化", "配置对比"].map((t) => (
+        {["健康分析", "项目周报", "总览", "费用变化", "配置对比"].map((t) => (
           <button key={t} onClick={() => showTab(t)} aria-pressed={t === tab}>
             {t}
           </button>
@@ -65,6 +66,8 @@ export function Projects({ names }: { names: Map<number, string> }) {
       </div>
       {tab === "健康分析" ? (
         <ProjectHealth stamp={stamp} />
+      ) : tab === "项目周报" ? (
+        <ProjectWeeklyPanel stamp={stamp} />
       ) : (
         <>
           {toolbar}

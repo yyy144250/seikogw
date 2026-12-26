@@ -223,6 +223,7 @@ declare global {
           Drivers(q:import('./Explore').Range,before:number,until:number):Promise<import('./Drivers').DriversReport>;
           ProjectOptions():Promise<Array<{Key:string;Label:string}>>;
           ProjectHealth(days:number):Promise<import("./projectHealth").HealthReport>;
+          ProjectWeekly(offset:number):Promise<import("./projectWeekly").WeeklyReport>;
           ProjectDrivers(q:import("./projectHealth").Selection):Promise<import("./projectHealth").Drivers>;
           ProjectContext(q:import("./projectHealth").Selection):Promise<import("./projectHealth").ContextScope>;
           ProjectFollowups(id:string):Promise<import("./projectHealth").Followups>;
