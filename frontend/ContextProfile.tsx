@@ -125,7 +125,7 @@ export function ContextProfile({
           )}
           {profile.RepeatCount > 0 && (
             <small>
-              调用编号和结果摘要均相同时，从第二次携带起按请求计次。历史消息也会带回结果，无法据此判断重复执行。
+              调用编号和结果摘要相同的结果从第二次携带起计数。一次请求里同一份只算一次，多份分别计次。历史消息也会带回结果，无法据此判断重复执行。
               {profile.UnknownRepeats > 0 &&
                 "其中 " +
                   profile.UnknownRepeats.toLocaleString() +

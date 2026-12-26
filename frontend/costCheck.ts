@@ -1,4 +1,5 @@
 import type { api } from "./desktop";
+import type { Shape } from "./contextShape";
 
 export type CostWindow = {
   IDs: string[] | null;
@@ -9,10 +10,13 @@ export type CostWindow = {
     Purpose: number;
     Evidence: number;
     Conditions: number;
+    Classification?: number;
   };
   Overflow: number;
   MeanInput: number;
   MeanResultBytes: number | null;
+  Context?: Shape | null;
+  LegacyContext?: boolean;
   CacheRatio: number | null;
   MeanCost: number | null;
 };
@@ -60,6 +64,7 @@ export function excludedReasons(w: CostWindow) {
   return [
     Timing && `时间重叠或不在观察期 ${Timing} 次`,
     Purpose && `辅助或其他用途（含未知） ${Purpose} 次`,
+    w.ExcludedBy.Classification && `上下文分类版本不同 ${w.ExcludedBy.Classification} 次`,
     Conditions && `模型、账号或配置等条件不同 ${Conditions} 次`,
     Evidence && `未成功或缺少可靠计量等证据 ${Evidence} 次`,
   ]
@@ -74,6 +79,8 @@ export function checkHint(check: CostCheck | null) {
     case "changed":
       return "历史请求的会话归属有变化，或后来写入的请求与基准重叠。请清除标记后重新开始。";
     case "waiting":
+      if (check.After.ExcludedBy?.Classification)
+        return "上下文分类版本已变化，无法直接比较。请清除标记，用新版网关的一次普通请求作为新起点，再点「从现在开始」。";
       return "还没有可比的后续请求。请在本会话保持模型和设置不变，完成一次普通请求后刷新复查。";
     case "ready":
       const difference = check.After.MeanInput - check.Before.MeanInput;

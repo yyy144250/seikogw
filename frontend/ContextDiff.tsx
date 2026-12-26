@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { Call } from "./history";
-import { buckets, previous, diff, type Shape } from "./contextShape";
+import { buckets, previous, partDiff, differentClassification, type Shape } from "./contextShape";
 const describe = (r: Call) =>
   new Date(r.At).toLocaleString() + " · " + r.Model + " · " + r.ID.slice(0, 8);
 export function ContextDiff({ rows }: { rows: Call[] }) {
@@ -76,9 +76,9 @@ export function ContextDiff({ rows }: { rows: Call[] }) {
                   </td>
                   <td>{a?.toLocaleString() ?? "—"}</td>
                   <td>{b.toLocaleString()}</td>
-                  <td>{diff(a, b)}</td>
+                  <td>{partDiff(k, prev?.Inbound, source)}</td>
                   <td>{c?.toLocaleString() ?? "—"}</td>
-                  <td>{diff(b, c)}</td>
+                  <td>{partDiff(k, source, r.Adapted)}</td>
                 </tr>
               );
             })}
@@ -86,6 +86,9 @@ export function ContextDiff({ rows }: { rows: Call[] }) {
         </table>
       </div>
       <small>
+        {(differentClassification(prev?.Inbound, source) ||
+          differentClassification(source, r.Adapted)) &&
+          "分类版本不同，消息和工具结果不计算跨版本差值。"}
         {prev
           ? "上次入口取自 " + describe(prev)
           : "当前筛选页内没有可确定的同会话前序请求"}

@@ -15,7 +15,7 @@ func pairEvent(id string, at, input, read int64) insight.Event {
 		AccountRef: "account", Provider: 1, SourceKind: "api", Model: "entry", Upstream: "upstream",
 		Purpose: "ordinary", Path: "/responses", Protocol: "/responses", Status: 200, Attempts: 1,
 		Known: true, Input: input, Cached: read, CacheReported: true,
-		Inbound: &insight.Shape{Total: 2000}, Adapted: &insight.Shape{Total: 2000}}
+		Inbound: &insight.Shape{Total: 2000, Other: 2000}, Adapted: &insight.Shape{Total: 2000, Other: 2000}}
 }
 
 func TestSessionFindingsAcrossTimeline(t *testing.T) {
@@ -86,6 +86,8 @@ func TestSessionFindingsRequireComparablePairs(t *testing.T) {
 		"unknown-purpose":  func(e *insight.Event) { e.Purpose = "" },
 		"missing-account":  func(e *insight.Event) { e.AccountRef = "" },
 		"another-account":  func(e *insight.Event) { e.AccountRef = "another" },
+		"invalid-context":  func(e *insight.Event) { e.Inbound.Messages = 10 },
+		"invalid-adapted":  func(e *insight.Event) { e.Adapted.Tools = -10 },
 		"missing-context":  func(e *insight.Event) { e.Inbound = nil },
 		"missing-adapted":  func(e *insight.Event) { e.Adapted = nil },
 		"missing-end":      func(e *insight.Event) { e.StreamEnd = insight.MissingEnd },
@@ -282,9 +284,9 @@ func TestFindingContextChange(t *testing.T) {
 	first := pairEvent("first", 1, 1000, 900)
 	second := pairEvent("second", 20, 4000, 3000)
 	third := pairEvent("third", 40, 4000, 100)
-	first.Inbound = &insight.Shape{Total: 100, Instructions: 60}
-	second.Inbound = &insight.Shape{Total: 10100, Instructions: 60, Results: 10000}
-	third.Inbound = &insight.Shape{Total: 10050, Instructions: 10, Results: 10000}
+	first.Inbound = &insight.Shape{Total: 100, Instructions: 60, Other: 40}
+	second.Inbound = &insight.Shape{Total: 10100, Instructions: 60, Results: 10000, Other: 40}
+	third.Inbound = &insight.Shape{Total: 10050, Instructions: 10, Results: 10000, Other: 40}
 	var o sessionObservations
 	for _, e := range []insight.Event{first, second, third} {
 		o.add(&e)

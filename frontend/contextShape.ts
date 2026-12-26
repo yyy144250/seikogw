@@ -32,3 +32,19 @@ export function diff(a: number | undefined, b: number | undefined) {
   if (a == null || b == null) return "—";
   return (b > a ? "+" : "") + (b - a).toLocaleString();
 }
+
+export type RecordedShape = Shape & { Version?: number };
+
+export function differentClassification(a?: RecordedShape, b?: RecordedShape) {
+  return !!a && !!b && (a.Version ?? 0) !== (b.Version ?? 0);
+}
+
+export function partDiff(
+  key: keyof Shape,
+  a?: RecordedShape,
+  b?: RecordedShape,
+) {
+  if (differentClassification(a, b) && (key === "Messages" || key === "Results"))
+    return "—";
+  return diff(a?.[key], b?.[key]);
+}

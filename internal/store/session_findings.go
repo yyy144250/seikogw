@@ -109,8 +109,7 @@ func pairContextEvidence(e *insight.Event) bool {
 		e.At <= 0 || e.DurationMS <= 0 || e.Attempts != 1 ||
 		e.Client == "" || e.SourceKind == "" || e.Model == "" || e.Upstream == "" ||
 		e.Provider == 0 || e.Path == "" || e.Protocol == "" ||
-		usageKind(e) == "unknown" || e.Inbound == nil || e.Inbound.Total <= 0 ||
-		e.Adapted == nil || e.Adapted.Total <= 0 {
+		usageKind(e) == "unknown" || !e.Inbound.Valid() || !e.Adapted.Valid() {
 		return false
 	}
 	if a := e.Audit; a != nil && (a.Changed || a.Different || a.TextGap != nil) {

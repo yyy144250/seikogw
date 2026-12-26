@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { contextChange } from "./contextMetrics.ts";
 import {
   checkHint,
   checkRows,
@@ -126,4 +127,124 @@ test("原生登录无账号时只呈现输入和工具体积，不读取估算�
     JSON.stringify(rows) + checkHint(limited),
     /缓存|费用|同账号|已优化/,
   );
+});
+
+const comparison = {
+  ...ready,
+  Before: {
+    ...ready.Before,
+    Samples: 3,
+    Context: {
+      Instructions: 1,
+      Tools: 6,
+      Messages: 9,
+      Results: 300,
+      Other: 0,
+      Total: 316,
+    },
+  },
+  After: {
+    ...ready.After,
+    Samples: 2,
+    Context: {
+      Instructions: 1,
+      Tools: 4,
+      Messages: 8,
+      Results: 0,
+      Other: 0,
+      Total: 13,
+    },
+  },
+};
+
+test("上下文按各组请求数分别求平均，差值先计算再四舍五入", () => {
+  const { rows, summary } = contextChange(comparison);
+  assert.deepEqual(
+    rows.map(({ key, before, after, change }) => [key, before, after, change]),
+    [
+      ["Instructions", "0.3", "0.5", "+0.2"],
+      ["Tools", "2", "2", "0"],
+      ["Messages", "3", "4", "+1"],
+      ["Results", "100", "0", "-100"],
+      ["Other", "0", "0", "0"],
+      ["Total", "105.3", "6.5", "-98.8"],
+    ],
+  );
+  assert.match(summary, /减少 98.8 字节/);
+  const after = {
+    ...comparison.Before,
+    Context: { ...comparison.Before.Context, Instructions: 2, Total: 317 },
+  };
+  // 2/3 - 1/3 rounds to 0.3, while subtracting 0.7 - 0.3 gives 0.4.
+  const fractional = contextChange({ ...comparison, After: after });
+  assert.equal(fractional.rows[0].change, "+0.3");
+  assert.match(fractional.summary, /增加 0.3 字节/);
+  assert.match(
+    contextChange({ ...comparison, Before: comparison.After }).summary,
+    /持平.*0 字节/,
+  );
+});
+
+test("上下文兼容旧记录，单侧缺失或分项矛盾时保留另一侧的真实零", () => {
+  assert.deepEqual(contextChange(ready).rows, []);
+  for (const Context of [
+    undefined,
+    null,
+    { ...comparison.Before.Context, Total: 999 },
+  ]) {
+    const { rows, summary } = contextChange(
+      {
+        ...comparison,
+        Before: { ...comparison.Before, Context },
+      },
+    );
+    assert.match(summary, /调整前缺少/);
+    assert.equal(rows[3].before, "未知");
+    assert.equal(rows[3].after, "0");
+    assert.ok(rows.every((r) => r.change === "—"));
+  }
+  const other = contextChange({ ...comparison, After: ready.After });
+  assert.match(other.summary, /调整后缺少/);
+  assert.equal(other.rows[0].after, "未知");
+});
+
+test("原生复查显示上下文变化，不读取费用和缓存", () => {
+  const more = { ...comparison.After.Context, Total: 13 + 4096, Results: 4096 };
+  const report = contextChange(
+    {
+      ...comparison,
+      Limited: true,
+      Before: comparison.After,
+      After: {
+        ...comparison.After,
+        Context: more,
+        get CacheRatio() {
+          assert.fail();
+        },
+        get MeanCost() {
+          assert.fail();
+        },
+      },
+    },
+  );
+  assert.match(report.summary, /增加 2 KiB/);
+  assert.equal(report.rows[3].delta, 2048);
+});
+
+test("复查未就绪或任一侧没有样本时不比较上下文", () => {
+  for (const State of ["waiting", "changed", "unavailable"]) {
+    assert.equal(contextChange({ ...comparison, State }), undefined);
+  }
+  for (const side of ["Before", "After"]) {
+    assert.equal(
+      contextChange({ ...comparison, [side]: { Samples: 0 } }),
+      undefined,
+    );
+  }
+});
+
+test("旧分类的复查标记明确提示重新开始", () => {
+  const After = { Excluded: 1, ExcludedBy: { Classification: 1 } };
+  assert.match(checkHint({ ...ready, State: "waiting", After }), /清除标记.*新版网关/);
+  assert.match(excludedReasons(After), /分类版本不同 1 次/);
 });

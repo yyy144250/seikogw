@@ -25,7 +25,7 @@ func TestDesktopCostJourney(t *testing.T) {
 			Provider: 1, SourceKind: "api", AccountRef: "test", Model: "alias", Upstream: "upstream",
 			Path: "/v1/responses", Protocol: "/v1/responses", Purpose: "ordinary",
 			Status: 200, Attempts: 1, Known: true, Input: input,
-			Inbound: &insight.Shape{Total: 5000}, Adapted: &insight.Shape{Total: 5000},
+			Inbound: &insight.Shape{Total: 5000, Messages: 4900, Other: 100}, Adapted: &insight.Shape{Total: 5000, Messages: 4900, Other: 100},
 		})
 		j.Close()
 	}

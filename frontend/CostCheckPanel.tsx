@@ -3,6 +3,8 @@ import { RefreshCw } from "lucide-react";
 import { api } from "./desktop";
 import { usd } from "./activity";
 import { SessionSample } from "./SessionFindings";
+import { buckets } from "./contextShape";
+import { contextChange } from "./contextMetrics";
 import {
   checkHint,
   checkRows,
@@ -118,7 +120,9 @@ function Comparison({
   return (
     <div className="sessionBilling">
       {c.Limited && (
-        <small>Codex 原生登录未记录账号，只对比本会话的输入和工具体积。</small>
+        <small>
+          Codex 原生登录未记录账号，只比较本会话的输入和上下文体积。
+        </small>
       )}
       {rows.length > 0 && (
         <table aria-label="调整前后请求对比">
@@ -148,6 +152,7 @@ function Comparison({
           </tbody>
         </table>
       )}
+      <ContextChange check={c} />
       <details className="sessionFindings">
         <summary>
           核对样本 · 调整前 {c.Before.Samples} 次，调整后 {c.After.Samples} 次
@@ -181,5 +186,46 @@ function Comparison({
         ))}
       </details>
     </div>
+  );
+}
+
+function ContextChange({ check }: { check: CostCheck }) {
+  const result = contextChange(check);
+  if (!result) return null;
+  return (
+    <details className="contextChange">
+      <summary>上下文变化 · {result.summary}</summary>
+      {result.rows.length ? (
+        <>
+          <small>
+            各组按实际请求数计算入口 JSON 的平均字节数。变化为调整后减去调整前。
+            {(check.Before.LegacyContext || check.After.LegacyContext) &&
+              "沿用旧分类，命令和补丁结果可能计入消息。"}
+          </small>
+          <table aria-label="入口 JSON 每次平均字节数">
+            <thead>
+              <tr>
+                <th scope="col">组成</th>
+                <th scope="col">调整前</th>
+                <th scope="col">调整后</th>
+                <th scope="col">变化</th>
+              </tr>
+            </thead>
+            <tbody>
+              {result.rows.map(({ key, before, after, change, delta }) => (
+                <tr key={key}>
+                  <th scope="row">{buckets[key]}</th>
+                  <td>{before}</td>
+                  <td>{after}</td>
+                  <td data-changed={!!delta}>{change}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </>
+      ) : (
+        <small>缺少完整的入口 JSON 结构，无法比较上下文体积。</small>
+      )}
+    </details>
   );
 }

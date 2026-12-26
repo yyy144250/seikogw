@@ -49,3 +49,24 @@
   color: var(--blue);
   font-weight: 500;
 }
+.costCheck .contextChange :is(th, td) {
+  padding-inline: 4px;
+  overflow-wrap: anywhere;
+}
+.costCheck .contextChange {
+  container-type: inline-size;
+}
+@container (max-width: 360px) {
+  .costCheck .contextChange :is(th, td) {
+    font-size: 12px;
+    padding-inline: 2px;
+  }
+}
+.costCheck .contextChange tbody tr:last-child {
+  background: #f6f9ff;
+  font-weight: 600;
+}
+.costCheck .contextChange [data-changed="true"] {
+  color: var(--blue);
+  font-weight: 600;
+}

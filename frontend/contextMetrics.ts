@@ -1,3 +1,4 @@
+import type { CostCheck } from "./costCheck";
 import type { Shape } from "./contextShape";
 
 type Sample = { ID: string; Shape: Shape };
@@ -96,4 +97,44 @@ export function repeatedSummary(r: ContextReport) {
       (r.RepeatBytes > 0 ? "已知 " + jsonSize(r.RepeatBytes) : "体积未知")
     : "未观察到重复携带工具结果";
   return text + (r.Partial ? "（工具记录不全）" : "");
+}
+
+export function contextChange(check: CostCheck) {
+  const { Before: b, After: a } = check;
+  if (check.State !== "ready" || !(b.Samples > 0 && a.Samples > 0)) return;
+  const before = composition(b.Context ?? undefined);
+  const after = composition(a.Context ?? undefined);
+  const parts = before?.rows ?? after?.rows;
+  const keys = parts ? [...parts.map(({ key }) => key), "Total" as const] : [];
+  const format = (n: number | undefined) =>
+    n === undefined
+      ? "未知"
+      : n.toLocaleString("zh-CN", { maximumFractionDigits: 1 });
+  const rows = keys.map((key) => {
+    const left = before && b.Context ? b.Context[key] / b.Samples : undefined;
+    const right = after && a.Context ? a.Context[key] / a.Samples : undefined;
+    // Compute the change before rounding either average for display.
+    const delta =
+      left !== undefined && right !== undefined ? right - left : undefined;
+    return {
+      key,
+      before: format(left),
+      after: format(right),
+      change:
+        delta === undefined ? "—" : (delta > 0 ? "+" : "") + format(delta),
+      delta,
+    };
+  });
+  const total = rows.at(-1)?.delta;
+  if (total === undefined) {
+    const side = before ? "调整后" : after ? "调整前" : "调整前后";
+    return { rows, summary: side + "缺少完整记录" };
+  }
+  const size = Math.abs(total);
+  const summary =
+    total === 0
+      ? "每次平均体积持平（变化 0 字节）"
+      : (total > 0 ? "平均每次增加 " : "平均每次减少 ") +
+        (size < 1024 ? format(size) + " 字节" : jsonSize(Math.round(size)));
+  return { rows, summary };
 }

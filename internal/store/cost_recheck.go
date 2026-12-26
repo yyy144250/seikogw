@@ -10,6 +10,7 @@ import (
 
 	"github.com/yyy144250/seikogw/internal/insight"
 	"github.com/yyy144250/seikogw/internal/metering"
+	"github.com/yyy144250/seikogw/internal/requestshape"
 )
 
 type CostRecheck struct {
@@ -20,6 +21,8 @@ type CostRecheck struct {
 }
 
 type CostWindow struct {
+	Context                     *requestshape.Totals // sum over all selected calls, nil for incomplete partitions
+	LegacyContext               bool
 	ExcludedBy                  Exclusions
 	IDs                         []string // chronological, at most three local requests
 	Samples, Excluded, Overflow int      // selected, ineligible, eligible beyond the limit
@@ -30,7 +33,7 @@ type CostWindow struct {
 // Record one reason per excluded call so the UI can explain a waiting
 // check without exposing a request ID or guessing what the user did.
 type Exclusions struct {
-	Timing, Purpose, Evidence, Conditions int
+	Timing, Purpose, Evidence, Conditions, Classification int
 }
 
 // Resolve the session at both watermarks. Each old row must occur twice,
@@ -115,8 +118,10 @@ func (s *Store) CostRecheck(key string, snapshot, cutAt int64) (CostRecheck, err
 			w.ExcludedBy.Timing++
 		case usageKind(&e) != "ordinary":
 			w.ExcludedBy.Purpose++
-		case !recheckEvidence(&e) || e.Inbound.Results < 0 || e.Inbound.Results > e.Inbound.Total:
+		case !recheckEvidence(&e):
 			w.ExcludedBy.Evidence++
+		case len(before) > 0 && e.Inbound.Version != before[0].Inbound.Version:
+			w.ExcludedBy.Classification++
 		case len(before) > 0 && !sameSessionConditions(before[0], &e):
 			w.ExcludedBy.Conditions++
 		default:
@@ -164,8 +169,10 @@ func recheckEvidence(e *insight.Event) bool {
 // distinct from an explicit zero. Never drop a sample just to match prices.
 func (w *CostWindow) measure(events []*insight.Event, price insight.Price, limited bool) {
 	var input, results, read, cost float64
+	var profile requestshape.Profile
 	cache, priced := !limited, !limited
 	for _, e := range events {
+		profile.Observe(e.ID, e.Inbound)
 		w.IDs = append(w.IDs, e.ID)
 		input += float64(e.Input)
 		results += float64(e.Inbound.Results)
@@ -177,6 +184,10 @@ func (w *CostWindow) measure(events []*insight.Event, price insight.Price, limit
 		cost += e.Cost
 	}
 	w.Samples = len(events)
+	if profile.Measured == w.Samples {
+		w.Context = &profile.Total
+		w.LegacyContext = profile.Legacy > 0
+	}
 	w.MeanInput = input / float64(w.Samples)
 	w.MeanResultBytes = results / float64(w.Samples)
 	if cache {

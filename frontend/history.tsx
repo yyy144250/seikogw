@@ -46,8 +46,8 @@ export type Call = {
   Audit?: import("./anomaly").Audit;
   RelayOnly?: boolean;
   OriginDevice?: string;
-  Inbound?: import("./contextShape").Shape;
-  Adapted?: import("./contextShape").Shape;
+  Inbound?: import("./contextShape").RecordedShape;
+  Adapted?: import("./contextShape").RecordedShape;
   Client?: string;
   Route?: {
     Account: string;

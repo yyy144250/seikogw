@@ -13,6 +13,7 @@ import (
 func recheckCall(id string, at, input, read int64, results int) insight.Event {
 	e := pairEvent(id, at, input, read)
 	e.Inbound.Results = results
+	e.Inbound.Other -= results
 	e.Priced = true
 	e.Price = insight.Price{Input: 10, Cache: 1, Output: 20}
 	e.Cost = e.Price.Estimate(input, read, 0)
@@ -238,5 +239,71 @@ func TestCostRecheckOptionalMetrics(t *testing.T) {
 				t.Fatal(err, r)
 			}
 		})
+	}
+}
+
+func TestCostRecheckContextWindows(t *testing.T) {
+	makeCall := func(id string, at int64, body string) insight.Event {
+		e := recheckCall(id, at, 500, 100, 0)
+		e.Inbound = insight.Measure([]byte(body))
+		return e
+	}
+	a := makeCall("a", 10, `{"instructions":"abc","tools":[],"input":"demo"}`)
+	b := makeCall("b", 30, `{"input":[{"type":"shell_call_output","output":"text"}]}`)
+	c := makeCall("c", 230, `{"input":"next"}`)
+	db, key := recheckStore(t, a, b)
+	start, err := db.CostRecheck(key, 0, 100)
+	if err != nil || start.State != "waiting" || start.Before.Context == nil || start.After.Context != nil {
+		t.Fatal(err, start)
+	}
+	old := makeCall("old", 200, `{"input":"old version"}`)
+	old.Inbound.Version = 0
+	if err := db.write([]insight.Event{old, c}); err != nil {
+		t.Fatal(err)
+	}
+	r, err := db.CostRecheck(key, start.Snapshot, 100)
+	if err != nil || r.State != "ready" || r.Before.Samples != 2 || r.After.Samples != 1 || r.After.ExcludedBy.Classification != 1 {
+		t.Fatal(err, r)
+	}
+	x, y := r.Before.Context, r.After.Context
+	if x == nil || y == nil || *start.Before.Context != *x || x.Total != int64(a.Inbound.Total+b.Inbound.Total) || x.Results != int64(b.Inbound.Results) || x.Messages != 6 || x.Instructions != 5 || x.Tools != 2 || y.Results != 0 || y.Messages != 6 || r.After.LegacyContext {
+		t.Fatal(x, y)
+	}
+	// Reject an invalid partition for all metrics, including mean tool result size.
+	broken := makeCall("broken", 260, `{"input":"x"}`)
+	broken.Inbound.Other++
+	if err = db.write([]insight.Event{broken}); err != nil {
+		t.Fatal(err)
+	}
+	r, err = db.CostRecheck(key, start.Snapshot, 100)
+	if err != nil || r.After.Samples != 1 || r.After.ExcludedBy.Evidence != 1 || r.After.Context == nil || r.Before.Context == nil || r.After.MeanInput != 500 {
+		t.Fatal(err, r)
+	}
+	var w CostWindow
+	w.measure([]*insight.Event{&old}, old.Price, true)
+	if !w.LegacyContext || w.Context == nil || w.MeanCost != nil || w.CacheRatio != nil {
+		t.Fatal(w)
+	}
+}
+
+func TestCostRecheckUpgrade(t *testing.T) {
+	old := recheckCall("old", 10, 100, 0, 0)
+	db, key := recheckStore(t, old)
+	start, err := db.CostRecheck(key, 0, 100)
+	if err != nil || !start.Before.LegacyContext {
+		t.Fatal(err, start)
+	}
+	next := recheckCall("new", 200, 100, 0, 0)
+	next.Inbound = insight.Measure([]byte(`{"input":"ok"}`))
+	if err = db.write([]insight.Event{next}); err != nil {
+		t.Fatal(err)
+	}
+	r, err := db.CostRecheck(key, start.Snapshot, 100)
+	if err != nil || r.State != "waiting" || r.After.ExcludedBy.Classification != 1 || r.After.Samples != 0 {
+		t.Fatal(err, r)
+	}
+	refreshed, err := db.CostRecheck(key, 0, 300)
+	if err != nil || refreshed.Before.Samples != 1 || refreshed.Before.LegacyContext || refreshed.Before.IDs[0] != "new" {
+		t.Fatal(err, refreshed)
 	}
 }
