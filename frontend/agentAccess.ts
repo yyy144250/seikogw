@@ -26,7 +26,7 @@ export function connection(v: Access) {
 
 export const questions = [
   "请调用 SeikoGW 的 today_usage 和 today_sessions，今天用量主要花在哪？标出缺少计量的部分。",
-  "请调用 SeikoGW 的 today_sessions，再用第一名的 ref 调用 session_review。区分今天与完整会话，检查输入增长和工具结果重复携带。",
+  "请调用 SeikoGW 的 today_sessions，找出今天用量最高且有优化线索的会话，再用它的 ref 调用 session_review。区分今天与完整会话，给出一条下次能试的做法和复查指标。证据不足就说明，不估算节省金额。",
   "请调用 SeikoGW 的 recent_failures，找到最近一次 502，再用它的 ref 调用 failure_progress。原对话后来有普通回复吗？证据不足请直说。",
 ];
 

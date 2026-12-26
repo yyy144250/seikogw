@@ -25,8 +25,8 @@ type operation struct {
 
 var tools = []operation{
 	{"today_usage", "Local midnight through now, persisted gateway outlet only. Missing token or cost values mean unknown or withheld. Cached tokens are included in input. Estimated USD covers priced requests only.", ""},
-	{"today_sessions", "Up to five sessions ranked by reported tokens today. Use ref with session_review on this connection. A fresh list replaces previous session refs.", ""},
-	{"session_review", "Entire session across days at the today_sessions snapshot. Returned tools indicate carriage only, not execution success. Compare inputs only where evidence exists.", "s_"},
+	{"today_sessions", "Top five sessions by reported tokens today. Optional today_optimization suggests one change to test, with today's evidence only. Use ref with session_review on this connection. A fresh list replaces previous session refs.", ""},
+	{"session_review", "Entire session across days at the today_sessions snapshot. Optional session_optimization covers this full window. Tool carriage cannot establish execution. Bytes, tokens and cache fractions are distinct. No savings estimate.", "s_"},
 	{"recent_failures", "Latest 12 failed or limited gateway requests within 24 hours, excluding cancellations. Line numbers group this sample only and cannot establish failure rates or trends. Replaces previous failure refs.", ""},
 	{"failure_progress", "Check the original session at the recent_failures snapshot. Only subsequent ordinary calls show conversation activity. Auxiliary or overlapping work cannot confirm continuation. Missing evidence does not prove a stop.", "f_"},
 }

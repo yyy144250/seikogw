@@ -15,8 +15,9 @@ type reference struct {
 }
 
 type SessionRank struct {
-	Ref   string `json:"ref"`
-	Today Usage  `json:"today"`
+	Ref         string        `json:"ref"`
+	Today       Usage         `json:"today"`
+	Opportunity *Optimization `json:"today_optimization,omitempty"`
 }
 
 type Sessions struct {
@@ -36,7 +37,14 @@ func (r *Reader) Sessions(now time.Time) (Sessions, error) {
 	for _, s := range d.Sessions.Tokens {
 		ref := "s_" + rand.Text()
 		r.sessions[ref] = reference{s.Kind, d.Snapshot, out.AsOf}
-		out.Top = append(out.Top, SessionRank{ref, r.usage(s.Totals)})
+		row := SessionRank{Ref: ref, Today: r.usage(s.Totals)}
+		for _, tip := range d.Opportunities {
+			if tip.Session == s.Kind {
+				row.Opportunity = optimization(&tip.Opportunity)
+				break
+			}
+		}
+		out.Top = append(out.Top, row)
 	}
 	return out, nil
 }
@@ -60,13 +68,14 @@ type Change struct {
 }
 
 type Review struct {
-	Ref        string    `json:"ref"`
-	AsOf       time.Time `json:"listed_at"`
-	Full       Usage     `json:"entire_session_at_list_snapshot"`
-	Categories Breakdown `json:"mutually_exclusive_categories"`
-	Tools      Handoffs  `json:"tool_handoffs"`
-	Comparable int64     `json:"comparable_input_pairs"`
-	Changes    []Change  `json:"input_or_cache_changes"`
+	Ref         string        `json:"ref"`
+	AsOf        time.Time     `json:"listed_at"`
+	Full        Usage         `json:"entire_session_at_list_snapshot"`
+	Categories  Breakdown     `json:"mutually_exclusive_categories"`
+	Tools       Handoffs      `json:"tool_handoffs"`
+	Comparable  int64         `json:"comparable_input_pairs"`
+	Changes     []Change      `json:"input_or_cache_changes"`
+	Opportunity *Optimization `json:"session_optimization,omitempty"`
 }
 
 func (r *Reader) Review(ref string) (Review, error) {
@@ -80,8 +89,9 @@ func (r *Reader) Review(ref string) (Review, error) {
 	}
 	h, c := s.Handoffs, s.Carriage
 	out := Review{Ref: ref, AsOf: link.asOf, Full: r.usage(s.Totals), Categories: r.categories(s.Attribution),
-		Tools:      Handoffs{h.Matched, h.Pending, h.Unattributed, h.Ambiguous, h.Partial || c.Partial, c.Bytes, c.Unknown},
-		Comparable: s.ComparablePairs, Changes: []Change{}}
+		Opportunity: optimization(s.Opportunity),
+		Tools:       Handoffs{h.Matched, h.Pending, h.Unattributed, h.Ambiguous, h.Partial || c.Partial, c.Bytes, c.Unknown},
+		Comparable:  s.ComparablePairs, Changes: []Change{}}
 	for _, f := range s.Findings {
 		if f.Kind == "input_growth" || f.Kind == "cache_drop" {
 			out.Changes = append(out.Changes, Change{f.Kind, f.Hits, f.Samples, f.Before, f.After})

@@ -40,9 +40,10 @@ func TestAgentStdio(t *testing.T) {
 	j := db.Journal()
 	const private = "do-not-share"
 	at := time.Now().UnixMilli()
-	tool := insight.Tool{Name: private, ID: private, Action: private, Result: private}
+	tool := insight.Tool{Name: private, ID: private, Action: private, Result: private, Bytes: 5000}
 	j.Record(insight.Event{ID: private, At: at - 5, Status: 502, Failure: private, AccountRef: private, Session: private, Path: private, Model: private, Requested: []insight.Tool{tool}})
-	j.Record(insight.Event{ID: "reply", At: at, Session: private, Model: private, Status: 200, StreamEnd: insight.Completed, Generation: insight.GenStop, Purpose: "ordinary", Tools: []insight.Tool{tool}, Known: true, Input: 321, Priced: true, Cost: 7})
+	j.Record(insight.Event{ID: "reply", At: at - 1, Session: private, Model: private, Status: 200, StreamEnd: insight.Completed, Generation: insight.GenStop, Purpose: "ordinary", Tools: []insight.Tool{tool}, Known: true, Input: 321, Priced: true, Cost: 7})
+	j.Record(insight.Event{ID: "carry", At: at, Session: private, Model: private, Status: 200, Purpose: "title", Tools: []insight.Tool{tool}})
 	j.Close()
 	d := new(Desktop)
 	defer d.agent.shutdown()
@@ -111,7 +112,7 @@ func TestAgentStdio(t *testing.T) {
 	}
 	var sessions agentdata.Sessions
 	call(a, "today_sessions", nil, &sessions)
-	if len(sessions.Top) != 1 {
+	if len(sessions.Top) != 1 || sessions.Top[0].Opportunity == nil || sessions.Top[0].Opportunity.RepeatedBytes != 5000 {
 		t.Fatal(sessions)
 	}
 	ref := map[string]string{"ref": sessions.Top[0].Ref}
@@ -119,6 +120,9 @@ func TestAgentStdio(t *testing.T) {
 	call(a, "session_review", ref, &review)
 	if review.Tools.Matched != 1 || review.Full.Input == nil || *review.Full.Input != 321 {
 		t.Fatal(review)
+	}
+	if o := review.Opportunity; o == nil || o.Kind != "tool_carry" || o.Action != "limit_tool_output" {
+		t.Fatal(o)
 	}
 	var failures agentdata.Failures
 	call(a, "recent_failures", nil, &failures)
@@ -142,6 +146,10 @@ func TestAgentStdio(t *testing.T) {
 	defer b.Close()
 	call(b, "session_review", ref, nil)
 	call(b, "today_usage", nil, &agentdata.Daily{})
+	call(b, "today_sessions", nil, &sessions)
+	if len(sessions.Top) != 1 || sessions.Top[0].Opportunity == nil {
+		t.Fatal(sessions)
+	}
 	set(false, false)
 	call(b, "today_usage", nil, nil)
 	set(true, false)
