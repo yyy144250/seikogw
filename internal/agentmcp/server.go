@@ -23,10 +23,12 @@ type operation struct {
 	name, description, prefix string
 }
 
+const contextChanges = " Optional adjacent_json_changes compares consecutive requests with the same measurement version and known, non-overlapping timing. Changes use signed bytes. part and part_bytes identify the component with the largest change in that direction, omitted on ties."
+
 var tools = []operation{
 	{"today_usage", "Local midnight through now, persisted gateway outlet only. Missing token or cost values mean unknown or withheld. Cached tokens are included in input. Estimated USD covers priced requests only.", ""},
-	{"today_sessions", "Top five sessions by reported tokens today. today_context reports today's measured inbound JSON bytes by part, with peak and latest measured request sizes. Missing byte counts are unknown. Optional today_optimization uses today's evidence only. Use ref with session_review on this connection. A fresh list replaces previous session refs.", ""},
-	{"session_review", "Entire session across days at the today_sessions snapshot. session_context and optional session_optimization cover this full window. JSON totals and parts cover measured requests only, including legacy measurements. Peak and latest sizes are per request. Keep repeated result bytes, tokens and cache fractions separate. No proof of tool execution or savings.", "s_"},
+	{"today_sessions", "Top five sessions by reported tokens today. today_context reports today's measured inbound JSON bytes by part, with peak and latest measured request sizes. Missing byte counts are unknown. Optional today_optimization uses today's evidence only. Use ref with session_review on this connection. A fresh list replaces previous session refs." + contextChanges, ""},
+	{"session_review", "Entire session across days at the today_sessions snapshot. session_context and optional session_optimization cover this full window. JSON totals and parts cover measured requests only, including legacy measurements. Peak and latest sizes are per request. Keep repeated result bytes, tokens and cache fractions separate. No proof of tool execution or savings." + contextChanges, "s_"},
 	{"recent_failures", "Latest 12 failed or limited gateway requests within 24 hours, excluding cancellations. Line numbers group this sample only and cannot establish failure rates or trends. Replaces previous failure refs.", ""},
 	{"failure_progress", "Check the original session at the recent_failures snapshot. Only subsequent ordinary calls show conversation activity. Auxiliary or overlapping work cannot confirm continuation. Missing evidence does not prove a stop.", "f_"},
 }

@@ -38,7 +38,7 @@ func (r *Reader) Sessions(now time.Time) (Sessions, error) {
 	for _, s := range d.Sessions.Tokens {
 		ref := "s_" + rand.Text()
 		r.sessions[ref] = reference{s.Kind, d.Snapshot, out.AsOf}
-		row := SessionRank{Ref: ref, Today: r.usage(s.Totals), Context: contextSummary(d.Contexts[s.Kind].Profile)}
+		row := SessionRank{Ref: ref, Today: r.usage(s.Totals), Context: contextSummary(d.Contexts[s.Kind])}
 		for _, tip := range d.Opportunities {
 			if tip.Session == s.Kind {
 				row.Opportunity = optimization(&tip.Opportunity)
@@ -91,7 +91,7 @@ func (r *Reader) Review(ref string) (Review, error) {
 	}
 	h, c := s.Handoffs, s.Carriage
 	out := Review{Ref: ref, AsOf: link.asOf, Full: r.usage(s.Totals), Categories: r.categories(s.Attribution),
-		Context:     contextSummary(s.Context.Profile),
+		Context:     contextSummary(s.Context),
 		Opportunity: optimization(s.Opportunity),
 		Tools:       Handoffs{h.Matched, h.Pending, h.Unattributed, h.Ambiguous, h.Partial || c.Partial, c.Bytes, c.Unknown},
 		Comparable:  s.ComparablePairs, Changes: []Change{}}

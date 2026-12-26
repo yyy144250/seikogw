@@ -42,3 +42,8 @@ test("上下文提问区分当日与完整会话并要求说明覆盖率", () =>
   assert.match(q, /today_sessions.*同一连接.*session_review.*session_context/);
   assert.match(q, /覆盖.*不能直接换算/);
 });
+
+test("增长提问只根据脱敏汇总描述相邻变化", () => {
+  const q = questions.find((text) => text.includes("adjacent_json_changes"));
+  assert.match(q, /多少对相邻请求.*缺少记录或并列.*别猜测具体请求/);
+});

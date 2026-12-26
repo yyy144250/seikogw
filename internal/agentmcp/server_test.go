@@ -37,7 +37,7 @@ func TestDiscoveryAndCalls(t *testing.T) {
 			t.Fatal(tool)
 		}
 		if field, ok := fields[tool.Name]; ok {
-			if !strings.Contains(tool.Description, field) {
+			if !strings.Contains(tool.Description, field) || !strings.Contains(tool.Description, "adjacent_json_changes") {
 				t.Fatal(tool.Description)
 			}
 			delete(fields, tool.Name)

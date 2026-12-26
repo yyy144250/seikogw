@@ -43,8 +43,8 @@ func TestAgentStdio(t *testing.T) {
 	shape := insight.Measure([]byte(`{"instructions":"do-not-share","tools":[],"input":"do-not-share"}`))
 	tool := insight.Tool{Name: private, ID: private, Action: private, Result: private, Bytes: 5000}
 	j.Record(insight.Event{ID: private, At: at - 5, Status: 502, Failure: private, AccountRef: private, Session: private, Path: private, Model: private, Requested: []insight.Tool{tool}})
-	j.Record(insight.Event{ID: "reply", At: at - 1, Inbound: shape, Session: private, Model: private, Status: 200, StreamEnd: insight.Completed, Generation: insight.GenStop, Purpose: "ordinary", Tools: []insight.Tool{tool}, Known: true, Input: 321, Priced: true, Cost: 7})
-	j.Record(insight.Event{ID: "carry", At: at, Inbound: insight.Measure([]byte(`{}`)), Session: private, Model: private, Status: 200, Purpose: "title", Tools: []insight.Tool{tool}})
+	j.Record(insight.Event{ID: "reply", At: at - 3, DurationMS: 1, Inbound: shape, Session: private, Model: private, Status: 200, StreamEnd: insight.Completed, Generation: insight.GenStop, Purpose: "ordinary", Tools: []insight.Tool{tool}, Known: true, Input: 321, Priced: true, Cost: 7})
+	j.Record(insight.Event{ID: "carry", At: at, DurationMS: 1, Inbound: insight.Measure([]byte(`{}`)), Session: private, Model: private, Status: 200, Purpose: "title", Tools: []insight.Tool{tool}})
 	j.Close()
 	d := new(Desktop)
 	defer d.agent.shutdown()
@@ -120,6 +120,10 @@ func TestAgentStdio(t *testing.T) {
 		t.Helper()
 		if c == nil || c.Requests != 3 || c.Measured != 2 || c.Total != int64(shape.Total+2) || c.Peak != shape.Total || c.Latest != 2 || c.Parts == nil || c.Parts.Instructions != int64(shape.Instructions) || c.Parts.Results != 0 {
 			t.Fatalf("short or inconsistent context: %+v", c)
+		}
+		g := c.Adjacent
+		if g == nil || g.Compared != 1 || g.Increases != 0 || g.Decreases != 1 || g.Rise != nil || g.Fall == nil || g.Fall.Bytes != 2-shape.Total || g.Fall.Part != "other" || g.Fall.PartBytes != 2-shape.Other {
+			t.Fatalf("unexpected adjacent changes: %+v", g)
 		}
 	}
 	verify(sessions.Top[0].Context)

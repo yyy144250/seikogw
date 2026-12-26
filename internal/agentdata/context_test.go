@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/yyy144250/seikogw/internal/insight"
+	"github.com/yyy144250/seikogw/internal/requestshape"
 	"github.com/yyy144250/seikogw/internal/store"
 )
 
@@ -84,4 +85,54 @@ func TestContextMissingSizes(t *testing.T) {
 		t.Fatal(err)
 	}
 	checkContext(t, full, "session_context", coverage)
+}
+
+func TestContextAdjacentWindows(t *testing.T) {
+	day := store.Today(now).From
+	event := func(id string, offset int64, messages, results int) insight.Event {
+		return insight.Event{ID: private + id, Session: private, At: day + offset, DurationMS: 1, Known: true, Input: 42,
+			Inbound: &insight.Shape{Version: 1, Total: messages + results + 2, Messages: messages, Results: results, Other: 2}}
+	}
+	db := seed(t, event("yesterday", -10, 0, 0), event("first", 0, 80, 20),
+		event("flat", 10, 80, 20), event("tie", 20, 90, 30), event("fall", 30, 100, 0))
+	r := New(db, false)
+	list, err := r.Sessions(now)
+	if err != nil || len(list.Top) != 1 {
+		t.Fatal(list, err)
+	}
+	full, err := r.Review(list.Top[0].Ref)
+	if err != nil {
+		t.Fatal(err)
+	}
+	checkPrivate(t, list)
+	checkPrivate(t, full)
+	// Flat steps count as comparisons. The two growing parts tie today,
+	// whereas the full session has a larger increase across midnight.
+	checkContext(t, list.Top[0].Context, "adjacent_json_changes", `{
+		"compared":3,"increases":1,"decreases":1,
+		"largest_increase":{"bytes":20},
+		"largest_decrease":{"bytes":-20,"part":"results","part_bytes":-30}
+	}`)
+	checkContext(t, full.Context, "adjacent_json_changes", `{
+		"compared":4,"increases":2,"decreases":1,
+		"largest_increase":{"bytes":100,"part":"messages","part_bytes":80},
+		"largest_decrease":{"bytes":-20,"part":"results","part_bytes":-30}
+	}`)
+}
+
+func TestContextAdjacentAllowlist(t *testing.T) {
+	var report store.ContextReport
+	report.Profile.Observe(private, insight.Measure([]byte("{}")))
+	report.Profile.Observe(private, insight.Measure([]byte(`{"x":1}`)))
+	report.Growth.Compared, report.Growth.Increases = 1, 1
+	for _, part := range []string{private, "messages"} {
+		delta := 5
+		if part == "messages" {
+			delta = -5
+		}
+		report.Growth.Rise = &requestshape.Change{Index: 2, Delta: 5, Part: part, PartDelta: delta}
+		checkContext(t, contextSummary(report), "adjacent_json_changes", `{
+			"compared":1,"increases":1,"decreases":0,"largest_increase":{"bytes":5}
+		}`)
+	}
 }
