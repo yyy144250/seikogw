@@ -75,10 +75,9 @@
   display: grid;
   align-items: center;
   gap: 10px;
-  grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr) minmax(0, 1fr) minmax(
-      0,
-      0.88fr
-    ) minmax(0, 0.85fr) 16px;
+  grid-template-columns:
+    minmax(0, 1.65fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 0.88fr)
+    minmax(0, 0.85fr) 16px;
   width: 100%;
   height: auto;
   padding: 12px 4px;
@@ -134,10 +133,9 @@
 }
 @container (max-width:660px) {
   .projectColumns {
-    grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr) minmax(
-        0,
-        1fr
-      ) minmax(0, 0.9fr) minmax(0, 0.86fr) 14px;
+    grid-template-columns:
+      minmax(0, 1.55fr) minmax(0, 1fr) minmax(0, 1fr)
+      minmax(0, 0.9fr) minmax(0, 0.86fr) 14px;
     gap: 6px;
   }
   .projectColumns > span:first-child svg {
@@ -166,4 +164,92 @@
   .projectColumns > span:nth-child(5) {
     display: none;
   }
+}
+.healthCase .caseSummary {
+  display: grid;
+  gap: 15px;
+}
+.caseSummary h2 {
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+.caseMeasures {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(116px, 1fr));
+  gap: 14px;
+}
+.caseMeasures b {
+  font-size: 19px;
+  margin: 2px 0;
+  font-weight: 600;
+}
+.caseMath {
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.7;
+}
+.caseMath p {
+  margin-top: 5px;
+  font-size: inherit;
+}
+.caseChecks {
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+}
+.projectHealth .caseChecks button {
+  font-size: 13px;
+}
+.caseChecks button:not(.bare) {
+  height: 31px;
+}
+.projectHealth .caseChecks .bare:disabled {
+  color: var(--muted);
+  opacity: 1;
+  cursor: default;
+}
+.projectHealth .caseFailures:enabled {
+  color: #af431f;
+}
+.healthCase .plot {
+  height: 110px;
+}
+.healthCase .columns {
+  height: 100%;
+}
+.healthCase .columns button {
+  min-width: 0;
+}
+.healthCase .projectSources > small {
+  margin: 5px 0 12px;
+}
+.sourceLine {
+  display: grid;
+  align-items: center;
+  grid-template-columns: minmax(0, 1.55fr) repeat(3, minmax(0, 1fr));
+  gap: 9px;
+  padding: 8px 0;
+  text-align: right;
+  font-size: 12px;
+  color: var(--muted);
+}
+.sourceLine > *:first-child {
+  text-align: left;
+}
+.sourceLine + .sourceLine {
+  border-top: 1px solid var(--line);
+  color: inherit;
+  font-size: 13px;
+}
+.sourceLine b {
+  font-weight: 500;
+}
+.sourceLine .bare {
+  justify-self: end;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+.sourceLine .bare:disabled {
+  opacity: 1;
+  color: var(--muted);
 }

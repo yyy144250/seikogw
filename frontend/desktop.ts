@@ -223,6 +223,7 @@ declare global {
           Drivers(q:import('./Explore').Range,before:number,until:number):Promise<import('./Drivers').DriversReport>;
           ProjectOptions():Promise<Array<{Key:string;Label:string}>>;
           ProjectHealth(days:number):Promise<import("./projectHealth").HealthReport>;
+          ProjectDrivers(q:import("./projectHealth").Selection):Promise<import("./projectHealth").Drivers>;
           Portfolio(q:import("./Explore").Range & {Project?:string}):Promise<import("./Portfolio").Portfolio>;
           Diagnose(q:import("./Explore").Range):Promise<import("./Incidents").Diagnosis>;
           BaselineMetrics(id:number,base:string,request:string): Promise<import("./EnvironmentMetrics").Metrics>;

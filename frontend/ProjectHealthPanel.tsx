@@ -2,6 +2,7 @@ import { useState } from "react";
 import { ChevronRight, Folder, RefreshCw, Search } from "lucide-react";
 import { api } from "./desktop";
 import { ActivityPanel } from "./ActivityPanel";
+import { ProjectHealthCase } from "./ProjectHealthCase";
 import { useReport, useView } from "./Explore";
 import { fmt, type Query } from "./activity";
 import { money, tokens } from "./usageFacts";
@@ -45,15 +46,38 @@ export function ProjectHealth({ stamp }: { stamp: number }) {
   const [days, change] = useView("projectDays", 7);
   const [refresh, tick] = useState(0);
   const [query, open] = useState<Query>();
+  const [selected, pick] = useView("healthProject", "");
   const { data, notice } = useReport([stamp, days, refresh], () =>
     api().ProjectHealth(days),
   );
+  const current = data?.Rows.find((r) => r.Key === selected);
+  const choose = (key: string) => {
+    pick(key);
+    requestAnimationFrame(() => {
+      const el = key
+        ? document.querySelector<HTMLElement>(".healthBack")
+        : document.querySelector<HTMLElement>(
+            '.projectHealthRow[data-id="' + selected + '"]',
+          );
+      el?.focus({ preventScroll: true });
+      el?.scrollIntoView({ block: "nearest" });
+    });
+  };
   return (
     <div className="projectHealth">
       <div className="row projectPeriod">
         <div className="row segments" role="group" aria-label="比较周期">
           {periods.map(([v, t]) => (
-            <button key={v} aria-pressed={days === v} onClick={() => change(v)}>
+            <button
+              key={v}
+              aria-pressed={days === v}
+              onClick={() => {
+                if (days !== v) {
+                  pick("");
+                  change(v);
+                }
+              }}
+            >
               {t}
             </button>
           ))}
@@ -68,13 +92,22 @@ export function ProjectHealth({ stamp }: { stamp: number }) {
         </button>
       </div>
       {notice}
-      {data && (
-        <HealthList
-          report={data}
-          choose={(row) => open(healthQuery(data, row.Key))}
-          open={open}
-        />
-      )}
+      {data &&
+        (current ? (
+          <ProjectHealthCase
+            key={current.Key}
+            row={current}
+            report={data}
+            back={() => choose("")}
+            open={open}
+          />
+        ) : (
+          <HealthList
+            report={data}
+            choose={(row) => choose(row.Key)}
+            open={open}
+          />
+        ))}
       {query && (
         <ActivityPanel
           title="项目请求明细"
@@ -97,7 +130,7 @@ function HealthList({
 }) {
   const [sort, order] = useView<SortKey>("projectHealthSort", "变化");
   const [filter, search] = useView("projectHealthSearch", "");
-  const [limit, more] = useState(10);
+  const [limit, more] = useView("projectHealthLimit", 10);
   const rows = displayRows(report.Rows, filter, sort);
   const { covered, row, title } = leadingChange(report);
   const unassigned = report.Unassigned.After.Requests;
@@ -172,6 +205,7 @@ function HealthList({
             {rows.slice(0, limit).map((x) => (
               <button
                 className="projectColumns projectHealthRow"
+                data-id={x.Key}
                 key={x.Key}
                 onClick={() => choose(x)}
               >

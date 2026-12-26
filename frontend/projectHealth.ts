@@ -73,3 +73,57 @@ export function healthQuery(
     ...(which === "before" ? { From: Previous, Until: From } : { From, Until }),
   };
 }
+export type Selection = Pick<HealthReport, "Period" | "Snapshot"> & {
+  Key: string;
+};
+export type Driver = {
+  Key: string;
+  Before: Usage;
+  After: Usage;
+  Contribution: number | null;
+};
+export type Drivers = {
+  Summary: Pulse;
+  Series: import("./usageFacts").Slice[];
+  Targets: Driver[];
+  Purposes: Driver[];
+};
+export function changeStory(p: Pulse) {
+  const m = p.Tokens;
+  if (!m)
+    return !p.Before.Requests || !p.After.Requests
+      ? "只有一期有记录，先看已有的调用。"
+      : "两期有请求缺少计量，只列出已知用量。";
+  const leading =
+    Math.abs(m.Volume) > Math.abs(m.PerRequest) ? "请求次数" : "单次平均用量";
+  if (!m.Delta)
+    return m.Volume
+      ? "两期 Token 相同，请求次数与每次用量的变化相互抵消。"
+      : "两期 Token 和请求次数均未变化。";
+  const direction = m.Delta > 0 ? "增加" : "减少";
+  const reason =
+    Math.abs(m.Volume) === Math.abs(m.PerRequest)
+      ? "请求次数和单次用量的影响相同"
+      : "变化主要来自" + leading;
+  return (
+    "本期" +
+    direction +
+    " " +
+    Math.abs(m.Delta).toLocaleString("en-US") +
+    " Token，" +
+    reason +
+    "。"
+  );
+}
+
+export function groupQuery(
+  q: Selection,
+  mode: "Targets" | "Purposes",
+  group: Driver,
+  when: "before" | "after",
+): Query {
+  return {
+    ...healthQuery(q, q.Key, when),
+    ...(mode === "Targets" ? { Target: group.Key } : { Purpose: group.Key }),
+  };
+}

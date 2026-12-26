@@ -62,3 +62,36 @@ test("Activity reads one side and doesn't mix projects", () => {
     Until: 10,
   });
 });
+import { changeStory, groupQuery } from "./projectHealth.ts";
+test("Change explanations use the signed decomposition without implying waste", () => {
+  const tokens = (Delta, Volume) =>
+    changeStory({ Tokens: { Delta, Volume, PerRequest: Delta - Volume } });
+  assert.match(tokens(30, -10), /增加 30 Token，变化主要来自单次平均用量/);
+  assert.match(tokens(-30, -60), /减少 30 Token，变化主要来自请求次数/);
+  assert.match(tokens(0, -30), /相互抵消/);
+  assert.match(tokens(0, 0), /未变化/);
+  assert.match(changeStory({ ...sample(1), Tokens: null }), /缺少计量/);
+});
+test("Drivers drill down to the source, period and snapshot actually selected", () => {
+  const q = {
+    Key: "abc",
+    Period: { Previous: 10, From: 20, Until: 30 },
+    Snapshot: 122,
+  };
+  assert.deepEqual(groupQuery(q, "Targets", { Key: "m" }, "before"), {
+    Outlet: true,
+    ProjectID: "abc",
+    Target: "m",
+    From: 10,
+    Until: 20,
+    Snapshot: 122,
+  });
+  assert.deepEqual(groupQuery(q, "Purposes", { Key: "unknown" }, "after"), {
+    Outlet: true,
+    ProjectID: "abc",
+    Purpose: "unknown",
+    From: 20,
+    Until: 30,
+    Snapshot: 122,
+  });
+});
