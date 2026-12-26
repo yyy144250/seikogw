@@ -1,0 +1,50 @@
+.agentAccess {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  max-width: 850px;
+  margin-block: 16px;
+}
+.agentAccess article {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: minmax(0, 1fr);
+  padding: 18px;
+}
+.agentAccess .row {
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.agentAccess :is(h2, p, pre) {
+  margin: 0;
+}
+.agentAccess p,
+.agentAccess small,
+.agentAccess [role="status"] {
+  color: #59667b;
+  font-size: 13px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.agentAccess label {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  font-size: 13px;
+}
+.agentAccess pre {
+  padding: 12px;
+  border-radius: 8px;
+  background: #f4f6fa;
+  font:
+    12px/1.55 ui-monospace,
+    monospace;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.agentAccess :focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 3px;
+}

@@ -41,6 +41,7 @@ import { Sidebar } from "./Sidebar";
 import { pages, Page, related } from "./navigation";
 import { lazy, Suspense } from "react";
 import { Navigate } from "./Advice";
+const AgentAccess = lazy(() => import("./AgentSettings"));
 const ExtensionCenter = lazy(() => import("./ExtensionCenter").then(({ ExtensionCenter }) => ({ default: ExtensionCenter })));
 const Accounts = lazy(() => import("./Accounts").then(({ Accounts }) => ({ default: Accounts })));
 const ProviderHealth = lazy(() => import("./ProviderHealth").then(({ ProviderHealth }) => ({ default: ProviderHealth })));
@@ -295,7 +296,7 @@ function App() {
             {page === 7 && (
               <>
                 <div className="sources pageTabs" aria-label="设置分类">
-                  {["通用", "扩展", "备份与诊断", "账号迁移", "软件更新"].map(
+                  {["通用", "Agent 数据", "扩展", "备份与诊断", "账号迁移", "软件更新"].map(
                     (label) => (
                       <button
                         key={label}
@@ -308,6 +309,7 @@ function App() {
                   )}
                 </div>
                 {settings === "软件更新" && <Updates updates={updates} />}
+                {settings === "Agent 数据" && <Suspense fallback={<p>正在打开 Agent 数据…</p>}><AgentAccess /></Suspense>}
                 {settings === "扩展" && <Suspense fallback={<p>正在打开扩展管理…</p>}><ExtensionCenter host={extensions} /></Suspense>}
                 <Settings {...ui} category={settings} />
                 <div hidden={settings !== "账号迁移"}>

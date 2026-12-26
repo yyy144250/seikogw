@@ -1,0 +1,140 @@
+import { useEffect, useState } from "react";
+import { Cable, Copy } from "lucide-react";
+import { api } from "./desktop";
+import { type Access, configText } from "./agentAccess";
+import "./styles/agentAccess.css";
+
+export default function AgentAccess() {
+  const [view, set] = useState<Access>();
+  const [busy, lock] = useState(false);
+  const [client, choose] = useState<"Codex" | "Claude Code">("Codex");
+  const [notice, say] = useState("");
+  useEffect(() => {
+    let alive = true;
+    api()
+      .AgentAccess()
+      .then(
+        (v) => {
+          if (alive) set(v);
+        },
+        () => {
+          if (alive) say("无法读取授权状态，请重新打开此页。");
+        },
+      );
+    return () => {
+      alive = false;
+    };
+  }, []);
+  if (!view) return <p role="status">{notice || "正在读取本机授权…"}</p>;
+  const change = async (enabled: boolean, amounts: boolean) => {
+    lock(true);
+    say("");
+    try {
+      set(await api().SetAgentAccess(enabled, amounts));
+      say(
+        enabled
+          ? "请在客户端连接或重新连接 SeikoGW。"
+          : "已停止共享，旧连接失效。",
+      );
+    } catch {
+      try {
+        set(await api().AgentAccess());
+      } catch {
+        set(undefined);
+      }
+      say("授权变更未完成。请检查是否打开了另一份应用，并核对当前状态。");
+    } finally {
+      lock(false);
+    }
+  };
+  const text = configText(view, client);
+  return (
+    <div className="agentAccess">
+      <article>
+        <div className="row">
+          <Cable aria-hidden="true" />
+          <h2 className="grow">Agent 数据 · MCP</h2>
+          <button
+            className={view.Enabled ? "" : "primary"}
+            disabled={busy}
+            onClick={() => change(!view.Enabled, false)}
+          >
+            {view.Enabled ? "停止共享并撤销" : "开启只读共享"}
+          </button>
+        </div>
+        <p>
+          允许本机同一系统用户下的客户端读取今日出口用量、今日前五会话的跨天统计和工具交接，以及近
+          24 小时最近 12 次失败和后续进展。
+        </p>
+        <p>
+          报告不含会话名、模型名、原始编号、对话正文、工具参数、路径和密钥。客户端可能把摘要发给模型。退出应用会撤销授权，关闭窗口仍会共享。
+        </p>
+        <div className="row">
+          <span className="grow">
+            {view.Enabled ? "已开启" : "未开启"} ·{" "}
+            {view.Amounts ? "含已计价估算" : "不含金额"}
+          </span>
+          <label>
+            <input
+              type="checkbox"
+              disabled={!view.Enabled || busy}
+              checked={view.Amounts}
+              onChange={(e) => change(true, e.currentTarget.checked)}
+            />
+            共享估算金额
+          </label>
+        </div>
+        <small>
+          变更金额权限会断开所有连接。撤销后，客户端已收到的摘要仍可能保留。
+        </small>
+      </article>
+      <article>
+        <div className="row">
+          <div
+            className="sources segments"
+            role="group"
+            aria-label="客户端配置"
+          >
+            {(["Codex", "Claude Code"] as const).map((name) => (
+              <button
+                key={name}
+                aria-pressed={name === client}
+                onClick={() => {
+                  choose(name);
+                  say("");
+                }}
+              >
+                {name}
+              </button>
+            ))}
+          </div>
+          <span className="grow" />
+          <button
+            disabled={!text}
+            onClick={async () => {
+              try {
+                await window.runtime.ClipboardSetText(text);
+                say("已复制 " + client + " 配置。");
+              } catch {
+                say("复制失败，请手动选取下方配置。");
+              }
+            }}
+          >
+            <Copy />
+            复制配置
+          </button>
+        </div>
+        <p>
+          {client === "Codex"
+            ? "合并到 ~/.codex/config.toml，已有同名区块时请更新。"
+            : "在项目 .mcp.json 的 mcpServers 中合并 seikogw 项，保留其他服务。请勿提交本机路径。"}{" "}
+          保持应用运行，在客户端重新加载 MCP。此处只复制，不改文件。
+        </p>
+        <pre tabIndex={0} aria-label={client + " 本机配置"}>
+          {text || "无法确定应用位置，请从应用程序目录重新启动。"}
+        </pre>
+      </article>
+      <div role="status">{notice}</div>
+    </div>
+  );
+}

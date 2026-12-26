@@ -215,6 +215,8 @@ declare global {
           AppVersion(): Promise<string>;
           CheckUpdate(): Promise<UpdateResult>;
           OpenRelease(tag: string, format: string): Action;
+          AgentAccess(): Promise<import("./agentAccess").Access>;
+          SetAgentAccess(enabled: boolean, amounts: boolean): Promise<import("./agentAccess").Access>;
           State(): Promise<State>;
           Variants(q:import('./Explore').Range,left:string,right:string):Promise<import('./Variants').VariantsReport>;
           Drivers(q:import('./Explore').Range,before:number,until:number):Promise<import('./Drivers').DriversReport>;
