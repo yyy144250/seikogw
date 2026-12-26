@@ -1,3 +1,5 @@
+import { ContextProfile } from "./ContextProfile";
+import type { ContextReport } from "./contextMetrics";
 import { CostCheckPanel } from "./CostCheckPanel";
 import { CostFocus } from "./CostFocus";
 import { type CostOpportunity, otherFindings } from "./costOpportunity";
@@ -21,6 +23,7 @@ import { useReport, Figures } from "./Explore";
 import type { SessionSummary, HandoffReport } from "./sessionCenter";
 
 export type SessionReport = {
+  Context?: ContextReport;
   Opportunity?: CostOpportunity | null;
   Totals: Activity["Totals"];
   Billing: Billing;
@@ -99,6 +102,14 @@ export function SessionReview({
         <b className="grow">消耗概览</b>
         <Brief source={{ Kind: "session", ID: item.Key, Snapshot: snapshot }} />
       </div>
+      {d.Context && (
+        <ContextProfile
+          key={"context-" + item.Key}
+          profile={d.Context}
+          session={item.Key}
+          snapshot={snapshot}
+        />
+      )}
       {d.Opportunity && (
         <CostFocus
           opportunity={d.Opportunity}
@@ -152,7 +163,7 @@ export function SessionReview({
       {d.Attribution && (
         <SessionSpend
           rows={d.Attribution}
-          carriage={d.Carriage}
+          carriage={d.Context ? undefined : d.Carriage}
           focusedCarry={d.Opportunity?.Kind === "tool_carry"}
           session={item.Key}
           snapshot={snapshot}

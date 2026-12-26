@@ -14,7 +14,7 @@ export function SessionSpend({
   ...scope
 }: {
   rows: Spend[];
-  carriage: Carriage;
+  carriage?: Carriage;
   focusedCarry: boolean;
   session: string;
   snapshot: number;
@@ -88,7 +88,7 @@ export function SessionSpend({
           </div>
         ))}
       </details>
-      {!!(c.Count || c.Partial) && (
+      {c && !!(c.Count || c.Partial) && (
         <details className="sessionFindings">
           <summary>
             重复携带工具结果 · {fmt(c.Count)} 次

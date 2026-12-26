@@ -1,0 +1,107 @@
+.contextProfile {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.contextProfile > .row {
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  justify-content: space-between;
+}
+.contextProfile > .row h2 {
+  font-size: 14px;
+}
+.contextProfile h2 > svg {
+  color: var(--blue);
+}
+.contextProfile > small,
+.contextProfile > .row > small {
+  margin-top: 0;
+}
+.body .contextProfile > .row.segments {
+  width: 100%;
+}
+.contextProfile > .segments > button {
+  flex: 1 1 122px;
+  flex-direction: column;
+  gap: 2px;
+}
+.contextProfile > .segments strong {
+  font-size: 15px;
+  font-weight: 600;
+}
+.contextProfile > .segments [aria-pressed="true"] strong {
+  color: var(--blue);
+}
+.contextLeader {
+  min-height: 30px;
+}
+.contextLeader > .grow {
+  flex-basis: 220px;
+}
+.contextProfile i[data-part="Instructions"] {
+  background: #7552bd;
+}
+.contextProfile i[data-part="Tools"] {
+  background: #c6811e;
+}
+.contextProfile i[data-part="Messages"] {
+  background: #3868da;
+}
+.contextProfile i[data-part="Results"] {
+  background: #098574;
+}
+.contextProfile i[data-part="Other"] {
+  background: #8592a6;
+}
+.contextBar {
+  height: 12px;
+  display: flex;
+  overflow: hidden;
+  border-radius: 6px;
+}
+.contextLegend,
+.contextLegend span,
+.contextParts > div,
+.contextParts dt {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.contextLegend {
+  flex-wrap: wrap;
+  gap: 5px 14px;
+  font-size: 12px;
+}
+.contextLegend i,
+.contextParts i {
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border-radius: 3px;
+}
+.contextProfile > details.sessionFindings {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+.contextParts {
+  margin: 0 0 10px;
+}
+.contextParts > div {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  padding: 3px 0;
+}
+.contextParts dd {
+  margin: 0 0 0 auto;
+}
+.contextParts > div:last-child {
+  border-top: 1px solid var(--line);
+  font-weight: 600;
+}
+.contextProfile > details > b {
+  margin-top: 10px;
+}
