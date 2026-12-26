@@ -17,6 +17,7 @@ type SessionReview struct {
 	Attribution                               []metering.Spend
 	Handoffs                                  insight.HandoffReport
 	Findings                                  []SessionFinding
+	Opportunity                               *CostOpportunity
 	ComparablePairs                           int64
 	Billing                                   metering.SessionBilling
 	Groups                                    map[string][]SessionGroup
@@ -129,6 +130,7 @@ func reviewSession(tx *sql.Tx, key string, snapshot int64, collect bool) (Sessio
 	r.Groups = groups.report(r.Totals)
 	r.Attribution = spend.Report()
 	r.Findings = observations.report()
+	r.Opportunity = chooseOpportunity(r.Findings, r.Carriage)
 	r.Handoffs = tools.Report()
 	r.ComparablePairs = observations.growth.Samples
 	r.Unmetered = r.Totals.Requests - r.Totals.Known
