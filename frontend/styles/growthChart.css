@@ -1,0 +1,110 @@
+.growthChart {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.growthTools,
+.growthReadout {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  color: var(--muted);
+  gap: 4px 10px;
+}
+.growthTools {
+  justify-content: space-between;
+}
+.growthReadout > span {
+  margin-right: auto;
+}
+.growthReadout strong {
+  color: var(--blue);
+  white-space: nowrap;
+}
+.growthPlot {
+  height: 158px;
+  margin: 1px 0 24px 58px;
+  position: relative;
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  color: var(--muted);
+  font-size: 11px;
+}
+.growthRule {
+  position: absolute;
+  width: 100%;
+  border-top: 1px dashed var(--line);
+}
+.growthRule:first-child {
+  border-top: 1px solid #acb9cb;
+}
+.growthRule span,
+.growthAxis {
+  position: absolute;
+  right: calc(100% + 8px);
+  white-space: nowrap;
+}
+.growthRule span {
+  transform: translateY(-50%);
+}
+.growthAxis,
+.growthNumber {
+  position: absolute;
+  top: calc(100% + 6px);
+  white-space: nowrap;
+}
+.growthPlot > button {
+  position: relative;
+  justify-self: center;
+  align-items: end;
+  width: min(100%, 64px);
+  height: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 4px 4px 0 0;
+  font: inherit;
+  color: inherit;
+  background: transparent;
+}
+.growthPlot > button:hover {
+  background: #f2f5fa;
+}
+.growthPlot > button[aria-pressed="true"] {
+  color: var(--blue);
+  font-weight: 600;
+  background: var(--blue-soft);
+  box-shadow: 0 3px var(--blue);
+}
+.growthPlot .contextBar {
+  flex-direction: column-reverse;
+  width: 68%;
+  border-radius: 3px 3px 0 0;
+}
+.growthInput {
+  flex-grow: 1;
+  background: #176d9f;
+}
+.growthGap {
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+.growthChart .growthZero {
+  width: 7px;
+  height: 7px;
+  border: 2px solid currentColor;
+  background: white;
+  border-radius: 50%;
+}
+.growthPlot .growthZero {
+  transform: translateY(50%);
+}
+.growthChart .contextLegend .contextBar {
+  height: auto;
+  border-radius: 0;
+}
+.growthChart .contextLegend i {
+  flex-basis: auto;
+}

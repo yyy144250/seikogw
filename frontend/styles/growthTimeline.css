@@ -1,0 +1,50 @@
+.growthTimeline {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  font-size: 13px;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+}
+.contextProfile .growthEntry {
+  color: var(--blue);
+  flex-wrap: wrap;
+  font-size: 12px;
+  padding: 6px 10px;
+  height: auto;
+  background: var(--blue-soft);
+  border-color: transparent;
+}
+.growthJumps,
+.growthNav,
+.growthNav > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+.growthNav {
+  font-size: 12px;
+  color: var(--muted);
+  justify-content: space-between;
+}
+.growthNav button,
+.growthJumps button {
+  height: 30px;
+  padding: 0 10px;
+  font-size: 12px;
+}
+.growthJumps {
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--line);
+}
+.growthJumps button:last-child {
+  margin-left: auto;
+}
+.growthTimeline > small {
+  margin: 0;
+  line-height: 1.6;
+}
+.activityPanel:has(> .panelBody > .growthTimeline) {
+  height: min(758px, 90vh);
+}

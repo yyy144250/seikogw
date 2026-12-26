@@ -1,6 +1,7 @@
 import { ContextBar, dominantLabel } from "./ContextStrip";
 import { useState } from "react";
-import { Layers } from "lucide-react";
+import { GrowthTimeline } from "./GrowthTimeline";
+import { ChartNoAxesColumn, Layers } from "lucide-react";
 import { SessionSample } from "./SessionFindings";
 import { buckets } from "./contextShape";
 import {
@@ -27,6 +28,8 @@ export function ContextProfile({
   session: string;
   snapshot: number;
 }) {
+  const [timeline, show] = useState(false);
+  const growth = profile?.Growth;
   const [view, select] = useState<View>("Total");
   const charts = {
     Total: profile?.Measured ? composition(profile.Total) : undefined,
@@ -44,7 +47,13 @@ export function ContextProfile({
           <Layers aria-hidden />
           上下文分析
         </h2>
-        {profile && <small>{coverage(profile)}</small>}
+        {profile && <small className="grow">{coverage(profile)}</small>}
+        {growth && growth.Requests > 0 && (
+          <button className="growthEntry" onClick={() => show(true)}>
+            <ChartNoAxesColumn aria-hidden />
+            增长时间线{growth.Rise && " · 最大 +" + jsonSize(growth.Rise.Delta)}
+          </button>
+        )}
       </div>
       {chart ? (
         <>
@@ -138,7 +147,9 @@ export function ContextProfile({
               部分工具结果未完整记录，最多跟踪一万种调用编号与结果摘要组合。
             </small>
           )}
-          {!!repeats?.length && <b>重复携带最多的工具结果 · {repeats.length} 项</b>}
+          {!!repeats?.length && (
+            <b>重复携带最多的工具结果 · {repeats.length} 项</b>
+          )}
           {repeats?.map((item, index) => (
             <div className="row" key={index}>
               <div className="grow">
@@ -170,6 +181,15 @@ export function ContextProfile({
             </div>
           ))}
         </details>
+      )}
+      {timeline && growth && (
+        <GrowthTimeline
+          key={scope.session + ":" + scope.snapshot}
+          {...scope}
+          summary={growth}
+          legacy={profile?.Legacy ?? 0}
+          close={() => show(false)}
+        />
       )}
     </section>
   );
