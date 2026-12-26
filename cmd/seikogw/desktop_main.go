@@ -25,6 +25,11 @@ import (
 func (*Desktop) OpenHealthOnLaunch() bool { return slices.Contains(os.Args[1:], "--health") }
 
 func main() {
+	// Run the stdio proxy before initializing Wails or reading user settings.
+	if len(os.Args) > 1 && os.Args[1] == "mcp" {
+		cliMain()
+		return
+	}
 	assets, err := fs.Sub(frontend.Assets, "dist")
 	if err != nil {
 		log.Fatal(err)
@@ -81,6 +86,7 @@ func main() {
 		OnDomReady: func(ctx context.Context) { app.tray(ctx, menuCtx) }, HideWindowOnClose: true,
 		OnShutdown: func(context.Context) {
 			stopMenu()
+			app.agent.shutdown()
 			app.ext.shutdown()
 			app.analysis.shutdown()
 			app.bench.shutdown()

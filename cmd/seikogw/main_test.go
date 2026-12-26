@@ -17,6 +17,7 @@ func TestCLI(t *testing.T) {
 		{[]string{}, 1, false, ""}, {[]string{"start"}, 1, false, ""},
 		{[]string{"version"}, 0, false, version}, {[]string{"--version"}, 0, false, version},
 		{[]string{"--help"}, 0, false, "start"}, {[]string{"start", "--help"}, 0, false, "启动"},
+		{[]string{"mcp", "--help"}, 0, false, "MCP"}, {[]string{"mcp", "--db"}, 0, true, ""}, {[]string{"mcp", "extra"}, 0, true, ""},
 		{[]string{"oops"}, 0, true, ""}, {[]string{"start", "oops"}, 0, true, ""},
 	} {
 		t.Run("seikogw "+strings.Join(tc.args, " "), func(t *testing.T) {

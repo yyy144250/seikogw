@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/spf13/cobra"
+	"github.com/yyy144250/seikogw/internal/agentmcp"
 	"github.com/yyy144250/seikogw/internal/server"
 )
 
@@ -36,6 +37,13 @@ func newRootCommand(start func(context.Context) error) *cobra.Command {
 		Args: cobra.NoArgs, RunE: run, SilenceErrors: true, SilenceUsage: true}
 	root.CompletionOptions.DisableDefaultCmd = true
 	root.AddCommand(providerCommand(), keyCommand(), modelsCommand())
+	root.AddCommand(&cobra.Command{Use: "mcp", Short: "连接已授权的本机桌面应用，提供只读 MCP 标准输入输出", Args: cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			if err := agentmcp.Run(cmd.Context()); err != nil {
+				return errors.New("MCP 连接已关闭或不可用，请检查 SeikoGW 的 Agent 数据设置并重新连接")
+			}
+			return nil
+		}})
 	root.AddCommand(&cobra.Command{Use: "start", Short: "启动本地网关", Args: cobra.NoArgs, RunE: run},
 		&cobra.Command{Use: "version", Short: "显示版本", Args: cobra.NoArgs, RunE: func(cmd *cobra.Command, _ []string) error {
 			_, err := fmt.Fprintln(cmd.OutOrStdout(), version)
