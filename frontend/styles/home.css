@@ -399,3 +399,48 @@
 .costWatches > small.grow {
   margin: 0;
 }
+
+.weekReminder {
+  display: flex;
+  align-items: center;
+  background: #f1f6ff;
+  padding: 4px 9px;
+  border: 1px solid #d9e4f5;
+  border-radius: 12px;
+}
+.weekReminder > .bare:first-child {
+  flex: 1;
+  min-width: 0;
+  height: auto;
+  padding: 9px;
+  text-align: left;
+  gap: 12px;
+}
+.weekReminder > .bare:first-child > span {
+  flex: 1;
+  min-width: 0;
+}
+.weekReminder .bare b {
+  color: #2450a6;
+  font-size: 14px;
+}
+.weekReminder .bare small {
+  display: inline;
+  margin-left: 6px;
+}
+.weekReminder span span {
+  display: block;
+  color: #44536b;
+  font-size: 13px;
+  font-weight: 450;
+  line-height: 1.55;
+  margin-top: 3px;
+}
+.weekReminder svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+.weekReminder .bare:first-child svg {
+  color: var(--blue);
+}

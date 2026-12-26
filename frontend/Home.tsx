@@ -1,5 +1,6 @@
 import type { Cutoff } from "./daySpend";
 import { CostWatches } from "./CostWatches";
+import { WeeklyReminder } from "./WeeklyReminder";
 import { InFlight } from "./InFlight";
 import { lazy, Suspense, useState, useEffect, type ReactNode } from "react";
 import {
@@ -388,6 +389,11 @@ export function Home({ ui }: { ui: DesktopUI }) {
       {running && <InFlight open={open} />}
       <Alerts ui={ui} />
       {first && <Setup ui={ui} />}
+      <WeeklyReminder
+        day={data.Day}
+        refresh={refresh}
+        open={() => nav(Page.projects)}
+      />
       <article className="homeSummary">
         <div className="row overviewHeading">
           <div className="grow">
