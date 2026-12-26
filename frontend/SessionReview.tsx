@@ -1,5 +1,5 @@
 import { ContextCoach } from "./ContextCoachPanel";
-import { coachTips } from "./contextCoach";
+import { coachTips, quietCoach } from "./contextCoach";
 import { jsonSize, type ContextReport } from "./contextMetrics";
 import { ContextProfile } from "./ContextProfile";
 import { CostCheckPanel } from "./CostCheckPanel";
@@ -112,6 +112,12 @@ export function SessionReview({
         <b className="grow">消耗概览</b>
         <Brief source={{ Kind: "session", ID: item.Key, Snapshot: snapshot }} />
       </div>
+      {d.Context && !tips.length && (
+        <div className="row coachQuiet">
+          <b>上下文优化助手</b>
+          <span className="grow">{quietCoach(d.Context)}</span>
+        </div>
+      )}
       {d.Context && tips.length > 0 && (
         <ContextCoach
           key={item.Key + ":" + snapshot}

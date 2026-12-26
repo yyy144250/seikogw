@@ -4,7 +4,7 @@ import { api } from "./desktop";
 import { usd } from "./activity";
 import { SessionSample } from "./SessionFindings";
 import { buckets } from "./contextShape";
-import { targetLabel, type CoachTarget } from "./contextCoach";
+import { coachTargets, targetLabel, type CoachTarget } from "./contextCoach";
 import { contextChange, targetChange } from "./contextMetrics";
 import {
   checkHint,
@@ -37,15 +37,15 @@ export function CostCheckPanel({
   const [state, set] = useState<Status>({ check: null, busy: "read" });
   const { check, busy, failed, readAt, cleared } = state;
   const saved = hasMarker(check);
-  const label = targetLabel(saved ? check?.Target : target);
+  const label = targetLabel(check?.Target);
   const change = check && label && targetChange(check);
   const revision = useRef(0);
 
-  async function run(action: CheckAction) {
+  async function run(action: CheckAction, selected?: CoachTarget) {
     const request = ++revision.current;
     set({ check, readAt, busy: action });
     try {
-      const result = await runCheck(api(), session, action, check, target);
+      const result = await runCheck(api(), session, action, check, selected);
       if (request === revision.current)
         set({ check: result, readAt: Date.now(), cleared: action === "clear" });
     } catch {
@@ -80,17 +80,12 @@ export function CostCheckPanel({
             {busy === "read" ? "正在读取…" : failed ? "重新读取" : "刷新复查"}
           </button>
         ) : (
-          <button
-            className={target ? "coachStart" : undefined}
-            disabled={!!busy}
-            onClick={() => run("start")}
-          >
-            {busy === "start"
-              ? "正在标记…"
-              : label
-                ? "跟踪" + label
-                : "从现在开始"}
-          </button>
+          <StartCheck
+            key={target || "general"}
+            target={target}
+            busy={!!busy}
+            start={(selected) => run("start", selected)}
+          />
         )}
       </div>
       {failed ? (
@@ -255,5 +250,41 @@ function ContextChange({ check }: { check: CostCheck }) {
         <small>缺少完整的入口 JSON 结构，无法比较上下文体积。</small>
       )}
     </details>
+  );
+}
+
+function StartCheck({
+  target,
+  busy,
+  start,
+}: {
+  target?: CoachTarget;
+  busy: boolean;
+  start: (v?: CoachTarget) => void;
+}) {
+  const [value, choose] = useState(target ?? "");
+  return (
+    <>
+      <select
+        aria-label="复查目标"
+        disabled={busy}
+        value={value}
+        onChange={(event) => choose(event.target.value)}
+      >
+        <option value="">整体消耗</option>
+        {coachTargets.map((t) => (
+          <option value={t} key={t}>
+            {targetLabel(t)}
+          </option>
+        ))}
+      </select>
+      <button
+        className={value ? "coachStart" : undefined}
+        disabled={busy}
+        onClick={() => start(coachTargets.find((t) => t === value))}
+      >
+        {busy ? "正在标记…" : value ? "开始跟踪" : "从现在开始"}
+      </button>
+    </>
   );
 }

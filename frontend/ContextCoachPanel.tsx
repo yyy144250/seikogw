@@ -99,7 +99,9 @@ export function ContextCoach({
       </details>
       {dailyLink ? (
         <div className="row coachScope">
-          <span className="grow">整段会话可能跨天，打开后可选择复查目标。</span>
+          <span className="grow">
+            整段会话可能跨天，请在完整会话里选一项跟踪。
+          </span>
           {dailyLink}
         </div>
       ) : (

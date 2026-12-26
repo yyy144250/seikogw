@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   coachTips,
+  quietCoach,
   coachPrompt,
   copyCoach,
   targetLabel,
@@ -80,7 +81,10 @@ test("仅在整段会话里跳转，回落和证据不足不会建议直接修�
     const day = coachTips(
       {
         ...fixture,
-        Growth: { Spike: { ...fixture.Growth.Spike, State: state } },
+        Requests: 4,
+        Growth: {
+          Spike: { ...fixture.Growth.Spike, State: state, Followups: 1 },
+        },
       },
       jsonSize,
       true,
@@ -119,4 +123,25 @@ test("忽略旧数据、未知信号、非法数值和越界样本", () => {
       [],
     );
   }
+});
+
+test("断档无法用后续调用补齐，等待中的建议只计算剩余次数", () => {
+  const profile = {
+    ...fixture,
+    Growth: {
+      Spike: { ...fixture.Growth.Spike, State: "uncertain", Followups: 1 },
+    },
+  };
+  assert.match(coachTips(profile, jsonSize)[1].action, /核对.*重叠/);
+  assert.match(
+    coachTips({ ...profile, Requests: 4 }, jsonSize)[1].action,
+    /下一次/,
+  );
+  assert.match(quietCoach({ Measured: 0 }), /缺少/);
+  assert.match(quietCoach({ Measured: 3, Legacy: 3 }), /旧版/);
+  assert.match(quietCoach({ Measured: 1, Requests: 1 }), /只有一次/);
+  assert.match(
+    quietCoach({ Measured: 2, Requests: 2, Growth: { Compared: 0 } }),
+    /无法比较/,
+  );
 });

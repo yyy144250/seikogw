@@ -11,12 +11,18 @@
 
 - [Sequence 和 Difference](../internal/requestshape/growth.go)按请求开始时间、入库顺序处理同一会话。保留两个相邻样本和最晚结束时间，等下一次开始才确定重叠。缺少有效结构或时间、分类版本不同以及时间重叠时不计算变化。按毫秒保守判断，结束与开始落在同一毫秒也算重叠。日报从 `session_busy` 索引补充跨零点的结束时间，不带入昨天的体积。
 - [SessionGrowth](../internal/store/session_growth.go)在快照内的会话索引上计算序号、前序最晚结束和下一次开始，仅读取目标页及前一条事件。换页仍能对照相邻请求。分页限制的是事件解析与传输，排序仍需处理整段会话的索引行。[GrowthTimeline](../frontend/GrowthTimeline.tsx)校验快照、页边界和全局序号，页内选点复用已加载的记录。
-- 点追踪时，[SessionCarryTrail](../internal/store/session_carry_trail.go)按同一快照扫描工具摘要，复用调用编号和结果摘要索引。桌面通过本机记录编号查看前后样本，MCP 只传合计与分类增减。
+- 点追踪时，[SessionCarryTrail](../internal/store/session_carry_trail.go)按同一快照扫描工具摘要，复用调用编号和结果摘要索引。桌面通过本机记录编号查看前后样本，MCP 只提供聚合数据与固定建议。
+
+### 上下文优化助手
+
+- [增长判断](../internal/requestshape/spike.go)复用相邻请求比较，只保留两次待核对的增长和一个展示样本。比较在下一次请求开始后再确认，遇到缺测、重叠或不同分类版本就结束当前观察。优先展示连续两次仍偏大的增长，再按净增长和发生顺序选择。完整会话的序号可打开时间线，日报中的序号不能用于整段会话。
+- [建议排序](../internal/store/context_coach.go)只引用同一份报告中的重复结果榜、增长记录和突出类别，无需额外查询。优先级依次为频繁携带、持续增长、长期占比较高、其余增长。每类最多一条。[桌面提示](../frontend/contextCoach.ts)只取固定语句和统计数字。样本链接单独使用。[只读 MCP](../internal/agentdata/context_advice.go)投影固定枚举和数字，不提供工具名、请求序号和复查操作。
+- [桌面回归](../cmd/seikogw/coach_journey_test.go)在临时库验证跨日定位、工具结果复用、标记、换模型排除、重新打开与清除。运行 `go test ./cmd/seikogw -run '^TestDesktopCoachJourney$' -count=1`。
 
 ## 从会话证据到调整前后复查
 
 - [会话观察](../internal/store/session_findings.go)延迟一条请求再判断相邻样本，排除时间重叠。输入与缓存检查复用入口、模型、账号、协议和配置证据。[优化建议](../internal/store/cost_opportunity.go)从工具重复携带和可比请求中选取一个例子。日报仅按[当天范围和入库快照](../internal/store/daily_opportunities.go)读取前五会话的证据，跨天复盘复用相同选择逻辑。
-- [观察标记](../internal/store/cost_watch.go)按本机会话键保存在 SQLite，只增加会话键、入库水位和毫秒时间。重复创建不会覆盖旧标记，删除要匹配创建时间。概览只查标记和名称。进入会话或手动刷新时，[复查查询](../internal/store/cost_recheck.go)在两个水位分别解析会话归属，先检查时间重叠，再按基准侧最近一条合格请求固定条件。新入库但早于时间切点的请求不能充当后续样本。
+- [观察标记](../internal/store/cost_watch.go)按本机会话键保存在 SQLite，记录会话键、入库水位、毫秒时间及可选的目标分类。旧表增补目标列，空值沿用整体消耗复查。重复创建不会覆盖旧标记，删除要匹配创建时间。概览默认只查标记和名称，点「看变化」时再校验所选标记的时间和目标。进入会话或手动刷新时，[复查查询](../internal/store/cost_recheck.go)在两个水位分别解析会话归属，先检查时间重叠，再按基准侧最近一条合格请求固定条件。新入库但早于时间切点的请求不能充当后续样本。
 - [桌面面板](../frontend/CostCheckPanel.tsx)独立刷新复查结果，保持原复盘的历史快照。建议和前后样本都可以在对应快照打开。只读 MCP 通过[独立字段映射](../internal/agentdata/optimization.go)提供建议，不暴露本机链接和观察标记。
 - 用 `go test ./internal/server ./cmd/seikogw -run '^Test(NativeCodex|Desktop)CostJourney$'` 核对原生订阅的受限指标、旧日报和实时标记的边界。测试使用模拟响应和临时数据库。
 

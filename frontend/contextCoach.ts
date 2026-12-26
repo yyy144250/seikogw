@@ -29,6 +29,17 @@ const targets = {
 } as const;
 
 export type CoachTarget = keyof typeof targets;
+export const coachTargets = Object.keys(targets) as CoachTarget[];
+
+export function quietCoach(report: ContextReport) {
+  if (!report.Measured) return "缺少请求体积记录，暂时无法判断。";
+  if (report.Legacy === report.Measured)
+    return "只有旧版记录，可先复查整体消耗。";
+  if (report.Requests < 2) return "还只有一次请求，暂时看不出变化。";
+  if (!report.Growth?.Compared)
+    return "请求缺测或时间重叠，暂时无法比较相邻变化。";
+  return "已测到的请求未触发大幅增长或频繁携带提醒。";
+}
 export type Advice = {
   Kind: "carry" | "spike" | "recurring";
   Target: CoachTarget;
@@ -124,15 +135,25 @@ export function coachTips(
           size(s.Delta);
         const lead = target === "total" ? "" : label + "增幅最大。";
         if (s.State === "sustained") {
-          evidence = lead + "随后两次仍保留至少一半增量。";
+          evidence =
+            lead + "随后两次的总体积仍保留至少一半增量，内容组成可能不同。";
         } else if (s.State === "reverted") {
-          evidence = lead + "后续很快回落，增量剩下不到一半。";
+          evidence = lead + "随后请求总体积很快回落，增量剩下不到一半。";
           step = "暂时不用调整。再遇到大段输入时，先确认是否只需用一次。";
           instruction =
             "不需要修改工具或规则。后续再遇到长材料时，先摘录相关片段，并保留验证依据。";
+        } else if (s.Index + s.Followups < report.Requests) {
+          evidence =
+            lead + "随后记录无法连续比较，无法判断总体积是否持续偏大。";
+          step = "先核对附近的请求是否重叠或缺少记录。";
+          instruction =
+            "这段记录有缺口。不要凭后来的请求推断当时的原因，先保持设置不变。";
         } else {
-          evidence = lead + "可比较的后续请求不足，还看不出是否持续。";
-          step = "先照常继续，再看接下来两次是否仍偏大。";
+          evidence = lead + "还没有足够的相邻请求判断总体积是否持续偏大。";
+          step =
+            s.Followups === 1
+              ? "先照常继续，再看下一次是否仍偏大。"
+              : "先照常继续，再看接下来两次是否仍偏大。";
           instruction =
             "暂不改变设置。先指出接下来的任务是否还需要之前的大段材料，信息不足就说明。";
         }

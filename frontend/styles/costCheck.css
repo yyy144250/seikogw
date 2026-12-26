@@ -15,7 +15,7 @@
 }
 .costCheck > [role] {
   display: block;
-  margin-top: 6px;
+  margin: 6px 0;
 }
 .costCheck > [role="alert"] {
   color: #ad451f;
@@ -83,4 +83,14 @@
 .costCheck > [role="status"] {
   color: var(--muted);
   font-size: 12px;
+}
+.costCheck > .row {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.costCheck > .row > select {
+  max-width: 100%;
+  height: 32px;
+  padding-inline: 9px;
+  font-size: 13px;
 }

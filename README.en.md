@@ -8,7 +8,9 @@ In the macOS development build, open **设置 → Agent 数据** to let Codex or
 
 ## Trace a request from the workspace
 
-In the development build, open **概览 → 成本优化与日报** for suggestions based on today's five highest-token sessions. Inspect the evidence, then open **查看完整会话 → 从现在开始** before trying one change in the same chat. Use **概览 → 复查消耗** to compare up to three qualifying calls on each side. Changes in workload can also affect the numbers.
+In the development build, open **概览 → 成本优化与日报** for suggestions based on today's five highest-token sessions. Open **查看完整会话 → 上下文优化助手** and inspect repeated tool results, abrupt increases or a recurring large component. Select a category and click **开始跟踪** before trying one change in the same chat. Use **概览 → 看变化** to compare up to three qualifying calls on each side. Changes in workload can also affect the numbers.
+
+The [context coach](docs/screenshots/context-coach.png) prepares a local instruction for Codex. Preview or copy it into the original conversation. You can also ask that conversation to prepare a handoff for a new chat. The coach sends nothing automatically. Each chat has its own baseline.
 
 Open **会话 → 上下文分析 → 增长时间线** to find the largest measured increase between consecutive requests. Select a bar to compare the two payloads and trace later copies of a tool result. The [sample](docs/screenshots/context-growth.png) highlights request 8. Request 13 is larger, but request 12 lacks a measurement, so its change is unknown. The separate token chart uses upstream counts.
 
