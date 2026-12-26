@@ -87,7 +87,15 @@ func (s *Store) CostRecheck(key string, snapshot, cutAt int64) (CostRecheck, err
 	if err != nil {
 		return r, err
 	}
+	return readCostRecheck(rows, r, cutAt, nil)
+}
+
+// observe receives eligible calls, including overflow, in the same order
+// used to select the two windows. Discard observations if the check changes.
+func readCostRecheck(rows *sql.Rows, r CostRecheck, cutAt int64, observe func(before bool, e *insight.Event)) (CostRecheck, error) {
 	defer rows.Close()
+	snapshot := r.Snapshot
+	var err error
 
 	// Visit the original side newest first. Its most recent eligible call
 	// fixes the conditions for both sides, independent of follow-up results.
@@ -125,6 +133,9 @@ func (s *Store) CostRecheck(key string, snapshot, cutAt int64) (CostRecheck, err
 		case len(before) > 0 && !sameSessionConditions(before[0], &e):
 			w.ExcludedBy.Conditions++
 		default:
+			if observe != nil {
+				observe(seq <= snapshot, &e)
+			}
 			if len(*selected) == 3 {
 				w.Overflow++
 				continue
