@@ -224,6 +224,8 @@ declare global {
           ProjectOptions():Promise<Array<{Key:string;Label:string}>>;
           ProjectHealth(days:number):Promise<import("./projectHealth").HealthReport>;
           ProjectDrivers(q:import("./projectHealth").Selection):Promise<import("./projectHealth").Drivers>;
+          ProjectContext(q:import("./projectHealth").Selection):Promise<import("./projectHealth").ContextScope>;
+          ProjectFollowups(id:string):Promise<import("./projectHealth").Followups>;
           Portfolio(q:import("./Explore").Range & {Project?:string}):Promise<import("./Portfolio").Portfolio>;
           Diagnose(q:import("./Explore").Range):Promise<import("./Incidents").Diagnosis>;
           BaselineMetrics(id:number,base:string,request:string): Promise<import("./EnvironmentMetrics").Metrics>;

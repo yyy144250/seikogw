@@ -3,6 +3,7 @@ import { ChevronLeft } from "lucide-react";
 import { api } from "./desktop";
 import { useReport } from "./Explore";
 import { Trend } from "./UsageCharts";
+import { ProjectEvidence } from "./ProjectEvidence";
 import { fmt, usd, type Query } from "./activity";
 import { money, tokens, type Usage } from "./usageFacts";
 import { purposeName } from "./purpose";
@@ -70,6 +71,7 @@ export function ProjectHealthCase({
                 open({ ...healthQuery(q, row.Key, side), ...filters })
               }
             />
+            <ProjectEvidence q={q} open={open} requests={row.After.Requests} />
             <article>
               <Trend
                 series={data.Series}

@@ -127,3 +127,68 @@ export function groupQuery(
     ...(mode === "Targets" ? { Target: group.Key } : { Purpose: group.Key }),
   };
 }
+export type ContextExample = {
+  RequestID: string;
+  Kind: "spike" | "recurring" | "carry";
+  Target: string;
+  State: string;
+  At: number;
+  Bytes: number;
+  Count: number;
+  Requests: number;
+  Partial: boolean;
+};
+export type ContextScope = {
+  Sessions: number;
+  Requests: number;
+  MissingSession: number;
+  Measured: number;
+  Legacy: number;
+  Invalid: number;
+  PartialSessions: number;
+  Advised: number;
+  Carry: number;
+  Spike: number;
+  Recurring: number;
+  Examples: ContextExample[];
+};
+type FollowWindow = { Samples: number; MeanBytes: number; LastAt: number };
+export type Followup = {
+  Key: string;
+  Name: string;
+  Target: string;
+  CutAt: number;
+  Limited: boolean;
+  State: string;
+  Before: FollowWindow;
+  After: FollowWindow;
+  Recent: FollowWindow;
+};
+export type Followups = { Rows: Followup[]; Truncated: boolean };
+
+export function followupState(x: Followup) {
+  if (x.State === "changed") return "原样本已变化，无法比较";
+  if (x.Before.Samples < 3) return "标记前不足 3 次，无法比较";
+  if (x.After.Samples < 3) return "等待调整后 3 次同条件请求";
+  if (x.Recent.Samples < 3) return "等待后续日期的 3 次同条件请求";
+  switch (x.State) {
+    case "sustained":
+      return "首次和近期均低于调整前";
+    case "rebounded":
+      return "首次下降，近期已回到原水平或更高";
+    case "no_drop":
+      return "首次复查未下降";
+    default:
+      return "缺少比较依据";
+  }
+}
+export function growthLabel(state: string) {
+  switch (state) {
+    case "sustained":
+      return "随后两次总体积仍较高";
+    case "reverted":
+      return "总体积很快回落";
+    default:
+      return "后续证据不足";
+  }
+}

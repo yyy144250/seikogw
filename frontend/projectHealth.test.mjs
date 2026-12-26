@@ -95,3 +95,17 @@ test("Drivers drill down to the source, period and snapshot actually selected", 
     Snapshot: 122,
   });
 });
+import { followupState, growthLabel } from "./projectHealth.ts";
+test("Don't present a sustained effect when windows are incomplete", () => {
+  const full = { Samples: 3 },
+    few = { Samples: 2 };
+  const f = { Before: full, After: full, Recent: full, State: "sustained" };
+  assert.match(followupState(f), /均低于/);
+  assert.match(followupState({ ...f, Recent: few }), /后续日期/);
+  assert.match(followupState({ ...f, After: few }), /等待调整/);
+  assert.match(followupState({ ...f, Before: few }), /不足/);
+  assert.match(followupState({ ...f, State: "changed" }), /原样本/);
+  assert.match(followupState({ ...f, State: "rebounded" }), /回到/);
+  assert.match(followupState({ ...f, State: "other" }), /缺少/);
+  assert.match(growthLabel("uncertain"), /证据不足/);
+});

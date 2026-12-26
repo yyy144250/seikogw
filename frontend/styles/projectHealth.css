@@ -253,3 +253,50 @@
   opacity: 1;
   color: var(--muted);
 }
+.projectEvidence,
+.projectCheck,
+.scopeEvidence {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 9px;
+  font-size: 13px;
+}
+.body .projectEvidence .disclosure {
+  margin: 0;
+  background: white;
+}
+.projectEvidence .disclosureBody {
+  padding: 15px 18px;
+  border-top: 1px solid var(--line);
+}
+.projectExample,
+.projectCheck {
+  border-block-start: 1px solid var(--line);
+  padding: 12px 0 5px;
+}
+.projectExample .grow {
+  flex-basis: 235px;
+}
+.projectExample button {
+  font-size: 12px;
+  height: 30px;
+}
+.projectWindows {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border-radius: 9px;
+  background: #f6f8fb;
+  gap: 12px;
+  padding: 10px 14px;
+}
+.projectWindows b {
+  margin: 3px 0;
+  font-size: 15px;
+}
+.body .caseMath summary {
+  list-style: revert;
+  width: fit-content;
+}
+.body .caseMath summary::-webkit-details-marker {
+  display: inline-block;
+}
