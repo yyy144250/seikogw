@@ -10,6 +10,7 @@ import (
 // the five buckets. Samples and tool names are local to the desktop.
 type ContextReport struct {
 	requestshape.Profile
+	Pattern                     *requestshape.Pattern
 	RepeatCount, UnknownRepeats int
 	RepeatBytes                 int64
 	Partial                     bool
@@ -30,7 +31,7 @@ func (g *sessionEvidence) add(e *insight.Event) {
 
 func (g *sessionEvidence) context(c Carriage) ContextReport {
 	return ContextReport{
-		Profile:     g.profile,
+		Profile: g.profile, Pattern: g.profile.Recurring(),
 		RepeatCount: c.Count, UnknownRepeats: c.Unknown, RepeatBytes: c.Bytes,
 		Partial: c.Partial, Repeated: g.carriage.leaders(),
 	}

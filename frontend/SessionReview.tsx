@@ -2,7 +2,7 @@ import { ContextProfile } from "./ContextProfile";
 import type { ContextReport } from "./contextMetrics";
 import { CostCheckPanel } from "./CostCheckPanel";
 import { CostFocus } from "./CostFocus";
-import { type CostOpportunity, otherFindings } from "./costOpportunity";
+import { contextTrial, type CostOpportunity, otherFindings } from "./costOpportunity";
 import { SessionSpend } from "./SpendBreakdown";
 import type { Spend, Carriage } from "./sessionSpend";
 import { SessionHandoffs } from "./SessionHandoffs";
@@ -69,6 +69,7 @@ export function SessionReview({
   if (!data) return notice;
   const d = data,
     t = d.Totals;
+  const focus = d.Opportunity ?? contextTrial(d.Context);
   const count = t.Requests - d.Protected;
   async function choose() {
     set(true);
@@ -110,9 +111,10 @@ export function SessionReview({
           snapshot={snapshot}
         />
       )}
-      {d.Opportunity && (
+      {focus && (
         <CostFocus
-          opportunity={d.Opportunity}
+          key={item.Key + focus.Kind}
+          opportunity={focus}
           session={item.Key}
           snapshot={snapshot}
         />

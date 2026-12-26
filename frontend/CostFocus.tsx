@@ -6,7 +6,7 @@ import { SessionLink } from "./SessionLink";
 import {
   copyOpportunity,
   opportunityText,
-  type CostOpportunity,
+  type Suggestion,
 } from "./costOpportunity";
 import { dayContext, type DaySpend } from "./daySpend";
 import "./styles/costFocus.css";
@@ -16,7 +16,7 @@ export function CostFocus({
   daily = false,
   ...scope
 }: {
-  opportunity: CostOpportunity;
+  opportunity: Suggestion;
   daily?: boolean;
   session: string;
   snapshot: number;
@@ -59,21 +59,23 @@ export function CostFocus({
           </small>
         )}
       </div>
-      <div className="row costSamples">
-        <SessionSample {...scope} id={o.PreviousID}>
-          {carry ? "首次携带" : "前一条请求"}
-        </SessionSample>
-        <SessionSample {...scope} id={o.ID}>
-          {carry ? "最近携带" : "后一条请求"}
-        </SessionSample>
-        {daily && (
-          <SessionLink
-            id={o.ID}
-            snapshot={scope.snapshot}
-            label="查看完整会话"
-          />
-        )}
-      </div>
+      {o.Kind !== "recurring_part" && (
+        <div className="row costSamples">
+          <SessionSample {...scope} id={o.PreviousID}>
+            {carry ? "首次携带" : "前一条请求"}
+          </SessionSample>
+          <SessionSample {...scope} id={o.ID}>
+            {carry ? "最近携带" : "后一条请求"}
+          </SessionSample>
+          {daily && (
+            <SessionLink
+              id={o.ID}
+              snapshot={scope.snapshot}
+              label="查看完整会话"
+            />
+          )}
+        </div>
+      )}
     </div>
   );
 }

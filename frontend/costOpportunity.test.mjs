@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   copyOpportunity,
+  contextTrial,
   opportunityText,
   otherFindings,
 } from "./costOpportunity.ts";
@@ -98,4 +99,29 @@ test("已展示的建议及已分组的消耗不再列作其他观察", () => {
   assert.deepEqual(otherFindings(all, true, growth), [drop]);
   assert.deepEqual(otherFindings(all, false, drop), [failure, growth]);
   assert.deepEqual(otherFindings(all, false, null), all);
+});
+
+test("重复占大头仅建议试验，提示按固定类别选择且不带测量数据", async () => {
+  assert.equal(contextTrial(), undefined);
+  for (const Part of ["other", "constructor", "private", "__proto__"])
+    assert.equal(contextTrial({ Pattern: { Part } }), undefined);
+  for (const [Part, phrase] of [
+    ["instructions", /保留所有适用规则/],
+    ["tools", /按需加载/],
+    ["messages", /总结/],
+    ["results", /行号/],
+  ]) {
+    const o = contextTrial({
+      Requests: 11,
+      Pattern: { Part, Hits: 9, ID: "private" },
+    });
+    const text = opportunityText(o);
+    assert.match(text.fact, /11 次请求里，9 次/);
+    assert.match(text.detail, /可能各不相同/);
+    assert.match(text.prompt, phrase);
+    let copied;
+    await copyOpportunity(o, async (s) => { copied = s; });
+    assert.equal(copied, text.prompt);
+    assert.doesNotMatch(copied, /private|11 次|KiB/);
+  }
 });

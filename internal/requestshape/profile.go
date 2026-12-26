@@ -16,6 +16,7 @@ type Profile struct {
 	Requests, Measured, Invalid, Legacy int
 	Total                               Totals
 	Peak, Latest                        *Sample
+	prominent                           [4]int
 }
 
 // Observe visits requests in start time and journal order, retaining only
@@ -33,6 +34,12 @@ func (p *Profile) Observe(id string, s *Shape) {
 	p.Measured++
 	if s.Version == 0 {
 		p.Legacy++
+	} else {
+		for i, size := range [...]int{s.Instructions, s.Tools, s.Messages, s.Results} {
+			if size >= 8<<10 && size*2 > s.Total {
+				p.prominent[i]++
+			}
+		}
 	}
 	t := &p.Total
 	t.Total += int64(s.Total)
@@ -51,4 +58,21 @@ func (p *Profile) Observe(id string, s *Shape) {
 		}
 		*p.Peak = *p.Latest
 	}
+}
+
+// Pattern identifies a recurring large part, not identical content or a
+// saving. Missing, invalid and legacy samples count only in the denominator.
+type Pattern struct {
+	Part string
+	Hits int
+}
+
+func (p *Profile) Recurring() *Pattern {
+	for i, hits := range p.prominent {
+		if hits >= 3 && hits*3 >= p.Requests*2 {
+			names := [...]string{"instructions", "tools", "messages", "results"}
+			return &Pattern{Part: names[i], Hits: hits}
+		}
+	}
+	return nil
 }

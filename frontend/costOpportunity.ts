@@ -1,3 +1,4 @@
+import type { ContextReport } from "./contextMetrics";
 import type { SessionFinding } from "./SessionFindings";
 
 export type CostOpportunity = Omit<SessionFinding, "Kind"> & {
@@ -32,7 +33,37 @@ const parts = {
   ],
 } as const;
 
-export function opportunityText(o: CostOpportunity) {
+type Trial = {
+  Kind: "recurring_part";
+  Part: keyof typeof parts;
+  Hits: number;
+  Samples: number;
+};
+
+export function contextTrial(report?: ContextReport): Trial | undefined {
+  const signal = report?.Pattern;
+  if (!report || !signal || !Object.hasOwn(parts, signal.Part)) return;
+  return {
+    Kind: "recurring_part",
+    Part: signal.Part as keyof typeof parts,
+    Hits: signal.Hits,
+    Samples: report.Requests,
+  };
+}
+
+export type Suggestion = CostOpportunity | Trial;
+
+export function opportunityText(o: Suggestion) {
+  if (o.Kind === "recurring_part") {
+    const [name, prompt] = parts[o.Part];
+    const label = o.Part === "messages" ? "消息与输入" : name;
+    return {
+      fact: `${o.Samples} 次请求里，${o.Hits} 次的${label}超过入口 JSON 的一半`,
+      detail:
+        "每次至少 8 KiB，至少出现 3 次且覆盖三分之二的请求。内容可能各不相同，先小范围试一次再复查。",
+      prompt,
+    };
+  }
   if (o.Kind === "tool_carry") {
     return {
       fact: `同一份工具结果又被带入 ${o.Hits} 次请求，额外携带 ${o.Bytes.toLocaleString()} B`,
@@ -82,7 +113,7 @@ export function otherFindings(
 }
 
 export async function copyOpportunity(
-  o: CostOpportunity,
+  o: Suggestion,
   write: (text: string) => Promise<unknown>,
 ) {
   try {

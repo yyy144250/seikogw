@@ -33,3 +33,44 @@ func TestProfileLongSession(t *testing.T) {
 		t.Fatal(p)
 	}
 }
+
+func TestRecurringLargePart(t *testing.T) {
+	for _, part := range []string{"instructions", "tools", "messages", "results"} {
+		var p Profile
+		s := Shape{Version: Version, Total: 16383, Other: 8191}
+		*map[string]*int{"instructions": &s.Instructions, "tools": &s.Tools, "messages": &s.Messages, "results": &s.Results}[part] = 8192
+		p.Observe("1", &s)
+		p.Observe("2", &s)
+		legacy := s
+		legacy.Version = 0
+		p.Observe("old", &legacy)
+		if p.Recurring() != nil {
+			t.Fatal("legacy should not trigger a suggestion")
+		}
+		p.Observe("3", &s)
+		p.Observe("4", &s)
+		p.Observe("missing", nil)
+		if got := p.Recurring(); got == nil || got.Part != part || got.Hits != 4 {
+			t.Fatalf("%s: %+v", part, got)
+		}
+		p.Observe("invalid", &Shape{Total: 42})
+		if p.Recurring() != nil {
+			t.Fatal("must cover at least two thirds of all requests")
+		}
+	}
+	for _, shape := range []Shape{
+		{Total: 8192, Tools: 8191, Other: 1},
+		{Total: 16384, Messages: 8192, Results: 8192},
+		{Total: 16384, Other: 16384},
+	} {
+		shape.Version = Version
+		var p Profile
+		for range 5 {
+			p.Observe("small/tie/other", &shape)
+		}
+		p.Observe("outlier", &Shape{Version: Version, Total: MaxBytes, Tools: MaxBytes - 2, Other: 2})
+		if p.Recurring() != nil {
+			t.Fatal(shape)
+		}
+	}
+}
