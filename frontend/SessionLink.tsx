@@ -7,10 +7,12 @@ export function SessionLink({
   id,
   snapshot,
   label = "查看关联会话",
+  openGrowth,
 }: {
   id: string;
   snapshot?: number;
   label?: string;
+  openGrowth?: boolean;
 }) {
   const nav = useContext(Navigate);
   const within = useContext(WithinSession);
@@ -18,7 +20,11 @@ export function SessionLink({
   return (
     <button
       onClick={() => {
-        selectView("session-request", { Request: id, Snapshot: snapshot });
+        selectView("session-request", {
+          Request: id,
+          Snapshot: snapshot,
+          openGrowth,
+        });
         nav(Page.sessions);
       }}
     >

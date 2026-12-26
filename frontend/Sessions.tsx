@@ -1,8 +1,8 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ChevronRight, RefreshCw, Search } from "lucide-react";
 import { api } from "./desktop";
 import { clientName, fmt, usd } from "./activity";
-import { useReport, useView, useProjectUpdates } from "./Explore";
+import { selectView, useReport, useView, useProjectUpdates } from "./Explore";
 import { Panel } from "./Panel";
 import { RequestDetail } from "./RequestDetail";
 import { SessionReview } from "./SessionReview";
@@ -18,22 +18,30 @@ import {
 } from "./sessionCenter";
 import "./styles/sessions.css";
 
+type SessionDrill = SessionQuery & { openGrowth?: boolean };
+
 export default function Sessions() {
   const [q, set] = useView<SessionQuery>("session-filter", {});
-  const [request, jump] = useView<SessionQuery | null>("session-request", null);
+  const [request, jump] = useView<SessionDrill | null>("session-request", null);
+  const { openGrowth, ...query } = request ?? {};
+  // 自动展开只对本次跳转生效。查询及返回页面时保留的仍是原会话条件。
+  useEffect(() => {
+    if (openGrowth) selectView("session-request", query);
+  }, [request]);
   const [stamp, refresh] = useState(0);
   const [active, pick] = useState("");
   const [last, mark] = useView("session-last", "");
   const list = useReport([q, stamp], () => api().Sessions(q));
   const sessions = useSessionSelection(list.data?.Snapshot);
   const reload = () => {
+    if (openGrowth) jump(query);
     sessions.clear();
     refresh((n) => n + 1);
   };
   useProjectUpdates(reload);
   const focus = useReport(
-    [request, stamp],
-    () => api().Sessions(request!),
+    [query, stamp],
+    () => api().Sessions(query),
     !!request,
   );
   const clear = () => {
@@ -167,6 +175,7 @@ export default function Sessions() {
       {item && snapshot ? (
         <SessionDetail
           item={item}
+          openGrowth={openGrowth}
           snapshot={snapshot}
           close={clear}
           reload={reload}
@@ -262,11 +271,13 @@ function SessionFilters({
 }
 function SessionDetail({
   item,
+  openGrowth,
   snapshot,
   close,
   reload,
 }: {
   item: SessionSummary;
+  openGrowth?: boolean;
   snapshot: number;
   close: () => void;
   reload: () => void;
@@ -318,7 +329,12 @@ function SessionDetail({
             </form>
             {error && <small role="alert">{error}</small>}
           </details>
-          <SessionReview item={item} snapshot={snapshot} close={close} />
+          <SessionReview
+            item={item}
+            snapshot={snapshot}
+            close={close}
+            openGrowth={openGrowth}
+          />
           {calls.notice}
           {calls.data && <SessionTimeline rows={calls.data} open={open} />}
           {item.Count > 30 && (

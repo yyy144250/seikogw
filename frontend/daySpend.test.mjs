@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { dayContext, dailyQuery, dayShare } from "./daySpend.ts";
+import { dayContext, dayGrowth, dailyQuery, dayShare } from "./daySpend.ts";
 
 test("日报明细沿用概览的水位、当地日界和截至毫秒", () => {
   const d = { Snapshot: 50, Day: 100, AsOf: 450 };
@@ -44,4 +44,33 @@ test("日报仅按会话键匹配今日上下文，切换用途或遇到榜外�
   for (const key of ["three", "constructor", "__proto__"])
     assert.equal(dayContext(d, true, key), undefined);
   assert.equal(dayContext({}, true, "one"), undefined);
+});
+
+test("日报只显示今日会话相邻请求的字节差，跨天时间线另行打开", () => {
+  const Growth = {
+    Requests: 5,
+    Compared: 2,
+    Rise: { Index: 2, Delta: 1536, Part: "results", PartDelta: 1800 },
+    Fall: { Index: 5, Delta: -736 },
+  };
+  const d = { Contexts: { s: { Growth } } };
+  assert.equal(
+    dayGrowth(dayContext(d, true, "s")),
+    "今日 2 对相邻请求可比 · 最多增加 1,536 字节 · 最多减少 736 字节",
+  );
+  assert.equal(dayGrowth(dayContext(d, false, "s")), undefined);
+  assert.equal(dayGrowth(dayContext(d, true, "other")), undefined);
+  assert.equal(dayGrowth({ Requests: 5 }), undefined);
+});
+
+test("今日没有可比相邻请求、可比但持平和只有降幅各自说明", () => {
+  const show = (changes) =>
+    dayGrowth({ Growth: { Requests: 3, Compared: 0, ...changes } });
+  assert.match(show({ Requests: 1 }), /仅 1 次/);
+  assert.match(show({}), /没有可比较/);
+  assert.match(show({ Compared: 1 }), /入口体积均持平/);
+  assert.equal(
+    show({ Compared: 1, Fall: { Index: 2, Delta: -32 } }),
+    "今日 1 对相邻请求可比 · 最多减少 32 字节",
+  );
 });

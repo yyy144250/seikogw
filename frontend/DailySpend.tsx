@@ -11,7 +11,7 @@ import { ActivityPanel } from "./ActivityPanel";
 import { RequestDetail } from "./RequestDetail";
 import { fmt, usd, type Query, type Activity } from "./activity";
 import { purposeName } from "./purpose";
-import { dayContext, dayShare, dailyQuery, type DaySpend, type Cutoff } from "./daySpend";
+import { dayContext, dayGrowth, dayShare, dailyQuery, type DaySpend, type Cutoff } from "./daySpend";
 import "./styles/daySpend.css";
 
 export default function DailySpend({
@@ -158,7 +158,9 @@ function Report({ d }: { d: DaySpend }) {
       <small>
         共 {ranks.Count} 组，最多显示前五组 ·{" "}
         {cost ? "占今日已计价小计，订阅不折算金额" : "占今日上报 Token，含订阅"}{" "}
-        · 完整会话可能跨天
+        {sessions && (d.Contexts
+          ? "· 入口 JSON 只统计今日上报 Token 前五会话的当天请求。整段时间线沿用本次快照，可能跨天。"
+          : "· 完整会话可能跨天")}
       </small>
       {!rows.length && (
         <small>此分组没有可排名记录，试试切换到请求用途。</small>
@@ -168,6 +170,7 @@ function Report({ d }: { d: DaySpend }) {
         const share = dayShare(g.Totals, t, cost);
         const title = name(g.Kind);
         const context = dayContext(d, sessions, g.Kind);
+        const growth = dayGrowth(context);
         return (
           <div className="row daySource" key={g.Kind}>
             <div className="grow">
@@ -179,8 +182,9 @@ function Report({ d }: { d: DaySpend }) {
                 {g.Totals.Known} 次，计价 {g.Totals.Priced} 次
               </small>
               <DailyContext profile={context} compact />
+              {growth && <small className="dayGrowth">{growth}</small>}
             </div>
-            <div className="dayLinks">
+            <div className={growth ? "dayLinks withTimeline" : "dayLinks"}>
               <button onClick={() => open(id)}>
                 {cost ? "费用最高" : "用量最高"}
               </button>
@@ -201,7 +205,15 @@ function Report({ d }: { d: DaySpend }) {
                 <SessionLink
                   id={id}
                   snapshot={d.Snapshot}
-                  label={context?.Measured ? "会话上下文" : "完整会话"}
+                  label="完整会话"
+                />
+              )}
+              {growth && (
+                <SessionLink
+                  id={id}
+                  snapshot={d.Snapshot}
+                  label="查看整段时间线"
+                  openGrowth
                 />
               )}
             </div>
@@ -220,7 +232,6 @@ function Report({ d }: { d: DaySpend }) {
         </div>
       )}
       <small>
-        {sessions && d.Contexts && "上下文按入口 JSON 字节统计，仅覆盖今日上报 Token 前五的会话。"}
         同一批请求可按会话或用途查看，两个维度不能相加。关闭后刷新概览可纳入新记录。
       </small>
       {detail && <ActivityPanel {...detail} close={() => show(undefined)} />}

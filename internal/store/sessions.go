@@ -22,6 +22,7 @@ CREATE TABLE IF NOT EXISTS session_index (
 );
 CREATE INDEX IF NOT EXISTS by_session ON session_index(sid,seq);
 CREATE INDEX IF NOT EXISTS session_recent ON session_index(sid,at,seq) WHERE sid<>'';
+CREATE INDEX IF NOT EXISTS session_busy ON session_index(ended,at) WHERE ended>at;
 CREATE INDEX IF NOT EXISTS by_parent ON session_index(scope,parent) WHERE parent<>'';
 CREATE INDEX IF NOT EXISTS by_response ON session_index(scope,response) WHERE response<>'';
 CREATE TABLE IF NOT EXISTS session_names(sid TEXT PRIMARY KEY,name TEXT NOT NULL);

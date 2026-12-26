@@ -119,3 +119,9 @@ func (q *Sequence) advance() {
 
 // Report flushes a copy so repeated reads cannot count the last step twice.
 func (q Sequence) Report() Growth { q.advance(); return q.g }
+
+// IncludePriorEnd excludes overlaps at a time-window boundary without counting
+// the earlier request's bytes or using it as a comparison baseline.
+func (q *Sequence) IncludePriorEnd(end int64) {
+	q.until = max(q.until, end)
+}

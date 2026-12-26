@@ -25,6 +25,9 @@ func (s *Store) dailyOpportunities(d *DailySpend, inherited map[string]string) e
 		evidence[row.Kind] = &sessionEvidence{}
 		keys = append(keys, row.Kind)
 	}
+	if err := s.dailyOverlap(d, evidence); err != nil {
+		return err
+	}
 	// session_index already excludes relay, offline and demo calls. Resolve
 	// headerless calls from the same parent map used by the ranking.
 	ranked, err := json.Marshal(keys)
@@ -72,4 +75,38 @@ func (s *Store) dailyOpportunities(d *DailySpend, inherited map[string]string) e
 		}
 	}
 	return nil
+}
+
+// A call started yesterday can still overlap today's first steps. Query only
+// the compact index and resolve headerless calls against the same watermark.
+func (s *Store) dailyOverlap(d *DailySpend, groups map[string]*sessionEvidence) error {
+	rows, err := s.db.Query(`SELECT sid,id,ended FROM session_index
+ WHERE ended>=? AND at<? AND ended>at AND seq<=?`, d.Day, d.Day, d.Snapshot)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	var ids []string
+	pending := map[string]int64{}
+	for rows.Next() {
+		var key, id string
+		var end int64
+		if err := rows.Scan(&key, &id, &end); err != nil {
+			return err
+		}
+		if key == "" {
+			ids = append(ids, id)
+			pending[id] = end
+		} else if g := groups[key]; g != nil {
+			g.sequence.IncludePriorEnd(end)
+		}
+	}
+	if err := rows.Err(); err != nil || len(ids) == 0 {
+		return err
+	}
+	return s.sessionKeys(ids, d.Snapshot, func(id, key string) {
+		if g := groups[key]; g != nil {
+			g.sequence.IncludePriorEnd(pending[id])
+		}
+	})
 }

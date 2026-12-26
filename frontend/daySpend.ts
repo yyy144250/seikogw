@@ -51,3 +51,21 @@ export function dayContext(d: DaySpend, sessions: boolean, key: string) {
   if (sessions && d.Contexts && Object.hasOwn(d.Contexts, key))
     return d.Contexts[key];
 }
+
+export function dayGrowth(profile?: ContextReport) {
+  const g = profile?.Growth;
+  if (!g?.Requests) return;
+  if (g.Requests === 1) return "今日仅 1 次请求，无法比较相邻变化";
+  if (!g.Compared) return "今日没有可比较的相邻请求";
+  const changes = [
+    g.Rise && "最多增加 " + g.Rise.Delta.toLocaleString("zh-CN") + " 字节",
+    g.Fall &&
+      "最多减少 " + Math.abs(g.Fall.Delta).toLocaleString("zh-CN") + " 字节",
+  ].filter(Boolean);
+  return (
+    "今日 " +
+    g.Compared.toLocaleString("zh-CN") +
+    " 对相邻请求可比 · " +
+    (changes.join(" · ") || "入口体积均持平")
+  );
+}

@@ -53,10 +53,12 @@ export type SessionReport = {
 
 export function SessionReview({
   item,
+  openGrowth,
   snapshot,
   close,
 }: {
   item: SessionSummary;
+  openGrowth?: boolean;
   snapshot: number;
   close: () => void;
 }) {
@@ -107,6 +109,7 @@ export function SessionReview({
         <ContextProfile
           key={"context-" + item.Key}
           profile={d.Context}
+          openGrowth={openGrowth}
           session={item.Key}
           snapshot={snapshot}
         />

@@ -36,3 +36,19 @@
   width: 10em;
   max-width: 100%;
 }
+.daySource .dayGrowth {
+  color: #365689;
+}
+.daySource .withTimeline {
+  display: grid;
+  grid-template-columns: auto auto;
+}
+.daySource .withTimeline button {
+  height: 32px;
+  font-size: 13px;
+  padding-inline: 10px;
+}
+.daySource .withTimeline button:last-child {
+  color: var(--blue);
+  border-color: #c5d5f5;
+}

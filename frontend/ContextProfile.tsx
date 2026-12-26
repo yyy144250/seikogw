@@ -22,13 +22,15 @@ type View = (typeof views)[number][0];
 
 export function ContextProfile({
   profile,
+  openGrowth,
   ...scope
 }: {
   profile?: ContextReport | null;
+  openGrowth?: boolean;
   session: string;
   snapshot: number;
 }) {
-  const [timeline, show] = useState(false);
+  const [timeline, show] = useState(!!openGrowth);
   const growth = profile?.Growth;
   const [view, select] = useState<View>("Total");
   const charts = {

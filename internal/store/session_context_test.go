@@ -117,3 +117,26 @@ func TestGrowthSummaryAtDayBoundary(t *testing.T) {
 		t.Fatal(today, g)
 	}
 }
+
+func TestGrowthInheritedAcrossMidnight(t *testing.T) {
+	noon := time.Date(2026, 3, 8, 12, 0, 0, 0, time.Local)
+	day := Today(noon).From
+	a := pairEvent("anchor", day-500, 1, 0)
+	a.Response = "response"
+	b := pairEvent("long", day-100, 1, 0)
+	b.Session, b.Parent, b.DurationMS = "", "response", 200
+	c := pairEvent("today", day+10, 1, 0)
+	d := pairEvent("next", day+30, 1, 0)
+	d.Inbound.Total, d.Inbound.Messages = 2100, 100
+	db, key := recheckStore(t, a, c, d, b)
+	for _, snap := range []int64{4, 3} {
+		report, err := db.DailySpend(noon, snap)
+		if err != nil {
+			t.Fatal(err)
+		}
+		g := report.Contexts[key].Growth
+		if g.Requests != 2 || g.Compared != 4-int(snap) || (g.Rise != nil) != (snap == 3) {
+			t.Fatal(snap, g)
+		}
+	}
+}
