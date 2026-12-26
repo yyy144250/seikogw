@@ -78,6 +78,22 @@ func TestDesktopCostJourney(t *testing.T) {
 	if saved, err := d.CostWatches(); err != nil || len(saved) != 0 {
 		t.Fatal(saved, err)
 	}
+	target, err := d.StartContextCheck(key, "messages")
+	if err != nil || target.State != "waiting" || target.Target != "messages" {
+		t.Fatal(target, err)
+	}
+	if _, err := d.StartCostCheck(key); err == nil {
+		t.Fatal("replaced context check")
+	}
+	if saved, err := d.CostWatches(); err != nil || len(saved) != 1 || saved[0].Target != target.Target {
+		t.Fatal(saved, err)
+	}
+	if saved, err := d.CostCheck(key); err != nil || saved == nil || saved.CutAt != target.CutAt || saved.Target != target.Target {
+		t.Fatal(saved, err)
+	}
+	if err := d.ClearCostCheck(key, target.CutAt); err != nil {
+		t.Fatal(err)
+	}
 	for snapshot, count := range map[int64]int{day.Snapshot: 2, check.Latest: 4} {
 		rows, err := d.SessionCalls(key, snapshot, 0)
 		if err != nil || len(rows) != count {

@@ -25,6 +25,15 @@ func (d *Desktop) StartCostCheck(key string) (store.CostCheck, error) {
 	return db.StartCostCheck(key, time.Now())
 }
 
+func (d *Desktop) StartContextCheck(key, target string) (store.CostCheck, error) {
+	db, err := openStore()
+	if err != nil {
+		return store.CostCheck{}, err
+	}
+	defer db.Close()
+	return db.StartContextCheck(key, target, time.Now())
+}
+
 func (d *Desktop) ClearCostCheck(key string, cutAt int64) error {
 	db, err := openStore()
 	if err != nil {
