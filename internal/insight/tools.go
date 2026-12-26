@@ -19,6 +19,14 @@ type Tool struct {
 
 var toolName = regexp.MustCompile(`^[a-zA-Z0-9_.:-]{1,96}$`)
 
+// DisplayName 也检查旧记录。缺失、占位或冲突的名称不能用于归属工具。
+func (t Tool) DisplayName() string {
+	if t.Conflict || t.Name == "other" || !toolName.MatchString(t.Name) {
+		return "unknown"
+	}
+	return t.Name
+}
+
 // block 同时兼容 Chat、Responses 和 Messages 的工具字段，只用于提取摘要。
 type block struct {
 	ID        string          // Messages 工具调用 ID

@@ -2,6 +2,8 @@ package store
 
 import (
 	"cmp"
+	"slices"
+
 	"github.com/yyy144250/seikogw/internal/insight"
 )
 
@@ -16,11 +18,19 @@ type Carriage struct {
 	SampleBytes       int64
 }
 
+// ToolCarrier describes one repeated result. Only the first and latest
+// local request IDs leave the index. Bytes is the size of one JSON copy.
+type ToolCarrier struct {
+	Name, FirstID, RepeatID string
+	Bytes, RepeatedBytes    int64
+	Repeats                 int
+}
+
 type resultKey struct{ id, digest string }
 type carriers struct {
-	first, last string
-	n, size     int
-	conflict    bool
+	first, last, name string
+	n, size           int
+	conflict          bool
 }
 type carriageIndex struct {
 	results map[resultKey]*carriers
@@ -54,6 +64,13 @@ func (c *carriageIndex) add(e *insight.Event) {
 		if item.size != t.Bytes || t.Bytes <= 0 {
 			item.conflict = true
 		}
+		// An absent declaration may be filled later. Conflicts are permanent.
+		name := t.DisplayName()
+		if t.Conflict || name != "unknown" && item.name != "" && name != item.name {
+			item.name = "unknown"
+		} else if name != "unknown" {
+			item.name = name
+		}
 		if item.last != e.ID {
 			item.last = e.ID
 			item.n++
@@ -61,25 +78,55 @@ func (c *carriageIndex) add(e *insight.Event) {
 	}
 }
 
+func (v *carriers) sample() ToolCarrier {
+	s := ToolCarrier{Name: cmp.Or(v.name, "unknown"), FirstID: v.first, RepeatID: v.last, Repeats: v.n - 1}
+	if !v.conflict {
+		s.Bytes = int64(v.size)
+		s.RepeatedBytes = int64(s.Repeats) * s.Bytes
+	}
+	return s
+}
+
+// Keep the same tie breakers as the original single example in Carriage.
+func compareCarriers(a, b ToolCarrier) int {
+	return cmp.Or(cmp.Compare(b.RepeatedBytes, a.RepeatedBytes), cmp.Compare(b.Repeats, a.Repeats),
+		cmp.Compare(a.FirstID, b.FirstID), cmp.Compare(a.RepeatID, b.RepeatID), cmp.Compare(a.Name, b.Name))
+}
+
+func (c *carriageIndex) leaders() []ToolCarrier {
+	const limit = 3
+	var top []ToolCarrier
+	for _, v := range c.results {
+		if v.n < 2 || v.conflict {
+			continue
+		}
+		s := v.sample()
+		if i, _ := slices.BinarySearchFunc(top, s, compareCarriers); i < limit {
+			top = slices.Insert(top, i, s)
+			top = top[:min(len(top), limit)]
+		}
+	}
+	return top
+}
+
 func (c *carriageIndex) report() Carriage {
 	r := Carriage{Partial: c.partial}
+	var best ToolCarrier
 	for _, v := range c.results {
 		if v.n < 2 {
 			continue
 		}
-		n := v.n - 1
-		r.Count += n
-		var repeated int64
+		s := v.sample()
+		r.Count += s.Repeats
+		r.Bytes += s.RepeatedBytes
 		if v.conflict {
-			r.Unknown += n
-		} else {
-			repeated = int64(n) * int64(v.size)
-			r.Bytes += repeated
+			r.Unknown += s.Repeats
 		}
-		if r.FirstID == "" || cmp.Or(cmp.Compare(repeated, r.SampleBytes), cmp.Compare(n, r.SampleCount), cmp.Compare(r.FirstID, v.first), cmp.Compare(r.RepeatID, v.last)) > 0 {
-			r.FirstID, r.RepeatID = v.first, v.last
-			r.SampleCount, r.SampleBytes = n, repeated
+		if compareCarriers(s, best) < 0 {
+			best = s
 		}
 	}
+	r.FirstID, r.RepeatID = best.FirstID, best.RepeatID
+	r.SampleCount, r.SampleBytes = best.Repeats, best.RepeatedBytes
 	return r
 }
