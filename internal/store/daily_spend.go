@@ -10,6 +10,7 @@ import (
 )
 
 type DailySpend struct {
+	Opportunities       []DailyOpportunity
 	Snapshot, Day, AsOf int64
 	Totals              metering.Totals
 	Categories          []metering.Spend
@@ -107,6 +108,9 @@ func (s *Store) DailySpend(now time.Time, snapshot int64) (DailySpend, error) {
 	}
 	d.Categories = categories.Report()
 	d.Sessions, d.Purposes = rankSpendGroups(sessions), rankSpendGroups(purposes)
+	if err := s.dailyOpportunities(&d, inherited); err != nil {
+		return d, err
+	}
 	var keys []string
 	for _, list := range [][]metering.Spend{d.Sessions.Tokens, d.Sessions.Cost} {
 		for _, s := range list {
