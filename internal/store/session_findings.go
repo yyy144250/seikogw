@@ -132,7 +132,8 @@ func pairContextEvidence(e *insight.Event) bool {
 func sameSessionConditions(a, b *insight.Event) bool {
 	// Compare observed values, including absent fields. The configuration
 	// projection covers both requested and final outbound effort.
-	return a.SameEntry(b) && a.PurposeSource == b.PurposeSource &&
+	return a.Inbound.Version == b.Inbound.Version &&
+		a.SameEntry(b) && a.PurposeSource == b.PurposeSource &&
 		a.OmittedTools == b.OmittedTools && a.StreamEnd == b.StreamEnd &&
 		(a.Wire == nil) == (b.Wire == nil) && metering.ObserveConfig(a) == metering.ObserveConfig(b)
 }

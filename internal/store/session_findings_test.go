@@ -137,6 +137,7 @@ func TestSessionFindingsObservedConditions(t *testing.T) {
 		"launcher":       func(e *insight.Event) { e.LauncherRevision = "rev" },
 		"expected":       func(e *insight.Event) { e.ExpectedModel = "model" },
 		"window":         func(e *insight.Event) { e.ConfiguredWindow = 120000 },
+		"classification": func(e *insight.Event) { e.Inbound.Version = 1 },
 		"stream absent":  func(e *insight.Event) { e.StreamRequested = nil },
 		"stream":         func(e *insight.Event) { *e.StreamRequested, e.StreamEnd = true, insight.Completed },
 		"trace absent":   func(e *insight.Event) { e.Wire = nil },
