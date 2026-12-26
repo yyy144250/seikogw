@@ -48,8 +48,10 @@ func (o *sessionObservations) add(e *insight.Event) {
 
 	// A later start can reveal concurrent work during the second sample.
 	// Keep one pending pair until that start is known, or the snapshot ends.
-	overlaps := e.At < o.busyUntil
-	o.busyUntil = max(o.busyUntil, e.At+int64(math.Ceil(e.DurationMS)))
+	// Starts have only millisecond precision. A start in the last
+	// observed millisecond cannot establish that the prior call ended.
+	overlaps := e.At <= o.busyUntil
+	o.busyUntil = max(o.busyUntil, e.At+int64(max(0, e.DurationMS)))
 	if overlaps {
 		o.previous, o.pending = nil, nil
 		return
@@ -63,7 +65,7 @@ func (o *sessionObservations) add(e *insight.Event) {
 
 func (o *sessionObservations) compare() {
 	prev, e := o.previous, o.pending
-	if prev == nil || e == nil || prev.At >= e.At || !sameSessionConditions(prev, e) {
+	if prev == nil || e == nil || prev.ID == e.ID || prev.At >= e.At || !sameSessionConditions(prev, e) {
 		return
 	}
 	g := &o.growth
@@ -96,23 +98,43 @@ func (o *sessionObservations) compare() {
 }
 
 func pairEvidence(e *insight.Event) bool {
-	return e.Result() == "success" && e.Known && e.Input > 0 && !metering.UsageConflict(e) &&
-		e.At > 0 && e.DurationMS > 0 && e.Attempts == 1 &&
-		e.Model != "" && e.Upstream != "" && e.AccountRef != "" && e.Provider != 0 &&
-		e.Path != "" && e.Protocol != "" && usageKind(e) != "unknown" &&
-		e.Inbound != nil && e.Inbound.Total > 0 && e.Adapted != nil && e.Adapted.Total > 0
+	return e.AccountRef != "" && pairContextEvidence(e)
+}
+
+// Input size can still be observed without knowing which subscription
+// account was used. Cache and account comparisons require pairEvidence.
+func pairContextEvidence(e *insight.Event) bool {
+	if e.ID == "" || e.RelayOnly || e.Path == "local" || e.Result() != "success" ||
+		!e.Known || e.Input <= 0 || metering.UsageConflict(e) ||
+		e.At <= 0 || e.DurationMS <= 0 || e.Attempts != 1 ||
+		e.Client == "" || e.SourceKind == "" || e.Model == "" || e.Upstream == "" ||
+		e.Provider == 0 || e.Path == "" || e.Protocol == "" ||
+		usageKind(e) == "unknown" || e.Inbound == nil || e.Inbound.Total <= 0 ||
+		e.Adapted == nil || e.Adapted.Total <= 0 {
+		return false
+	}
+	if a := e.Audit; a != nil && (a.Changed || a.Different || a.TextGap != nil) {
+		return false
+	}
+	// Legacy events may predate wire capture. A recorded but incomplete
+	// attempt, however, cannot establish the actual protocol or effort.
+	w := e.Wire
+	if w == nil {
+		return true
+	}
+	if len(w.Attempts) != 1 || w.EffortReport().Incomplete || w.OutputLimit == "unknown" {
+		return false
+	}
+	a := w.Attempts[0]
+	return !a.Fallback && a.Protocol == e.Protocol && a.Status == e.Status
 }
 
 func sameSessionConditions(a, b *insight.Event) bool {
-	if a.Model != b.Model || a.Upstream != b.Upstream || a.Purpose != b.Purpose ||
-		a.Provider != b.Provider || a.AccountRef != b.AccountRef || a.SourceKind != b.SourceKind ||
-		a.Path != b.Path || a.Protocol != b.Protocol || a.OmittedTools != b.OmittedTools {
-		return false
-	}
-	if a.Wire != nil || b.Wire != nil {
-		return a.Wire != nil && b.Wire != nil && a.Wire.Inbound == b.Wire.Inbound && a.Wire.OutputLimit == b.Wire.OutputLimit
-	}
-	return true
+	// Compare observed values, including absent fields. The configuration
+	// projection covers both requested and final outbound effort.
+	return a.SameEntry(b) && a.PurposeSource == b.PurposeSource &&
+		a.OmittedTools == b.OmittedTools && a.StreamEnd == b.StreamEnd &&
+		(a.Wire == nil) == (b.Wire == nil) && metering.ObserveConfig(a) == metering.ObserveConfig(b)
 }
 
 func (o *sessionObservations) report() []SessionFinding {

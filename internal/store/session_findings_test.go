@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/yyy144250/seikogw/internal/insight"
+	"github.com/yyy144250/seikogw/internal/trace"
 )
 
 func pairEvent(id string, at, input, read int64) insight.Event {
@@ -114,6 +115,111 @@ func TestSessionFindingsRequireComparablePairs(t *testing.T) {
 		if len(o.report()) != 0 || o.drop.Samples != 0 {
 			t.Fatal(o)
 		}
+	}
+}
+
+func TestSessionFindingsObservedConditions(t *testing.T) {
+	wired := func(id string, at, input int64) insight.Event {
+		e := pairEvent(id, at, input, 0)
+		e.StreamRequested, e.StreamEnd = new(bool), insight.NonStream
+		e.Wire = &trace.Trace{Inbound: "medium", OutputLimit: "unset",
+			Attempts: []trace.Attempt{{Protocol: e.Protocol, Effort: "medium", Status: 200}}}
+		return e
+	}
+	a := wired("a", 1, 1000)
+	a.Cached = 900
+	for name, change := range map[string]func(*insight.Event){
+		"client":         func(e *insight.Event) { e.Client = "another" },
+		"device":         func(e *insight.Event) { e.OriginDevice = "remote" },
+		"builtin":        func(e *insight.Event) { e.CodexBuiltin = true },
+		"task":           func(e *insight.Event) { e.Task.ID = "task" },
+		"purpose source": func(e *insight.Event) { e.PurposeSource = "metadata" },
+		"launcher":       func(e *insight.Event) { e.LauncherRevision = "rev" },
+		"expected":       func(e *insight.Event) { e.ExpectedModel = "model" },
+		"window":         func(e *insight.Event) { e.ConfiguredWindow = 120000 },
+		"stream absent":  func(e *insight.Event) { e.StreamRequested = nil },
+		"stream":         func(e *insight.Event) { *e.StreamRequested, e.StreamEnd = true, insight.Completed },
+		"trace absent":   func(e *insight.Event) { e.Wire = nil },
+		"limit":          func(e *insight.Event) { e.Wire.OutputLimit = "4000" },
+		"inbound":        func(e *insight.Event) { e.Wire.Inbound = "low" },
+		"outbound":       func(e *insight.Event) { e.Wire.Attempts[0].Effort = "high" },
+	} {
+		t.Run(name, func(t *testing.T) {
+			for _, input := range []int64{1000, 3000} {
+				b := wired("b", 20, input)
+				change(&b)
+				var o sessionObservations
+				o.add(&a)
+				o.add(&b)
+				if got := o.report(); len(got) != 0 || o.growth.Samples != 0 || o.drop.Samples != 0 {
+					t.Fatal(got, o)
+				}
+			}
+		})
+	}
+	// Task counters advance with every request. They do not change identity.
+	b := wired("b", 20, 1000)
+	a.Task.ID, b.Task.ID, b.Task.Used = "task", "task", 1
+	var o sessionObservations
+	o.add(&a)
+	o.add(&b)
+	if got := o.report(); len(got) != 1 || got[0].Kind != "cache_drop" {
+		t.Fatal(got)
+	}
+}
+
+func TestSessionPairEvidence(t *testing.T) {
+	for name, change := range map[string]func(*insight.Event){
+		"no ID":         func(e *insight.Event) { e.ID = "" },
+		"no client":     func(e *insight.Event) { e.Client = "" },
+		"no source":     func(e *insight.Event) { e.SourceKind = "" },
+		"relay":         func(e *insight.Event) { e.RelayOnly = true },
+		"local":         func(e *insight.Event) { e.Path = "local" },
+		"unmetered":     func(e *insight.Event) { e.Known = false },
+		"cache":         func(e *insight.Event) { e.Cached = e.Input + 1 },
+		"text gap":      func(e *insight.Event) { e.Audit = &insight.Audit{TextGap: &insight.Discrepancy{}} },
+		"model changed": func(e *insight.Event) { e.Audit = &insight.Audit{Changed: true} },
+		"model differs": func(e *insight.Event) { e.Audit = &insight.Audit{Different: true} },
+		"truncated":     func(e *insight.Event) { e.Wire.Truncated = true },
+		"no attempt":    func(e *insight.Event) { e.Wire.Attempts = nil },
+		"count":         func(e *insight.Event) { e.Wire.Attempts = append(e.Wire.Attempts, e.Wire.Attempts[0]) },
+		"protocol":      func(e *insight.Event) { e.Wire.Attempts[0].Protocol = "chat" },
+		"status":        func(e *insight.Event) { e.Wire.Attempts[0].Status = 502 },
+		"fallback":      func(e *insight.Event) { e.Wire.Attempts[0].Fallback = true },
+		"forwarded":     func(e *insight.Event) { e.Wire.Attempts[0].Relay = true },
+		"inbound":       func(e *insight.Event) { e.Wire.Inbound = "other" },
+		"outbound":      func(e *insight.Event) { e.Wire.Attempts[0].Effort = "unknown" },
+		"limit":         func(e *insight.Event) { e.Wire.OutputLimit = "unknown" },
+	} {
+		t.Run(name, func(t *testing.T) {
+			e := pairEvent("a", 1, 1000, 800)
+			e.Wire = &trace.Trace{Inbound: "unset", OutputLimit: "unset",
+				Attempts: []trace.Attempt{{Protocol: e.Protocol, Effort: "unset", Status: 200}}}
+			change(&e)
+			if pairEvidence(&e) {
+				t.Fatal("unexpected comparable evidence")
+			}
+		})
+	}
+}
+
+func TestSessionFindingsOverlapAndAdjacency(t *testing.T) {
+	events := []insight.Event{
+		pairEvent("a", 1, 1000, 800), pairEvent("b", 20, 3000, 0),
+		pairEvent("c", 30, 1000, 0), pairEvent("d", 45, 3000, 0),
+		pairEvent("e", 70, 1000, 0), pairEvent("f", 85, 3000, 0),
+		pairEvent("g", 100, 1000, 0), pairEvent("h", 115, 3000, 0),
+	}
+	// c starts in b's last observed millisecond and also overlaps d.
+	events[2].DurationMS = 20
+	events[5].Known = false
+	var o sessionObservations
+	for i := range events {
+		o.add(&events[i])
+	}
+	got := o.report()
+	if len(got) != 1 || got[0].PreviousID != "g" || got[0].ID != "h" || got[0].Samples != 1 {
+		t.Fatal(got)
 	}
 }
 
