@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type MouseEvent } from "react";
 import {
   ArrowDownRight,
   ArrowUpRight,
@@ -10,9 +10,16 @@ import {
 } from "lucide-react";
 import { api } from "./desktop";
 import { useReport, useView } from "./Explore";
-import { fmt } from "./activity";
+import { fmt, type Query } from "./activity";
+import { ActivityPanel } from "./ActivityPanel";
+import { ProjectHealthCase } from "./ProjectHealthCase";
 import { money, tokens } from "./usageFacts";
-import { comparison, projectTitle } from "./projectHealth";
+import {
+  comparison,
+  projectTitle,
+  healthQuery,
+  type HealthRow,
+} from "./projectHealth";
 import {
   weekRange,
   chartDays,
@@ -82,127 +89,208 @@ export function ProjectWeeklyPanel({ stamp }: { stamp: number }) {
 
 function Report({ report: r }: { report: WeeklyReport }) {
   const { After: a } = r.Assigned;
+  const [query, open] = useState<Query>();
+  const [detail, select] = useState<{
+    row: HealthRow;
+    origin: HTMLButtonElement;
+    top: number;
+  }>();
+  function inspect(row: HealthRow, e: MouseEvent<HTMLButtonElement>) {
+    const origin = e.currentTarget;
+    select({
+      row,
+      origin,
+      top: origin.closest("main > section")?.scrollTop ?? 0,
+    });
+    requestAnimationFrame(() => {
+      const back = origin
+        .closest(".projectWeekly")
+        ?.querySelector<HTMLButtonElement>(".healthBack");
+      back?.focus({ preventScroll: true });
+      back?.scrollIntoView({ block: "start" });
+    });
+  }
+  function back() {
+    if (!detail) return;
+    select(undefined);
+    requestAnimationFrame(() => {
+      const section = detail.origin.closest("main > section");
+      if (section) section.scrollTop = detail.top;
+      detail.origin.focus({ preventScroll: true });
+    });
+  }
   const [more, expand] = useState(false);
   const rows = new Map(
     r.Rows.map((row, i) => [row.Key, { row, alias: "P" + (i + 1) }]),
   );
   return (
-    <div className="weeklyReport">
-      <article className="weekSummary">
-        <div className="weekTotals">
-          <small>
-            {r.Offset < 0 ? "截至昨天" : r.Offset === 0 ? "上周" : "历史周报"} ·
-            对比 {weekRange(r.Period.Previous, r.Period.From)}
-          </small>
-          <h2>{weekHeadline(r)}</h2>
-          {r.Rows.length > 0 && (
-            <div className="weekFigures">
-              <div>
-                <small>已归属请求</small>
-                <b>{fmt(a.Requests)}</b>
-                <small>{a.FailedCalls} 次明确失败</small>
-              </div>
-              <div>
-                <small>已上报 Token</small>
-                <b>{tokens(a)}</b>
-                <small>
-                  {a.Known}/{a.Requests} 次有计量
-                </small>
-              </div>
-              <div>
-                <small>本期活跃项目</small>
-                <b>{r.Active}</b>
-                <small>
-                  共 {r.Rows.length} 个 · {r.Comparable} 个可比
-                </small>
-              </div>
-              <div>
-                <small>已计价金额</small>
-                <b>{money(a)}</b>
-                <small>
-                  {a.Priced}/{a.Requests} 次已计价
-                </small>
-              </div>
+    <>
+      {detail && (
+        <ProjectHealthCase
+          report={r}
+          row={detail.row}
+          open={open}
+          back={back}
+          backLabel="返回项目周报"
+        />
+      )}
+      <div hidden={!!detail}>
+        <div className="weeklyReport">
+          <article className="weekSummary">
+            <div className="weekTotals">
+              <small>
+                {r.Offset < 0
+                  ? "截至昨天"
+                  : r.Offset === 0
+                    ? "上周"
+                    : "历史周报"}{" "}
+                · 对比 {weekRange(r.Period.Previous, r.Period.From)}
+              </small>
+              <h2>{weekHeadline(r)}</h2>
+              {r.Rows.length > 0 && (
+                <div className="weekFigures">
+                  <div>
+                    <small>已归属请求</small>
+                    <b>{fmt(a.Requests)}</b>
+                    <small>{a.FailedCalls} 次明确失败</small>
+                  </div>
+                  <div>
+                    <small>已上报 Token</small>
+                    <b>{tokens(a)}</b>
+                    <small>
+                      {a.Known}/{a.Requests} 次有计量
+                    </small>
+                  </div>
+                  <div>
+                    <small>本期活跃项目</small>
+                    <b>{r.Active}</b>
+                    <small>
+                      共 {r.Rows.length} 个 · {r.Comparable} 个可比
+                    </small>
+                  </div>
+                  <div>
+                    <small>已计价金额</small>
+                    <b>{money(a)}</b>
+                    <small>
+                      {a.Priced}/{a.Requests} 次已计价
+                    </small>
+                  </div>
+                </div>
+              )}
+              {!r.Rows.length && (
+                <p>
+                  可以在「会话」关联已有请求，或在「客户端接入」选择项目启动终端。刚接入时，切换到近
+                  7 天查看截至昨天的记录。
+                </p>
+              )}
             </div>
+            {r.Rows.length > 0 && <WeekChart report={r} />}
+          </article>
+          {r.Signals.length > 0 ? (
+            <article className="weekFocus">
+              <h2>
+                值得关注 <small>· {r.Signals.length} 条</small>
+              </h2>
+              {(more ? r.Signals : r.Signals.slice(0, 3)).map((s) => {
+                const item = rows.get(s.Key);
+                return (
+                  item && (
+                    <Signal
+                      key={s.Key + s.Kind}
+                      signal={s}
+                      name={projectTitle(item.row)}
+                      alias={item.alias}
+                      view={(e) => {
+                        if (s.Kind === "failures") {
+                          e.currentTarget.focus({ preventScroll: true });
+                          open({
+                            ...healthQuery(r, item.row.Key),
+                            Outcome: "failure",
+                          });
+                        } else inspect(item.row, e);
+                      }}
+                    />
+                  )
+                );
+              })}
+              {r.Signals.length > 3 && (
+                <button
+                  className="bare"
+                  aria-expanded={more}
+                  onClick={() => expand(!more)}
+                >
+                  {more ? "收起" : "再看 " + (r.Signals.length - 3) + " 条"}
+                </button>
+              )}
+            </article>
+          ) : (
+            r.Active > 0 && (
+              <small>
+                本期没有触发提醒。用量比较需要两期各至少 3
+                次请求、计量完整且变化明显。明确失败达到 2 次会单列。
+              </small>
+            )
           )}
-          {!r.Rows.length && (
-            <p>
-              可以在「会话」关联已有请求，或在「客户端接入」选择项目启动终端。刚接入时，切换到近
-              7 天查看截至昨天的记录。
-            </p>
+          {rows.size > 0 && (
+            <article className="weeklyProjects">
+              <h2>项目明细</h2>
+              <div className="weeklyColumns">
+                <span>项目 / 临时代号</span>
+                <span>上期 Token</span>
+                <span>本期 Token</span>
+                <span>用量变化</span>
+                <span>失败 / 请求</span>
+              </div>
+              {Array.from(rows.values(), ({ row, alias }) => (
+                <button
+                  key={row.Key}
+                  className="weeklyColumns weeklyRow"
+                  onClick={(e) => inspect(row, e)}
+                >
+                  <span>
+                    <i>{alias}</i>
+                    <b>{projectTitle(row)}</b>
+                    <small>{row.Key}</small>
+                  </span>
+                  <span>{tokens(row.Before)}</span>
+                  <span>{tokens(row.After)}</span>
+                  <span>{comparison(row)}</span>
+                  <span>
+                    {row.After.FailedCalls} / {row.After.Requests}
+                  </span>
+                </button>
+              ))}
+            </article>
           )}
+          <small>
+            本机出口 · 纯中转和连接自检已排除。未归属请求单列，上期{" "}
+            {r.Unassigned.Before.Requests} 次，本期{" "}
+            {r.Unassigned.After.Requests} 次。计量不全只显示已知小计。
+            {(["before", "after"] as const).map((side) => {
+              const before = side === "before";
+              if (!r.Unassigned[before ? "Before" : "After"].Requests)
+                return null;
+              return (
+                <button
+                  key={side}
+                  className="bare"
+                  onClick={() => open(healthQuery(r, "-", side))}
+                >
+                  核对{before ? "上期" : "本期"}未归属
+                </button>
+              );
+            })}
+          </small>
         </div>
-        {r.Rows.length > 0 && <WeekChart report={r} />}
-      </article>
-      {r.Signals.length > 0 ? (
-        <article className="weekFocus">
-          <h2>
-            值得关注 <small>· {r.Signals.length} 条</small>
-          </h2>
-          {(more ? r.Signals : r.Signals.slice(0, 3)).map((s) => {
-            const item = rows.get(s.Key);
-            return (
-              item && (
-                <Signal
-                  key={s.Key + s.Kind}
-                  signal={s}
-                  name={projectTitle(item.row)}
-                  alias={item.alias}
-                />
-              )
-            );
-          })}
-          {r.Signals.length > 3 && (
-            <button
-              className="bare"
-              aria-expanded={more}
-              onClick={() => expand(!more)}
-            >
-              {more ? "收起" : "再看 " + (r.Signals.length - 3) + " 条"}
-            </button>
-          )}
-        </article>
-      ) : (
-        r.Active > 0 && (
-          <small>
-            本期没有触发提醒。用量比较需要两期各至少 3
-            次请求、计量完整且变化明显。明确失败达到 2 次会单列。
-          </small>
-        )
+      </div>
+      {query && (
+        <ActivityPanel
+          title="周报请求明细"
+          query={query}
+          close={() => open(undefined)}
+        />
       )}
-      {rows.size > 0 && (
-        <article className="weeklyProjects">
-          <h2>项目明细</h2>
-          <div className="weeklyColumns">
-            <span>项目 / 临时代号</span>
-            <span>上期 Token</span>
-            <span>本期 Token</span>
-            <span>用量变化</span>
-            <span>失败 / 请求</span>
-          </div>
-          {Array.from(rows.values(), ({ row, alias }) => (
-            <div key={row.Key} className="weeklyColumns weeklyRow">
-              <span>
-                <i>{alias}</i>
-                <b>{projectTitle(row)}</b>
-                <small>{row.Key}</small>
-              </span>
-              <span>{tokens(row.Before)}</span>
-              <span>{tokens(row.After)}</span>
-              <span>{comparison(row)}</span>
-              <span>
-                {row.After.FailedCalls} / {row.After.Requests}
-              </span>
-            </div>
-          ))}
-        </article>
-      )}
-      <small>
-        本机出口 · 纯中转和连接自检已排除。未归属请求单列，上期{" "}
-        {r.Unassigned.Before.Requests} 次，本期 {r.Unassigned.After.Requests}{" "}
-        次。计量不全只显示已知小计。
-      </small>
-    </div>
+    </>
   );
 }
 
@@ -210,10 +298,12 @@ function Signal({
   signal: s,
   name,
   alias,
+  view,
 }: {
   signal: WeeklySignal;
   name: string;
   alias: string;
+  view: (event: MouseEvent<HTMLButtonElement>) => void;
 }) {
   const Icon =
     s.Kind === "failures"
@@ -237,6 +327,10 @@ function Signal({
           <p>{s.Action}</p>
         </details>
       </div>
+      <button className="bare" onClick={view}>
+        {s.Kind === "failures" ? "查看失败请求" : "查看项目"}
+        <ChevronRight />
+      </button>
     </div>
   );
 }

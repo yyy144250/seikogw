@@ -25,11 +25,13 @@ export function ProjectHealthCase({
   row,
   report,
   back,
+  backLabel = "返回项目列表",
   open,
 }: {
   row: HealthRow;
   report: HealthReport;
   back: () => void;
+  backLabel?: string;
   open: Inspect;
 }) {
   const q: Selection = {
@@ -56,7 +58,7 @@ export function ProjectHealthCase({
       <div className="row">
         <button className="bare healthBack" onClick={back}>
           <ChevronLeft />
-          返回项目列表
+          {backLabel}
         </button>
         <h2>{projectTitle(row)}</h2>
         <small>{row.Key}</small>
