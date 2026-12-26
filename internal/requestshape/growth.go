@@ -65,6 +65,8 @@ func Difference(a, b Reading) (*Change, string) {
 type Growth struct {
 	Requests, Compared, Increases, Decreases int
 	Rise, Fall                               *Change
+	Spikes                                   int
+	Spike                                    *Spike
 }
 
 // Sequence looks one request ahead. A later start can still disqualify a
@@ -73,6 +75,7 @@ type Sequence struct {
 	g                 Growth
 	previous, pending Reading
 	until             int64
+	spikes            [2]Spike
 }
 
 func (q *Sequence) Observe(at int64, durationMS float64, s *Shape) {
@@ -97,6 +100,7 @@ func (q *Sequence) advance() {
 		return
 	}
 	c, _ := Difference(q.previous, q.pending)
+	q.trackSpikes(c)
 	q.previous = q.pending
 	if c == nil {
 		return
@@ -118,7 +122,11 @@ func (q *Sequence) advance() {
 }
 
 // Report flushes a copy so repeated reads cannot count the last step twice.
-func (q Sequence) Report() Growth { q.advance(); return q.g }
+func (q Sequence) Report() Growth {
+	q.advance()
+	q.finishSpikes()
+	return q.g
+}
 
 // IncludePriorEnd excludes overlaps at a time-window boundary without counting
 // the earlier request's bytes or using it as a comparison baseline.
