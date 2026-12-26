@@ -47,3 +47,9 @@ test("增长提问只根据脱敏汇总描述相邻变化", () => {
   const q = questions.find((text) => text.includes("adjacent_json_changes"));
   assert.match(q, /多少对相邻请求.*缺少记录或并列.*别猜测具体请求/);
 });
+
+test("助手提问主动区分增长趋势、重复携带和执行，并保留只读边界", () => {
+  const q = questions.find((text) => text.includes("advice"));
+  assert.match(q, /today_sessions.*同一连接.*session_review/);
+  assert.match(q, /当天和整段会话.*证据不足.*重复携带不等于重复执行.*复查指标.*不要修改设置/);
+});

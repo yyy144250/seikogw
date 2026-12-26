@@ -31,16 +31,9 @@ func optimization(o *store.CostOpportunity) *Optimization {
 		return out
 	case "input_growth":
 		out.BeforeTokens, out.AfterTokens = o.Before, o.After
-		out.Action = "narrow_context"
-		switch o.Part {
-		case "instructions":
-			out.Action = "avoid_repeating_instructions"
-		case "tools":
-			out.Action = "load_tools_on_demand"
-		case "messages":
-			out.Action = "summarize_history"
-		case "results":
-			out.Action = "limit_tool_output"
+		out.Action = contextAction(o.Part)
+		if out.Action == "" {
+			out.Action = "narrow_context"
 		}
 	case "cache_drop":
 		out.Action = "stabilize_prefix"

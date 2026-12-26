@@ -40,7 +40,9 @@ type carriageIndex struct {
 // Session review visits calls in start order. Multiple copies in one
 // request count as one carrier, even when separated by other tools.
 func (c *carriageIndex) add(e *insight.Event) {
-	if len(e.Tools) >= 128 {
+	// A measured output without a usable tool identity cannot be
+	// matched across calls. Mirror the per-request carry trail.
+	if len(e.Tools) >= 128 || (len(e.Tools) == 0 && e.Inbound != nil && e.Inbound.Results > 0) {
 		c.partial = true
 	}
 	for _, t := range e.Tools {

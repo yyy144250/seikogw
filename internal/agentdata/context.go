@@ -5,8 +5,8 @@ import (
 	"github.com/yyy144250/seikogw/internal/store"
 )
 
-// Context exposes only counts. Tool names, sample links and repeated
-// result details stay out of this projection even when amounts are enabled.
+// Context exposes counts and fixed suggestions. Tool names, sample links
+// and result contents stay local even when amounts are enabled.
 type Context struct {
 	Requests int             `json:"requests"`
 	Measured int             `json:"measured"`
@@ -17,6 +17,7 @@ type Context struct {
 	Peak     int             `json:"peak_request_json_bytes,omitempty"`
 	Latest   int             `json:"latest_measured_request_json_bytes,omitempty"`
 	Adjacent *ContextChanges `json:"adjacent_json_changes,omitempty"`
+	Advice   []ContextAdvice `json:"advice,omitempty"`
 }
 
 type ContextParts struct {
@@ -63,6 +64,8 @@ func contextSummary(r store.ContextReport) *Context {
 		return nil
 	}
 	c := &Context{Requests: p.Requests, Measured: p.Measured, Invalid: p.Invalid, Legacy: p.Legacy}
+	// Repeated results are measured independently of the JSON partition.
+	c.Advice = contextAdvice(r)
 	if p.Measured == 0 {
 		return c
 	}

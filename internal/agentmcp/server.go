@@ -23,7 +23,8 @@ type operation struct {
 	name, description, prefix string
 }
 
-const contextChanges = " Optional adjacent_json_changes compares consecutive requests with the same measurement version and known, non-overlapping timing. Changes use signed bytes. part and part_bytes identify the component with the largest change in that direction, omitted on ties."
+const contextChanges = " Optional adjacent_json_changes compares consecutive requests with the same measurement version and known, non-overlapping timing. Changes use signed bytes. part and part_bytes identify the component with the largest change in that direction, omitted on ties." +
+	" Optional advice lists read-only suggested_action and hits for a repeated result, JSON spikes or a recurring large part. Spike trend is sustained when both immediately following requests retain at least half the total size increase, reverted if either drops below, otherwise uncertain. check_measurement_gap marks a break in comparisons. The growing part may change. Keep repeated result bytes separate from JSON totals."
 
 var tools = []operation{
 	{"today_usage", "Local midnight through now, persisted gateway outlet only. Missing token or cost values mean unknown or withheld. Cached tokens are included in input. Estimated USD covers priced requests only.", ""},

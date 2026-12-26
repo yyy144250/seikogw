@@ -39,12 +39,14 @@ func TestAgentStdio(t *testing.T) {
 	}
 	j := db.Journal()
 	const private = "do-not-share"
-	at := time.Now().UnixMilli()
+	at := time.Now().UnixMilli() - 2
 	shape := insight.Measure([]byte(`{"instructions":"do-not-share","tools":[],"input":"do-not-share"}`))
+	large := &insight.Shape{Version: 1, Total: 20002, Messages: 20000, Other: 2}
 	tool := insight.Tool{Name: private, ID: private, Action: private, Result: private, Bytes: 5000}
 	j.Record(insight.Event{ID: private, At: at - 5, Status: 502, Failure: private, AccountRef: private, Session: private, Path: private, Model: private, Requested: []insight.Tool{tool}})
 	j.Record(insight.Event{ID: "reply", At: at - 3, DurationMS: 1, Inbound: shape, Session: private, Model: private, Status: 200, StreamEnd: insight.Completed, Generation: insight.GenStop, Purpose: "ordinary", Tools: []insight.Tool{tool}, Known: true, Input: 321, Priced: true, Cost: 7})
 	j.Record(insight.Event{ID: "carry", At: at, DurationMS: 1, Inbound: insight.Measure([]byte(`{}`)), Session: private, Model: private, Status: 200, Purpose: "title", Tools: []insight.Tool{tool}})
+	j.Record(insight.Event{ID: private + "-jump", At: at + 2, DurationMS: 1, Inbound: large, Session: private, Model: private, Status: 200, Purpose: "title"})
 	j.Close()
 	d := new(Desktop)
 	defer d.agent.shutdown()
@@ -118,12 +120,16 @@ func TestAgentStdio(t *testing.T) {
 	}
 	verify := func(c *agentdata.Context) {
 		t.Helper()
-		if c == nil || c.Requests != 3 || c.Measured != 2 || c.Total != int64(shape.Total+2) || c.Peak != shape.Total || c.Latest != 2 || c.Parts == nil || c.Parts.Instructions != int64(shape.Instructions) || c.Parts.Results != 0 {
+		if c == nil || c.Requests != 4 || c.Measured != 3 || c.Total != int64(shape.Total+2+large.Total) || c.Peak != large.Total || c.Latest != large.Total || c.Parts == nil || c.Parts.Instructions != int64(shape.Instructions) || c.Parts.Results != 0 {
 			t.Fatalf("short or inconsistent context: %+v", c)
 		}
 		g := c.Adjacent
-		if g == nil || g.Compared != 1 || g.Increases != 0 || g.Decreases != 1 || g.Rise != nil || g.Fall == nil || g.Fall.Bytes != 2-shape.Total || g.Fall.Part != "other" || g.Fall.PartBytes != 2-shape.Other {
+		if g == nil || g.Compared != 2 || g.Increases != 1 || g.Decreases != 1 || g.Rise == nil || g.Rise.Bytes != 20000 || g.Fall == nil || g.Fall.Bytes != 2-shape.Total || g.Fall.Part != "other" || g.Fall.PartBytes != 2-shape.Other {
 			t.Fatalf("unexpected adjacent changes: %+v", g)
+		}
+		if len(c.Advice) != 1 || c.Advice[0].Trend != "uncertain" || c.Advice[0].Action != "observe_next_requests" ||
+			c.Advice[0].Followups == nil || *c.Advice[0].Followups != 0 {
+			t.Fatalf("unexpected context advice: %+v", c.Advice)
 		}
 	}
 	verify(sessions.Top[0].Context)
@@ -148,6 +154,7 @@ func TestAgentStdio(t *testing.T) {
 		t.Fatal(progress)
 	}
 	call(a, "today_usage", map[string]string{"sql": private}, nil)
+	call(a, "session_review", map[string]string{"ref": ref["ref"], "mark": "true"}, nil)
 	if v := d.AgentAccess(); v.Clients != 1 || v.Calls != 5 {
 		t.Fatal(v)
 	}

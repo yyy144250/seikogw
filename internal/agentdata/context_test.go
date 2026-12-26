@@ -18,7 +18,7 @@ func checkContext(t *testing.T, report any, key, want string) {
 		t.Fatal(err)
 	}
 	var fields map[string]any
-	var expected map[string]any
+	var expected any
 	if json.Unmarshal(data, &fields) != nil || json.Unmarshal([]byte(want), &expected) != nil || !reflect.DeepEqual(fields[key], expected) {
 		t.Fatalf("unexpected %s: %v", key, fields[key])
 	}
@@ -57,12 +57,14 @@ func TestContextWindows(t *testing.T) {
 		checkContext(t, row, "today_context", `{
 			"requests":4,"measured":2,"invalid":1,"legacy":0,"total_json_bytes":36,
 			"parts_json_bytes":{"instructions":3,"tools":0,"messages":6,"results":20,"other":7},
-			"peak_request_json_bytes":34,"latest_measured_request_json_bytes":2
+			"peak_request_json_bytes":34,"latest_measured_request_json_bytes":2,
+			"advice":[{"kind":"carry","target":"results","suggested_action":"limit_tool_output","hits":3,"repeated_result_bytes":24576}]
 		}`)
 		checkContext(t, full, "session_context", `{
 			"requests":5,"measured":3,"invalid":1,"legacy":1,"total_json_bytes":116,
 			"parts_json_bytes":{"instructions":13,"tools":15,"messages":26,"results":50,"other":12},
-			"peak_request_json_bytes":80,"latest_measured_request_json_bytes":2
+			"peak_request_json_bytes":80,"latest_measured_request_json_bytes":2,
+			"advice":[{"kind":"carry","target":"results","suggested_action":"limit_tool_output","hits":4,"repeated_result_bytes":32768}]
 		}`)
 	}
 }
