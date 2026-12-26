@@ -96,6 +96,8 @@ export function changeStory(p: Pulse) {
       : "两期有请求缺少计量，只列出已知用量。";
   const leading =
     Math.abs(m.Volume) > Math.abs(m.PerRequest) ? "请求次数" : "单次平均用量";
+  if (!m.Delta && !m.Volume && p.Before.Requests !== p.After.Requests)
+    return "两期均上报 0 Token，请求次数有变化。";
   if (!m.Delta)
     return m.Volume
       ? "两期 Token 相同，请求次数与每次用量的变化相互抵消。"

@@ -1,5 +1,12 @@
 # 架构
 
+## 项目健康分析
+
+- [ProjectPeriods 和 ProjectPulse](../internal/metering/project_pulse.go) 计算相邻的半开时间区间和可比差额。完整日使用本地日历，滚动窗口使用实际时长。计量或价格覆盖不足时保留已知小计，不补零推算差额。
+- [ProjectHealth](../internal/store/project_health.go) 取得请求入库序号上界，一次遍历两期本机出口记录。沿用任务、启动器和会话的项目归属，按项目编号分组。没有可靠编号的请求单列。[ProjectDrivers](../internal/store/project_drivers.go) 校验项目、时间和序号，按同一上界查询趋势、模型和用途。打开明细也沿用该上界，迟到记录在刷新后可见。序号上界不会冻结用户之后修改的归属。
+- [ProjectContext](../internal/store/project_context.go) 按需读取区间内的会话证据，回溯只接纳唯一且在范围内的前序请求。[ProjectFollowups](../internal/store/project_followups.go) 另按最新数据复用 [CostRecheck](../internal/store/cost_recheck.go)，检查跟踪目标、项目归属与跨日样本，不受排行榜时间区间限制。
+- [桌面接口](../cmd/seikogw/project_health.go) 连接本机数据库与 [项目列表和详情](../frontend/ProjectHealthPanel.tsx)。[证据区](../frontend/ProjectEvidence.tsx) 展开后才读取会话和复查结果。运行 `go test ./cmd/seikogw -run '^TestDesktopProjectHealthJourney$' -count=1` 可在临时数据库验证这条路径。
+
 ## 上下文结构和重复携带
 
 - [requestshape](../internal/requestshape) 按五部分测量最多 2 MiB 的 JSON 对象，记录分类版本。单次测量先校验版本、范围和分项之和，跨请求累计用 64 位整数。Profile 按请求时间和入库顺序保留峰值与最近有效样本，另计持续偏大的请求次数。无需保存原文。

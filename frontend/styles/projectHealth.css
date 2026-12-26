@@ -294,9 +294,12 @@
   font-size: 15px;
 }
 .body .caseMath summary {
-  list-style: revert;
   width: fit-content;
 }
-.body .caseMath summary::-webkit-details-marker {
-  display: inline-block;
+.body .healthCase .caseMath {
+  margin: 0;
+}
+.scopeEvidence > button {
+  justify-self: start;
+  text-align: left;
 }

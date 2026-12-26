@@ -13,6 +13,7 @@ import {
   Layers,
   GitCompareArrows,
   ListChecks,
+  FolderKanban,
   Radio,
   ChevronRight,
   AlertCircle,
@@ -97,7 +98,14 @@ function useHome() {
       clearTimeout(timer);
     };
   }, [refresh]);
-  return { data, error, devices, busy, refresh, reload: () => reload((v) => v + 1) };
+  return {
+    data,
+    error,
+    devices,
+    busy,
+    refresh,
+    reload: () => reload((v) => v + 1),
+  };
 }
 
 function Tile({
@@ -551,6 +559,24 @@ export function Home({ ui }: { ui: DesktopUI }) {
           </button>
         </div>
         <div className="homeLinks">
+          <button
+            aria-label="项目健康"
+            onClick={() => {
+              selectView("projectTab", "健康分析");
+              selectView("healthProject", "");
+              selectView("projectDays", 7);
+              selectView("projectHealthSearch", "");
+              selectView("projectHealthSort", "变化");
+              nav(Page.projects);
+            }}
+          >
+            <FolderKanban />
+            <span className="grow">
+              <b>项目健康</b>
+              <small>比较最近两个完整的 7 天，复查上下文调整</small>
+            </span>
+            <ChevronRight />
+          </button>
           <button onClick={() => project("配置对比")}>
             <GitCompareArrows />
             <span className="grow">

@@ -134,6 +134,7 @@ function HealthList({
   const rows = displayRows(report.Rows, filter, sort);
   const { covered, row, title } = leadingChange(report);
   const unassigned = report.Unassigned.After.Requests;
+  const previousUnassigned = report.Unassigned.Before.Requests;
   const after = report.Assigned.After;
   const total = after.Requests + unassigned;
   return (
@@ -265,23 +266,38 @@ function HealthList({
         </>
       ) : (
         <article className="projectEmpty">
-          <h2>{total ? "还没有已关联的项目" : "这两期暂无本机出口请求"}</h2>
+          <h2>
+            {total || previousUnassigned
+              ? "这两期还没有已归属的请求"
+              : "这两期暂无本机出口请求"}
+          </h2>
           <p>
             在「会话」里关联已有记录，或从「客户端接入」打开项目专属终端。共享入口不会根据目录名猜测项目。
           </p>
         </article>
       )}
-      {!!unassigned && (
+      {!!(unassigned || previousUnassigned) && (
         <div className="row projectUnassigned">
           <small className="grow">
-            本期 {fmt(unassigned)} 次请求未归属，单独统计。
+            未归属请求 · 本期 {fmt(unassigned)} 次，上期{" "}
+            {fmt(previousUnassigned)} 次。单独统计。
           </small>
-          <button
-            className="bare"
-            onClick={() => open(healthQuery(report, "-"))}
-          >
-            核对未归属请求 <ChevronRight />
-          </button>
+          {!!previousUnassigned && (
+            <button
+              className="bare"
+              onClick={() => open(healthQuery(report, "-", "before"))}
+            >
+              核对上期 <ChevronRight />
+            </button>
+          )}
+          {!!unassigned && (
+            <button
+              className="bare"
+              onClick={() => open(healthQuery(report, "-"))}
+            >
+              核对本期 <ChevronRight />
+            </button>
+          )}
         </div>
       )}
       <small>

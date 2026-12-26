@@ -65,11 +65,22 @@ test("Activity reads one side and doesn't mix projects", () => {
 import { changeStory, groupQuery } from "./projectHealth.ts";
 test("Change explanations use the signed decomposition without implying waste", () => {
   const tokens = (Delta, Volume) =>
-    changeStory({ Tokens: { Delta, Volume, PerRequest: Delta - Volume } });
+    changeStory({
+      ...sample(50),
+      Tokens: { Delta, Volume, PerRequest: Delta - Volume },
+    });
   assert.match(tokens(30, -10), /增加 30 Token，变化主要来自单次平均用量/);
   assert.match(tokens(-30, -60), /减少 30 Token，变化主要来自请求次数/);
   assert.match(tokens(0, -30), /相互抵消/);
   assert.match(tokens(0, 0), /未变化/);
+  assert.match(
+    changeStory({
+      Before: { Requests: 1 },
+      After: { Requests: 2 },
+      Tokens: { Delta: 0, Volume: 0, PerRequest: 0 },
+    }),
+    /0 Token，请求次数有变化/,
+  );
   assert.match(changeStory({ ...sample(1), Tokens: null }), /缺少计量/);
 });
 test("Drivers drill down to the source, period and snapshot actually selected", () => {

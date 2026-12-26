@@ -65,6 +65,7 @@ function headline(item: ContextExample) {
 }
 
 function ContextEvidence({ q, open, requests }: Props) {
+  const [all, showAll] = useState(false);
   const { data: r, notice } = useReport([q], () => api().ProjectContext(q));
   if (!r) return notice;
   if (r.Requests + r.MissingSession !== requests)
@@ -73,6 +74,11 @@ function ContextEvidence({ q, open, requests }: Props) {
     return (
       <p>{requests ? "本期请求没有可核对的会话标识。" : "本期没有请求。"}</p>
     );
+  const distinct = r.Examples.filter(
+    (item, i, examples) =>
+      i === examples.findIndex((other) => headline(other) === headline(item)),
+  );
+  const duplicates = r.Examples.length - distinct.length;
   return (
     <div className="scopeEvidence">
       <b>
@@ -82,7 +88,7 @@ function ContextEvidence({ q, open, requests }: Props) {
         重复携带 {r.Carry} · 突然增长 {r.Spike} · 持续偏大 {r.Recurring}
         。同一会话可能出现多种情况。
       </small>
-      {r.Examples.map((item) => (
+      {(all ? r.Examples : distinct).map((item) => (
         <div className="row projectExample" key={item.RequestID}>
           <div className="grow">
             <b>{headline(item)}</b>
@@ -106,6 +112,17 @@ function ContextEvidence({ q, open, requests }: Props) {
           />
         </div>
       ))}
+      {duplicates > 0 && (
+        <button
+          className="bare"
+          aria-expanded={all}
+          onClick={() => showAll(!all)}
+        >
+          {all
+            ? "收起相同提示"
+            : "另有 " + duplicates + " 段会话出现相同提示，展开核对"}
+        </button>
+      )}
       <small>
         已归入会话的 {r.Requests} 次请求中，{r.Measured} 次有体积记录
         {r.Legacy ? "（含 " + r.Legacy + " 次旧版）" : ""}。
