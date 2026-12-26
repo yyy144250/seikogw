@@ -69,3 +69,21 @@ export function dayGrowth(profile?: ContextReport) {
     (changes.join(" · ") || "入口体积均持平")
   );
 }
+
+// Preserve the day ranking, including sessions that only have structural
+// evidence. PeakID is a link into this exact snapshot, never a step number.
+export function dailyCandidates(
+  report: DaySpend,
+  tipsFor: (profile?: ContextReport) => import("./contextCoach").Tip[],
+) {
+  return (report.Sessions.Tokens ?? []).flatMap(({ Kind: Session, PeakID }) => {
+    const profile = dayContext(report, true, Session);
+    const tips = tipsFor(profile);
+    const opportunity = report.Opportunities?.find(
+      (r) => r.Session === Session,
+    )?.Opportunity;
+    return tips.length || opportunity
+      ? [{ Session, PeakID, profile, tips, opportunity }]
+      : [];
+  });
+}

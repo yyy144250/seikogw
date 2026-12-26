@@ -66,3 +66,26 @@
 .costSamples > button:not(.sampleLink) {
   margin-left: auto;
 }
+.dailyFocus .dailyCoach {
+  margin-top: 12px;
+}
+.coachScope {
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.coachScope button {
+  font-size: 13px;
+  height: 32px;
+}
+.dailyOther {
+  margin-top: 12px;
+}
+.dailyOther summary {
+  color: var(--muted);
+  cursor: pointer;
+}
+.dailyOther[open] summary {
+  margin-bottom: 12px;
+}

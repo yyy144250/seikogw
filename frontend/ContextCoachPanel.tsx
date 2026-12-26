@@ -12,8 +12,13 @@ type Scope = { session: string; snapshot: number };
 export function ContextCoach({
   tips,
   report,
+  dailyLink,
   ...scope
-}: Scope & { tips: Tip[]; report: ContextReport }) {
+}: Scope & {
+  tips: Tip[];
+  report: ContextReport;
+  dailyLink?: React.ReactNode;
+}) {
   const [kind, choose] = useState<Tip["kind"]>();
   const [handoff, setHandoff] = useState(false);
   const tip = tips.find((t) => t.kind === kind) ?? tips[0];
@@ -21,13 +26,16 @@ export function ContextCoach({
   const prompt = coachPrompt(tip, handoff);
 
   return (
-    <section className="contextCoach" aria-label="上下文优化助手">
+    <section
+      className={dailyLink ? "contextCoach dailyCoach" : "contextCoach"}
+      aria-label="上下文优化助手"
+    >
       <div className="row coachHead">
         <h2>
           <Sparkles aria-hidden />
           上下文优化助手
         </h2>
-        <small>本机分析</small>
+        <small>{dailyLink ? "仅统计今天" : "本机分析"}</small>
         {tips.length > 1 && (
           <div
             className="row segments coachChoices"
@@ -89,11 +97,18 @@ export function ContextCoach({
           {handoff ? "新会话会单独统计。" : "复查时请留在当前会话。"}
         </small>
       </details>
-      <CostCheckPanel
-        session={scope.session}
-        target={tip.target}
-        handoff={handoff}
-      />
+      {dailyLink ? (
+        <div className="row coachScope">
+          <span className="grow">整段会话可能跨天，打开后可选择复查目标。</span>
+          {dailyLink}
+        </div>
+      ) : (
+        <CostCheckPanel
+          session={scope.session}
+          target={tip.target}
+          handoff={handoff}
+        />
+      )}
     </section>
   );
 }

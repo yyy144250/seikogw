@@ -1,6 +1,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { dayContext, dayGrowth, dailyQuery, dayShare } from "./daySpend.ts";
+import {
+  dailyCandidates,
+  dayContext,
+  dayGrowth,
+  dailyQuery,
+  dayShare,
+} from "./daySpend.ts";
 
 test("日报明细沿用概览的水位、当地日界和截至毫秒", () => {
   const d = { Snapshot: 50, Day: 100, AsOf: 450 };
@@ -72,5 +78,40 @@ test("今日没有可比相邻请求、可比但持平和只有降幅各自说�
   assert.equal(
     show({ Compared: 1, Fall: { Index: 2, Delta: -32 } }),
     "今日 1 对相邻请求可比 · 最多减少 32 字节",
+  );
+});
+
+test("日报合并助手和旧版建议，保留 Token 排名、快照内链接和当天的范围", () => {
+  const report = {
+    Sessions: {
+      Tokens: [
+        { Kind: "a", PeakID: "one" },
+        { Kind: "b", PeakID: "two" },
+        { Kind: "c", PeakID: "three" },
+        { Kind: "d" },
+      ],
+    },
+    Contexts: {
+      a: { Coach: ["carry"] },
+      b: { Coach: ["spike"] },
+      extra: { Coach: ["other"] },
+    },
+    Opportunities: [
+      { Session: "c", Opportunity: { Kind: "input_growth" } },
+      { Session: "b", Opportunity: { Kind: "cache_drop" } },
+    ],
+  };
+  const rows = dailyCandidates(report, (p) => p?.Coach ?? []);
+  assert.deepEqual(
+    rows.map((r) => [r.Session, r.PeakID, r.tips, r.opportunity?.Kind]),
+    [
+      ["a", "one", ["carry"], undefined],
+      ["b", "two", ["spike"], "cache_drop"],
+      ["c", "three", [], "input_growth"],
+    ],
+  );
+  assert.deepEqual(
+    dailyCandidates({ ...report, Sessions: { Tokens: null } }, () => []),
+    [],
   );
 });

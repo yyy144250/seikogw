@@ -8,7 +8,10 @@ import {
   opportunityText,
   type Suggestion,
 } from "./costOpportunity";
-import { dayContext, type DaySpend } from "./daySpend";
+import { ContextCoach } from "./ContextCoachPanel";
+import { coachTips } from "./contextCoach";
+import { jsonSize } from "./contextMetrics";
+import { dailyCandidates, type DaySpend } from "./daySpend";
 import "./styles/costFocus.css";
 
 export function CostFocus({
@@ -82,8 +85,15 @@ export function CostFocus({
 
 export function DailyFocus({ report }: { report: DaySpend }) {
   const [key, select] = useState<string>();
-  const rows = report.Opportunities ?? [];
+  const rows = dailyCandidates(report, (profile) =>
+    coachTips(profile, jsonSize, true),
+  );
   const current = rows.find((r) => r.Session === key) ?? rows[0];
+  const other = current?.opportunity;
+  const showOther =
+    other &&
+    (other.Kind !== "tool_carry" ||
+      !current.tips.some((t) => t.kind === "carry"));
   const name = (key: string) => {
     const label = report.Names[key] || "会话 " + key.slice(0, 8);
     const totals = report.Sessions.Tokens?.find((r) => r.Kind === key)?.Totals;
@@ -121,14 +131,49 @@ export function DailyFocus({ report }: { report: DaySpend }) {
             从今日上报 Token 前 5
             的会话中，按用量列出有建议的会话。排序不代表能省多少费用。
           </small>
-          <DailyContext profile={dayContext(report, true, current.Session)} />
-          <CostFocus
-            key={current.Session}
-            opportunity={current.Opportunity}
-            session={current.Session}
-            snapshot={report.Snapshot}
-            daily
-          />
+          <DailyContext profile={current.profile} />
+          {current.profile && current.tips.length > 0 && (
+            <ContextCoach
+              key={current.Session + ":" + report.Snapshot}
+              tips={current.tips}
+              report={current.profile}
+              session={current.Session}
+              snapshot={report.Snapshot}
+              dailyLink={
+                <SessionLink
+                  id={current.PeakID}
+                  snapshot={report.Snapshot}
+                  label="查看完整会话"
+                />
+              }
+            />
+          )}
+          {showOther &&
+            (current.tips.length ? (
+              <details className="dailyOther" key={current.Session}>
+                <summary>
+                  还有一条建议 ·{" "}
+                  {other.Kind === "cache_drop"
+                    ? "缓存命中下降"
+                    : other.Kind === "input_growth"
+                      ? "输入增长"
+                      : "重复携带"}
+                </summary>
+                <CostFocus
+                  opportunity={other}
+                  session={current.Session}
+                  snapshot={report.Snapshot}
+                />
+              </details>
+            ) : (
+              <CostFocus
+                key={current.Session}
+                opportunity={other}
+                session={current.Session}
+                snapshot={report.Snapshot}
+                daily
+              />
+            ))}
         </>
       ) : (
         <small>
