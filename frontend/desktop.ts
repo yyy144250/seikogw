@@ -234,6 +234,7 @@ declare global {
           SessionProgress(id:string,snapshot:number):Promise<import('./progress').ProgressReport>;
           SessionReview(key:string,snapshot:number):Promise<import('./SessionReview').SessionReport>;
           CostCheck(key:string):Promise<import('./costCheck').CostCheck|null>;
+          CostWatches():Promise<import('./CostWatches').CostWatch[]|null>;
           StartCostCheck(key:string):Promise<import('./costCheck').CostCheck>;
           ClearCostCheck(key:string,cutAt:number):Promise<void>;
           PickSessionProject():Promise<string>;

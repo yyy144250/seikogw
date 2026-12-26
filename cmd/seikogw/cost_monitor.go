@@ -33,3 +33,12 @@ func (d *Desktop) ClearCostCheck(key string, cutAt int64) error {
 	defer db.Close()
 	return db.ClearCostCheck(key, cutAt)
 }
+
+func (d *Desktop) CostWatches() ([]store.CostWatch, error) {
+	db, err := openStore()
+	if err != nil {
+		return nil, err
+	}
+	defer db.Close()
+	return db.CostWatches()
+}

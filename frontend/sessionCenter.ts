@@ -1,5 +1,6 @@
 import type { Activity, Query } from "./activity";
 export type SessionQuery = {
+  Key?: string;
   Snapshot?: number;
   Offset?: number;
   Request?: string;

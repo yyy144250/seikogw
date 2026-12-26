@@ -1,4 +1,5 @@
 import type { Cutoff } from "./daySpend";
+import { CostWatches } from "./CostWatches";
 import { InFlight } from "./InFlight";
 import { lazy, Suspense, useState, useEffect, type ReactNode } from "react";
 import {
@@ -393,7 +394,7 @@ export function Home({ ui }: { ui: DesktopUI }) {
               daily({ Snapshot: data.Snapshot, Day: data.Day, AsOf: data.AsOf })
             }
           >
-            今日消耗日报
+            成本优化与日报
           </button>
           <button
             className="compareToday"
@@ -427,6 +428,7 @@ export function Home({ ui }: { ui: DesktopUI }) {
             <RefreshCw className={busy ? "spin" : ""} />
           </button>
         </div>
+        <CostWatches nav={nav} />
         <div className="homeTiles">
           <Tile
             label="请求"

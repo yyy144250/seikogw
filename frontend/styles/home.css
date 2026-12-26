@@ -103,6 +103,25 @@
 .homeSummary .overviewHeading {
   flex-wrap: wrap;
 }
+.homeSummary .costWatches {
+  background: #f6f9ff;
+  padding: 6px 12px;
+  border-radius: 8px;
+  gap: 10px;
+  flex-wrap: wrap;
+  font-size: 13px;
+}
+.costWatches > svg,
+.costWatches > button.bare {
+  color: var(--blue);
+}
+.costWatches > .grow {
+  min-width: 0;
+  flex-basis: 200px;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  white-space: nowrap;
+}
 .overviewHeading > .grow {
   flex-basis: 230px;
 }
