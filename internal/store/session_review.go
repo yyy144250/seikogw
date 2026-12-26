@@ -13,6 +13,7 @@ import (
 )
 
 type SessionReview struct {
+	Context                                   ContextReport
 	Carriage                                  Carriage
 	Attribution                               []metering.Spend
 	Handoffs                                  insight.HandoffReport
@@ -50,12 +51,11 @@ func reviewSession(tx *sql.Tx, key string, snapshot int64, collect bool) (Sessio
 	defer rows.Close()
 	groups := sessionGroups{}
 	spend := metering.Attribution{}
-	var observations sessionObservations
+	var evidence sessionEvidence
 	var tools insight.Handoffs
 	r.Models = map[string]int{}
 	r.Purposes = map[string]int{}
 	h := sha256.New()
-	var carriage carriageIndex
 	var ids []string
 	for rows.Next() {
 		var raw []byte
@@ -81,7 +81,7 @@ func reviewSession(tx *sql.Tx, key string, snapshot int64, collect bool) (Sessio
 		}
 		r.Totals.Add(e)
 		r.Billing.Add(&e)
-		observations.add(&e)
+		evidence.add(&e)
 		tools.Observe(&e)
 		r.Attempts += e.Attempts
 		if e.SourceKind == "subscription" || e.Provider == -2 {
@@ -117,7 +117,6 @@ func reviewSession(tx *sql.Tx, key string, snapshot int64, collect bool) (Sessio
 			r.FirstSamples++
 			r.MeanFirst += (e.FirstMS - r.MeanFirst) / float64(r.FirstSamples)
 		}
-		carriage.add(&e)
 	}
 	if err = rows.Err(); err != nil {
 		return r, nil, err
@@ -125,14 +124,15 @@ func reviewSession(tx *sql.Tx, key string, snapshot int64, collect bool) (Sessio
 	if r.Totals.Requests == 0 {
 		return r, nil, errors.New("会话没有可复盘记录")
 	}
-	r.Carriage = carriage.report()
+	r.Carriage = evidence.carriage.report()
+	r.Context = evidence.context(r.Carriage)
 	r.Carried = r.Carriage.Count
 	r.Groups = groups.report(r.Totals)
 	r.Attribution = spend.Report()
-	r.Findings = observations.report()
+	r.Findings = evidence.observations.report()
 	r.Opportunity = chooseOpportunity(r.Findings, r.Carriage)
 	r.Handoffs = tools.Report()
-	r.ComparablePairs = observations.growth.Samples
+	r.ComparablePairs = evidence.observations.growth.Samples
 	r.Unmetered = r.Totals.Requests - r.Totals.Known
 	// Subscription requests can lack metering too, but never require a per-request price.
 	r.Unpriced = r.Totals.Requests - r.Totals.Subscription - r.Totals.Priced

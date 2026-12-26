@@ -13,21 +13,16 @@ type DailyOpportunity struct {
 	Opportunity CostOpportunity
 }
 
-type dailyEvidence struct {
-	observations sessionObservations
-	carriage     carriageIndex
-}
-
 // Fetch just today's candidates, oldest first. A full SessionReview for
 // each ranked session would also include yesterday's tools and input.
 func (s *Store) dailyOpportunities(d *DailySpend, inherited map[string]string) error {
 	if len(d.Sessions.Tokens) == 0 {
 		return nil
 	}
-	evidence := make(map[string]*dailyEvidence)
+	evidence := make(map[string]*sessionEvidence)
 	var keys []string
 	for _, row := range d.Sessions.Tokens {
-		evidence[row.Kind] = &dailyEvidence{}
+		evidence[row.Kind] = &sessionEvidence{}
 		keys = append(keys, row.Kind)
 	}
 	// session_index already excludes relay, offline and demo calls. Resolve
@@ -62,15 +57,17 @@ func (s *Store) dailyOpportunities(d *DailySpend, inherited map[string]string) e
 		if err = json.Unmarshal(raw, &e); err != nil {
 			return err
 		}
-		group.observations.add(&e)
-		group.carriage.add(&e)
+		group.add(&e)
 	}
 	if err = rows.Err(); err != nil {
 		return err
 	}
+	d.Contexts = make(map[string]ContextReport, len(evidence))
 	for _, rank := range d.Sessions.Tokens {
 		group := evidence[rank.Kind]
-		if tip := chooseOpportunity(group.observations.report(), group.carriage.report()); tip != nil {
+		c := group.carriage.report()
+		d.Contexts[rank.Kind] = group.context(c)
+		if tip := chooseOpportunity(group.observations.report(), c); tip != nil {
 			d.Opportunities = append(d.Opportunities, DailyOpportunity{rank.Kind, *tip})
 		}
 	}

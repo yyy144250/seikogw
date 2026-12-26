@@ -1,0 +1,37 @@
+package store
+
+import (
+	"github.com/yyy144250/seikogw/internal/insight"
+	"github.com/yyy144250/seikogw/internal/requestshape"
+)
+
+// ContextReport keeps payload structure separate from repeated output
+// values. The latter are measured independently and must not be added to
+// the five buckets. Samples and tool names are local to the desktop.
+type ContextReport struct {
+	requestshape.Profile
+	RepeatCount, UnknownRepeats int
+	RepeatBytes                 int64
+	Partial                     bool
+	Repeated                    []ToolCarrier
+}
+
+type sessionEvidence struct {
+	observations sessionObservations
+	carriage     carriageIndex
+	profile      requestshape.Profile
+}
+
+func (g *sessionEvidence) add(e *insight.Event) {
+	g.observations.add(e)
+	g.carriage.add(e)
+	g.profile.Observe(e.ID, e.Inbound)
+}
+
+func (g *sessionEvidence) context(c Carriage) ContextReport {
+	return ContextReport{
+		Profile:     g.profile,
+		RepeatCount: c.Count, UnknownRepeats: c.Unknown, RepeatBytes: c.Bytes,
+		Partial: c.Partial, Repeated: g.carriage.leaders(),
+	}
+}

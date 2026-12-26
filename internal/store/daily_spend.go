@@ -10,6 +10,7 @@ import (
 )
 
 type DailySpend struct {
+	Contexts            map[string]ContextReport
 	Opportunities       []DailyOpportunity
 	Snapshot, Day, AsOf int64
 	Totals              metering.Totals
