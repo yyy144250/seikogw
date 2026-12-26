@@ -1,3 +1,4 @@
+import type { DailyOpportunity } from "./costOpportunity";
 import type { Activity, Query } from "./activity";
 import type { Spend } from "./sessionSpend";
 import type { HomeReport } from "./homeFacts";
@@ -10,6 +11,7 @@ type Ranks = {
   Cost: DailyGroup[] | null;
 };
 export type DaySpend = Cutoff & {
+  Opportunities?: DailyOpportunity[] | null;
   Totals: Activity["Totals"];
   Sessions: Ranks;
   Purposes: Ranks;

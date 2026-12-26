@@ -1,3 +1,4 @@
+import { DailyFocus } from "./CostFocus";
 import { AgentEntry } from "./AgentEntry";
 import { Brief } from "./Brief";
 import { useState } from "react";
@@ -12,7 +13,7 @@ import { purposeName } from "./purpose";
 import { dayShare, dailyQuery, type DaySpend, type Cutoff } from "./daySpend";
 import "./styles/daySpend.css";
 
-export function DailySpend({
+export default function DailySpend({
   cutoff,
   close,
 }: {
@@ -129,6 +130,7 @@ function Report({ d }: { d: DaySpend }) {
           </div>
         )}
       </section>
+      <DailyFocus report={d} />
       <div className="row">
         <b className="grow">最大来源</b>
         <div className="dayLinks">

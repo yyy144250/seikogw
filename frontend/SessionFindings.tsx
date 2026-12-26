@@ -52,7 +52,7 @@ export function SessionSample({
             note("");
             open(r);
           } catch {
-            note("这条记录不可用。请关闭复盘后刷新会话。");
+            note("暂时无法读取这条记录，请重试或关闭面板后刷新。");
           } finally {
             reading.current = false;
           }
@@ -113,11 +113,16 @@ function describe(f: SessionFinding) {
 export function SessionFindings({
   findings,
   pairs,
+  cacheFocus,
   ...scope
-}: Scope & { findings: SessionFinding[]; pairs: number }) {
+}: Scope & { findings: SessionFinding[]; pairs: number; cacheFocus: boolean }) {
   return (
-    <div className="sessionFindings">
-      <b>{findings.length ? "可核对的观察" : "相邻请求核对"}</b>
+    <details className="sessionFindings">
+      <summary>
+        {findings.length
+          ? "其他观察 · " + findings.length + " 项"
+          : "相邻请求核对规则"}
+      </summary>
       {findings.map((f) => {
         const [fact, hint] = describe(f);
         return (
@@ -140,9 +145,9 @@ export function SessionFindings({
           ? "有 " + fmt(pairs) + " 对相邻请求可比较输入。"
           : "缺少可比的相邻请求，暂不判断输入或缓存变化。"}
         仅比较账号、模型、用途和协议一致，时间不重叠且保留上下文结构的成功请求。
-        {findings.some((f) => f.Kind === "cache_drop") &&
+        {(cacheFocus || findings.some((f) => f.Kind === "cache_drop")) &&
           "缓存比较还要求两次输入均至少 1,000 tok、相差不超过前次的 20%，且均有有效上报。"}
       </small>
-    </div>
+    </details>
   );
 }

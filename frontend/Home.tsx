@@ -1,7 +1,6 @@
-import { DailySpend } from "./DailySpend";
 import type { Cutoff } from "./daySpend";
 import { InFlight } from "./InFlight";
-import { useState, useEffect, type ReactNode } from "react";
+import { lazy, Suspense, useState, useEffect, type ReactNode } from "react";
 import {
   ArrowUpRight,
   ArrowRight,
@@ -39,6 +38,9 @@ import "./styles/activity.css";
 import "./styles/home.css";
 
 import { useProjectUpdates } from "./Explore";
+
+const DailySpend = lazy(() => import("./DailySpend"));
+
 function useHome() {
   const [data, set] = useState<HomeReport>();
   const [error, fail] = useState(false);
@@ -584,7 +586,11 @@ export function Home({ ui }: { ui: DesktopUI }) {
         )}
         <Connections ui={ui} />
       </article>
-      {report && <DailySpend cutoff={report} close={() => daily(undefined)} />}
+      {report && (
+        <Suspense fallback={<small role="status">正在打开消耗日报…</small>}>
+          <DailySpend cutoff={report} close={() => daily(undefined)} />
+        </Suspense>
+      )}
       {drill && (
         <ActivityPanel
           title={drill.title}

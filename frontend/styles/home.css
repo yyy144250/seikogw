@@ -100,6 +100,9 @@
 .workbench .attention button {
   font-size: inherit;
 }
+.homeSummary .overviewHeading {
+  flex-wrap: wrap;
+}
 .overviewHeading > .grow {
   flex-basis: 230px;
 }

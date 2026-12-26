@@ -6,8 +6,7 @@
   overflow-wrap: anywhere;
   font-size: 13px;
 }
-.daySpend .row,
-.homeSummary .overviewHeading {
+.daySpend .row {
   flex-wrap: wrap;
 }
 .daySpend .grow {

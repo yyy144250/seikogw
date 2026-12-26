@@ -10,10 +10,12 @@ import {
 export function SessionSpend({
   rows,
   carriage: c,
+  focusedCarry,
   ...scope
 }: {
   rows: Spend[];
   carriage: Carriage;
+  focusedCarry: boolean;
   session: string;
   snapshot: number;
 }) {
@@ -100,7 +102,7 @@ export function SessionSpend({
             <small>{c.Unknown} 次缺少一致的字节数，未计入体积。</small>
           )}
           {c.Partial && <small>部分结果未记录完整，最多跟踪一万种组合。</small>}
-          {!!c.FirstID && (
+          {!focusedCarry && !!c.FirstID && (
             <div className="row">
               <span className="grow">
                 样本再次携带 {c.SampleCount} 次

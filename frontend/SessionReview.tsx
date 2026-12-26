@@ -1,3 +1,5 @@
+import { CostFocus } from "./CostFocus";
+import { type CostOpportunity, otherFindings } from "./costOpportunity";
 import { SessionSpend } from "./SpendBreakdown";
 import type { Spend, Carriage } from "./sessionSpend";
 import { SessionHandoffs } from "./SessionHandoffs";
@@ -18,6 +20,7 @@ import { useReport, Figures } from "./Explore";
 import type { SessionSummary, HandoffReport } from "./sessionCenter";
 
 export type SessionReport = {
+  Opportunity?: CostOpportunity | null;
   Totals: Activity["Totals"];
   Billing: Billing;
   Handoffs: HandoffReport;
@@ -95,6 +98,13 @@ export function SessionReview({
         <b className="grow">消耗概览</b>
         <Brief source={{ Kind: "session", ID: item.Key, Snapshot: snapshot }} />
       </div>
+      {d.Opportunity && (
+        <CostFocus
+          opportunity={d.Opportunity}
+          session={item.Key}
+          snapshot={snapshot}
+        />
+      )}
       {d.Handoffs && (
         <SessionHandoffs
           report={d.Handoffs}
@@ -141,6 +151,7 @@ export function SessionReview({
         <SessionSpend
           rows={d.Attribution}
           carriage={d.Carriage}
+          focusedCarry={d.Opportunity?.Kind === "tool_carry"}
           session={item.Key}
           snapshot={snapshot}
         />
@@ -148,13 +159,8 @@ export function SessionReview({
       <SessionFindings
         session={item.Key}
         snapshot={snapshot}
-        findings={
-          d.Attribution
-            ? d.Findings.filter(
-                (f) => f.Kind === "cache_drop" || f.Kind === "input_growth",
-              )
-            : d.Findings
-        }
+        findings={otherFindings(d.Findings, !!d.Attribution, d.Opportunity)}
+        cacheFocus={d.Opportunity?.Kind === "cache_drop"}
         pairs={d.ComparablePairs}
       />
       <SessionBilling billing={d.Billing} totals={t} />

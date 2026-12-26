@@ -1,0 +1,68 @@
+.dailyFocus {
+  padding: 6px 0 18px;
+  border-bottom: 1px solid var(--line);
+}
+.dailyFocus > .row > b {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 14px;
+}
+.dailyFocus > .row > b svg,
+.nextStep > .grow > b {
+  color: var(--blue);
+}
+.dailyFocus > .row > select {
+  flex: 0 1 22em;
+  max-width: 100%;
+  margin-left: auto;
+  font-size: 13px;
+  text-overflow: ellipsis;
+}
+.dailyFocus > .row > span {
+  color: var(--muted);
+}
+.dailyFocus > .costFocus {
+  margin-top: 14px;
+}
+.costFocus {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  line-height: 1.6;
+  font-variant-numeric: tabular-nums;
+}
+.costFocus > div:first-child > b {
+  font-size: 15px;
+  font-weight: 600;
+}
+.costFocus > .nextStep {
+  padding: 12px 14px;
+  border-radius: 9px;
+  background: #f6f9ff;
+}
+.costFocus > .nextStep > .grow {
+  flex-basis: 300px;
+}
+.nextStep > .grow > p {
+  margin-top: 3px;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.nextStep > small {
+  flex-basis: 100%;
+  color: #ad451f;
+  margin: 0;
+}
+.costFocus > .row > button {
+  height: auto;
+  min-height: 32px;
+  padding: 5px 10px;
+  font-size: 13px;
+}
+.costSamples > .sampleLink {
+  border-color: transparent;
+}
+.costSamples > button:not(.sampleLink) {
+  margin-left: auto;
+}
