@@ -42,19 +42,19 @@
 .contextLeader > .grow {
   flex-basis: 220px;
 }
-.contextProfile i[data-part="Instructions"] {
+:is(.contextProfile, .contextBar) i[data-part="Instructions"] {
   background: #7552bd;
 }
-.contextProfile i[data-part="Tools"] {
+:is(.contextProfile, .contextBar) i[data-part="Tools"] {
   background: #c6811e;
 }
-.contextProfile i[data-part="Messages"] {
+:is(.contextProfile, .contextBar) i[data-part="Messages"] {
   background: #3868da;
 }
-.contextProfile i[data-part="Results"] {
+:is(.contextProfile, .contextBar) i[data-part="Results"] {
   background: #098574;
 }
-.contextProfile i[data-part="Other"] {
+:is(.contextProfile, .contextBar) i[data-part="Other"] {
   background: #8592a6;
 }
 .contextBar {
@@ -104,4 +104,17 @@
 }
 .contextProfile > details > b {
   margin-top: 10px;
+}
+
+.dailyContext {
+  margin: 12px 0;
+  display: grid;
+  gap: 7px;
+}
+.dailyContext .contextBar {
+  height: 7px;
+}
+.dailyContext .row small {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
 }

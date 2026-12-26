@@ -1,3 +1,4 @@
+import { DailyContext } from "./ContextStrip";
 import { useState } from "react";
 import { Check, Copy, Target } from "lucide-react";
 import { SessionSample } from "./SessionFindings";
@@ -7,7 +8,7 @@ import {
   opportunityText,
   type CostOpportunity,
 } from "./costOpportunity";
-import type { DaySpend } from "./daySpend";
+import { dayContext, type DaySpend } from "./daySpend";
 import "./styles/costFocus.css";
 
 export function CostFocus({
@@ -118,6 +119,7 @@ export function DailyFocus({ report }: { report: DaySpend }) {
             从今日上报 Token 前 5
             的会话中，按用量列出有建议的会话。排序不代表能省多少费用。
           </small>
+          <DailyContext profile={dayContext(report, true, current.Session)} />
           <CostFocus
             key={current.Session}
             opportunity={current.Opportunity}

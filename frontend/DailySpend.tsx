@@ -1,3 +1,4 @@
+import { DailyContext } from "./ContextStrip";
 import { DailyFocus } from "./CostFocus";
 import { AgentEntry } from "./AgentEntry";
 import { Brief } from "./Brief";
@@ -10,7 +11,7 @@ import { ActivityPanel } from "./ActivityPanel";
 import { RequestDetail } from "./RequestDetail";
 import { fmt, usd, type Query, type Activity } from "./activity";
 import { purposeName } from "./purpose";
-import { dayShare, dailyQuery, type DaySpend, type Cutoff } from "./daySpend";
+import { dayContext, dayShare, dailyQuery, type DaySpend, type Cutoff } from "./daySpend";
 import "./styles/daySpend.css";
 
 export default function DailySpend({
@@ -166,6 +167,7 @@ function Report({ d }: { d: DaySpend }) {
         const id = cost ? g.CostID : g.PeakID;
         const share = dayShare(g.Totals, t, cost);
         const title = name(g.Kind);
+        const context = dayContext(d, sessions, g.Kind);
         return (
           <div className="row daySource" key={g.Kind}>
             <div className="grow">
@@ -176,6 +178,7 @@ function Report({ d }: { d: DaySpend }) {
                 {amounts(g.Totals)} · 共 {fmt(g.Totals.Requests)} 次，计量{" "}
                 {g.Totals.Known} 次，计价 {g.Totals.Priced} 次
               </small>
+              <DailyContext profile={context} compact />
             </div>
             <div className="dayLinks">
               <button onClick={() => open(id)}>
@@ -195,7 +198,11 @@ function Report({ d }: { d: DaySpend }) {
                 今日明细
               </button>
               {sessions && (
-                <SessionLink id={id} snapshot={d.Snapshot} label="完整会话" />
+                <SessionLink
+                  id={id}
+                  snapshot={d.Snapshot}
+                  label={context?.Measured ? "会话上下文" : "完整会话"}
+                />
               )}
             </div>
           </div>
@@ -213,6 +220,7 @@ function Report({ d }: { d: DaySpend }) {
         </div>
       )}
       <small>
+        {sessions && d.Contexts && "上下文按入口 JSON 字节统计，仅覆盖今日上报 Token 前五的会话。"}
         同一批请求可按会话或用途查看，两个维度不能相加。关闭后刷新概览可纳入新记录。
       </small>
       {detail && <ActivityPanel {...detail} close={() => show(undefined)} />}

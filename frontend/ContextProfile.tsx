@@ -1,3 +1,4 @@
+import { ContextBar, dominantLabel } from "./ContextStrip";
 import { useState } from "react";
 import { Layers } from "lucide-react";
 import { SessionSample } from "./SessionFindings";
@@ -9,7 +10,6 @@ import {
   repeatedSummary,
   type ContextReport,
 } from "./contextMetrics";
-import "./styles/contextProfile.css";
 
 const views = [
   ["Total", "会话累计"],
@@ -69,9 +69,7 @@ export function ContextProfile({
           </div>
           <div className="row contextLeader">
             <b className="grow" role="status">
-              {chart.leaders.map(({ key }) => buckets[key]).join("、")}
-              {chart.leaders.length > 1 ? "并列最高，各占 " : "占比最高 · "}
-              {chart.leaders[0].percent}
+              {dominantLabel(chart)}
             </b>
             {sample?.ID && (
               <SessionSample key={sample.ID} {...scope} id={sample.ID}>
@@ -79,11 +77,7 @@ export function ContextProfile({
               </SessionSample>
             )}
           </div>
-          <div className="contextBar" aria-hidden>
-            {chart.rows.map(({ key, bytes }) => (
-              <i key={key} data-part={key} style={{ flexGrow: bytes }} />
-            ))}
-          </div>
+          <ContextBar chart={chart} />
           <div className="contextLegend">
             {chart.rows.map(({ key, percent }) => (
               <span key={key}>
