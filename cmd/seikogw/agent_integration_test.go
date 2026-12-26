@@ -1,0 +1,153 @@
+//go:build darwin || linux
+
+package main
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"testing"
+	"time"
+
+	"github.com/modelcontextprotocol/go-sdk/mcp"
+	"github.com/yyy144250/seikogw/internal/agentdata"
+	"github.com/yyy144250/seikogw/internal/insight"
+	"github.com/yyy144250/seikogw/internal/store"
+)
+
+// Exercise the real process boundary with no installed agent or credentials.
+func TestAgentStdio(t *testing.T) {
+	bin := filepath.Join(t.TempDir(), "seikogw")
+	build := exec.CommandContext(t.Context(), "go", "build", "-buildvcs=false", "-o", bin, ".")
+	if out, err := build.CombinedOutput(); err != nil {
+		t.Fatalf("%s: %v", out, err)
+	}
+	home, err := os.MkdirTemp("/tmp", "sgw-")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer os.RemoveAll(home)
+	t.Setenv("HOME", home)
+	path := filepath.Join(home, "synthetic.db")
+	t.Setenv("SEIKOGW_DB_PATH", path)
+	db, err := store.Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	j := db.Journal()
+	const private = "do-not-share"
+	at := time.Now().UnixMilli()
+	tool := insight.Tool{Name: private, ID: private, Action: private, Result: private}
+	j.Record(insight.Event{ID: private, At: at - 5, Status: 502, Failure: private, AccountRef: private, Session: private, Path: private, Model: private, Requested: []insight.Tool{tool}})
+	j.Record(insight.Event{ID: "reply", At: at, Session: private, Model: private, Status: 200, StreamEnd: insight.Completed, Generation: insight.GenStop, Purpose: "ordinary", Tools: []insight.Tool{tool}, Known: true, Input: 321, Priced: true, Cost: 7})
+	j.Close()
+	d := new(Desktop)
+	defer d.agent.shutdown()
+	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
+	defer cancel()
+	trap := filepath.Join(home, "forbidden.db")
+	command := func() *exec.Cmd {
+		cmd := exec.CommandContext(ctx, bin, "mcp")
+		cmd.Env = []string{"HOME=" + home, "SEIKOGW_DB_PATH=" + trap}
+		return cmd
+	}
+	if out, err := command().Output(); err == nil || len(out) != 0 {
+		t.Fatal("disabled proxy started or wrote to stdout")
+	}
+	set := func(enabled, amounts bool) {
+		t.Helper()
+		if _, err := d.SetAgentAccess(enabled, amounts); err != nil {
+			t.Fatal(err)
+		}
+	}
+	connect := func() *mcp.ClientSession {
+		t.Helper()
+		client := mcp.NewClient(&mcp.Implementation{Name: "local-test", Version: "1"}, nil)
+		c, err := client.Connect(ctx, &mcp.CommandTransport{Command: command()}, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return c
+	}
+	call := func(c *mcp.ClientSession, name string, args map[string]string, target any) {
+		t.Helper()
+		p := &mcp.CallToolParams{Name: name}
+		if args != nil {
+			p.Arguments = args
+		}
+		res, err := c.CallTool(ctx, p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		raw, err := json.Marshal(res)
+		if err != nil || bytes.Contains(raw, []byte(private)) || (!d.AgentAccess().Amounts && bytes.Contains(raw, []byte("usd"))) {
+			t.Fatalf("unsafe report from %s", name)
+		}
+		if target == nil {
+			if !res.IsError || res.StructuredContent != nil {
+				t.Fatalf("expected denied call: %s", name)
+			}
+			return
+		}
+		data, err := json.Marshal(res.StructuredContent)
+		if err != nil || res.IsError || res.StructuredContent == nil || json.Unmarshal(data, target) != nil {
+			t.Fatalf("invalid %s result: %s", name, raw)
+		}
+	}
+	set(true, true)
+	a := connect()
+	defer a.Close()
+	list, err := a.ListTools(ctx, nil)
+	if err != nil || len(list.Tools) != 5 {
+		t.Fatal(list, err)
+	}
+	var usage agentdata.Daily
+	call(a, "today_usage", nil, &usage)
+	if usage.Total.USD == nil || *usage.Total.USD != 7 {
+		t.Fatal(usage)
+	}
+	var sessions agentdata.Sessions
+	call(a, "today_sessions", nil, &sessions)
+	if len(sessions.Top) != 1 {
+		t.Fatal(sessions)
+	}
+	ref := map[string]string{"ref": sessions.Top[0].Ref}
+	var review agentdata.Review
+	call(a, "session_review", ref, &review)
+	if review.Tools.Matched != 1 || review.Full.Input == nil || *review.Full.Input != 321 {
+		t.Fatal(review)
+	}
+	var failures agentdata.Failures
+	call(a, "recent_failures", nil, &failures)
+	if len(failures.Rows) != 1 || failures.Rows[0].Status != 502 {
+		t.Fatal(failures)
+	}
+	var progress agentdata.Progress
+	call(a, "failure_progress", map[string]string{"ref": failures.Rows[0].Ref}, &progress)
+	if progress.Evidence == nil || progress.Evidence.Replies != 1 {
+		t.Fatal(progress)
+	}
+	call(a, "today_usage", map[string]string{"sql": private}, nil)
+	if v := d.AgentAccess(); v.Clients != 1 || v.Calls != 5 {
+		t.Fatal(v)
+	}
+	set(true, false)
+	call(a, "today_usage", nil, nil)
+	b := connect()
+	defer b.Close()
+	call(b, "session_review", ref, nil)
+	call(b, "today_usage", nil, &agentdata.Daily{})
+	set(false, false)
+	call(b, "today_usage", nil, nil)
+	set(true, false)
+	call(b, "today_usage", nil, nil)
+	c := connect()
+	defer c.Close()
+	call(c, "today_usage", nil, &agentdata.Daily{})
+	if _, err := os.Stat(trap); !os.IsNotExist(err) {
+		t.Fatal("proxy accessed database")
+	}
+}
