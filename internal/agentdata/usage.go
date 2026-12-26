@@ -14,6 +14,7 @@ type Reader struct {
 	db       *store.Store
 	amounts  bool
 	sessions map[string]reference
+	failures map[string]reference
 }
 
 func New(db *store.Store, amounts bool) *Reader {
