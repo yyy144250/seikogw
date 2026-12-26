@@ -1,3 +1,4 @@
+import { CostCheckPanel } from "./CostCheckPanel";
 import { useState } from "react";
 import { ArrowUpRight, Check, Copy, Sparkles } from "lucide-react";
 import { coachPrompt, copyCoach, type Tip } from "./contextCoach";
@@ -88,6 +89,11 @@ export function ContextCoach({
           {handoff ? "新会话会单独统计。" : "复查时请留在当前会话。"}
         </small>
       </details>
+      <CostCheckPanel
+        session={scope.session}
+        target={tip.target}
+        handoff={handoff}
+      />
     </section>
   );
 }

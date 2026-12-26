@@ -168,3 +168,48 @@ export function carrySummary(t: import("./sessionGrowth").CarryTrail) {
     missing
   );
 }
+
+// Use the target saved when the user started, even if the latest suggestion
+// is different. The two windows need not have the same number of samples.
+export function targetChange(check: CostCheck) {
+  const { Target, Before: b, After: a } = check;
+  if (!Target || check.State !== "ready") return;
+  if (
+    b.LegacyContext ||
+    a.LegacyContext ||
+    !b.Samples ||
+    !a.Samples ||
+    !composition(b.Context ?? undefined) ||
+    !composition(a.Context ?? undefined)
+  )
+    return "缺少同一分类下的完整记录，暂时不能比较体积。";
+  const key = (
+    {
+      results: "Results",
+      messages: "Messages",
+      instructions: "Instructions",
+      tools: "Tools",
+      total: "Total",
+    } as const
+  )[Target];
+  if (typeof key !== "string") return;
+  const before = b.Context![key] / b.Samples;
+  const after = a.Context![key] / a.Samples;
+  const delta = after - before;
+  function format(n: number) {
+    return n < 1024
+      ? n.toLocaleString("zh-CN", { maximumFractionDigits: 1 }) + " 字节"
+      : jsonSize(Math.round(n));
+  }
+  if (!delta) return "每次平均持平（" + format(before) + "）";
+  return (
+    "每次平均" +
+    (delta > 0 ? "增加 " : "减少 ") +
+    format(Math.abs(delta)) +
+    "（" +
+    format(before) +
+    " → " +
+    format(after) +
+    "）"
+  );
+}

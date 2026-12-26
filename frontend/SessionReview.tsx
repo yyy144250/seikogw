@@ -143,7 +143,7 @@ export function SessionReview({
             snapshot={snapshot}
           />
         )}
-      <CostCheckPanel key={item.Key} session={item.Key} />
+      {!tips.length && <CostCheckPanel key={item.Key} session={item.Key} />}
       {d.Handoffs && (
         <SessionHandoffs
           report={d.Handoffs}

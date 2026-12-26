@@ -4,7 +4,8 @@ import { api } from "./desktop";
 import { usd } from "./activity";
 import { SessionSample } from "./SessionFindings";
 import { buckets } from "./contextShape";
-import { contextChange } from "./contextMetrics";
+import { targetLabel, type CoachTarget } from "./contextCoach";
+import { contextChange, targetChange } from "./contextMetrics";
 import {
   checkHint,
   checkRows,
@@ -24,17 +25,27 @@ type Status = {
   cleared?: boolean;
 };
 
-export function CostCheckPanel({ session }: { session: string }) {
+export function CostCheckPanel({
+  session,
+  target,
+  handoff,
+}: {
+  session: string;
+  target?: CoachTarget;
+  handoff?: boolean;
+}) {
   const [state, set] = useState<Status>({ check: null, busy: "read" });
   const { check, busy, failed, readAt, cleared } = state;
   const saved = hasMarker(check);
+  const label = targetLabel(saved ? check?.Target : target);
+  const change = check && label && targetChange(check);
   const revision = useRef(0);
 
   async function run(action: CheckAction) {
     const request = ++revision.current;
     set({ check, readAt, busy: action });
     try {
-      const result = await runCheck(api(), session, action, check);
+      const result = await runCheck(api(), session, action, check, target);
       if (request === revision.current)
         set({ check: result, readAt: Date.now(), cleared: action === "clear" });
     } catch {
@@ -49,10 +60,11 @@ export function CostCheckPanel({ session }: { session: string }) {
     };
   }, [session]);
 
+  if (handoff && !saved && !busy && !failed) return null;
   return (
     <section className="costCheck" aria-label="调整前后复查" aria-busy={!!busy}>
       <div className="row">
-        <b className="grow">调整前后复查</b>
+        <b className="grow">调整前后复查{saved && label && " · " + label}</b>
         {saved && (
           <button
             className="bare"
@@ -68,8 +80,16 @@ export function CostCheckPanel({ session }: { session: string }) {
             {busy === "read" ? "正在读取…" : failed ? "重新读取" : "刷新复查"}
           </button>
         ) : (
-          <button disabled={!!busy} onClick={() => run("start")}>
-            {busy === "start" ? "正在标记…" : "从现在开始"}
+          <button
+            className={target ? "coachStart" : undefined}
+            disabled={!!busy}
+            onClick={() => run("start")}
+          >
+            {busy === "start"
+              ? "正在标记…"
+              : label
+                ? "跟踪" + label
+                : "从现在开始"}
           </button>
         )}
       </div>
@@ -77,10 +97,18 @@ export function CostCheckPanel({ session }: { session: string }) {
         <span role="alert">无法确认标记状态，请重新读取后再操作。</span>
       ) : (
         <>
+          {change && (
+            <strong className="coachResult">
+              {label}
+              {change}
+            </strong>
+          )}
           {(!busy || saved) && (
             <p role="status">
               {cleared && "已清除标记，原始请求已保留。"}
-              {checkHint(check)}
+              {target && !check
+                ? "先标记，再去原对话继续任务。之后在这里核对同条件请求的变化。"
+                : checkHint(check)}
             </p>
           )}
           {check && saved && (
@@ -89,7 +117,7 @@ export function CostCheckPanel({ session }: { session: string }) {
                 标记于 {new Date(check.CutAt).toLocaleString()}
                 {readAt &&
                   " · 最近核对 " + new Date(readAt).toLocaleTimeString()}
-                {" · "}仅此处包含标记后的新请求
+                {" · "}此处会读取标记后的新请求
               </small>
               {check.State !== "changed" && (
                 <>

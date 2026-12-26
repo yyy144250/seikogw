@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { contextChange } from "./contextMetrics.ts";
+import { contextChange, targetChange } from "./contextMetrics.ts";
 import {
   checkHint,
   checkRows,
@@ -247,4 +247,62 @@ test("旧分类的复查标记明确提示重新开始", () => {
   const After = { Excluded: 1, ExcludedBy: { Classification: 1 } };
   assert.match(checkHint({ ...ready, State: "waiting", After }), /清除标记.*新版网关/);
   assert.match(excludedReasons(After), /分类版本不同 1 次/);
+});
+
+test("标记时固定跟踪目标，重开或切换建议不能替换原目标", async () => {
+  const calls = [];
+  const saved = { ...ready, Target: "results" };
+  const api = {
+    StartContextCheck: async (...args) => {
+      calls.push(args);
+      return saved;
+    },
+    CostCheck: async () => saved,
+  };
+  assert.equal(await runCheck(api, "abc", "start", null, "results"), saved);
+  assert.equal(await runCheck(api, "abc", "read", null, "messages"), saved);
+  await assert.rejects(runCheck(api, "abc", "start", saved, "messages"));
+  assert.deepEqual(calls, [["abc", "results"]]);
+  assert.match(
+    checkHint({
+      ...saved,
+      State: "unavailable",
+      Before: { LegacyContext: true },
+    }),
+    /未保存.*旧记录/,
+  );
+});
+
+test("每次平均体积按两侧各自样本数计算，目标和总量可能反向变化", () => {
+  const shape = (Results, Messages) => ({
+    Results,
+    Messages,
+    Tools: 0,
+    Instructions: 0,
+    Other: 2,
+    Total: Results + Messages + 2,
+  });
+  const check = {
+    ...ready,
+    Target: "results",
+    Before: { ...ready.Before, Context: shape(6144, 100) },
+    After: { ...ready.After, Context: shape(0, 10000) },
+  };
+  assert.match(targetChange(check), /减少 2 KiB.*→ 0 字节/);
+  assert.match(targetChange({ ...check, Target: "messages" }), /增加/);
+  assert.match(targetChange({ ...check, Target: "tools" }), /持平.*0 字节/);
+  assert.match(targetChange({ ...check, Target: "total" }), /增加/);
+  assert.equal(targetChange({ ...check, Target: "" }), undefined);
+  assert.equal(targetChange({ ...check, State: "waiting" }), undefined);
+  for (const change of [
+    { Context: null },
+    { Samples: 0 },
+    { LegacyContext: true },
+    { Context: { ...shape(1, 1), Total: 500 } },
+  ]) {
+    assert.match(
+      targetChange({ ...check, After: { ...check.After, ...change } }),
+      /不能比较/,
+    );
+  }
 });

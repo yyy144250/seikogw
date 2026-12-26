@@ -70,3 +70,17 @@
   color: var(--blue);
   font-weight: 600;
 }
+.costCheck > .coachResult {
+  display: block;
+  margin-top: 8px;
+  font-size: 15px;
+  font-weight: 600;
+}
+.costCheck > .row > .coachStart {
+  color: var(--blue);
+  border-color: #cad9f5;
+}
+.costCheck > [role="status"] {
+  color: var(--muted);
+  font-size: 12px;
+}
