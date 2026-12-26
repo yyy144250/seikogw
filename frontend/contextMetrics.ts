@@ -11,6 +11,7 @@ type RepeatedResult = {
   Repeats: number;
 };
 export type ContextReport = {
+  Coach?: import("./contextCoach").Advice[] | null;
   Growth?: import("./sessionGrowth").GrowthSummary;
   Pattern?: { Part: string; Hits: number } | null;
   Requests: number;

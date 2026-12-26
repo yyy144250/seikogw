@@ -7,6 +7,14 @@ export type GrowthChange = {
   PartDelta: number;
 };
 export type GrowthSummary = {
+  Spikes?: number;
+  Spike?: (GrowthChange & {
+    Before: number;
+    After: number;
+    State: "sustained" | "reverted" | "uncertain";
+    Followups: number;
+    Last: number;
+  }) | null;
   Requests: number;
   Compared: number;
   Increases: number;
