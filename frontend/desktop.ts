@@ -409,6 +409,7 @@ declare global {
           StartChat(id: number, model: string, port: number): Action;
           Start(id: number, model: string, port: number): Action;
           Stop(): Action;
+          StopWithReport(): Action;
           AccessKey(): Promise<string>;
         };
       };

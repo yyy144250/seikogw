@@ -1,7 +1,9 @@
 // Gateway.tsx：本地网关页。选择供应商或统一目录后启动、停止，并复制本次访问地址和密钥。
 import { Disclosure } from "./Disclosure";
 import { ModelPicker } from "./ModelPicker";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { Dialog } from "./Panel";
+import { stopImpact } from "./gatewayStop";
 import { Server, KeyRound, ArrowRight, Copy, Play, Square } from "lucide-react";
 import { api } from "./desktop";
 import "./styles/gateway.css";
@@ -64,14 +66,8 @@ export function Gateway({
             <em className={running ? "green" : ""} />
             {status}
           </span>
-          {running && (
-            <button
-              disabled={busy}
-              onClick={() => run(() => api().Stop(), "网关已停止")}
-            >
-              <Square />
-              停止网关
-            </button>
+          {running && state && (
+            <StopGateway state={state} busy={busy} run={run} />
           )}
         </div>
         {running && state ? (
@@ -99,11 +95,17 @@ export function Gateway({
                 {state.Model || "不限单一模型"}
               </div>
               <div>
-                <small>{state.Route === -3 ? "可用目录线路" : "可用上游"}</small>
+                <small>{state.Route === -3 ? "可用线路" : "可用上游"}</small>
                 {state.Active} 个
-                {state.Active === 0 && (
-                  <small>{state.Route === -3 ? "目录暂无线路，Codex 自带登录单独转发" : "已暂停转发"}</small>
-                )}
+                {state.Active === 0 ? (
+                  <small>
+                    {state.Route === -3
+                      ? "暂无线路，可在客户端接入中配置 Codex 登录"
+                      : "已暂停转发"}
+                  </small>
+                ) : state.Route === -3 && configured ? (
+                  <small>启用 Codex 登录时，该入口也计入线路数</small>
+                ) : null}
               </div>
             </div>
             <div className="row gatewayAddress">
@@ -135,7 +137,7 @@ export function Gateway({
               </p>
             )}
             <small>
-              手动接入密钥在每次启动时更新。停止网关或退出应用会中断正在进行的请求。
+              手动接入密钥每次启动时更新。退出应用或停止网关可能中断请求。
             </small>
           </>
         ) : (
@@ -263,5 +265,100 @@ export function Gateway({
         </button>
       </article>
     </div>
+  );
+}
+
+function StopGateway({
+  state,
+  busy,
+  run,
+}: Pick<DesktopUI, "busy" | "run"> & {
+  state: NonNullable<DesktopUI["state"]>;
+}) {
+  const [open, show] = useState(false);
+  const [live, setLive] = useState<{ Total: number } | null>();
+  const stopping = useRef(false);
+  useEffect(() => {
+    if (!open) return;
+    let active = true;
+    // 实时状态只是辅助信息，读取延迟时仍允许用户决定是否停止。
+    const fallback = window.setTimeout(() => setLive(null), 2000);
+    async function read() {
+      try {
+        const { Total } = await api().LiveRequests();
+        if (active) setLive({ Total });
+      } catch {
+        if (active) setLive(null);
+      } finally {
+        window.clearTimeout(fallback);
+      }
+    }
+    void read();
+    return () => {
+      active = false;
+      window.clearTimeout(fallback);
+    };
+  }, [open]);
+
+  function close() {
+    if (stopping.current) return;
+    show(false);
+    setLive(undefined);
+  }
+  async function stop() {
+    if (busy || stopping.current || live === undefined) return;
+    stopping.current = true;
+    try {
+      await run(() => api().StopWithReport(), "网关已停止");
+    } finally {
+      stopping.current = false;
+      close();
+    }
+  }
+  const impact = stopImpact(state, live ?? null);
+  return (
+    <>
+      <button disabled={busy} onClick={() => show(true)}>
+        <Square />
+        停止网关
+      </button>
+      {open && (
+        <Dialog title="停止网关" busy={busy} close={close}>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              void stop();
+            }}
+          >
+            <h2>停止本机网关？</h2>
+            <p role="status">
+              {live === undefined ? "正在检查请求…" : impact.requests}
+              未完成的请求可能中断，本次访问密钥和临时启动命令会失效。
+            </p>
+            {impact.effects.map((effect) => (
+              <small key={effect}>{effect}</small>
+            ))}
+            <p>保留供应商配置和已写入的用量记录。</p>
+            <div className="row end">
+              <button
+                type="button"
+                data-initial-focus="true"
+                disabled={busy}
+                onClick={close}
+              >
+                取消
+              </button>
+              <button
+                type="submit"
+                disabled={busy || live === undefined}
+                className="primary"
+              >
+                {busy ? "正在停止…" : "确认停止"}
+              </button>
+            </div>
+          </form>
+        </Dialog>
+      )}
+    </>
   );
 }

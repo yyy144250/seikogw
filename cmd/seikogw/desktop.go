@@ -414,13 +414,15 @@ func (d *Desktop) LiveRequests() server.LiveSnapshot {
 
 // AccessKey 返回本次桌面网关的访问密钥。网关停止后为空。
 func (d *Desktop) AccessKey() string { d.mu.Lock(); defer d.mu.Unlock(); return d.token }
-func (d *Desktop) clear() {
+func (d *Desktop) clear() (incomplete int) {
 	if d.journal != nil {
 		d.journal.Close()
 		d.journal = nil
 	}
 	for id := range d.runs {
-		d.dropRun(id)
+		if d.dropRun(id) != nil {
+			incomplete++
+		}
 	}
 	d.live = nil
 	d.tracker = nil
@@ -435,10 +437,16 @@ func (d *Desktop) clear() {
 	d.codexBinding.Bind("", "")
 	d.active = 0
 	d.replace = nil
+	return incomplete
 }
 
 // Stop 停止桌面网关，等待进行中的请求记账后再关闭写入队列。
 func (d *Desktop) Stop() {
+	_ = d.StopWithReport()
+}
+
+// StopWithReport 供手动停止使用。清理全部入口后再提示，避免暴露文件路径。
+func (d *Desktop) StopWithReport() error {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	// 先停止接单，给正在执行的请求留出记录用量的时间，再排空写入队列。
@@ -449,7 +457,10 @@ func (d *Desktop) Stop() {
 			d.srv.Close()
 		}
 	}
-	d.clear()
+	if incomplete := d.clear(); incomplete > 0 {
+		return fmt.Errorf("网关已停止，%d 个任务入口的历史保存或临时文件清理未完成，请核对任务历史", incomplete)
+	}
+	return nil
 }
 
 // Edit 修改供应商名称或地址。已有密钥时禁止直接更换地址。
