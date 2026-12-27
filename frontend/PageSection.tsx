@@ -2,6 +2,16 @@ import { useLayoutEffect, useRef, type ReactNode } from "react";
 
 const positions = new Map<number, number>();
 
+// A direct jump targets a specific report, not the last scroll offset on the
+// destination page. Do not disturb the offset of the page we are leaving.
+export function startReport(page: number, current: number) {
+  positions.delete(page);
+  if (page !== current) return;
+  const section = document.querySelector("main > section");
+  section?.dispatchEvent(new Event("report-jump"));
+  section?.scrollTo(0, 0);
+}
+
 // The previous page is unmounted: polling stops, credentials and open
 // dialogs are discarded. Restore after async content has actually arrived.
 export function PageSection({
@@ -15,7 +25,7 @@ export function PageSection({
   useLayoutEffect(() => {
     const el = ref.current!;
     const target = positions.get(page) || 0;
-    const events = ["tray-jump", "pointerdown", "wheel", "touchstart", "keydown"] as const;
+    const events = ["report-jump", "tray-jump", "pointerdown", "wheel", "touchstart", "keydown"] as const;
     const stop = () => {
       observer.disconnect();
       window.clearTimeout(timer);

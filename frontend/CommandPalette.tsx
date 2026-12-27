@@ -52,6 +52,7 @@ export function CommandPalette(props: Props) {
         onClick={() => show(true)}
       >
         <Search />
+        <span>搜索功能</span>
         <kbd>⌘K</kbd>
       </button>
       {open && (
@@ -105,8 +106,8 @@ function Results({
         <Search />
         <input
           data-initial-focus="true"
-          placeholder="搜索页面或扩展命令…"
-          aria-label="搜索页面或扩展命令"
+          placeholder="搜索功能，如项目周报、请求用途…"
+          aria-label="搜索页面、报表或扩展命令"
           role="combobox"
           autoComplete="off"
           aria-controls="commandItems"

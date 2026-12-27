@@ -1,3 +1,14 @@
+header > .openCommands {
+  font-size: 13px;
+  border: 1px solid var(--line);
+  background: #f8f9fb;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+@media (max-width: 970px) {
+  header > .openCommands span { display: none; }
+  header > .openCommands { border: 0; background: transparent; }
+}
 .openCommands kbd {
   font:
     12px -apple-system,

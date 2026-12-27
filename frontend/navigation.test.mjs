@@ -146,3 +146,27 @@ test("标题栏使用固定分组，隐藏入口和网关仍可定位", () => {
     for (const id of ids) assert.equal(pageGroup(id), name);
   assert.equal(pageGroup(Page.settings), "系统");
 });
+
+test("report shortcuts open specific tabs without relying on the last visited page", () => {
+  const calls = [];
+  const all = commands(() => assert.fail(), {
+    openReport: (...args) => calls.push(args),
+    extensions: [{ id:"x", title:"项目周报", owner:"third", kind:"command", run: () => assert.fail() }],
+  });
+  for (const [name, page, key, value] of [
+    ["项目周报", Page.projects, "projectTab", "项目周报"],
+    ["项目健康", Page.projects, "projectTab", "健康分析"],
+    ["配置对比", Page.projects, "projectTab", "配置对比"],
+    ["请求用途", Page.usage, "usage.source", "请求用途"],
+    ["请求记录", Page.usage, "usage.tab", "请求"],
+    ["上下文分析", Page.usage, "usage.tab", "上下文"],
+  ]) {
+    const c = findCommands(all,name,["ext:x"])[0];
+    assert.equal(c.title,name);
+    c.run();
+    assert.equal(calls.at(-1)[0],page);
+    assert.equal(calls.at(-1)[1][key],value);
+  }
+  assert.equal(calls[0][1].weeklyOffset,0);
+  assert.equal(calls.at(-1)[1]["usage.source"],"桌面网关");
+});

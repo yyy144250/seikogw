@@ -108,7 +108,22 @@ export type ExtensionActions = {
   extensions?: readonly ExtensionEntry[];
   manageExtensions?: () => void;
 };
-export type CommandActions = ExtensionActions & { openAnalysis?: () => void };
+// A shortcut only selects a local report. Preserve the user's filters unless
+// the shortcut explicitly names a time range. No arbitrary extension payloads.
+const reports = [
+  ["weekly", "项目周报", "上周 周报 洞察 weekly", p.projects, { projectTab: "项目周报", weeklyOffset: 0 }],
+  ["health", "项目健康", "健康分析 变化", p.projects, { projectTab: "健康分析" }],
+  ["compare", "配置对比", "配置比较 推理档位 配置变化", p.projects, { projectTab: "配置对比" }],
+  ["cost", "费用变化", "开销 成本 费用对比", p.projects, { projectTab: "费用变化" }],
+  ["purpose", "请求用途", "后台请求 请求来源", p.usage, { "usage.source": "请求用途" }],
+  ["requests", "请求记录", "日志 请求 ID HTTP", p.usage, { "usage.source": "桌面网关", "usage.tab": "请求" }],
+  ["context", "上下文分析", "缓存 输入 token", p.usage, { "usage.source": "桌面网关", "usage.tab": "上下文" }],
+] as const;
+
+export type CommandActions = ExtensionActions & {
+  openAnalysis?: () => void;
+  openReport?: (page: number, fields: typeof reports[number][4]) => void;
+};
 
 // Keep installed extension identities disjoint from the numeric desktop routes.
 // Preferences are display hints only; rendering always checks active contributions.
@@ -173,7 +188,7 @@ export type Command = {
 // are host callbacks and must apply the same checks as opening via the UI.
 export function commands(
   nav: (page: number) => void,
-  { extensions = [], manageExtensions, openAnalysis }: CommandActions = {},
+  { extensions = [], manageExtensions, openAnalysis, openReport }: CommandActions = {},
 ) {
   const builtin = [
     ...groups,
@@ -188,6 +203,16 @@ export function commands(
       run: () => nav(id),
     })),
   );
+  if (openReport)
+    for (const [id, title, keywords, page, fields] of reports) {
+      builtin.push({
+        id: "report:" + id,
+        title, keywords,
+        hint: pages[page][0] + (id === "weekly" ? " · 上周" : ""),
+        icon: pages[page][1],
+        run: () => openReport(page, fields),
+      });
+    }
   if (openAnalysis)
     builtin.push({
       id: "analysis",
@@ -222,6 +247,7 @@ export function commands(
 export function findCommands(all: Command[], term: string, recent: unknown) {
   const words = term.trim().toLowerCase().split(/\s+/);
   const rank = (c: Command) => {
+    if (c.id.startsWith("report:") && c.title === term.trim()) return -1;
     const i = Array.isArray(recent) ? recent.indexOf(c.id) : -1;
     return i < 0 ? Infinity : i;
   };

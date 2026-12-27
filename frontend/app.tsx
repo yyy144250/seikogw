@@ -19,7 +19,8 @@ import { api } from "./desktop";
 
 import { createRoot } from "react-dom/client";
 import "./style.css";
-import { PageSection } from "./PageSection";
+import { activateViews } from "./Explore";
+import { PageSection, startReport } from "./PageSection";
 import { ChevronLeft } from "lucide-react";
 import { useDesktop } from "./useDesktop";
 import { Alerts } from "./AlertCenter";
@@ -157,7 +158,18 @@ function App() {
             aria-haspopup="dialog" onClick={openAnalysis}>
             <Sparkles /> AI 分析
           </button>
-          <CommandPalette extensions={extensions.entries} manageExtensions={manageExtensions} openAnalysis={openAnalysis} nav={nav} busy={busy} />
+          <CommandPalette
+            extensions={extensions.entries}
+            manageExtensions={manageExtensions}
+            openAnalysis={openAnalysis}
+            openReport={(target, fields) => {
+              startReport(target, page);
+              activateViews(fields);
+              if (target !== page) nav(target);
+            }}
+            nav={nav}
+            busy={busy}
+          />
           {updates.result?.Available && (
             <button
               className="updateLink"

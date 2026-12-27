@@ -1,4 +1,4 @@
-import { useState, useEffect, type ReactNode } from "react";
+import { useState, useLayoutEffect, useEffect, type ReactNode } from "react";
 import { RefreshCw } from "lucide-react";
 import { api } from "./desktop";
 import { RequestDetail } from "./RequestDetail";
@@ -21,8 +21,20 @@ export function bounds(s: Span, now = new Date()): Range {
   return { From: +d, Until: +until };
 }
 const memory = new Map<string, unknown>();
+// Explicit report commands also update mounted tabs. Normal selectView calls
+// remain next-visit only (e.g. consuming a one-shot session drill-down).
+const mounted = new EventTarget();
+export function activateViews(fields: Record<string, unknown>) {
+  for (const [key, value] of Object.entries(fields)) memory.set(key, value);
+  for (const key of Object.keys(fields)) mounted.dispatchEvent(new Event(key));
+}
 export function useView<T>(name: string, initial: T) {
   const [value, set] = useState<T>(() => (memory.get(name) as T) ?? initial);
+  useLayoutEffect(() => {
+    const sync = () => set(memory.get(name) as T);
+    mounted.addEventListener(name, sync);
+    return () => mounted.removeEventListener(name, sync);
+  }, [name]);
   return [
     value,
     (v: T) => {
