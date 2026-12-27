@@ -1,35 +1,63 @@
-.sessionFilters {
+.sessionFilters,
+.sessionFields,
+.sessionApplied {
   display: flex;
   align-items: center;
-  gap: 8px;
   flex-wrap: wrap;
+  gap: 8px;
 }
-.sessionFilters input,
-.sessionFilters select {
-  flex: 1 1 100px;
-  width: 100px;
+.sessionFilters > input {
+  flex: 1 1 185px;
 }
-.sessionFilters input:first-child {
-  flex-basis: 165px;
+.sessionFields,
+.sessionApplied {
+  flex-basis: 100%;
+  min-width: 0;
 }
-.sessionFilters select {
-  flex-basis: 134px;
+.sessionFields input {
+  flex: 1 1 125px;
+}
+.sessionFields select {
+  flex: 1 1 165px;
 }
 .sessionFilters button {
   padding-inline: 10px;
   font-size: 13px;
 }
-.sessionFilters [aria-pressed="true"] {
+.sessionFilters [aria-pressed="true"],
+.sessionFilters [aria-expanded="true"] {
   color: var(--blue);
   background: var(--blue-soft);
 }
+.sessionApplied button {
+  height: auto;
+  max-width: 100%;
+  min-height: 30px;
+  padding-block: 4px;
+  overflow-wrap: anywhere;
+}
+.sessionApplied svg {
+  width: 13px;
+}
 .sessions .sessionList {
-  padding: 8px 16px;
+  container-type: inline-size;
+  padding: 4px 16px 8px;
 }
 .sessionListTools {
   min-height: 42px;
   padding-block: 6px;
   margin-block: -6px;
+}
+.sessionListTools .sessionListInfo {
+  gap: 4px 16px;
+  font-size: 13px;
+}
+.sessionListInfo small {
+  margin: 0;
+}
+.sessionListTools > button.bare {
+  font-size: 13px;
+  gap: 6px;
 }
 .sessionListTools:has(.sessionSelection) {
   position: sticky;
@@ -37,50 +65,104 @@
   z-index: 1;
   background: #f8f9fb;
 }
+.sessionListTools .sessionSelection {
+  background: var(--blue-soft);
+  border: 1px solid #dae5f9;
+  padding: 5px 8px 5px 14px;
+  border-radius: 9px;
+}
 .sessionList .sessionPick {
-  scroll-margin-top: 60px;
+  scroll-margin-top: 70px;
 }
 .sessionList h2 {
   color: var(--muted);
   font-size: 12px;
-  margin: 16px 8px 6px;
+  margin: 12px 8px 8px;
   font-variant-numeric: tabular-nums;
+}
+.sessionEmpty {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  padding-block: 40px;
+  text-align: center;
 }
 .sessionRow {
   width: 100%;
   height: auto;
   display: grid;
   grid-template-columns:
-    minmax(0, 1.5fr) minmax(0, 1.3fr) minmax(0, 1fr)
-    minmax(100px, 0.9fr) 16px;
+    80px minmax(0, 1.65fr) minmax(123px, 1.1fr)
+    minmax(130px, 1fr) minmax(102px, 0.85fr) 16px;
+  grid-template-areas:
+    "time subject model outcome price arrow"
+    "length source calls tokens coverage arrow";
+  gap: 5px 12px;
   align-items: center;
   text-align: left;
   padding: 13px 8px;
-  border: 0;
-  border-top: 1px solid var(--line);
+  border: none;
   border-radius: 0;
   font-variant-numeric: tabular-nums;
+  font-size: 13px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
 }
 .sessionRow[aria-pressed="true"] {
-  background: var(--blue-soft);
+  box-shadow: inset 2px 0 0 #98b4ea;
 }
-.sessionRow b,
+.sessionRow b {
+  font-weight: 550;
+}
 .sessionRow small {
-  display: block;
+  margin: 0;
+}
+.sessionRow time {
+  grid-area: time;
+}
+.sessionLength {
+  grid-area: length;
+}
+.sessionSubject {
+  grid-area: subject;
+}
+.sessionSource {
+  grid-area: source;
+}
+.sessionModel {
+  grid-area: model;
+}
+.sessionCalls {
+  grid-area: calls;
+}
+.sessionOutcome {
+  grid-area: outcome;
+}
+.sessionTokens {
+  grid-area: tokens;
+}
+.sessionPrice {
+  grid-area: price;
+  text-align: right;
+}
+.sessionCoverage {
+  grid-area: coverage;
+  text-align: right;
+}
+.sessionRow svg {
+  grid-area: arrow;
+  color: var(--muted);
+}
+.sessionSubject,
+.sessionSource,
+.sessionModel {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.sessionRow b {
-  font-size: 13px;
-  font-weight: 550;
-}
-.sessionRow small {
-  font-size: 12px;
-  margin-top: 5px;
-}
-.sessionRow svg {
+.sessionRow .sessionQuiet {
   color: var(--muted);
+  font-weight: 400;
 }
 .sessionBad {
   color: #ad451f;
@@ -92,22 +174,37 @@
 .sessionName input {
   min-width: 160px;
 }
-@media (max-width: 1030px) {
-  .sessionFilters input,
-  .sessionFilters select {
-    flex-basis: 22%;
-  }
+@container (max-width: 775px) {
   .sessionRow {
-    grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) 16px;
-    gap: 8px 14px;
+    grid-template-columns: 40px minmax(0, 1fr) 140px 133px 16px;
+    grid-template-areas:
+      "time subject outcome price arrow"
+      "source source calls coverage arrow"
+      "model model length tokens arrow";
+    gap: 4px 9px;
+    padding-block: 11px;
   }
-  .sessionRow span:nth-child(3),
-  .sessionRow span:nth-child(4) {
-    grid-row: 2;
+  .sessionRow .sessionModel {
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 400;
   }
-  .sessionRow svg {
-    grid-row: 1/3;
-    grid-column: 3;
+  .sessionTokens {
+    text-align: right;
+  }
+}
+@container (max-width: 530px) {
+  .sessionRow {
+    grid-template-columns: 40px minmax(0, 1fr) minmax(0, 0.9fr) 16px;
+    grid-template-areas:
+      "time subject price arrow"
+      "source source coverage arrow"
+      "model model tokens arrow"
+      "outcome outcome calls arrow"
+      "length length length arrow";
+  }
+  .sessionCalls {
+    text-align: right;
   }
 }
 .sessionTimeline {

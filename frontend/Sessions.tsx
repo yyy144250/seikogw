@@ -1,5 +1,13 @@
-import { useEffect, useState } from "react";
-import { ChevronRight, RefreshCw, Search } from "lucide-react";
+import { useContext, useEffect, useState } from "react";
+import {
+  ChevronRight,
+  RefreshCw,
+  Search,
+  SlidersHorizontal,
+  X,
+} from "lucide-react";
+import { Navigate } from "./Advice";
+import { Page } from "./navigation";
 import { api } from "./desktop";
 import { clientName, fmt, usd } from "./activity";
 import { selectView, useReport, useView, useProjectUpdates } from "./Explore";
@@ -16,11 +24,19 @@ import {
   type SessionSummary,
   type SessionQuery,
 } from "./sessionCenter";
+import { MAX_SESSIONS } from "./sessionSelection";
+import {
+  sessionFacts,
+  sessionSearch,
+  activeSessionFields,
+  sessionFields,
+} from "./sessionList";
 import "./styles/sessions.css";
 
 type SessionDrill = SessionQuery & { openGrowth?: boolean };
 
 export default function Sessions() {
+  const nav = useContext(Navigate);
   const [q, set] = useView<SessionQuery>("session-filter", {});
   const [request, jump] = useView<SessionDrill | null>("session-request", null);
   const { openGrowth, ...query } = request ?? {};
@@ -53,6 +69,7 @@ export default function Sessions() {
     : list.data?.Rows.find((r) => r.Key === active);
   const snapshot = request ? focus.data?.Snapshot : list.data?.Snapshot;
   const offset = q.Offset || 0;
+  const filtered = Object.keys(sessionSearch(q)).length > 0;
   return (
     <div className="explore sessions">
       <SessionFilters
@@ -65,16 +82,21 @@ export default function Sessions() {
       />
       <div className="row sessionListTools">
         {sessions.controls ?? (
-          <small className="grow">
-            本机出口 ·{" "}
-            {list.data
-              ? list.data.Total + " 个可关联会话"
-              : "仅计有会话依据的请求"}{" "}
-            · 筛选后保留整个会话的用量 · 勾选可一起分析
-          </small>
+          <div className="row grow sessionListInfo">
+            <b>
+              本机出口{list.data && " · " + fmt(list.data.Total) + " 个会话"}
+            </b>
+            {filtered && !!list.data?.Rows.length && (
+              <small>显示整段会话用量</small>
+            )}
+            {!!list.data?.Rows.length && (
+              <small>勾选后可一起分析，最多 {MAX_SESSIONS} 个</small>
+            )}
+          </div>
         )}
         <button
           className="bare"
+          title={sessions.controls ? "刷新会清空已选会话" : undefined}
           onClick={() => {
             set({ ...q, Offset: 0, Snapshot: 0 });
             reload();
@@ -88,7 +110,34 @@ export default function Sessions() {
       {list.data && (
         <article className="sessionList">
           {!list.data.Rows.length && (
-            <p>没有匹配的会话。无可靠标识的调用仍保留在用量分析中。</p>
+            <div className="sessionEmpty" role="status">
+              <b>
+                {offset
+                  ? "这一页已没有记录"
+                  : filtered
+                    ? "没有符合筛选条件的会话"
+                    : "暂无可关联的会话"}
+              </b>
+              {filtered || offset ? (
+                <button
+                  onClick={() => {
+                    sessions.clear();
+                    set(offset ? sessionSearch(q) : {});
+                  }}
+                >
+                  {offset ? "返回第一页" : "清除筛选"}
+                </button>
+              ) : (
+                <>
+                  <small>没有会话标识的请求，可在用量分析中逐条查看。</small>
+                  {nav && (
+                    <button onClick={() => nav(Page.usage)}>
+                      打开用量分析
+                    </button>
+                  )}
+                </>
+              )}
+            </div>
           )}
           {list.data.Rows.map((r, i, rows) => {
             const day = new Date(r.Latest).toLocaleDateString();
@@ -99,52 +148,19 @@ export default function Sessions() {
                     day) && <h2>{day}</h2>}
                 {sessions.row(
                   r,
-                  <button
-                    className="sessionRow"
-                    aria-pressed={r.Key === last}
-                    onClick={(e) => {
-                      e.currentTarget.focus({ preventScroll: true });
+                  <SessionRow
+                    row={r}
+                    last={r.Key === last}
+                    open={() => {
                       pick(r.Key);
                       mark(r.Key);
                     }}
-                  >
-                    <span>
-                      <b title={sessionTitle(r)}>{sessionTitle(r)}</b>
-                      <small>
-                        {clientName(r.Client)} · {r.Project || "项目未关联"}
-                      </small>
-                    </span>
-                    <span>
-                      <b title={r.Model}>{r.Model}</b>
-                      <small>
-                        {r.Count} 次请求 · {r.Attempts} 次尝试
-                      </small>
-                    </span>
-                    <span>
-                      <b>{r.Known ? fmt(r.Tokens) + " tok" : "用量未知"}</b>
-                      <small>
-                        {r.Priced
-                          ? usd(r.Cost) + " · " + r.Priced + " 条计价"
-                          : "未计价"}
-                      </small>
-                    </span>
-                    <span>
-                      <b className={r.Failed ? "sessionBad" : ""}>
-                        {r.Failed
-                          ? r.Failed + " 次失败"
-                          : r.Uncertain
-                            ? r.Uncertain + " 次未确认"
-                            : "无失败记录"}
-                      </b>
-                      <small>{sessionDuration(r.Start, r.End)}</small>
-                    </span>
-                    <ChevronRight />
-                  </button>,
+                  />,
                 )}
               </div>
             );
           })}
-          {(offset > 0 || list.data.Total > 30) && (
+          {!!list.data.Rows.length && (offset > 0 || list.data.Total > 30) && (
             <div className="row sessionPager">
               <button
                 disabled={!offset}
@@ -190,6 +206,74 @@ export default function Sessions() {
     </div>
   );
 }
+
+const latestTime = new Intl.DateTimeFormat("zh-CN", {
+  hour: "2-digit",
+  minute: "2-digit",
+  hour12: false,
+});
+
+function SessionRow({
+  row: r,
+  last,
+  open,
+}: {
+  row: SessionSummary;
+  last: boolean;
+  open: () => void;
+}) {
+  const facts = sessionFacts(r);
+  const where = clientName(r.Client) + " · " + (r.Project || "项目未关联");
+  return (
+    <button
+      className="sessionRow"
+      aria-pressed={last}
+      onClick={(e) => {
+        e.currentTarget.focus({ preventScroll: true });
+        open();
+      }}
+    >
+      <time title={"最近调用 " + new Date(r.Latest).toLocaleString()}>
+        {latestTime.format(r.Latest)}
+      </time>
+      <b className="sessionSubject" title={sessionTitle(r)}>
+        {sessionTitle(r)}
+      </b>
+      <small className="sessionSource" title={where}>
+        {where}
+      </small>
+      <b className="sessionModel" title={r.Model}>
+        {r.Model || "模型未知"}
+      </b>
+      <small className="sessionCalls">
+        {fmt(r.Count)} 次请求 · {fmt(r.Attempts)} 次尝试
+      </small>
+      <b
+        className={
+          "sessionOutcome" +
+          (r.Failed ? " sessionBad" : r.Uncertain ? "" : " sessionQuiet")
+        }
+      >
+        {facts.issues || "无失败记录"}
+      </b>
+      <small className="sessionLength">{sessionDuration(r.Start, r.End)}</small>
+      <b
+        className={
+          facts.coverage ? "sessionPrice" : "sessionPrice sessionQuiet"
+        }
+        title={facts.coverage ? "已计价部分估算" : undefined}
+      >
+        {facts.coverage ? usd(r.Cost) : "未计价"}
+      </b>
+      <small className="sessionCoverage">{facts.coverage}</small>
+      <small className="sessionTokens" title={`${r.Known}/${r.Count} 次已上报`}>
+        {facts.tokens}
+      </small>
+      <ChevronRight />
+    </button>
+  );
+}
+
 function SessionFilters({
   q,
   set,
@@ -198,77 +282,118 @@ function SessionFilters({
   set: (q: SessionQuery) => void;
 }) {
   const [draft, change] = useState(q);
+  const [expanded, toggle] = useState(false);
+  const active = activeSessionFields(q);
+  const apply = (next: SessionQuery) => {
+    toggle(false);
+    const query = sessionSearch(next);
+    change(query);
+    set(query);
+  };
   return (
     <form
       className="sessionFilters"
       onSubmit={(e) => {
         e.preventDefault();
-        set({ ...draft, Offset: 0, Snapshot: 0 });
+        apply(draft);
       }}
     >
       <input
         type="search"
         aria-label="搜索会话名称或摘要"
-        placeholder="名称或会话摘要"
+        placeholder="搜索会话名称或摘要"
         maxLength={80}
         value={draft.Search || ""}
         onChange={(e) => change({ ...draft, Search: e.target.value })}
       />
-      <select
-        aria-label="客户端"
-        value={draft.Client || ""}
-        onChange={(e) => change({ ...draft, Client: e.target.value })}
-      >
-        <option value="">全部客户端</option>
-        {[
-          "codex-login",
-          "codex-app",
-          "codex",
-          "workbuddy",
-          "codebuddy",
-          "claude",
-        ].map((c) => (
-          <option key={c} value={c}>
-            {clientName(c)}
-          </option>
-        ))}
-      </select>
-      <input
-        aria-label="模型"
-        placeholder="模型"
-        value={draft.Model || ""}
-        onChange={(e) => change({ ...draft, Model: e.target.value })}
-      />
-      <input
-        aria-label="项目"
-        placeholder="项目"
-        value={draft.Project || ""}
-        onChange={(e) => change({ ...draft, Project: e.target.value })}
-      />
-      <button
-        type="button"
-        aria-pressed={!!draft.Issues}
-        onClick={() => change({ ...draft, Issues: !draft.Issues })}
-      >
-        失败或未确认
-      </button>
       <button className="primary">
         <Search />
         查找
       </button>
       <button
         type="button"
-        className="bare"
+        aria-pressed={!!q.Issues}
+        onClick={() => apply({ ...draft, Issues: !q.Issues })}
+      >
+        失败或未确认
+      </button>
+      <button
+        type="button"
+        aria-expanded={expanded}
+        title={expanded ? "收起并放弃未应用的筛选" : "按客户端、模型或项目筛选"}
         onClick={() => {
-          change({});
-          set({});
+          if (expanded) change({ ...q, Search: draft.Search });
+          toggle(!expanded);
         }}
       >
-        重置
+        <SlidersHorizontal />
+        筛选{active.length > 0 && " · " + active.length}
       </button>
+      {(draft.Search ||
+        q.Search ||
+        q.Issues ||
+        active.length > 0 ||
+        expanded) && (
+        <button type="button" className="bare" onClick={() => apply({})}>
+          重置
+        </button>
+      )}
+      {expanded ? (
+        <div className="sessionFields">
+          <select
+            aria-label="客户端"
+            value={draft.Client || ""}
+            onChange={(e) => change({ ...draft, Client: e.target.value })}
+          >
+            <option value="">全部客户端</option>
+            {[
+              "codex-login",
+              "codex-app",
+              "codex",
+              "workbuddy",
+              "codebuddy",
+              "claude",
+            ].map((c) => (
+              <option key={c} value={c}>
+                {clientName(c)}
+              </option>
+            ))}
+          </select>
+          <input
+            aria-label="模型"
+            placeholder="模型"
+            value={draft.Model || ""}
+            onChange={(e) => change({ ...draft, Model: e.target.value })}
+          />
+          <input
+            aria-label="项目"
+            placeholder="项目"
+            value={draft.Project || ""}
+            onChange={(e) => change({ ...draft, Project: e.target.value })}
+          />
+          <button type="submit">应用筛选</button>
+        </div>
+      ) : (
+        active.length > 0 && (
+          <div className="sessionApplied">
+            {active.map((key) => (
+              <button
+                type="button"
+                key={key}
+                onClick={() => apply({ ...draft, [key]: "" })}
+                aria-label={`移除${sessionFields[key]}筛选 ${q[key]}`}
+              >
+                {sessionFields[key]} ·{" "}
+                {key === "Client" ? clientName(q[key]) : q[key]} <X />
+              </button>
+            ))}
+          </div>
+        )
+      )}
     </form>
   );
 }
+
 function SessionDetail({
   item,
   openGrowth,
