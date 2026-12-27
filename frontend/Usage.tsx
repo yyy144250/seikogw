@@ -1,4 +1,4 @@
-// Usage.tsx：用量分析页入口。上方是本次进程统计，下方是可筛选的历史记录。
+// 用量分析按来源和视图展示历史记录。当前网关进程的独立统计保留在概览末尾。
 import { OfflineUsage } from "./OfflineUsage";
 import { Disclosure } from "./Disclosure";
 import {
@@ -12,6 +12,7 @@ import {
 
 import { metrics } from "./common";
 import { History } from "./history";
+import "./styles/usage.css";
 import type { DesktopUI } from "./useDesktop";
 export function Usage({
   state,

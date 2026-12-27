@@ -20,7 +20,14 @@ import { Diagnostics } from "./Diagnostics";
 import { RequestList } from "./RequestList";
 import { Simulator } from "./simulation";
 import { useState, useEffect, useRef } from "react";
-import { RefreshCw, Search } from "lucide-react";
+import { RefreshCw, Search, X } from "lucide-react";
+import {
+  exactFields,
+  exactLookup,
+  focusLabel,
+  type ExactField,
+  type UsageFocus,
+} from "./usageFilters";
 export type Page = {
   Density?: import("./anomaly").Density;
   Rows: Call[];
@@ -139,7 +146,8 @@ export function History({
   running: boolean;
   run: (fn: () => Promise<unknown>, message?: string) => unknown;
 }) {
-  const [exact,lookup]=useState<"ID"|"Task"|"Project"|"Client">()
+  const [field, pickField] = useState<ExactField>("ID");
+  const [exact, lookup] = useState<ReturnType<typeof exactLookup>>();
   const [events, set] = useState<Call[]>([]),
     [q, search] = useView("usage.query", ""),
     [range, days] = useView("usage.range", 0),
@@ -152,19 +160,21 @@ export function History({
   const [start, begin] = useView("usage.from", ""),
     [end, finish] = useView("usage.to", "");
   const [status, filterStatus] = useView<number | undefined>("usage.status", undefined);
-  const [focus, select] = useView<{
-    field: "Session" | "Project" | "Client" | "AccountRef";
-    key: string;
-  } | undefined>("usage.focus", undefined);
+  const [focus, select] = useView<UsageFocus | undefined>("usage.focus", undefined);
   const [saved, remember] = useView<(Cursor & { dates: ReturnType<typeof period> }) | undefined>("usage.cursor", undefined);
-  function reset() {
-    remember(undefined);
+  function clearFilters() {
+    pickField("ID");
+    lookup(undefined);
     filterStatus(undefined);
     days(0);
     begin("");
     finish("");
     search("");
     select(undefined);
+  }
+  function reset() {
+    remember(undefined);
+    clearFilters();
     show("概览");
   }
   function details(key: string) {
@@ -261,47 +271,77 @@ export function History({
       ].some((x) => x.toLowerCase().includes(q.trim().toLowerCase())),
   );
 
-  const tabs = local
-    ? ["概览", "请求", "会话", "上下文", "费用"]
-    : [
-        "概览",
-        "请求",
-        "会话",
-        "上下文",
-        "费用",
-        "任务",
-        "项目",
-        "上游异常",
-        "路由",
-        "维度",
-      ];
+  function chooseView(name: string) {
+    if (name === "会话" || name === "项目") {
+      select(undefined);
+      search("");
+    }
+    show(name);
+  }
+  const moreViews = ["任务", "项目", "上游异常", "路由", "维度"];
+  const filtered = !!q || !!focus || status !== undefined || range !== 0;
+  const refreshHint =
+    page && page.Count > 1000
+      ? "历史快照 · 刷新回到首页"
+      : tab === "请求"
+        ? "列表顶部每 8 秒刷新"
+        : "每 8 秒刷新";
   return (
     <div className="analysis" ref={analysis}>
-      <div className="row switcher usageSources pageTabs" role="group" aria-label="分析范围">
-        {["桌面网关", "请求用途", "本地 Codex","跨设备","费用变化","供应商健康"].map((text) => (
-          <button
-            key={text}
-            aria-pressed={mode === text}
-            onClick={() => {
-              source(text);
-              reset();
-            }}
-          >
-            {text}
-          </button>
-        ))}
-        <div className="grow" />
+      <div className="row usageSources">
+        <select
+          aria-label="分析范围"
+          value={mode}
+          onChange={(e) => {
+            source(e.target.value);
+            reset();
+          }}
+        >
+          <optgroup label="用量来源">
+            {["桌面网关", "本地 Codex", "跨设备"].map((name) => (
+              <option key={name}>{name}</option>
+            ))}
+          </optgroup>
+          <optgroup label="专题分析">
+            {["请求用途", "费用变化", "供应商健康"].map((name) => (
+              <option key={name}>{name}</option>
+            ))}
+          </optgroup>
+        </select>
+        {(gateway || local) && (
+          <div className="row usageViews" role="group" aria-label="分析视图">
+            {["概览", "请求", "会话", "上下文", "费用"].map((name) => (
+              <button
+                key={name}
+                aria-pressed={tab === name}
+                onClick={() => chooseView(name)}
+              >
+                {name}
+              </button>
+            ))}
+            {gateway && (
+              <select
+                aria-label="更多视图"
+                className={moreViews.includes(tab) ? "selected" : undefined}
+                value={moreViews.includes(tab) ? tab : ""}
+                onChange={(e) => chooseView(e.target.value)}
+              >
+                <option disabled value="">更多视图</option>
+                {moreViews.map((name) => <option key={name}>{name}</option>)}
+              </select>
+            )}
+          </div>
+        )}
         {gateway && (
-          <>
-            <small>
-              {page && page.Count > 1000
-                ? "历史快照 · 刷新回到首页"
-                : tab === "请求" ? "列表顶部每 8 秒刷新" : "每 8 秒刷新"}
-            </small>
-            <button onClick={() => refresh()} aria-label="刷新">
-              <RefreshCw />
-            </button>
-          </>
+          <button
+            className="bare usageRefresh"
+            onClick={() => refresh()}
+            aria-label="刷新用量"
+            title={refreshHint}
+          >
+            <span>{refreshHint}</span>
+            <RefreshCw />
+          </button>
         )}
       </div>
       {/* Preserve unsaved offline input across source switches. */}
@@ -318,24 +358,7 @@ export function History({
       ) : (
         error && <p className="error">{error}</p>
       )}
-      <article className="controls">
-        <div className="row switcher usageViews" role="group" aria-label="分析视图">
-          {tabs.map((t) => (
-            <button
-              key={t}
-              aria-pressed={tab === t}
-              onClick={() => {
-                if (t === "会话" || t === "项目") {
-                  select(undefined);
-                  search("");
-                }
-                show(t);
-              }}
-            >
-              {t}
-            </button>
-          ))}
-        </div>
+      <div className="usageFilters">
         <div className="row filters">
           <label className="row usageSearch">
             <Search aria-hidden="true" />
@@ -346,11 +369,19 @@ export function History({
               spellCheck={false}
               aria-label="搜索模型、会话、任务、项目"
               value={q}
-              placeholder={gateway?"本页搜索或输入 ID 跨页查找":"搜索模型、会话、任务、项目"}
+              placeholder={
+                gateway ? "本页搜索，或输入完整 ID 跨页查找" : "搜索模型、会话、任务、项目"
+              }
               onChange={(e) => search(e.target.value)}
+              onKeyDown={(e) => {
+                if (!gateway || e.key !== "Enter" || e.repeat ||
+                    e.nativeEvent.isComposing || e.keyCode === 229) return;
+                e.preventDefault();
+                lookup(exactLookup(field, q, from, until));
+              }}
             />
           </label>
-          <div className="row switcher periods segments" aria-label="时间范围">
+          <div className="row periods segments" role="group" aria-label="时间范围">
             {(
               [
                 [-1, "今天"],
@@ -371,12 +402,6 @@ export function History({
             ))}
           </div>
         </div>
-        {gateway && q.trim() && from < until && <div className="row switcher">
-          <small>按所选时间跨页精确查找</small>
-          {(["ID","Task","Project","Client"] as const).map((field,i)=>
-          <button key={field} onClick={()=>lookup(field)}>{["请求 ID","任务 ID","项目","客户端标识"][i]}</button>)}
-        </div>}
-        {exact && <ActivityPanel title={"精确匹配 · "+q.trim()} query={{[exact]:exact==="Client"?q.trim().toLowerCase():q.trim(),From:from,Until:Number.isFinite(until)?until:0}} close={()=>lookup(undefined)}/>}
         {range === -2 && (
           <div className="row usageDates">
             <input
@@ -395,15 +420,47 @@ export function History({
             {from >= until && <small>日期范围无效</small>}
           </div>
         )}
-        {status !== undefined && (
-          <button onClick={() => filterStatus(undefined)}>
-            状态 {status} ×
-          </button>
+        {filtered && (
+          <div className="row usageMatches">
+            {(local || page) && from < until && (
+              <small role="status">
+                {local ? "快照" : "本页"}匹配 {rows.length.toLocaleString()} 条
+              </small>
+            )}
+            {status !== undefined && (
+              <button onClick={() => filterStatus(undefined)} aria-label={"移除状态筛选 " + status}>
+                状态 {status} <X />
+              </button>
+            )}
+            {focus && (
+              <button onClick={() => select(undefined)} aria-label={"移除筛选 " + focusLabel(focus)}>
+                <span title={focusLabel(focus)}>{focusLabel(focus)}</span><X />
+              </button>
+            )}
+            {gateway && q.trim() && (
+              <div className="row usageExact">
+                <select aria-label="精确匹配字段" value={field}
+                  onChange={(e) => pickField(e.target.value as ExactField)}>
+                  {Object.entries(exactFields).map(([key, label]) => (
+                    <option key={key} value={key}>{label}</option>
+                  ))}
+                </select>
+                <button
+                  title="仅按时间和完整标识匹配，按回车查找"
+                  disabled={!(from < until)}
+                  onClick={() => lookup(exactLookup(field, q, from, until))}
+                >
+                  跨页精确查找
+                </button>
+              </div>
+            )}
+            <button className="bare" onClick={clearFilters}>清空筛选</button>
+          </div>
         )}
-        {focus && (
-          <button onClick={() => select(undefined)}>{focus.key} ×</button>
+        {exact && (
+          <ActivityPanel title={exact.title} query={exact.query} close={() => lookup(undefined)} />
         )}
-      </article>
+      </div>
       {!local && page && page.Count > 1000 && (
         <article>
           <h2>所选日期全量 · 不含搜索和明细筛选</h2>

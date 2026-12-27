@@ -1,0 +1,104 @@
+.analysis > .usageSources {
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  margin-bottom: 14px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--line);
+}
+.usageSources > select,
+.usageViews > select,
+.usageMatches select {
+  padding-inline: 10px 29px;
+  font-size: 13px;
+  height: 32px;
+}
+.usageSources .usageViews {
+  flex-wrap: wrap;
+  gap: 3px;
+}
+.usageSources .usageViews > :is(button, select) {
+  background-color: transparent;
+  border-color: transparent;
+  height: 32px;
+  color: #52647a;
+  font-size: 13px;
+}
+.usageSources .usageViews > button {
+  padding-inline: 10px;
+}
+.usageSources .usageViews > :is(button, select):hover {
+  background-color: #edf1f6;
+}
+.usageSources .usageViews > :is(button[aria-pressed="true"], select.selected) {
+  background-color: #e6eefe;
+  color: var(--blue);
+  font-weight: 600;
+}
+.usageSources .usageRefresh {
+  flex: none;
+  gap: 8px;
+  min-height: 32px;
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 12px;
+}
+.usageFilters {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  margin: 14px 0 16px;
+}
+.usageFilters .filters {
+  margin: 0;
+  gap: 12px;
+}
+.usageFilters .usageSearch {
+  flex: 1 1 235px;
+}
+.usageFilters .usageSearch input {
+  font-size: 13px;
+}
+.usageFilters .usageMatches {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.usageMatches small {
+  margin: 0;
+}
+.usageMatches button {
+  height: 30px;
+  gap: 5px;
+  padding-inline: 9px;
+  color: var(--blue);
+  font-size: 12px;
+}
+.usageMatches > button:not(.bare) {
+  border: none;
+  background: var(--blue-soft);
+}
+.usageMatches > button span {
+  max-width: 170px;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.usageMatches > button svg {
+  width: 14px;
+  height: 14px;
+}
+.usageMatches > .bare {
+  margin-left: auto;
+}
+.usageExact {
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.usageExact select {
+  font-size: 12px;
+  height: 30px;
+}
+@media (max-width: 1000px) {
+  .usageRefresh span {
+    display: none;
+  }
+}
