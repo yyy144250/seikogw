@@ -158,3 +158,19 @@ export function measures(p: Activity) {
     ],
   ];
 }
+
+// Keep switching result filters on the same recorded population. Only an
+// explicit refresh may move to a newer snapshot; offsets belong to one filter.
+export function outcomeFilter(q: Query, value: Query["Outcome"], snapshot?: number): Query {
+  return { ...q, Outcome: value, Offset: 0, Snapshot: q.Snapshot || snapshot };
+}
+
+export function requestBadge(r: Pick<Call, "Status" | "Failure" | "Outcome" | "StreamEnd" | "Generation" | "Path">) {
+  if (r.Path === "local") return { label: "快照", http: "", tone: "neutral" };
+  const label = outcome(r);
+  const tone = r.Outcome === "failure" || label === "失败"
+    ? "bad"
+    : label === "成功" ? "ok"
+    : label === "未确认" ? "pending" : "neutral";
+  return { label, tone, http: r.Status > 0 ? "HTTP " + r.Status : "无状态码" };
+}

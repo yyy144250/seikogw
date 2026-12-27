@@ -44,3 +44,36 @@ test("a clean stream end and a truncated answer are independent", () => {
   assert.equal(generationLabel(undefined), "未采集");
   assert.equal(outcome({ ...r, Outcome: "canceled" }), "已取消");
 });
+
+import { outcomeFilter, requestBadge } from "./activity.ts";
+test("changing result filters preserves scope and the observed snapshot, dropping old offsets", () => {
+  const source = { Offset: 60, Task: "task", From: 88, Outlet: true };
+  const failed = outcomeFilter(source, "failure", 200);
+  assert.deepEqual(failed, {
+    ...source,
+    Offset: 0,
+    Outcome: "failure",
+    Snapshot: 200,
+  });
+  assert.equal(outcomeFilter(failed, "", 500).Snapshot, 200);
+  assert.equal(source.Offset, 60);
+});
+test("a badge separates the protocol status from the actual outcome", () => {
+  assert.deepEqual(
+    requestBadge({ Status: 200, Outcome: "failure", Generation: "truncated" }),
+    { label: "已截断", tone: "bad", http: "HTTP 200" },
+  );
+  assert.equal(
+    requestBadge({ Status: 200, Generation: "tools" }).label,
+    "工具交接",
+  );
+  assert.equal(
+    requestBadge({ Status: 499, Outcome: "canceled" }).tone,
+    "neutral",
+  );
+  assert.equal(
+    requestBadge({ Status: 0, Outcome: "unknown" }).http,
+    "无状态码",
+  );
+  assert.equal(requestBadge({ Path: "local" }).http, "");
+});

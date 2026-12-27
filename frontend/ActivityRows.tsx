@@ -1,7 +1,13 @@
-import {purposeName} from "./purpose";
+import { purposeName } from "./purpose";
 import { isDemo } from "./remoteTask";
 import type { Call } from "./history";
-import { measures, clientName, fmt, outcome, type Activity } from "./activity";
+import {
+  measures,
+  clientName,
+  fmt,
+  requestBadge,
+  type Activity,
+} from "./activity";
 import { ChevronRight } from "lucide-react";
 export function Metrics({ page }: { page: Activity }) {
   return (
@@ -47,64 +53,60 @@ export function ActivityRows({
           <span>结果 / HTTP</span>
         </div>
       )}
-      {rows.map((r) => (
-        <button key={r.ID} onClick={() => open(r)}>
-          <time title={new Date(r.At).toLocaleString()}>
-            {new Date(r.At).toLocaleTimeString("zh-CN", { hour12: false })}
-            <small>
-              {new Date(r.At).toLocaleDateString("zh-CN", {
-                month: "numeric",
-                day: "numeric",
-              })}
-            </small>
-          </time>
-          <span className="callSource">
-            <b>
-              {isDemo(r.Model)
-                ? "模拟自检"
-                : r.Path === "local"
-                  ? "本地 Codex"
-                  : clientName(r.Client)}
-            </b>
-            <small>
-              {sessions
-                ? r.Session
-                  ? "会话 " + r.Session.slice(0, 8)
-                  : "会话未知"
-                : r.Task?.Name || r.Project || purposeName(r.Purpose)}
-            </small>
-          </span>
-          <span className="callTarget" title={r.Upstream || r.Model}>
-            {r.Upstream || r.Model}
-            <small>
-              {r.Path === "local"
-                ? "本地快照"
-                : r.Attempts +
-                  " 次尝试 · " +
-                  (r.DurationMS > 0 && r.DurationMS < 1
-                    ? "<1"
-                    : Math.round(r.DurationMS)) +
-                  " ms"}
-            </small>
-          </span>
-          <span className="callTokens">
-            {r.Known ? fmt(r.Input + r.Output) + " tok" : "用量未知"}
-          </span>
-          <span
-            className="callOutcome"
-            data-tone={
-              r.Outcome === "failure" || outcome(r) === "失败"
-                ? "bad"
-                : outcome(r) === "成功"
-                  ? "ok"
-                  : ""
-            }
-          >
-            {r.Path === "local" ? "快照" : outcome(r) + " " + (r.Status || "")}
-          </span>
-          <ChevronRight />
-        </button>
-      ))}
+      {rows.map((r) => {
+        const badge = requestBadge(r);
+        const context = sessions
+          ? r.Session
+            ? "会话 " + r.Session.slice(0, 8)
+            : "会话未知"
+          : r.Task?.Name || r.Project || purposeName(r.Purpose);
+        return (
+          <button key={r.ID} onClick={() => open(r)}>
+            <time title={new Date(r.At).toLocaleString()}>
+              {new Date(r.At).toLocaleTimeString("zh-CN", { hour12: false })}
+              <small>
+                {new Date(r.At).toLocaleDateString("zh-CN", {
+                  month: "numeric",
+                  day: "numeric",
+                })}
+              </small>
+            </time>
+            <span className="callSource">
+              <b>
+                {isDemo(r.Model)
+                  ? "模拟自检"
+                  : r.Path === "local"
+                    ? "本地 Codex"
+                    : clientName(r.Client)}
+              </b>
+              <small title={context}>{context}</small>
+            </span>
+            <span className="callTarget" title={r.Upstream || r.Model}>
+              {r.Upstream || r.Model}
+              <small>
+                {r.Path === "local"
+                  ? "本地快照"
+                  : r.Attempts +
+                    " 次尝试 · " +
+                    (r.DurationMS > 0 && r.DurationMS < 1
+                      ? "<1"
+                      : Math.round(r.DurationMS)) +
+                    " ms"}
+              </small>
+            </span>
+            <span className="callTokens">
+              {r.Known ? fmt(r.Input + r.Output) + " tok" : "用量未知"}
+            </span>
+            <span className="callResult">
+              <span className="callOutcome" data-tone={badge.tone}>
+                {badge.label}
+              </span>
+              {badge.http && <small>{badge.http}</small>}
+            </span>
+            <ChevronRight />
+          </button>
+        );
+      })}
     </div>
   );
 }

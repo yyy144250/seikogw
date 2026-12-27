@@ -5,7 +5,7 @@ import type { Call } from "./history";
 import { api } from "./desktop";
 import type { Activity, Query } from "./activity";
 import { ActivityRows, Metrics } from "./ActivityRows";
-import { clientName, fmt, usd } from "./activity";
+import { clientName, fmt, usd, outcomeFilter } from "./activity";
 import { Panel } from "./Panel";
 import { RequestDetail } from "./RequestDetail";
 
@@ -134,6 +134,8 @@ export function ActivityPanel({
     };
   }, [q]);
   const offset = q.Offset ?? 0;
+  const filter = (value: Query["Outcome"]) =>
+    set(outcomeFilter(q, value, page?.Snapshot));
   function move(n: number) {
     set({ ...q, Offset: n, Snapshot: page?.Snapshot });
   }
@@ -150,7 +152,8 @@ export function ActivityPanel({
                 <button
                   key={key}
                   aria-pressed={(q.Outcome ?? "") === key}
-                  onClick={() => set({ ...query, Outcome: key })}
+                  disabled={!page && !error}
+                  onClick={() => filter(key)}
                 >
                   {["全部", "失败", "成功", "未确认", "取消"][i]}
                 </button>
@@ -192,12 +195,39 @@ export function ActivityPanel({
         </small>
       )}
       {error ? (
-        <p role="alert">读取记录失败，请重试。</p>
+        <div className="row" role="alert">
+          <span>读取记录失败</span>
+          <button onClick={() => set({ ...q })}>重试</button>
+        </div>
       ) : !page ? (
-        <p>读取中…</p>
+        <p role="status">正在读取记录…</p>
       ) : (
         <>
-          <Metrics page={page} />
+          {!!page.Count && (
+            <details className="requestTotals">
+              <summary>
+                <strong>{fmt(page.Count)} 条记录</strong>
+                <span>
+                  {page.Totals.Known
+                    ? fmt(page.Totals.Input + page.Totals.Output) + " Token"
+                    : "用量未上报"}
+                  {!!page.Totals.Known &&
+                    page.Totals.Known !== page.Totals.Requests &&
+                    "（部分）"}
+                </span>
+                <span>
+                  {page.Totals.Priced
+                    ? usd(page.Totals.Cost) +
+                      " · " +
+                      page.Totals.Priced +
+                      " 条计价"
+                    : "暂无计价"}
+                </span>
+                <span>计量明细</span>
+              </summary>
+              <Metrics page={page} />
+            </details>
+          )}
           {query.Task && <TaskStats page={page} query={q} open={open} />}
           {page.Rows[0] && offset === 0 && (
             <small>
@@ -212,7 +242,16 @@ export function ActivityPanel({
             </small>
           )}
           {!page.Count ? (
-            <p>暂无匹配的网关调用。</p>
+            <div className="row">
+              <p>
+                {q.Outcome
+                  ? "当前范围没有这类请求。"
+                  : "当前范围暂无网关调用。"}
+              </p>
+              {q.Outcome && (
+                <button onClick={() => filter("")}>查看全部结果</button>
+              )}
+            </div>
           ) : (
             <>
               <ActivityRows
