@@ -27,3 +27,12 @@ test("native Codex can be configured before adding a separate provider", () => {
   assert.equal(setupHint(true, true).title, "等待首次调用");
   assert.equal(setupHint(true, false).title, "接入开发工具");
 });
+
+test("接入配置、网关进程和首次调用分别判断", () => {
+  for (const source of [true, false]) {
+    assert.equal(setupHint(source, false, false).next, "client");
+    assert.equal(setupHint(source, true, false).next, "gateway");
+    assert.equal(setupHint(source, true, true).next, "wait");
+    assert.doesNotMatch(setupHint(source, true, true).note, /已生效/);
+  }
+});

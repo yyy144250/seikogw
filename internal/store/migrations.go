@@ -5,6 +5,7 @@ package store
 import (
 	"database/sql"
 	"fmt"
+	"sync"
 )
 
 // 版本号等于步骤在列表中的位置加一。已发布的步骤不修改、不重排，只在末尾追加。
@@ -12,8 +13,22 @@ type migration func(*sql.Tx) error
 
 var migrations = []migration{baselineProviders, providerIDs, splitKeys, switches, routing, history, prices, projects, localKeys, routeAccounts, pendingSlots}
 
+// 每次 Open 都创建独立连接池。首启时让进程内的升级依次执行，
+// 避免多个事务同时读取旧版本后争用 SQLite 写锁。
+var migrationMu sync.Mutex
+
 // migrate 把版本号和表结构放进同一事务，失败时一起撤销。
 func migrate(db *sql.DB, steps []migration) error {
+	// 已经是当前版本时只读一次，正常打开不等待升级锁。
+	var current int
+	if err := db.QueryRow("PRAGMA user_version").Scan(&current); err != nil {
+		return fmt.Errorf("read database version: %w", err)
+	}
+	if current == len(steps) {
+		return nil
+	}
+	migrationMu.Lock()
+	defer migrationMu.Unlock()
 	tx, err := db.Begin()
 	if err != nil {
 		return fmt.Errorf("begin migration: %w", err)
@@ -21,7 +36,7 @@ func migrate(db *sql.DB, steps []migration) error {
 	// 提前返回时回滚。Commit 成功后事务已结束，Rollback 不会撤销提交。
 	defer tx.Rollback()
 
-	var current int
+	// 等待期间其他调用可能已经完成升级，必须在事务内重读。
 	if err := tx.QueryRow("PRAGMA user_version").Scan(&current); err != nil {
 		return fmt.Errorf("read database version: %w", err)
 	}

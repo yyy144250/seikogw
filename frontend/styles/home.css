@@ -73,21 +73,37 @@
   flex: none;
   margin-inline: 4px 5px;
 }
-.workbench .homeSetup {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
+.workbench .startGuide { padding: 0; }
+.startGuide .startLead {
+  padding: 22px 24px 18px;
+  border-bottom: 1px solid var(--line);
+  background: linear-gradient(120deg, #f0f5ff, #fbfcff);
+  border-radius: var(--panel-radius) var(--panel-radius) 0 0;
+}
+.startLead h2 { font-size: 20px; }
+.startLead p { margin: 6px 0 0; font-size: 14px; }
+.startGuide ol { margin: 0; padding: 0 24px; }
+.startGuide li {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr) auto;
   gap: 16px;
+  align-items: center;
+  padding: 19px 0;
+  border-bottom: 1px solid var(--line);
+}
+.startGuide li > svg {
+  width: 32px;
+  height: 32px;
+  padding: 7px;
+  color: #375696;
   background: var(--blue-soft);
-  border-color: #d7e4ff;
+  border-radius: 9px;
 }
-.homeSetup div {
-  flex: 1 1 240px;
-}
-.homeSetup p {
-  color: #46566e;
-  margin: 5px 0 0;
-  font-size: 13px;
+.startGuide li small { margin-top: 5px; line-height: 1.6; font-size: 13px; }
+.startGuide > .row { padding: 10px 24px; }
+@container (max-width: 480px) {
+  .startGuide li { grid-template-columns: 32px minmax(0, 1fr); gap: 10px; }
+  .startGuide li button { grid-column: 2; justify-self: start; }
 }
 .homeLaunchers > button {
   height: auto;

@@ -48,19 +48,24 @@ export function difference(
 }
 
 // Codex can be connected with its own login and no saved API providers.
-export function setupHint(source: boolean, connected: boolean) {
+export function setupHint(source: boolean, connected: boolean, running = true) {
   if (connected)
     return {
-      title: "等待首次调用",
-      note: "在已接入的工具中正常使用模型，回来查看线路、用量和响应结果。",
+      next: running ? "wait" : "gateway",
+      title: running ? "等待首次调用" : "已有配置，先检查网关",
+      note: running
+        ? "网关已启动，配置是否生效还要看实际请求。"
+        : "配置会保留，网关启动后才能接收请求。",
     };
   if (source)
     return {
+      next: "client",
       title: "接入开发工具",
       note: "选好客户端和模型，按接入提示打开开发工具。",
     };
   return {
+    next: "client",
     title: "连接第一个开发工具",
-    note: "已有 Codex 登录可直接接入。使用其他来源时，请先添加订阅或 API 供应商。",
+    note: "已登录 Codex？直接选择客户端，用现有账号开始。",
   };
 }
