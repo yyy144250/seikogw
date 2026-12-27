@@ -69,3 +69,16 @@ export function setupHint(source: boolean, connected: boolean, running = true) {
     note: "已登录 Codex？直接选择客户端，用现有账号开始。",
   };
 }
+
+// Issue signals can overlap. Describe the outcomes separately, never add
+// a 429, a truncation and a failed call together to estimate failures.
+export function issueNote(a: Usage) {
+  const pending = a.Requests - a.Completed - a.Canceled - a.FailedCalls;
+  if (!a.Requests) return "暂无出口请求";
+  const parts = [];
+  if (a.FailedCalls) parts.push(a.FailedCalls + " 次失败");
+  if (pending > 0) parts.push(pending + " 次未确认");
+  if (!parts.length && a.Truncated) parts.push(a.Truncated + " 次截断");
+  if (!parts.length && a.Limited) parts.push(a.Limited + " 次限流");
+  return parts.join(" · ") || (a.Issues ? "查看提示" : "暂无异常提示");
+}

@@ -37,7 +37,7 @@ import { Sample, selectView, useView } from "./Explore";
 import { Trend, Rankings } from "./UsageCharts";
 import { money, tokens, when, type Slice } from "./usageFacts";
 import { GettingStarted } from "./GettingStarted";
-import { type HomeReport, difference } from "./homeFacts";
+import { type HomeReport, difference, issueNote } from "./homeFacts";
 import "./styles/activity.css";
 import "./styles/home.css";
 
@@ -246,6 +246,8 @@ export function Home({ ui }: { ui: DesktopUI }) {
   const [drill, show] = useState<{ title: string; query: Query }>();
   const [selected, open] = useState<Call>();
   const [report, daily] = useState<Cutoff>();
+  const [trends, showTrends] = useView("homeTrends", false);
+  const [expanded, expand] = useView("homeExpanded", false);
   const [compare, setCompare] = useState(false);
   if (!state || !data)
     return (
@@ -321,43 +323,6 @@ export function Home({ ui }: { ui: DesktopUI }) {
   const first = !data.Recent.length;
   return (
     <div className="activityHome workbench">
-      {!first && (
-        <div className="homeStatus" role="group" aria-label="网关与资源">
-          <button onClick={() => nav(Page.gateway)}>
-            <em className={running ? "green" : ""} />
-            <span>
-              <b className="gatewayIdentity">
-                <span title={running ? route : "网关"}>
-                  {running ? route : "网关"}
-                </span>
-                <span>· {ui.status}</span>
-              </b>
-              <small>{running ? state.Address : "查看网关设置"}</small>
-            </span>
-          </button>
-          <button onClick={() => nav(Page.clients)}>
-            <Monitor />
-            <span>
-              <b>{data.ActiveClients} 个活跃客户端</b>
-              <small>今日可识别</small>
-            </span>
-          </button>
-          <button onClick={() => nav(Page.models)}>
-            <Layers />
-            <span>
-              <b>{ui.directory.filter((m) => !m.Hidden).length} 个可见模型</b>
-              <small>查看模型库</small>
-            </span>
-          </button>
-          <button onClick={() => nav(Page.devices)}>
-            <Network />
-            <span>
-              <b>设备共享</b>
-              <small>{devices}</small>
-            </span>
-          </button>
-        </div>
-      )}
       {error && (
         <div role="alert" className="row">
           <small className="grow">读取失败，保留上一次概览。</small>
@@ -374,11 +339,6 @@ export function Home({ ui }: { ui: DesktopUI }) {
       )}
       {!first && (
         <>
-          <WeeklyReminder
-            day={data.Day}
-            refresh={refresh}
-            open={() => nav(Page.projects)}
-          />
           <article className="homeSummary">
             <div className="row overviewHeading">
               <div className="grow">
@@ -408,22 +368,7 @@ export function Home({ ui }: { ui: DesktopUI }) {
               </button>
               <button
                 className="bare"
-                onClick={() => {
-                  selectView("usage.source", "请求用途");
-                  selectView("purposeRange", { period: "今天" });
-                  selectView("purposeFilter", {});
-                  nav(Page.usage);
-                }}
-              >
-                请求用途
-              </button>
-              <button className="bare" onClick={() => nav(Page.usage)}>
-                用量分析
-                <ChevronRight />
-              </button>
-              <button
-                className="bare"
-                aria-label="刷新概览"
+                aria-label="刷新概览和最近活动"
                 disabled={busy}
                 title="重新汇总本机记录"
                 onClick={reload}
@@ -458,7 +403,7 @@ export function Home({ ui }: { ui: DesktopUI }) {
                 label="异常与提示"
                 value={fmt(a.Issues)}
                 warn={a.Issues > 0}
-                note={a.Truncated + " 次截断 · " + a.Limited + " 次限流"}
+                note={issueNote(a)}
                 delta={delta("Issues")}
                 open={diagnostics}
               />
@@ -466,7 +411,70 @@ export function Home({ ui }: { ui: DesktopUI }) {
             {compare && !b.Requests && (
               <small role="status">昨日同期无请求，暂时无法对比。</small>
             )}
-            {!!a.Requests && (
+            {!a.Requests && (
+              <small>今日暂无本机出口请求。下方仍可查看近期网关记录。</small>
+            )}
+            {!!t.Problems?.length && (
+              <div className="homeProblems">
+                <button className="bare" onClick={diagnostics}>
+                  <AlertCircle />
+                  查看 {a.Issues} 条异常与提示
+                  <ArrowRight />
+                </button>
+                {t.Problems.slice(0, 2).map((p) => (
+                  <Sample key={p.ID} id={p.ID}>
+                    <time>{when(p.At)}</time>
+                    <span title={p.Model}>{p.Model}</span>
+                    <span>{p.Note}</span>
+                  </Sample>
+                ))}
+              </div>
+            )}
+          </article>
+          <WeeklyReminder
+            day={data.Day}
+            refresh={refresh}
+            open={() => nav(Page.projects)}
+          />
+          <article className="homeActivity">
+            <div className="row overviewHeading">
+              <div
+                className="sources segments"
+                role="group"
+                aria-label="概览视图"
+              >
+                <button
+                  aria-pressed={!trends || !a.Requests}
+                  onClick={() => showTrends(false)}
+                >
+                  最近活动
+                </button>
+                {!!a.Requests && (
+                  <button
+                    aria-pressed={trends}
+                    onClick={() => showTrends(true)}
+                  >
+                    趋势与排行
+                  </button>
+                )}
+              </div>
+              <button
+                className="bare"
+                onClick={() => {
+                  selectView("usage.source", "请求用途");
+                  selectView("purposeRange", { period: "今天" });
+                  selectView("purposeFilter", {});
+                  nav(Page.usage);
+                }}
+              >
+                请求用途
+              </button>
+              <button className="bare" onClick={() => nav(Page.usage)}>
+                用量分析
+                <ChevronRight />
+              </button>
+            </div>
+            {trends && a.Requests ? (
               <div className="homeSplit">
                 <div>
                   <Trend
@@ -511,43 +519,67 @@ export function Home({ ui }: { ui: DesktopUI }) {
                   />
                 </div>
               </div>
-            )}
-            {!first && !a.Requests && (
-              <small>今日暂无本机出口请求。下方仍可查看近期网关记录。</small>
-            )}
-            {!!t.Problems?.length && (
-              <div className="homeProblems">
-                <button className="bare" onClick={diagnostics}>
-                  <AlertCircle />
-                  查看 {a.Issues} 条异常与提示
-                  <ArrowRight />
-                </button>
-                {t.Problems.slice(0, 2).map((p) => (
-                  <Sample key={p.ID} id={p.ID}>
-                    <time>{when(p.At)}</time>
-                    <span title={p.Model}>{p.Model}</span>
-                    <span>{p.Note}</span>
-                  </Sample>
-                ))}
-              </div>
+            ) : (
+              <>
+                <ActivityRows
+                  rows={expanded ? data.Recent : data.Recent.slice(0, 4)}
+                  open={open}
+                />
+                <div className="row recentFoot">
+                  <small className="grow">按发起时间排列，含中转与自检</small>
+                  {data.Recent.length > 4 && (
+                    <button
+                      className="bare"
+                      aria-expanded={expanded}
+                      onClick={() => expand(!expanded)}
+                    >
+                      {expanded
+                        ? "收起"
+                        : "显示最近 " + data.Recent.length + " 条"}
+                    </button>
+                  )}
+                </div>
+              </>
             )}
           </article>
-          {!first && (
-            <article>
-              <div className="row overviewHeading">
-                <h2>最近活动</h2>
-                <small className="grow">含中转与自检，按请求发起时间排列</small>
-                <button className="bare" onClick={reload} disabled={busy}>
-                  <RefreshCw className={busy ? "spin" : ""} />
-                  刷新活动
-                </button>
-              </div>
-              <ActivityRows rows={data.Recent} open={open} />
-            </article>
-          )}
+          <div className="homeStatus" role="group" aria-label="网关与资源">
+            <button onClick={() => nav(Page.gateway)}>
+              <em className={running ? "green" : ""} />
+              <span>
+                <b className="gatewayIdentity">
+                  <span title={running ? route : "网关"}>
+                    {running ? route : "网关"}
+                  </span>
+                  <span>· {ui.status}</span>
+                </b>
+                <small>{running ? state.Address : "查看网关设置"}</small>
+              </span>
+            </button>
+            <button onClick={() => nav(Page.clients)}>
+              <Monitor />
+              <span>
+                <b>{data.ActiveClients} 个活跃客户端</b>
+                <small>今日可识别</small>
+              </span>
+            </button>
+            <button onClick={() => nav(Page.models)}>
+              <Layers />
+              <span>
+                <b>{ui.directory.filter((m) => !m.Hidden).length} 个可见模型</b>
+                <small>查看模型库</small>
+              </span>
+            </button>
+            <button onClick={() => nav(Page.devices)}>
+              <Network />
+              <span>
+                <b>设备共享</b>
+                <small>{devices}</small>
+              </span>
+            </button>
+          </div>
           <article className="homeReview">
             <div className="row overviewHeading">
-              <h2 className="grow">用后核对</h2>
+              <h2 className="grow">项目与任务</h2>
               <button className="bare" onClick={() => nav(Page.clients)}>
                 <Monitor />
                 客户端接入

@@ -116,6 +116,14 @@
 .workbench .attention button {
   font-size: inherit;
 }
+.homeActivity .overviewHeading .segments {
+  margin-right: auto;
+}
+.homeActivity .activityList { margin-top: 10px; }
+.homeActivity .recentFoot { margin-top: 8px; min-height: 30px; }
+.homeActivity .recentFoot .bare { color: var(--blue); height: 30px; }
+.workbench .homeActivity { padding-block: 14px 10px; }
+.workbench .homeSummary { padding-block: 16px; }
 .homeSummary .overviewHeading {
   flex-wrap: wrap;
 }
@@ -158,7 +166,7 @@
 .homeTiles {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  margin: 14px -8px 0;
+  margin: 10px -8px 0;
   gap: 4px;
 }
 .homeTile {
@@ -336,8 +344,8 @@
 }
 .homeSummary .homeProblems {
   border-top: 1px solid var(--line);
-  padding-top: 14px;
-  margin-top: 14px;
+  padding-top: 9px;
+  margin-top: 6px;
   grid-template-columns: auto minmax(0, 1fr);
   gap: 3px 20px;
 }
@@ -363,8 +371,7 @@
   .homeLinks {
     grid-template-columns: minmax(0, 1fr);
   }
-  .workbench .homeStatus,
-  .workbench .homeTiles {
+  .workbench .homeStatus {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .workbench .homeSplit {
@@ -376,6 +383,9 @@
     border-left: none;
     padding: 16px 0 0;
   }
+}
+@container (max-width: 600px) {
+  .workbench .homeTiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @container (max-width: 560px) {
   .homeSummary .homeProblems {

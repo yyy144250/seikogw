@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { difference, setupHint } from "./homeFacts.ts";
+import { difference, setupHint, issueNote } from "./homeFacts.ts";
 test("distinguish actual zero from unreported usage and partial pricing", () => {
   const a = {
     Requests: 2,
@@ -35,4 +35,23 @@ test("接入配置、网关进程和首次调用分别判断", () => {
     assert.equal(setupHint(source, true, true).next, "wait");
     assert.doesNotMatch(setupHint(source, true, true).note, /已生效/);
   }
+});
+
+test("概览区分失败、未确认和取消，不重复累加限流或截断", () => {
+  const base = {
+    Requests: 6,
+    Completed: 2,
+    Canceled: 1,
+    FailedCalls: 2,
+    Issues: 3,
+    Limited: 1,
+    Truncated: 1,
+  };
+  assert.equal(issueNote(base), "2 次失败 · 1 次未确认");
+  assert.equal(issueNote({ ...base, Completed: 3 }), "2 次失败");
+  assert.equal(
+    issueNote({ ...base, Completed: 5, FailedCalls: 0 }),
+    "1 次截断",
+  );
+  assert.equal(issueNote({ ...base, Requests: 0 }), "暂无出口请求");
 });
