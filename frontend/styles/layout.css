@@ -91,7 +91,7 @@ svg {
   flex-shrink: 0;
 }
 .shell {
-  --toolbar-height: 44px;
+  --toolbar-height: 50px;
   height: 100vh;
   display: flex;
 }
@@ -221,6 +221,15 @@ header {
   background: white;
   --wails-draggable: drag;
 }
+main > header h1 {
+  white-space: nowrap;
+  font-size: 15px;
+  letter-spacing: .01em;
+}
+main > header > span { white-space: nowrap; }
+@media (max-width: 970px) {
+  main > header > :is(span, svg) { display: none; }
+}
 header > span,
 header > svg {
   color: var(--muted);
@@ -253,7 +262,7 @@ header > .openAnalysis:hover {
   background: var(--blue-soft);
 }
 .body {
-  padding: 24px 36px;
+  padding: 18px 36px;
   max-width: 1200px;
   margin: auto;
 }

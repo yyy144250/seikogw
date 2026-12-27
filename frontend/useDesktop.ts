@@ -194,7 +194,7 @@ export function useDesktop() {
   function copy(text: string) {
     return window.runtime.ClipboardSetText(text);
   }
-  const status = running ? (state.Active ? "运行中" : "转发暂停") : "未启动";
+  const status = running ? "运行中" : "未启动";
   return {
     remote,
     taskLink,

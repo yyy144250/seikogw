@@ -64,6 +64,10 @@ export const groups: [string, number[]][] = [
   ["记录", [p.usage, p.diagnostics, p.health]],
 ];
 
+export function pageGroup(page: number) {
+  return groups.find(([, ids]) => ids.includes(page))?.[0] ?? "系统";
+}
+
 // Extra pages keep their route identity and original group, including when
 // opened via a tray action, a deep link or a shortcut from another page.
 export const optionalPages = [

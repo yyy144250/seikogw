@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { groups, pages, Page } from "./navigation.ts";
+import { groups, pages, Page, pageGroup } from "./navigation.ts";
 test("每个入口只出现一次，设置留在顶栏", () => {
   const ids = groups.flatMap(([, list]) => list);
   assert.deepEqual(
@@ -139,4 +139,10 @@ test("Cmd K 尊重输入法、占用快捷键、弹窗与重复按键", () => {
     "isComposing",
   ])
     assert.ok(!paletteShortcut({ ...e, [prop]: true }, false));
+});
+
+test("标题栏使用固定分组，隐藏入口和网关仍可定位", () => {
+  for (const [name, ids] of groups)
+    for (const id of ids) assert.equal(pageGroup(id), name);
+  assert.equal(pageGroup(Page.settings), "系统");
 });

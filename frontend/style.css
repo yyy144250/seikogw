@@ -94,8 +94,7 @@
   margin-top: var(--space);
 }
 .body > .sources + :is(.row, .section, div:not(.sources)) { margin-top: var(--panel-gap); }
-.body > .section.title { flex-wrap: wrap; column-gap: 16px; }
-.body > .section.title > h1 { flex: 1; }
+
 .body :is(.offlineTable, .spark, .numbers) { min-width: 0; max-width: 100%; }
 .offlineTable { overscroll-behavior-inline: contain; }
 .offlineTable thead th { position: sticky; top: 0; z-index: 1; background: #f4f7fc; }

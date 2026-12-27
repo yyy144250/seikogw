@@ -1,11 +1,8 @@
-import { Incidents } from "./Incidents";
 import { Home } from './Home';
 import { taskNotice } from "./runBudget";
 import { Disclosure } from "./Disclosure";
-import { UnifiedGroups } from "./UnifiedGroups";
 import { Updates, useUpdates } from "./Updates";
 import { useEffect, useState } from "react";
-import { PlanGateway } from "./PlanGateway";
 import { logo } from "./common";
 import {
   Network,
@@ -25,22 +22,26 @@ import "./style.css";
 import { PageSection } from "./PageSection";
 import { ChevronLeft } from "lucide-react";
 import { useDesktop } from "./useDesktop";
-import { ProviderList } from "./ProviderList";
-import { QuickAdd } from "./QuickAdd";
-import { AccountTransfer } from "./AccountTransfer";
 import { Alerts } from "./AlertCenter";
 import { useExtensions } from "./useExtensions";
-import { Settings } from "./Settings";
 import { Routes } from "./routes";
-import { Models, Discovery } from "./Models";
-import { Clients } from "./Clients";
-import { BatchChecks } from "./BatchChecks";
 import { ProviderDialog } from "./ProviderDialog";
 import { CommandPalette } from "./CommandPalette";
 import { Sidebar } from "./Sidebar";
-import { pages, Page, related } from "./navigation";
+import { pages, Page, related, pageGroup } from "./navigation";
 import { lazy, Suspense } from "react";
 import { Navigate } from "./Advice";
+const Incidents = lazy(() => import("./Incidents").then(({ Incidents }) => ({ default: Incidents })));
+const Clients = lazy(() => import("./Clients").then(({ Clients }) => ({ default: Clients })));
+const Settings = lazy(() => import("./Settings").then(({ Settings }) => ({ default: Settings })));
+const Models = lazy(() => import("./Models").then(({ Models }) => ({ default: Models })));
+const Discovery = lazy(() => import("./Models").then(({ Discovery }) => ({ default: Discovery })));
+const BatchChecks = lazy(() => import("./BatchChecks").then(({ BatchChecks }) => ({ default: BatchChecks })));
+const AccountTransfer = lazy(() => import("./AccountTransfer").then(({ AccountTransfer }) => ({ default: AccountTransfer })));
+const ProviderList = lazy(() => import("./ProviderList").then(({ ProviderList }) => ({ default: ProviderList })));
+const QuickAdd = lazy(() => import("./QuickAdd").then(({ QuickAdd }) => ({ default: QuickAdd })));
+const PlanGateway = lazy(() => import("./PlanGateway").then(({ PlanGateway }) => ({ default: PlanGateway })));
+const UnifiedGroups = lazy(() => import("./UnifiedGroups").then(({ UnifiedGroups }) => ({ default: UnifiedGroups })));
 const AgentAccess = lazy(() => import("./AgentSettings"));
 const ExtensionCenter = lazy(() => import("./ExtensionCenter").then(({ ExtensionCenter }) => ({ default: ExtensionCenter })));
 const Accounts = lazy(() => import("./Accounts").then(({ Accounts }) => ({ default: Accounts })));
@@ -133,7 +134,7 @@ function App() {
         page={page}
         nav={nav}
         pending={pending}
-        active={!!(running && state?.Active)}
+        active={!!running}
         status={status}
         address={state?.Address || "127.0.0.1:" + port}
       />
@@ -148,9 +149,9 @@ function App() {
           >
             <ChevronLeft />
           </button>
-          <span>个人空间</span>
+          <span>{pageGroup(page)}</span>
           <ChevronRight />
-          {pages[page][0]}
+          <h1>{pages[page][0]}</h1>
           <div className="grow" />
           <button className="openAnalysis" title="选择本机数据，复制给 Agent 或用自己的模型分析"
             aria-haspopup="dialog" onClick={openAnalysis}>
@@ -169,7 +170,8 @@ function App() {
             </button>
           )}
           <button
-            title="从 SQLite 重新加载；运行中将刷新上游池"
+            aria-label="重新加载配置"
+            title="重新加载配置，运行中会刷新上游池"
             disabled={busy}
             onClick={() => run(() => api().Reload(), "配置已刷新")}
           >
@@ -191,134 +193,133 @@ function App() {
         <PageSection key={page} page={page}>
           <div className="body">
             {!modal && message}
-            {
-              <div className="section title">
-                <h1 className="grow">{pages[page][0]}</h1>
-                {!picking && related[page]?.map((target) => (
-                  <button key={target} onClick={() => nav(target)}>
-                    {pages[target][0]}
-                  </button>
-                ))}
-                {page === 1 && !picking && primary}
-                {page === 8 && (
-                  <button onClick={() => nav(9)}>
-                    <Network />
-                    设备共享
-                  </button>
-                )}
-                {page === 9 && (
-                  <button onClick={() => nav(8)}>
-                    <ListChecks />
-                    任务中心
-                  </button>
-                )}
-                {page === 4 && (
-                  <button onClick={() => nav(6)}>查看账号额度</button>
-                )}
-                {page === 6 && (
-                  <button onClick={() => nav(1)}>管理供应商与授权</button>
-                )}
-                {page === 5 && (
-                  <button onClick={() => nav(2)}>管理可用模型</button>
-                )}
-                {page === 2 && (
-                  <button onClick={() => nav(5)}>分配给客户端</button>
-                )}
-              </div>
-            }
-            {page === Page.sessions && <Suspense fallback={<p>正在加载会话…</p>}><Sessions /></Suspense>}
-            {page===Page.projects&&<Suspense fallback={<p>正在加载项目…</p>}><Projects names={new Map(rows.map(p=>[p.ID,p.Name]))}/></Suspense>}
-            {page===Page.diagnostics&&<Incidents names={new Map(rows.map(p=>[p.ID,p.Name]))}/>}
-            {page === Page.home && <Home ui={ui}/>}
-            {page === Page.bench && <Suspense fallback={<p>读取评测工具…</p>}><Bench /></Suspense>}
-            {page === 10 && (
-              <>
-                <div className="sources pageTabs">
-                  <button aria-pressed={!testing} onClick={() => test(false)}>
-                    健康报告
-                  </button>
-                  <button aria-pressed={testing} onClick={() => test(true)}>
-                    质量抽查
-                  </button>
-                </div>
-                {testing ? (
-                  <>
-                    <BatchChecks directory={ui.directory} />
-                    <Discovery {...ui} empty={empty} />
-                  </>
-                ) : (
-                  <Suspense fallback={<p>正在加载供应商健康…</p>}>
-                    <ProviderHealth names={providers} />
-                  </Suspense>
-                )}
-              </>
-            )}
-            {page === 9 && <Suspense fallback={<p>正在加载设备…</p>}><Devices {...ui} /></Suspense>}
-            {page === 8 && <Suspense fallback={<p>正在加载任务…</p>}><RunCenter {...ui} /></Suspense>}
-            {page === 0 && (
-              <>
-                <UnifiedGroups {...ui} />
-                <Disclosure
-                  icon={GitBranch}
-                  title="独立别名路由"
-                  open={state?.Route === -1}
-                  meta={String(state?.Routes?.length ?? 0) + " 条线路"}
-                >
-                  <p>
-                    单独启动后按别名转发。要让客户端在统一模型库中选用路由，请使用上方的路由组。
-                  </p>
-                  <Routes
-                    rules={state?.Routes ?? []}
-                    providers={rows}
-                    running={!!running}
-                    model={ui.model}
-                    id={id}
-                    port={Number(port)}
-                    run={run}
-                  />
-                </Disclosure>
-              </>
-            )}
-            {page === 1 &&
-              (picking ? (
-                quick
-              ) : (
-                <>
-                  <PlanGateway {...ui} />
-                  <h2 className="providerHeading">API 供应商</h2>
-                  {list}
-                </>
+            <div className="section pageLinks">
+              {!picking && related[page]?.map((target) => (
+                <button key={target} onClick={() => nav(target)}>
+                  {pages[target][0]}
+                </button>
               ))}
-            {page === 2 && <Models {...ui} empty={empty} />}
-            {page === 3 && <Suspense fallback={<p>正在加载网关…</p>}><Gateway {...ui} picker={picker} empty={empty} /></Suspense>}
-            {page === 4 && <Suspense fallback={<p>正在加载用量…</p>}><Usage {...ui} /></Suspense>}
-            {page === 6 && <Suspense fallback={<p>正在加载账号…</p>}><Accounts {...ui} /></Suspense>}
-            {page === 7 && (
-              <>
-                <div className="sources pageTabs" aria-label="设置分类">
-                  {["通用", "Agent 数据", "扩展", "备份与诊断", "账号迁移", "软件更新"].map(
-                    (label) => (
-                      <button
-                        key={label}
-                        aria-pressed={settings === label}
-                        onClick={() => category(label)}
-                      >
-                        {label}
-                      </button>
-                    ),
+              {page === 1 && !picking && primary}
+              {page === 8 && (
+                <button onClick={() => nav(9)}>
+                  <Network />
+                  设备共享
+                </button>
+              )}
+              {page === 9 && (
+                <button onClick={() => nav(8)}>
+                  <ListChecks />
+                  任务中心
+                </button>
+              )}
+              {page === 4 && (
+                <button onClick={() => nav(6)}>查看账号额度</button>
+              )}
+              {page === 6 && (
+                <button onClick={() => nav(1)}>管理供应商与授权</button>
+              )}
+              {page === 5 && (
+                <button onClick={() => nav(2)}>管理可用模型</button>
+              )}
+              {page === 2 && (
+                <button onClick={() => nav(5)}>分配给客户端</button>
+              )}
+            </div>
+            <Suspense fallback={<p role="status">正在打开{pages[page][0]}…</p>}>
+              {page === Page.sessions && <Sessions />}
+              {page === Page.projects && <Projects names={providers} />}
+              {page === Page.diagnostics && <Incidents names={providers} />}
+              {page === Page.home && <Home ui={ui}/>}
+              {page === Page.bench && <Bench />}
+              {page === 10 && (
+                <>
+                  <div className="sources pageTabs">
+                    <button aria-pressed={!testing} onClick={() => test(false)}>
+                      健康报告
+                    </button>
+                    <button aria-pressed={testing} onClick={() => test(true)}>
+                      质量抽查
+                    </button>
+                  </div>
+                  {testing ? (
+                    <>
+                      <BatchChecks directory={ui.directory} />
+                      <Discovery {...ui} empty={empty} />
+                    </>
+                  ) : (
+                    <Suspense fallback={<p>正在加载供应商健康…</p>}>
+                      <ProviderHealth names={providers} />
+                    </Suspense>
                   )}
-                </div>
-                {settings === "软件更新" && <Updates updates={updates} />}
-                {settings === "Agent 数据" && <Suspense fallback={<p>正在打开 Agent 数据…</p>}><AgentAccess /></Suspense>}
-                {settings === "扩展" && <Suspense fallback={<p>正在打开扩展管理…</p>}><ExtensionCenter host={extensions} /></Suspense>}
-                <Settings {...ui} category={settings} />
-                <div hidden={settings !== "账号迁移"}>
-                  <AccountTransfer {...ui} />
-                </div>
-              </>
-            )}
+                </>
+              )}
+              {page === 9 && <Devices {...ui} />}
+              {page === 8 && <RunCenter {...ui} />}
+              {page === 0 && (
+                <>
+                  <UnifiedGroups {...ui} />
+                  <Disclosure
+                    icon={GitBranch}
+                    title="独立别名路由"
+                    open={state?.Route === -1}
+                    meta={String(state?.Routes?.length ?? 0) + " 条线路"}
+                  >
+                    <p>
+                      单独启动后按别名转发。要让客户端在统一模型库中选用路由，请使用上方的路由组。
+                    </p>
+                    <Routes
+                      rules={state?.Routes ?? []}
+                      providers={rows}
+                      running={!!running}
+                      model={ui.model}
+                      id={id}
+                      port={Number(port)}
+                      run={run}
+                    />
+                  </Disclosure>
+                </>
+              )}
+              {page === 1 &&
+                (picking ? (
+                  quick
+                ) : (
+                  <>
+                    <PlanGateway {...ui} />
+                    <h2 className="providerHeading">API 供应商</h2>
+                    {list}
+                  </>
+                ))}
+              {page === 2 && <Models {...ui} empty={empty} />}
+              {page === 3 && <Gateway {...ui} picker={picker} empty={empty} />}
+              {page === 4 && <Usage {...ui} />}
+              {page === 6 && <Accounts {...ui} />}
+              {page === 7 && (
+                <>
+                  <div className="sources pageTabs" aria-label="设置分类">
+                    {["通用", "Agent 数据", "扩展", "备份与诊断", "账号迁移", "软件更新"].map(
+                      (label) => (
+                        <button
+                          key={label}
+                          aria-pressed={settings === label}
+                          onClick={() => category(label)}
+                        >
+                          {label}
+                        </button>
+                      ),
+                    )}
+                  </div>
+                  {settings === "软件更新" && <Updates updates={updates} />}
+                  {settings === "Agent 数据" && <AgentAccess />}
+                  {settings === "扩展" && <ExtensionCenter host={extensions} />}
+                  <Settings {...ui} category={settings} />
+                  <div hidden={settings !== "账号迁移"}>
+                    <AccountTransfer {...ui} />
+                  </div>
+                </>
+              )}
 
-            {page === Page.clients && <Clients {...ui} picker={picker} />}
+              {page === Page.clients && <Clients {...ui} picker={picker} />}
+            </Suspense>
           </div>
         </PageSection>
       </main>

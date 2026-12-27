@@ -61,7 +61,7 @@ export function Gateway({
             <Server /> 桌面网关
           </h2>
           <span className="grow">
-            <em className={running && state?.Active ? "green" : ""} />
+            <em className={running ? "green" : ""} />
             {status}
           </span>
           {running && (
@@ -99,8 +99,11 @@ export function Gateway({
                 {state.Model || "不限单一模型"}
               </div>
               <div>
-                <small>可用上游</small>
+                <small>{state.Route === -3 ? "可用目录线路" : "可用上游"}</small>
                 {state.Active} 个
+                {state.Active === 0 && (
+                  <small>{state.Route === -3 ? "目录暂无线路，Codex 自带登录单独转发" : "已暂停转发"}</small>
+                )}
               </div>
             </div>
             <div className="row gatewayAddress">

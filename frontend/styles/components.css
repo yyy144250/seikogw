@@ -99,9 +99,13 @@ article + article {
   justify-content: space-between;
   margin: 23px 0 10px;
 }
-.section.title {
-  margin: 3px 0 20px;
+.section.pageLinks {
+  margin: 0 0 12px;
+  justify-content: flex-end;
+  --control-height: 31px;
 }
+.pageLinks button { font-size: 13px; }
+.section.pageLinks:empty { display: none; }
 h1 {
   font-size: 22px;
   font-weight: 600;
