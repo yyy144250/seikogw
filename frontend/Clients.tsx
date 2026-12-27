@@ -68,10 +68,7 @@ export function Clients(ui: DesktopUI & { picker: React.ReactNode }) {
   if (!state) return <small role="status">正在读取客户端配置…</small>;
   return (
     <div className="clientWorkspace">
-      <ClientGroup title="桌面应用" hint="写入应用配置，重开后生效">
-        {running && !state?.Active && (
-          <button onClick={() => nav(3)}>转发已暂停 · 查看网关</button>
-        )}
+      <ClientGroup title="桌面应用" hint="确认后写入配置，重开应用后生效">
         {!standalone && !running && !unified && (
           <div className="row clientHeader">
             <small className="grow">
@@ -84,10 +81,20 @@ export function Clients(ui: DesktopUI & { picker: React.ReactNode }) {
         {protocols.includes("responses") && (
           <CodexApp ui={ui} provider={provider} options={choices} />
         )}
+        {running && !state.Active && (
+          <div className="row clientHeader">
+            <small className="grow">
+              {unified
+                ? "暂无可用线路。可检查模型库，或接入 Codex 登录。"
+                : "网关转发已暂停。"}
+            </small>
+            <button onClick={() => nav(3)}>查看网关</button>
+          </div>
+        )}
         {standalone ? (
           <div className="row clientHeader">
             <small className="grow">
-              接入其他客户端或追加模型，请先授权订阅或添加 API 供应商。
+              其他客户端和追加模型需要授权订阅或添加 API 供应商。
             </small>
             <button onClick={() => nav(1)}>管理供应商</button>
           </div>
@@ -99,7 +106,7 @@ export function Clients(ui: DesktopUI & { picker: React.ReactNode }) {
         )}
       </ClientGroup>
       {standalone ? (
-        <ClientGroup title="Codex CLI" hint="使用本机登录">
+        <ClientGroup title="Codex CLI" hint="直连启动">
           <NativeModels ui={ui} />
         </ClientGroup>
       ) : (

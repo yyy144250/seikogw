@@ -119,3 +119,83 @@ article.clientHub {
     max-width: none;
   }
 }
+
+.codexHeading {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+.codexHeading > img {
+  width: 24px;
+  height: 24px;
+}
+.codexHeading > .grow {
+  min-width: 155px;
+}
+.codexHeading > button,
+.codexActions > .primary {
+  font-size: 13px;
+  height: 32px;
+  padding: 0 11px;
+}
+.clientHub .codexActions,
+.clientHub .codexObservation,
+.clientHub .codexClient > small {
+  margin: 12px 0 0 var(--indent);
+}
+.clientHub .codexActions > .modelChoice {
+  flex: 1 1 180px;
+}
+.codexObservation {
+  padding: 12px 14px;
+  background: #f4f7fc;
+  border-radius: 9px;
+}
+.codexObservation dl {
+  margin: 0;
+  display: grid;
+  grid-template-columns: 1fr 1fr 1.4fr;
+  gap: 12px;
+}
+.codexObservation dl > div + div {
+  border-left: 1px solid #dde5f1;
+  padding-left: 14px;
+}
+.codexObservation dt {
+  font-size: 12px;
+  color: var(--muted);
+}
+.codexObservation dd {
+  margin: 4px 0 0;
+  font-size: 13px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.clientHub .codexObservation > small {
+  margin-top: 9px;
+}
+.clientHub .codexIdentity {
+  flex-wrap: wrap;
+}
+@container (max-width: 500px) {
+  .clientHub .codexClient {
+    --indent: 0px;
+  }
+  .codexObservation dl {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+  }
+  .codexObservation dl > div {
+    display: flex;
+    gap: 12px;
+    align-items: baseline;
+  }
+  .codexObservation dl > div + div {
+    border-left: 0;
+    padding-left: 0;
+  }
+  .codexObservation dd {
+    margin: 0;
+  }
+}

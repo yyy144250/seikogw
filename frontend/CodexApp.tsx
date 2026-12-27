@@ -10,8 +10,8 @@ import { api } from "./desktop";
 import type { DesktopUI } from "./useDesktop";
 import { DirectoryPicker } from "./DirectoryPicker";
 import { ModelPicker } from "./ModelPicker";
+import { codexStatus, type CodexPreview } from "./codexStatus";
 
-type Preview = Awaited<ReturnType<ReturnType<typeof api>["CodexPreview"]>>;
 export function CodexApp({
   ui,
   provider,
@@ -21,7 +21,7 @@ export function CodexApp({
   provider: number;
   options?: string[];
 }) {
-  const [preview, set] = useState<Preview>();
+  const [preview, set] = useState<CodexPreview>();
   const [choice, choose] = useState<"login" | "separate" | "list">("login");
   const [menu, setMenu] = useState<string[]>([]);
   const [draft, pick] = useState<{ id: number; model: string }>();
@@ -42,8 +42,6 @@ export function CodexApp({
           : provider === ui.id
             ? ui.model
             : "");
-  const last = preview?.Last;
-  const source = ui.rows.find((p) => p.ID === last?.Provider);
   const account = ui.subscription;
   const connected = !!preview?.Connected;
   const canLogin = !running || provider === -3;
@@ -56,11 +54,7 @@ export function CodexApp({
   const ids = connected ? preview?.IDs || [] : menu;
   const available = ui.directory.filter((m) => !m.Hidden && m.Responses);
   const plans = codexAdditions(available, ids);
-  const mode = login
-    ? "原生融合 · Codex 登录"
-    : separate
-      ? "分开切换"
-      : "仅勾选的模型";
+  const mode = login ? "Codex 登录" : separate ? "分开切换" : "仅勾选的模型";
   // 异步预览可能晚于接入完成才返回，旧结果不能覆盖新状态。
   const sequence = useRef(0);
   async function refresh() {
@@ -94,6 +88,11 @@ export function CodexApp({
   }, [running, state?.Address, busy, confirm, resume]);
   const sameAddress =
     preview?.Address === (running ? state?.Address : "127.0.0.1:" + port);
+  const status = codexStatus(preview, !!running, sameAddress);
+  const { last } = status;
+  const source = ui.rows.find((p) => p.ID === last?.Provider);
+  const showModes =
+    !login || (provider === -3 ? !!available.length : !!ui.rows.length);
   function startGateway() {
     if (login) return api().StartCodexGateway(Number(port));
     return provider === -3
@@ -196,64 +195,30 @@ export function CodexApp({
     });
   }
   return (
-    <div className="agentBox">
-      <div className="row">
-        <img src={codexIcon} width="24" alt="" />
+    <div className="agentBox codexClient">
+      <div className="codexHeading">
+        <img src={codexIcon} alt="" />
         <div className="grow">
           <b>Codex 桌面端</b>
-          <small
-            className={
-              issue || preview?.Conflict || last?.Outcome === "failure"
-                ? "bad"
-                : ""
-            }
-          >
-            {issue ||
-              (!preview
-                ? "检查配置中…"
-                : !connected
-                  ? "未接入 · 使用原配置"
-                  : preview.Conflict
-                    ? "检测到外部更改 · 已保护配置"
-                    : preview.Current
-                      ? last
-                        ? (last.Outcome === "success"
-                            ? "响应完成"
-                            : last.Outcome === "canceled"
-                              ? "请求已取消"
-                              : last.Outcome === "failure" || last.Status >= 400
-                                ? "响应异常"
-                                : "未确认完成") +
-                          " · HTTP " +
-                          last.Status +
-                          " · " +
-                          new Date(last.At).toLocaleTimeString()
-                        : "已配置 · 等待请求，改动后请重开 Codex"
-                      : !running
-                        ? "已保留配置 · 网关未启动"
-                        : sameAddress
-                          ? "网关已重启 · 等待恢复"
-                          : "端口已变更 · 请恢复原端口或重新接入")}
-          </small>
-          {last && (
-            <small style={{ overflowWrap: "anywhere" }}>
-              请求 {last.Requested || "未知"} →{" "}
-              {last.Native
-                ? last.Builtin
-                  ? "Codex 内置入口 · OpenAI 官方"
-                  : "Codex 登录 · OpenAI 官方"
-                : source?.Name ||
-                  (last.Provider === -2
-                    ? "ChatGPT 订阅"
-                    : last.Provider
-                      ? "供应商 #" + last.Provider
-                      : "未选定供应商")}{" "}
-              · {last.Upstream || "未选定模型"}
+          {status.request ? (
+            <small>
+              {multiple ? mode : "单一来源"}
+              {login && (builtin ? " · 包含已有的 OpenAI 对话" : " · 仅新对话")}
+              {!!ids.length &&
+                " · " + ids.length + (login ? " 个追加模型" : " 个模型")}
+            </small>
+          ) : (
+            <small
+              className={issue || preview?.Conflict ? "bad" : ""}
+              role="status"
+            >
+              {issue || status.configuration}
             </small>
           )}
         </div>
         <button
           aria-label="重新检查配置"
+          title="重新检查配置和请求记录"
           disabled={busy}
           onClick={() =>
             run(async () => {
@@ -264,60 +229,6 @@ export function CodexApp({
         >
           <RefreshCw />
         </button>
-        {multiple ? (
-          <DirectoryPicker
-            multiple
-            emptyLabel={
-              login
-                ? connected
-                  ? "仅原生模型"
-                  : "追加模型（可选）"
-                : undefined
-            }
-            name="Codex 桌面端"
-            models={available}
-            value={ids}
-            disabled={connected || busy}
-            change={setMenu}
-          />
-        ) : (
-          <ModelPicker
-            directory={provider === -3 ? ui.directory : undefined}
-            name="Codex 桌面端"
-            sources={!running && provider !== -3 ? ui : undefined}
-            value={
-              !connected && running && state?.Model
-                ? "接入后 · " + model
-                : model
-            }
-            provider={
-              provider === -3
-                ? "统一目录"
-                : state?.PlanID
-                  ? "ChatGPT 订阅"
-                  : (selected?.Name ?? "别名路由")
-            }
-            options={options}
-            busy={busy}
-            error={ui.error}
-            locked={
-              (connected && !preview?.Current) ||
-              !!(running && state?.Model) ||
-              (!selected?.Enabled &&
-                provider !== -3 &&
-                provider !== -1 &&
-                !state?.PlanID)
-            }
-            refresh={
-              provider > 0 ? () => ui.refreshModels(provider) : undefined
-            }
-            change={(target) =>
-              connected
-                ? target !== model && rebind(target)
-                : pick({ id: provider, model: target })
-            }
-          />
-        )}
         {connected &&
           !preview?.Conflict &&
           (!preview?.Current || preview.ExtrasUnavailable) &&
@@ -338,37 +249,57 @@ export function CodexApp({
               {preview?.ExtrasUnavailable ? "恢复追加模型" : "恢复接入"}
             </button>
           )}
-        <button
-          disabled={
-            busy ||
-            !preview ||
-            preview.InUse ||
-            (!connected && !login && !model)
-          }
-          className={preview && !connected ? "primary" : undefined}
-          onClick={prepare}
-        >
-          {connected ? "断开并还原" : "接入"}
-        </button>
+        {connected && (
+          <button disabled={busy || preview?.InUse} onClick={prepare}>
+            断开并还原
+          </button>
+        )}
       </div>
+      {status.request && (
+        <div className="codexObservation" role="status">
+          <dl>
+            <div>
+              <dt>接入配置</dt>
+              <dd>{status.configuration}</dd>
+            </div>
+            <div>
+              <dt>最近请求</dt>
+              <dd>{status.request}</dd>
+            </div>
+            <div>
+              <dt>响应结果</dt>
+              <dd className={status.failed ? "bad" : ""}>{status.result}</dd>
+            </div>
+          </dl>
+          {last ? (
+            <small>
+              {new Date(last.At).toLocaleString()} 结束 · 请求{" "}
+              {last.Requested || "未知"} →{" "}
+              {last.Native
+                ? last.Builtin
+                  ? "Codex 内置入口 · OpenAI 官方"
+                  : "Codex 登录 · OpenAI 官方"
+                : source?.Name ||
+                  (last.Provider === -2
+                    ? "ChatGPT 订阅"
+                    : last.Provider
+                      ? "供应商 #" + last.Provider
+                      : "未选定供应商")}{" "}
+              · {last.Upstream || "未选定模型"}
+            </small>
+          ) : (
+            <small>{status.hint}</small>
+          )}
+        </div>
+      )}
       {preview?.ExtrasUnavailable && (
         <small className="bad" role="status">
           已恢复原生入口。追加模型暂不可用，请检查模型库的同步和可见状态，再恢复追加模型。
         </small>
       )}
-      {(multiple || (!connected && canLogin)) && (
+      {!connected && canLogin && (
         <div className="codexMode">
-          {connected ? (
-            <span>
-              {mode}
-              {login &&
-                (builtin
-                  ? " · 包含已有的 OpenAI 对话"
-                  : " · 未接入已有的 OpenAI 对话")}
-            </span>
-          ) : provider !== -3 && !ui.rows.length && login ? (
-            <span>{mode}</span>
-          ) : (
+          {showModes && (
             <div
               className="row segments"
               role="group"
@@ -379,7 +310,7 @@ export function CodexApp({
                 aria-pressed={login}
                 onClick={() => choose("login")}
               >
-                原生融合 · Codex 登录
+                Codex 登录
               </button>
               {provider === -3 && (
                 <button
@@ -399,18 +330,18 @@ export function CodexApp({
               </button>
             </div>
           )}
-          {!connected && (
-            <small>
-              {login
-                ? "保留原生模型，经网关转发至 OpenAI。可追加其他来源的模型，按各自来源计费。"
-                : separate
-                  ? "原来的默认供应商和菜单不变。在 Codex 设置中切换到 SeikoGW 后新建对话。"
-                  : multiple
-                    ? "只显示勾选项，均经网关。订阅模型使用在 SeikoGW 单独授权的账号。"
-                    : "使用单一来源转发模型请求。"}
-            </small>
-          )}
-          {login && !connected && (
+          <small>
+            {login
+              ? showModes
+                ? "沿用 Codex 登录，经网关访问 OpenAI。追加模型按各自来源计费。"
+                : "沿用 Codex 的 ChatGPT 登录，经本机网关访问 OpenAI，无需添加供应商。"
+              : separate
+                ? "原来的默认供应商和菜单不变。在 Codex 设置中切换到 SeikoGW 后新建对话。"
+                : multiple
+                  ? "只显示勾选项，均经网关。订阅模型使用在 SeikoGW 单独授权的账号。"
+                  : "使用单一来源转发模型请求。"}
+          </small>
+          {login && (
             <label className="row codexBuiltin">
               <input
                 type="checkbox"
@@ -418,47 +349,121 @@ export function CodexApp({
                 checked={includeBuiltin}
                 onChange={(e) => setIncludeBuiltin(e.target.checked)}
               />
-              同时接入已有的 OpenAI 对话（仅 ChatGPT 登录的官方模型）
+              同时接入已有的 OpenAI 对话（仅限 ChatGPT 登录）
             </label>
           )}
-          {login && connected && preview?.Switched && (
-            <small className="bad">
-              默认供应商已改变，使用追加模型请切回 SeikoGW 并新建对话。
-            </small>
+          {multiple && !login && !separate && (
+            <div className="row">
+              {!plans.size && (
+                <button disabled={busy} onClick={() => ui.nav(1)}>
+                  前往供应商授权 ChatGPT
+                </button>
+              )}
+              {Array.from(plans, ([key, plan]) => (
+                <button
+                  key={key}
+                  disabled={busy || !plan.ids.length}
+                  onClick={() => setMenu([...menu, ...plan.ids])}
+                >
+                  {plan.ids.length
+                    ? "加入 " +
+                      plan.label +
+                      " 的 " +
+                      plan.ids.length +
+                      " 个模型"
+                    : plan.label + " 已全部加入"}
+                </button>
+              ))}
+            </div>
           )}
-          {preview?.InUse ? (
-            <small className="bad">
-              当前配置仍在使用 SeikoGW，请先在 Codex
-              切回原供应商和原模型，再断开。
-            </small>
-          ) : (
-            !connected &&
-            multiple &&
-            !login &&
-            !separate && (
-              <div className="row">
-                {!plans.size && (
-                  <button disabled={busy} onClick={() => ui.nav(1)}>
-                    前往供应商授权 ChatGPT
-                  </button>
-                )}
-                {Array.from(plans, ([key, plan]) => (
-                  <button
-                    key={key}
-                    disabled={busy || !plan.ids.length}
-                    onClick={() => setMenu([...menu, ...plan.ids])}
-                  >
-                    {plan.ids.length
-                      ? "加入 " +
-                        plan.label +
-                        " 的 " +
-                        plan.ids.length +
-                        " 个模型"
-                      : plan.label + " 已全部加入"}
-                  </button>
-                ))}
-              </div>
+        </div>
+      )}
+      {preview?.Switched && login && (
+        <small className="bad">
+          默认供应商已改变，使用追加模型请切回 SeikoGW 并新建对话。
+        </small>
+      )}
+      {preview?.InUse && (
+        <small className="bad">
+          当前配置仍在使用 SeikoGW，请先在 Codex 切回原供应商和原模型，再断开。
+        </small>
+      )}
+      {(!connected || !multiple) && (
+        <div className="row codexActions">
+          {multiple ? (
+            (available.length > 0 || ids.length > 0) && (
+              <DirectoryPicker
+                multiple
+                emptyLabel={login ? "追加模型（可选）" : undefined}
+                name="Codex 桌面端"
+                models={available}
+                value={ids}
+                disabled={busy}
+                change={setMenu}
+              />
             )
+          ) : (
+            <ModelPicker
+              directory={provider === -3 ? ui.directory : undefined}
+              name="Codex 桌面端"
+              sources={!running && provider !== -3 ? ui : undefined}
+              value={
+                !connected && running && state?.Model
+                  ? "接入后 · " + model
+                  : model
+              }
+              provider={
+                provider === -3
+                  ? "统一目录"
+                  : state?.PlanID
+                    ? "ChatGPT 订阅"
+                    : (selected?.Name ?? "别名路由")
+              }
+              options={options}
+              busy={busy}
+              error={ui.error}
+              locked={
+                (connected && !preview?.Current) ||
+                !!(running && state?.Model) ||
+                (!selected?.Enabled &&
+                  provider !== -3 &&
+                  provider !== -1 &&
+                  !state?.PlanID)
+              }
+              refresh={
+                provider > 0 ? () => ui.refreshModels(provider) : undefined
+              }
+              change={(target) =>
+                connected
+                  ? target !== model && rebind(target)
+                  : pick({ id: provider, model: target })
+              }
+            />
+          )}
+          {!connected && (
+            <button
+              className="primary"
+              disabled={busy || !preview || (!login && !model)}
+              onClick={prepare}
+            >
+              预览接入
+            </button>
+          )}
+        </div>
+      )}
+      {preview && (preview.Current || (restored && !connected)) && (
+        <div className="row bindingActions">
+          <RestartCodex ui={ui} revision={preview.Revision} />
+          {last && <button onClick={() => ui.nav(4)}>查看用量</button>}
+          {preview.Current ? (
+            multiple ? null : (
+              <small>
+                切换后，使用此配置的桌面端和 CLI
+                从下一次请求起转发到新模型。Codex 内显示的名称可能不变。
+              </small>
+            )
+          ) : (
+            <small>已还原，重启后使用原配置。</small>
           )}
         </div>
       )}
@@ -488,40 +493,25 @@ export function CodexApp({
           </div>
           {connected && multiple && (
             <small>
+              {!!ids.length && "所选模型：" + ids.join("、") + "。"}
               更换方式或模型请先断开并还原。仍可用的模型会在本页保留勾选。
             </small>
           )}
-          {login && (
-            <small>
-              {builtin
-                ? "接入后完全退出并重开 Codex，继续原对话，核对上方是否显示「Codex 内置入口」。"
-                : "若要接入旧对话，请在接入前勾选「同时接入已有的 OpenAI 对话」。"}
-              最近请求也可能来自后台建议或重试，请核对模型和时间。
-            </small>
+          {connected && (
+            <>
+              <small>
+                {builtin &&
+                  "继续原对话时，请核对上方是否显示「Codex 内置入口」。"}
+                最近请求也可能来自后台建议或重试，请核对模型和时间。
+              </small>
+              <small>
+                旧对话报 404
+                时，请先保存任务。如有「恢复接入」提示，请先恢复，再重开 Codex。
+              </small>
+            </>
           )}
-          <small>
-            旧对话报 404
-            时，请先保存任务。若显示「恢复接入」，请先恢复，再完全退出并重开
-            Codex，避免继续使用失效的地址。
-          </small>
         </details>
       </div>
-      {preview && (preview.Current || (restored && !connected)) && (
-        <div className="row bindingActions">
-          <RestartCodex ui={ui} revision={preview.Revision} />
-          {last && <button onClick={() => ui.nav(4)}>查看用量</button>}
-          {preview.Current ? (
-            multiple ? null : (
-              <small>
-                切换后，使用此配置的桌面端和 CLI
-                从下一次请求起转发到新模型。Codex 内显示的名称可能不变。
-              </small>
-            )
-          ) : (
-            <small>已还原，重启后使用原配置。</small>
-          )}
-        </div>
-      )}
       {resume && preview && (
         <Dialog
           title="恢复 Codex 接入"
