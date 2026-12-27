@@ -1,4 +1,5 @@
 import { ModelAnalysis, useAnalysisSettings } from "./ModelAnalysis";
+import type { AnalysisGuard } from "./analysisGuard";
 import type { BriefSource, BriefOptions, BriefPreview } from "./Brief";
 import { MAX_QUESTION, questionError, withQuestion } from "./briefQuestion";
 import { useState } from "react";
@@ -10,16 +11,18 @@ import type { Call } from "./history";
 const initial: BriefOptions = { Samples: false, Amounts: false, Exclude: [] };
 
 export default function BriefBody({
+  guard,
   source,
   sessionNames,
 }: {
   source: BriefSource;
+  guard: AnalysisGuard;
   sessionNames?: string[];
 }) {
   const [draft, change] = useState("");
   const question = draft.trim();
   const error = questionError(draft);
-  const settings = useAnalysisSettings();
+  const settings = useAnalysisSettings(guard);
   const [options, set] = useState(initial);
   const { data, notice } = useReport([source, options, settings.revision], () =>
     api().AnalysisPreview(source, options),

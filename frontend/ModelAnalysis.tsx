@@ -3,6 +3,7 @@ import { Sparkles } from "lucide-react";
 import { api, type Price } from "./desktop";
 import type { BriefSource, BriefOptions, BriefPreview } from "./Brief";
 import { useReport } from "./Explore";
+import type { AnalysisGuard } from "./analysisGuard";
 import { modelReply } from "./modelReply";
 import {
   analysisChoice,
@@ -43,12 +44,13 @@ export type AnalysisResult = {
 };
 
 let lastConfirmed: Choice | undefined;
-export function useAnalysisSettings() {
+export function useAnalysisSettings(guard: AnalysisGuard) {
   const [choice, select] = useState(lastConfirmed);
   const [busy, setBusy] = useState(false);
   const [revision, update] = useState(0);
   return {
     choice,
+    guard,
     select,
     busy,
     setBusy,
@@ -169,10 +171,17 @@ function SingleAnalysis({
   const [plan, show] = useState<AnalysisPlan>();
   const [result, display] = useState<AnalysisResult>();
   const [problem, warn] = useState("");
-  const [canceling, cancel] = useState(false);
+  const [cancellation, cancel] = useState<"pending" | "failed">();
+  const [blocked, remind] = useState(false);
+  const progress = useRef<HTMLDivElement>(null);
   const active = useRef("");
   const mounted = useRef(true);
-  const { busy, setBusy, select, refresh } = settings;
+  const { busy, setBusy, select, refresh, guard } = settings;
+
+  // 确认或取消按钮禁用后，保留对话框内的键盘焦点。Tab 可移到取消按钮。
+  useEffect(() => {
+    if (busy) progress.current?.focus({ preventScroll: true });
+  }, [busy, cancellation]);
 
   // 换模型、调整上限或修改分享范围都挂载新表单。拿到结果后仅在
   // 本机准备下次确认，短暂禁用按钮以防连点。唯一的发送入口是 confirm。
@@ -182,10 +191,19 @@ function SingleAnalysis({
       id = "";
     let timer: number | undefined;
     function revoke() {
-      if (id)
+      if (!id) return;
+      // 清理已消费的预览时，确认可能已经返回，或用户刚刚点过取消。
+      if (id === active.current)
+        void guard.cancel(
+          id,
+          (ticket) => api().CancelAnalysis(ticket),
+          () => {},
+        );
+      else
         void api()
           .CancelAnalysis(id)
           .catch(() => {});
+      id = "";
     }
     const prepare = () =>
       enqueuePreview(async () => {
@@ -238,8 +256,17 @@ function SingleAnalysis({
   async function confirm() {
     if (active.current || !plan || !matchesPlan(plan, target, limit, preview))
       return;
+    if (
+      !guard.start(plan.ID, () => {
+        remind(true);
+        progress.current?.focus();
+        progress.current?.scrollIntoView({ block: "nearest" });
+      })
+    )
+      return;
     active.current = plan.ID;
-    cancel(false);
+    cancel(undefined);
+    remind(false);
     setBusy(true);
     try {
       const answer = await api().ConfirmAnalysis(plan.ID);
@@ -251,6 +278,7 @@ function SingleAnalysis({
     } catch {
       if (mounted.current) warn("确认已失效或配置、摘要发生变化，请重新核对。");
     } finally {
+      guard.finish(plan.ID);
       if (mounted.current) setBusy(false);
     }
   }
@@ -300,24 +328,38 @@ function SingleAnalysis({
         </small>
       </div>
       {busy && (
-        <div className="analysisWide row">
+        <div className="analysisWide row" ref={progress} tabIndex={-1}>
           <small role="status" className="grow">
-            分析中，取消后上游仍可能计费。
+            {cancellation === "pending"
+              ? "正在请求取消，请等待分析结果。"
+              : cancellation === "failed"
+                ? "未能确认取消，可重试或等待分析结果。"
+                : blocked
+                  ? "分析中，暂不能关闭。请等待结果或选择取消分析。"
+                  : "正在等待分析结果。"}
+            取消后上游仍可能计费。
           </small>
           <button
             type="button"
-            disabled={canceling}
+            disabled={cancellation === "pending"}
             onClick={() => {
-              cancel(true);
-              void api()
-                .CancelAnalysis(active.current)
-                .catch(() => {
-                  if (mounted.current && active.current)
-                    warn("未能确认取消，正在等待上游返回。");
-                });
+              void guard.cancel(
+                active.current,
+                (id) => {
+                  cancel("pending");
+                  return api().CancelAnalysis(id);
+                },
+                () => {
+                  if (mounted.current) cancel("failed");
+                },
+              );
             }}
           >
-            {canceling ? "正在取消…" : "取消分析"}
+            {cancellation === "pending"
+              ? "正在取消…"
+              : cancellation === "failed"
+                ? "重试取消"
+                : "取消分析"}
           </button>
         </div>
       )}

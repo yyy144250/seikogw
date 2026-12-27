@@ -1,5 +1,6 @@
 import { createContext, useContext, useState, lazy, Suspense } from "react";
 import { Sparkles } from "lucide-react";
+import { createAnalysisGuard } from "./analysisGuard";
 import { Panel } from "./Panel";
 import "./styles/brief.css";
 
@@ -75,6 +76,7 @@ export function BriefPanel({
   sessionNames?: string[];
   close: () => void;
 }) {
+  const [guard] = useState(createAnalysisGuard);
   return (
     <InsideBrief.Provider value={true}>
       <Panel
@@ -83,10 +85,14 @@ export function BriefPanel({
             ? `对比 ${source.IDs.length} 个会话 · AI 分析`
             : titles[source.Kind] + " · AI 分析"
         }
-        close={close}
+        close={() => guard.dismiss(close)}
       >
         <Suspense fallback={<small role="status">正在准备本机摘要…</small>}>
-          <BriefBody source={source} sessionNames={sessionNames} />
+          <BriefBody
+            guard={guard}
+            source={source}
+            sessionNames={sessionNames}
+          />
         </Suspense>
       </Panel>
     </InsideBrief.Provider>
