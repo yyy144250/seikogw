@@ -1,12 +1,14 @@
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 import { DiagnosticSample } from "./DiagnosticCard";
 import { purposeName } from "./purpose";
 import { EnvironmentCheck } from "./Baselines";
 import { SlidersHorizontal } from "lucide-react";
-import { incidentRows } from "./incidentRows";
+import { incidentList } from "./incidentRows";
 import { api } from "./desktop";
 import { clientName } from "./activity";
-import { useView, useRange, useReport, Sample, Figures } from "./Explore";
+import { useView, useRange, useReport, Sample } from "./Explore";
+import "./styles/incidents.css";
+
 const fields = {
   Kind: "故障类型",
   Outcome: "请求结果",
@@ -50,29 +52,126 @@ export type Diagnosis = {
   Canceled: number;
 };
 const date = (t: number) => new Date(t).toLocaleString();
-function IncidentRow({
-  sample,
-  summary,
-  children,
+const shortDate = new Intl.DateTimeFormat("zh-CN", {
+  month: "numeric",
+  day: "numeric",
+  hour: "2-digit",
+  minute: "2-digit",
+  second: "2-digit",
+  hour12: false,
+});
+
+function Burst({
+  burst: b,
 }: {
-  sample: string;
-  summary: ReactNode;
-  children: ReactNode;
+  burst: NonNullable<Diagnosis["Bursts"]>[number];
+}) {
+  return (
+    <div className="row incidentBurst">
+      <div className="grow">
+        <b>
+          连续失败 {b.Count} 次 ·{" "}
+          {b.Title || "网关 " + (b.Status || "状态未知")}
+        </b>
+        <small>
+          {clientName(b.Client)} · {purposeName(b.Purpose)} · {b.Model} ·{" "}
+          {shortDate.format(b.First)} 至 {shortDate.format(b.Last)} · #
+          {b.Sample.slice(0, 8)}
+        </small>
+      </div>
+      <Sample id={b.Sample}>查看最近一次</Sample>
+    </div>
+  );
+}
+
+function IncidentRow({
+  item: { items, count, status, first },
+  provider,
+  outcome,
+}: {
+  item: ReturnType<typeof incidentList>[number];
+  provider: string;
+  outcome: string;
 }) {
   const [expanded, toggle] = useState(false);
+  const g = items[0];
+  const sample = g.Samples[0];
+  const folded = items.length > 1;
   return (
     <details
       className="issueRow"
       onToggle={(e) => toggle(e.currentTarget.open)}
     >
-      {summary}
-      <div className="evidence">
-        {expanded && <DiagnosticSample id={sample} grouped />}
-        {children}
-      </div>
+      <summary>
+        <div>
+          <b>
+            {first && <span className="incidentFirst">先查</span>}
+            {g.Title || g.Kind}
+          </b>
+          <small>
+            {g.Status > 0 && "网关 " + g.Status + " · "}
+            {g.Count > 1 && g.Similar
+              ? count
+              : `${g.Count > 1 ? "最近" : ""}${outcome} · ${count}`}
+          </small>
+        </div>
+        <div className="incidentSource">
+          {g.Model || "入口模型未知"} · {provider}
+          {g.Account && " · 账号 " + g.Account}
+          <small>
+            {clientName(g.Client)} · {purposeName(g.Purpose)}
+            {g.Project && " · " + g.Project}
+          </small>
+        </div>
+        <div className="incidentTime">
+          <time title={date(g.Last)}>{shortDate.format(g.Last)}</time>
+          <small title={sample}>#{sample.slice(0, 8)}</small>
+        </div>
+        <div className="incidentState">
+          <span
+            className={
+              g.State === "completed" ? "ok" : g.State === "failed" ? "bad" : ""
+            }
+          >
+            {status}
+          </span>
+          <small>{expanded ? "收起" : "查看建议"}</small>
+        </div>
+      </summary>
+      {expanded && (
+        <div className="evidence">
+          <div className="incidentReason">
+            {folded && "仅按显示信息折叠，未认定为同一故障。"}
+            {g.Reason}
+          </div>
+          <DiagnosticSample id={sample} grouped />
+          <div className="row">
+            {folded ? (
+              items.map((item) => (
+                <Sample key={item.Samples[0]} id={item.Samples[0]}>
+                  {date(item.Last)} · #{item.Samples[0].slice(0, 8)}
+                </Sample>
+              ))
+            ) : (
+              <>
+                <small>
+                  {g.Count > 1 && "首次 " + date(g.First) + " · "}
+                  最近 {date(g.Last)}
+                </small>
+                {g.Samples.map((id) => (
+                  <Sample key={id} id={id}>
+                    #{id.slice(0, 8)}
+                  </Sample>
+                ))}
+              </>
+            )}
+          </div>
+        </div>
+      )}
     </details>
   );
 }
+
 export function Incidents({ names }: { names: Map<number, string> }) {
   const { q, stamp, toolbar } = useRange("incidents");
   const [filters, set] = useView<Filters & { Offset: number }>(
@@ -80,6 +179,7 @@ export function Incidents({ names }: { names: Map<number, string> }) {
     { Offset: 0 },
   );
   const [expanded, expand] = useView("incidentFiltersOpen", false);
+  const [prioritize, order] = useView("incidentPriority", true);
   const keys = Object.keys(fields) as (keyof Filters)[];
   const active = keys.filter((k) => filters[k]);
   const args = { ...q, ...filters };
@@ -168,141 +268,97 @@ export function Incidents({ names }: { names: Map<number, string> }) {
       {d && (
         <>
           {!!d.Bursts?.length && (
-            <article>
-              <h2>连续失败</h2>
-              <small>
-                各入口按最近一次请求向前查 10
-                分钟。仅合并相似现象，展开样本核对原因。
-              </small>
-              {d.Bursts.map((b) => (
-                <div key={b.Sample} className="row key">
-                  <div className="grow" style={{ overflowWrap: "anywhere" }}>
-                    <b>
-                      {b.Title || "请求失败 · HTTP " + b.Status} · 连续{" "}
-                      {b.Count} 次
-                    </b>
-                    <small>
-                      {clientName(b.Client)} · {purposeName(b.Purpose)} ·{" "}
-                      {b.Model} · {date(b.First)} 至 {date(b.Last)}
-                    </small>
-                  </div>
-                  <Sample id={b.Sample}>查看最近一次</Sample>
-                </div>
-              ))}
+            <article className="incidentBursts">
+              <Burst burst={d.Bursts[0]} />
+              <details>
+                <summary>
+                  {d.Bursts.length > 1 && `另有 ${d.Bursts.length - 1} 组 · `}
+                  连续失败的判断条件
+                </summary>
+                <small>
+                  各入口从最近一次请求向前查 10 分钟，连续至少 3
+                  次失败。现象相似，原因需逐条核对。
+                </small>
+                {d.Bursts.slice(1).map((b) => (
+                  <Burst key={b.Sample} burst={b} />
+                ))}
+              </details>
             </article>
           )}
-          <article>
-            <Figures
-              items={[
-                ["匹配请求", d.Count, "每条只计主要信号"],
-                ["问题组", d.Total],
-                ["同条件重复", d.Recurring, "不含仅现象相似的记录"],
-                [
-                  "后续正常",
-                  d.Verified + " / " + (d.Groups?.length || 0),
-                  "本页 · 后续 7 天",
-                ],
-              ]}
-            />
-          </article>
-          <small>
-            本机出口 · 按最近出现排序。取消 {d.Canceled}{" "}
-            次，默认单列。展开查看请求样本和处理建议。
-          </small>
-          <article>
-            {!d.Groups?.length && <p>当前筛选下暂无待核对的请求。</p>}
-            {incidentRows(d.Groups ?? []).map((items) => {
-              const g = items[0];
-              const folded = items.length > 1;
-              return (
-                <IncidentRow
-                  key={g.Samples[0]}
-                  sample={g.Samples[0]}
-                  summary={
-                    <summary>
-                      <div>
-                        <b>
-                          {g.Title || g.Kind}
-                          {!g.Title && !!g.Status && ` · HTTP ${g.Status}`}{" "}
-                          <span className="issueCount">
-                            {folded
-                              ? `本页 ${items.length} 条相似记录`
-                              : g.Similar && g.Count > 1
-                                ? `${g.Count} 次相似失败`
-                                : `${g.Count} 次`}
-                          </span>
-                        </b>
-                        <small>
-                          {g.Title &&
-                            g.Status > 0 &&
-                            "网关 " + g.Status + " · "}
-                          {clientName(g.Client)} · {purposeName(g.Purpose)} ·{" "}
-                          {g.Model} · {label("Provider", g.Provider)}{" "}
-                          {g.Account}
-                        </small>
-                      </div>
-                      <time title={date(g.Last)}>
-                        {new Date(g.Last).toLocaleString("zh-CN", {
-                          month: "numeric",
-                          day: "numeric",
-                          hour: "2-digit",
-                          minute: "2-digit",
-                          second: "2-digit",
-                          hour12: false,
-                        })}
-                      </time>
-                      <span
-                        className={
-                          g.State === "completed"
-                            ? "ok"
-                            : g.State === "failed"
-                              ? "bad"
-                              : ""
-                        }
-                      >
-                        {{
-                          completed: "后续正常",
-                          changed: "条件变化",
-                          failed: "仍有异常",
-                          handoff: "工具交接",
-                        }[g.State] || (g.Similar ? "条件未核实" : "待核对")}
-                      </span>
-                    </summary>
+          <article className="incidentList">
+            <div className="row incidentTotals">
+              <h2>问题组 {d.Total}</h2>
+              <span title="本机出口，每条请求只计主要信号">
+                匹配 {d.Count} 次
+              </span>
+              <span title="不含仅现象相似的记录">
+                同条件重复 {d.Recurring} 组
+              </span>
+              {d.Canceled > 0 && !filters.Outcome && !filters.Kind ? (
+                <button
+                  className="bare"
+                  onClick={() =>
+                    set({ ...filters, Outcome: "canceled", Offset: 0 })
                   }
                 >
-                  {folded ? (
-                    <>
-                      <small>
-                        仅按显示信息折叠，未认定为同一故障。{g.Reason}
-                        {g.Project && " · " + g.Project}
-                      </small>
-                      <div className="row">
-                        {items.map((item) => (
-                          <Sample key={item.Samples[0]} id={item.Samples[0]}>
-                            {date(item.Last)} · {item.Samples[0].slice(0, 8)}
-                          </Sample>
-                        ))}
-                      </div>
-                    </>
-                  ) : (
-                    <>
-                      <small>
-                        首次 {date(g.First)}　最近 {date(g.Last)}　{g.Project}
-                      </small>
-                      <p>{g.Reason}</p>
-                      <div className="row">
-                        <small>最近请求</small>
-                        {g.Samples.map((id, i) => (
-                          <Sample key={id} id={id}>
-                            {"样本 " + (i + 1)}
-                          </Sample>
-                        ))}
-                      </div>
-                    </>
-                  )}
-                </IncidentRow>
-              );
-            })}
+                  另有 {d.Canceled} 次取消
+                </button>
+              ) : (
+                d.Canceled > 0 && <span>含取消 {d.Canceled} 次</span>
+              )}
+            </div>
+            {!d.Groups?.length ? (
+              <div className="row incidentEmpty">
+                当前范围内没有匹配的问题组。
+                {filters.Offset > 0 ? (
+                  <button onClick={() => set({ ...filters, Offset: 0 })}>
+                    返回首页
+                  </button>
+                ) : (
+                  active.length > 0 && (
+                    <button onClick={() => set({ Offset: 0 })}>清除筛选</button>
+                  )
+                )}
+              </div>
+            ) : (
+              <>
+                <div className="row incidentOrder">
+                  <span className="grow">
+                    本页 {d.Groups.length} 组 · 后续 7 天内正常 {d.Verified} 组
+                  </span>
+                  <div
+                    className="row segments"
+                    role="group"
+                    aria-label="本页排序"
+                  >
+                    <button
+                      title="本页先看后续仍异常的组，再看同条件重复且最近失败的组"
+                      aria-pressed={prioritize}
+                      onClick={() => order(true)}
+                    >
+                      优先排查
+                    </button>
+                    <button
+                      aria-pressed={!prioritize}
+                      onClick={() => order(false)}
+                    >
+                      最近出现
+                    </button>
+                  </div>
+                </div>
+                {incidentList(d.Groups, prioritize).map((item) => {
+                  const g = item.items[0];
+                  return (
+                    <IncidentRow
+                      key={g.Samples[0]}
+                      item={item}
+                      provider={label("Provider", g.Provider)}
+                      outcome={label("Outcome", g.Outcome) || "未确认"}
+                    />
+                  );
+                })}
+              </>
+            )}
           </article>
           {d.Total > 30 && (
             <div className="row">

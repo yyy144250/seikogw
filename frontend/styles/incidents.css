@@ -1,0 +1,108 @@
+.diagnostics > .facets {
+  grid-template-columns: repeat(auto-fit, minmax(min(145px, 100%), 1fr));
+}
+.diagnostics > .row:first-child > .grow {
+  flex-basis: 380px;
+}
+.diagnostics > .incidentList,
+.diagnostics > .incidentBursts {
+  padding: 16px 18px;
+}
+.incidentBursts > details {
+  margin-top: 8px;
+}
+.incidentBursts > details > summary {
+  cursor: pointer;
+  font-size: 12px;
+  color: var(--blue);
+}
+.incidentBursts .incidentBurst > .grow {
+  flex-basis: 220px;
+}
+.incidentBursts > details > .incidentBurst {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.incidentTotals,
+.incidentOrder,
+.incidentEmpty,
+.incidentReason {
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.incidentTotals h2 {
+  color: #222a36;
+}
+.incidentTotals > .bare {
+  font-size: 13px;
+  border: none;
+  color: var(--blue);
+}
+.incidentEmpty {
+  margin-top: 16px;
+}
+.incidentOrder {
+  margin-top: 8px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--line);
+}
+.incidentOrder > .grow {
+  flex-basis: 200px;
+}
+.incidentList > .issueRow > summary {
+  display: grid;
+  grid-template-columns: 8px minmax(0, 1fr) minmax(0, 1.1fr) 112px 82px;
+  column-gap: 12px;
+  padding-inline: 4px;
+}
+.incidentList > .issueRow > summary::-webkit-details-marker {
+  display: none;
+}
+.incidentList > .issueRow[open] > summary {
+  background: #f6f9ff;
+}
+.incidentFirst {
+  margin-right: 8px;
+  color: var(--blue);
+}
+.incidentTime {
+  font-variant-numeric: tabular-nums;
+}
+.incidentState,
+.incidentTime {
+  text-align: right;
+}
+.incidentState small {
+  color: var(--blue);
+}
+@container (max-width: 680px) {
+  .incidentList > .issueRow > summary {
+    grid-template-columns: 8px minmax(0, 1fr) minmax(86px, auto);
+    row-gap: 8px;
+  }
+  .incidentState {
+    grid-column: 3;
+    grid-row: 1;
+  }
+  .incidentSource {
+    grid-column: 2;
+  }
+}
+@container (max-width: 410px) {
+  .incidentList > .issueRow > summary {
+    grid-template-columns: 8px minmax(0, 1fr) 78px;
+  }
+  .incidentSource,
+  .incidentTime {
+    grid-column: 2 / -1;
+  }
+  .incidentTime {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: baseline;
+  }
+}
