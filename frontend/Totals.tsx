@@ -85,7 +85,7 @@ export function Totals({
         </>
       )}
       {!local && (
-        <div className="row healthLinks">
+        <div className="row healthLinks usageHighlights">
           {highlights(rows).map(({ label, value, id }) => (
             <button key={label} onClick={() => open(id)}>
               {label} · {value} ›

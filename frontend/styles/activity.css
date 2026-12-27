@@ -91,14 +91,14 @@
 .activityList .callTokens {
   overflow-wrap: anywhere;
 }
-.callResult {
+.activityResultCell {
   display: flex;
   flex-direction: column;
   align-items: flex-end;
   gap: 2px;
   white-space: nowrap;
 }
-.activityList .callResult small { margin: 0; font-size: 11px; }
+.activityList .activityResultCell small { margin: 0; font-size: 11px; }
 .callOutcome[data-tone="pending"] { color: #905113; background: #fff4dc; }
 .callOutcome {
   font-size: 12px;
@@ -117,8 +117,8 @@
   background: #e6f7f0;
 }
 @container (max-width: 700px) {
-  .activityList .callResult { flex-direction: row; align-items: center; justify-content: flex-end; gap: 5px; }
-  .activityList .callResult small { font-size: 10px; }
+  .activityList .activityResultCell { flex-direction: row; align-items: center; justify-content: flex-end; gap: 5px; }
+  .activityList .activityResultCell small { font-size: 10px; }
   .activityList .activityColumns {
     display: none;
   }
@@ -131,7 +131,7 @@
   .callSource { grid-area: source; }
   .callTarget { grid-area: model; }
   .callTokens { grid-area: tokens; font-size: 12px; }
-  .callResult { grid-area: result; }
+  .activityResultCell { grid-area: result; }
   .activityList svg { grid-area: next; }
 }
 @container (max-width: 500px) {
@@ -139,7 +139,7 @@
     grid-template-columns: 60px minmax(0, 1fr) minmax(85px, 100px) 14px;
     grid-template-areas: "time source result next" "time model tokens next";
   }
-  .activityList .callResult { flex-direction: column; align-items: flex-end; gap: 2px; }
+  .activityList .activityResultCell { flex-direction: column; align-items: flex-end; gap: 2px; }
 }
 .activityHome .hero p {
   max-width: min(420px, 55%);
@@ -408,8 +408,6 @@
 }
 .requestTotals summary::-webkit-details-marker { display: none; }
 .requestTotals summary span:last-child { margin-left: auto; color: var(--blue); }
-.requestTotals summary span:last-child::after { content: " ＋"; }
-.requestTotals[open] summary span:last-child::after { content: " －"; }
 .requestTotals .activityMetrics { margin-bottom: 10px; }
 .activityList button { scroll-margin-block-start: 40px; }
 .activityList button:focus-visible { outline-offset: -2px; }

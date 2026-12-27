@@ -21,7 +21,9 @@ export function GettingStarted({
     state?.Managed?.length ||
     state?.LatestProject
   );
-  const hint = setupHint(source, connected, !!ui.running);
+  const pendingCodex =
+    state?.CodexBackupPresent && !state.Managed?.includes("codex-app");
+  const hint = setupHint(source, connected, !!ui.running, pendingCodex);
   const steps = [
     {
       id: "source",
@@ -37,19 +39,24 @@ export function GettingStarted({
       id: "client",
       icon: Monitor,
       label: "接入开发工具",
-      note: connected
-        ? "检测到已有配置。如有改动，请按客户端提示重新打开。"
-        : "在客户端接入页选择工具，预览后再写入配置。",
+      note: pendingCodex
+        ? "检测到 Codex 接入备份。若不再使用，可在接入页检查能否断开并还原。"
+        : connected
+          ? "检测到已有配置。如有改动，请按客户端提示重新打开。"
+          : "在客户端接入页选择工具，预览后再写入配置。",
       page: Page.clients,
-      action: connected ? "查看接入" : "选择客户端",
+      action: connected || pendingCodex ? "查看接入" : "选择客户端",
     },
     {
       id: "gateway",
       icon: Radio,
       label: "查看第一次调用",
-      note: ui.running
-        ? "在工具中正常发起一次请求。记录写入后，回到这里查看线路、结果与用量。"
-        : "网关尚未启动。接入后确认网关在运行，再从工具发起请求。",
+      note:
+        pendingCodex && !connected
+          ? "确认网关运行且接入已恢复后，从 Codex 发起一次请求。"
+          : ui.running
+            ? "在工具中正常发起一次请求。记录写入后，回到这里查看线路、结果与用量。"
+            : "网关尚未启动。接入后确认网关在运行，再从工具发起请求。",
       page: Page.gateway,
       action: "检查网关",
     },

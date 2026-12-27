@@ -104,6 +104,7 @@ export type State = {
     Uncertain: boolean; // 费用无法准确结算后停止按金额放行
   };
   Managed?: string[];
+  CodexBackupPresent?: boolean;
   LatestProject?: { Project: string; Entry: State["Clients"][string] } | null;
   Clients: Record<
     string,

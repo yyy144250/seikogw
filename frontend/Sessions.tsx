@@ -7,10 +7,10 @@ import {
   X,
 } from "lucide-react";
 import { Navigate } from "./Advice";
-import { Page } from "./navigation";
+import { Page, requestView } from "./navigation";
 import { api } from "./desktop";
 import { clientName, fmt, usd } from "./activity";
-import { selectView, useReport, useView, useProjectUpdates } from "./Explore";
+import { activateViews, selectView, useReport, useView, useProjectUpdates } from "./Explore";
 import { Panel } from "./Panel";
 import { RequestDetail } from "./RequestDetail";
 import { SessionReview } from "./SessionReview";
@@ -131,8 +131,11 @@ export default function Sessions() {
                 <>
                   <small>没有会话标识的请求，可在用量分析中逐条查看。</small>
                   {nav && (
-                    <button onClick={() => nav(Page.usage)}>
-                      打开用量分析
+                    <button onClick={() => {
+                      activateViews(requestView);
+                      nav(Page.usage);
+                    }}>
+                      查看请求记录
                     </button>
                   )}
                 </>

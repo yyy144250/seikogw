@@ -108,6 +108,7 @@ export type ExtensionActions = {
   extensions?: readonly ExtensionEntry[];
   manageExtensions?: () => void;
 };
+export const requestView = { "usage.source": "桌面网关", "usage.tab": "请求" } as const;
 // A shortcut only selects a local report. Preserve the user's filters unless
 // the shortcut explicitly names a time range. No arbitrary extension payloads.
 const reports = [
@@ -116,7 +117,7 @@ const reports = [
   ["compare", "配置对比", "配置比较 推理档位 配置变化", p.projects, { projectTab: "配置对比" }],
   ["cost", "费用变化", "开销 成本 费用对比", p.projects, { projectTab: "费用变化" }],
   ["purpose", "请求用途", "后台请求 请求来源", p.usage, { "usage.source": "请求用途" }],
-  ["requests", "请求记录", "日志 请求 ID HTTP", p.usage, { "usage.source": "桌面网关", "usage.tab": "请求" }],
+  ["requests", "请求记录", "日志 请求 ID HTTP", p.usage, requestView],
   ["context", "上下文分析", "缓存 输入 token", p.usage, { "usage.source": "桌面网关", "usage.tab": "上下文" }],
 ] as const;
 

@@ -97,7 +97,7 @@ export function ActivityRows({
             <span className="callTokens">
               {r.Known ? fmt(r.Input + r.Output) + " tok" : "用量未知"}
             </span>
-            <span className="callResult">
+            <span className="activityResultCell">
               <span className="callOutcome" data-tone={badge.tone}>
                 {badge.label}
               </span>

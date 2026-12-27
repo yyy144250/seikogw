@@ -1,6 +1,15 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { measures, outcome, clientName } from "./activity.ts";
+import { measures, outcome, clientName, meteringSummary } from "./activity.ts";
+test("collapsed usage only counts exits, including zero and partial usage", () => {
+  const t = { Requests: 1, Known: 1, Input: 90, Output: 10, Priced: 0 };
+  const summary = (Relayed, fields) => meteringSummary({ Relayed, Totals: { ...t, ...fields } });
+  assert.deepEqual(summary(1), ["纯中转 1 条", "本机出口 100 Token", "暂无计价"]);
+  assert.deepEqual(summary(2, { Requests: 0, Known: 0 }), ["纯中转 2 条", "用量在出口计入"]);
+  assert.equal(summary(0, { Known: 0 })[0], "用量未上报");
+  assert.equal(summary(0, { Requests: 2 })[0], "100 Token（部分）");
+  assert.equal(summary(0, { Input: 0, Output: 0 })[0], "0 Token");
+});
 test("missing measurements, unknown clients and interrupted successes", () => {
   const t = {
     Known: 0,

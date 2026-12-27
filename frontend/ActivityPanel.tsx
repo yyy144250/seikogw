@@ -5,7 +5,7 @@ import type { Call } from "./history";
 import { api } from "./desktop";
 import type { Activity, Query } from "./activity";
 import { ActivityRows, Metrics } from "./ActivityRows";
-import { clientName, fmt, usd, outcomeFilter } from "./activity";
+import { clientName, fmt, usd, outcomeFilter, meteringSummary } from "./activity";
 import { Panel } from "./Panel";
 import { RequestDetail } from "./RequestDetail";
 
@@ -207,22 +207,9 @@ export function ActivityPanel({
             <details className="requestTotals">
               <summary>
                 <strong>{fmt(page.Count)} 条记录</strong>
-                <span>
-                  {page.Totals.Known
-                    ? fmt(page.Totals.Input + page.Totals.Output) + " Token"
-                    : "用量未上报"}
-                  {!!page.Totals.Known &&
-                    page.Totals.Known !== page.Totals.Requests &&
-                    "（部分）"}
-                </span>
-                <span>
-                  {page.Totals.Priced
-                    ? usd(page.Totals.Cost) +
-                      " · " +
-                      page.Totals.Priced +
-                      " 条计价"
-                    : "暂无计价"}
-                </span>
+                {meteringSummary(page).map((value) => (
+                  <span key={value}>{value}</span>
+                ))}
                 <span>计量明细</span>
               </summary>
               <Metrics page={page} />

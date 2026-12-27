@@ -37,6 +37,22 @@ test("接入配置、网关进程和首次调用分别判断", () => {
   }
 });
 
+test("只有 Codex 备份时引导核对接入，重启网关不代表绑定已恢复", () => {
+  for (const source of [false, true]) {
+    for (const running of [false, true]) {
+      const hint = setupHint(source, false, running, true);
+      assert.equal(hint.next, "client");
+      assert.equal(hint.title, "核对 Codex 接入");
+      assert.match(hint.note, /原端口.*恢复接入/);
+      assert.match(hint.note, running ? /尚未绑定/ : /已停止/);
+      assert.equal(
+        setupHint(source, true, running, true).next,
+        running ? "wait" : "gateway",
+      );
+    }
+  }
+});
+
 test("概览区分失败、未确认和取消，不重复累加限流或截断", () => {
   const base = {
     Requests: 6,

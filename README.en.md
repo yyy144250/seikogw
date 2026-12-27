@@ -20,7 +20,7 @@ Open **会话 → 上下文分析 → 增长时间线** to find the largest meas
 
 Open **会话 → 上下文分析** in a session to inspect the measured JSON bytes for instructions, tool definitions, messages, tool results and other fields. Switch between cumulative, peak and latest measured sizes. Open **核对明细** to trace repeated tool results to their first and latest requests. Use **上下文变化** to compare per-request averages after an adjustment. Payload size alone cannot establish waste, cache use or monetary savings.
 
-These development previews use isolated sample data. Click an hour on the dashboard to inspect requests, or open an issue to check whether the protocol ended and why generation stopped. After a fix, inspect a later call without replaying traffic.
+These development previews use isolated sample data. The dashboard starts with four recent calls and expands to eight. Choose **趋势与排行** for hourly details. Open an issue to check whether the protocol ended and why generation stopped. Press **⌘K** to jump directly to **请求记录** (request history) or **项目周报** (weekly report). After a fix, inspect a later call without replaying traffic.
 
 ![Daily workspace](docs/screenshots/dashboard.png)
 ![Request diagnostics](docs/screenshots/diagnosis.png)
@@ -43,8 +43,8 @@ The first task hits its 18-request limit. Adding five requests lets it continue 
 ## Get started
 
 1. On an Apple silicon Mac, download the arm64 DMG from Releases and drag SeikoGW into Applications. The beta is locally signed and has not been notarized by Apple. macOS may block it.
-2. Under **供应商** (Providers), add an endpoint and credentials. Check **模型库** (Models) for the synced catalog. Optional daily reference updates download public metadata from models.dev.
-3. Open **任务中心** (Tasks), select a locally installed CLI and model, and create a task. Launch through its dedicated command to associate requests with that task.
+2. Already signed into ChatGPT in Codex? Use [first-run setup](docs/screenshots/first-run.png) and choose **选择客户端 → Codex 桌面端 → 预览接入**. If you see multiple connection modes, select **Codex 登录** before previewing. Review the changes, confirm and restart Codex. After a normal call, use **刷新记录** in Overview. For a separate API, add an endpoint and credentials under **供应商** (Providers). Check **模型库** (Models) for the synced catalog. Optional daily reference updates download public metadata from models.dev.
+3. For an optional CLI task, open **任务中心** (Tasks), select a locally installed CLI and model, and create a task. Launch through its dedicated command to associate requests with that task.
 4. In **用量分析** (Usage), inspect request latency, cache reads and estimated costs. A missing price does not imply free usage.
 
 ![Usage by hour and model](docs/screenshots/usage.png)

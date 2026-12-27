@@ -19,9 +19,13 @@ type savedLogin struct {
 	ids       []string
 }
 
+// An isolated database must not implicitly inspect or attach the default Codex.
+func canInspectCodex() bool {
+	return os.Getenv("SEIKOGW_DB_PATH") == "" || os.Getenv("CODEX_HOME") != ""
+}
+
 func savedCodexLogin() *savedLogin {
-	// An isolated database must not implicitly attach the user's default Codex.
-	if os.Getenv("SEIKOGW_DB_PATH") != "" && os.Getenv("CODEX_HOME") == "" {
+	if !canInspectCodex() {
 		return nil
 	}
 	f, err := appLoad()

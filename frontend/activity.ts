@@ -67,6 +67,19 @@ export const usd = (v: number) =>
   v > 0 && v < 0.000001
     ? "< $0.000001"
     : "$" + v.toFixed(6).replace(/0{1,4}$/, "");
+// Relay records describe a hop. Only the gateway handling the exit counts usage.
+export function meteringSummary({ Relayed, Totals: t }: Pick<Activity, "Relayed" | "Totals">) {
+  const scope = Relayed ? ["纯中转 " + fmt(Relayed) + " 条"] : [];
+  if (Relayed && !t.Requests) return [...scope, "用量在出口计入"];
+  const usage = t.Known
+    ? fmt(t.Input + t.Output) + " Token" + (t.Known < t.Requests ? "（部分）" : "")
+    : "用量未上报";
+  return [
+    ...scope,
+    (Relayed ? "本机出口 " : "") + usage,
+    t.Priced ? usd(t.Cost) + " · " + fmt(t.Priced) + " 条计价" : "暂无计价",
+  ];
+}
 export const clientName = (id?: string) =>
   id?.startsWith("peer/")
     ? "远端授权"

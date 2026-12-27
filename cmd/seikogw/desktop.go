@@ -77,7 +77,8 @@ type ProviderView struct {
 	Keys    []KeyView // 该供应商下的密钥清单，不含密钥原文
 }
 type View struct {
-	LatestProject *projectLaunchView
+	LatestProject      *projectLaunchView
+	CodexBackupPresent bool // 仅表示发现备份文件，不证明配置有效或已绑定
 
 	Runs      []RunView
 	Strategy  string              // 当前选路策略
@@ -141,6 +142,7 @@ func (d *Desktop) State() (View, error) {
 			v.Managed = append(v.Managed, k)
 		}
 	}
+	v.CodexBackupPresent = codexBackupPresent()
 	if d.codexBinding.Token() != "" {
 		v.Managed = append(v.Managed, "codex-app")
 	}

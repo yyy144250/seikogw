@@ -188,6 +188,7 @@ export function Incidents({ names }: { names: Map<number, string> }) {
     () => api().Diagnose(args),
     q.Until > q.From,
   );
+  const rows = incidentList(d?.Groups ?? [], prioritize);
   function label(k: string, v: string) {
     return k === "Client"
       ? clientName(v)
@@ -324,7 +325,9 @@ export function Incidents({ names }: { names: Map<number, string> }) {
               <>
                 <div className="row incidentOrder">
                   <span className="grow">
-                    本页 {d.Groups.length} 组 · 后续 7 天内正常 {d.Verified} 组
+                    本页 {d.Groups.length} 组
+                    {rows.length < d.Groups.length && `（折叠为 ${rows.length} 行）`}
+                    {" · "}后续 7 天内正常 {d.Verified} 组
                   </span>
                   <div
                     className="row segments"
@@ -346,7 +349,7 @@ export function Incidents({ names }: { names: Map<number, string> }) {
                     </button>
                   </div>
                 </div>
-                {incidentList(d.Groups, prioritize).map((item) => {
+                {rows.map((item) => {
                   const g = item.items[0];
                   return (
                     <IncidentRow

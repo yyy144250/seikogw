@@ -1,5 +1,13 @@
 # 架构
 
+## 桌面导航与操作保护
+
+- [应用入口](../frontend/app.tsx) 保留概览，按需加载各工作区。页面分组与报告命令集中在 [navigation.ts](../frontend/navigation.ts)。普通导航沿用原筛选与滚动位置。报告命令先由 [startReport](../frontend/PageSection.tsx) 取消目标页的滚动还原，再由 [activateViews](../frontend/Explore.tsx) 同步视图选择。只在下次挂载时消费的状态仍走 selectView。
+- [数据库升级](../internal/store/migrations.go) 在同进程内串行处理待升级的连接，开始事务后重读版本。已是当前版本的连接直接返回。多个进程同时首次打开仍受 SQLite 自身锁机制约束。
+- [接入状态](../cmd/seikogw/desktop.go) 分开表示本机备份、活跃入口和最近一次调用。备份提示只检查文件类型。恢复授权仍需 [已有配置校验](../cmd/seikogw/codex_resume.go)。切换接入模式不能给旧请求重新归属。
+- [请求面板](../frontend/ActivityPanel.tsx) 沿用 Activity 查询和入库上界。结果筛选重置页码，保留其余查询条件。结果标签与 HTTP 状态分别展示。纯中转计数单列，Token 和金额沿用出口计量。[问题列表](../frontend/incidentRows.ts) 只调整当前页的展示顺序和折叠，不重算组或恢复结论。
+- [停止确认](../frontend/gatewayStop.ts) 展示当时可见的影响，状态不可读时给出提示。StopWithReport 完成入口清理后再汇报归档错误。[单次分析](../frontend/analysisGuard.ts) 将确认与取消绑定到同一次操作，取消失败可重试，最终结果返回前保留对话框。
+
 ## 项目周报
 
 - [ProjectWeek](../internal/metering/project_week.go) 从本地日历计算完整周。偏移 0 表示上周，1 至 7 表示更早的完整周，−1 表示截至昨天的 7 天。返回项目健康查询已有的两期边界。

@@ -55,6 +55,7 @@ export function Gateway({
 > & { picker: React.ReactNode; empty: React.ReactNode }) {
   const [chatID, only] = useState<number>();
   const configured = state?.Managed?.includes("codex-app");
+  const pendingCodex = state?.CodexBackupPresent && !configured;
   return (
     <div className="gatewayWorkspace">
       <article>
@@ -100,7 +101,9 @@ export function Gateway({
                 {state.Active === 0 ? (
                   <small>
                     {state.Route === -3
-                      ? "暂无线路，可在客户端接入中配置 Codex 登录"
+                      ? pendingCodex
+                        ? "暂无线路，请先核对 Codex 接入"
+                        : "暂无线路，可在客户端接入中配置 Codex 登录"
                       : "已暂停转发"}
                   </small>
                 ) : state.Route === -3 && configured ? (
@@ -249,7 +252,9 @@ export function Gateway({
           <small>
             {configured
               ? "已登记 Codex 桌面端。可在接入页核对最近一次请求和已有对话的接入状态。"
-              : "使用 Codex 登录时，请在接入页配置专用入口，无需手动粘贴地址或密钥。"}
+              : pendingCodex
+                ? "检测到 Codex 接入备份。请到接入页核对原端口，按提示恢复接入或断开并还原。"
+                : "使用 Codex 登录时，请在接入页配置专用入口，无需手动粘贴地址或密钥。"}
           </small>
           <details>
             <summary>旧对话提示 404 怎么办？</summary>

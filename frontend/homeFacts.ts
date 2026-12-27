@@ -48,7 +48,12 @@ export function difference(
 }
 
 // Codex can be connected with its own login and no saved API providers.
-export function setupHint(source: boolean, connected: boolean, running = true) {
+export function setupHint(
+  source: boolean,
+  connected: boolean,
+  running = true,
+  codexBackup = false,
+) {
   if (connected)
     return {
       next: running ? "wait" : "gateway",
@@ -56,6 +61,14 @@ export function setupHint(source: boolean, connected: boolean, running = true) {
       note: running
         ? "网关已启动，配置是否生效还要看实际请求。"
         : "配置会保留，网关启动后才能接收请求。",
+    };
+  if (codexBackup)
+    return {
+      next: "client",
+      title: "核对 Codex 接入",
+      note: running
+        ? "网关已启动，Codex 尚未绑定。请核对原端口，按提示恢复接入。"
+        : "网关已停止。请到客户端接入页核对原端口，按提示恢复接入。",
     };
   if (source)
     return {

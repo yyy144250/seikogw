@@ -64,7 +64,8 @@ func appRead(path string) ([]byte, bool, error) {
 	b, e := os.ReadFile(path)
 	return b, true, e
 }
-func appLoad() (appFiles, error) {
+
+func codexPaths() (appFiles, error) {
 	home := os.Getenv("CODEX_HOME")
 	if home == "" {
 		h, e := os.UserHomeDir()
@@ -76,7 +77,27 @@ func appLoad() (appFiles, error) {
 	if !filepath.IsAbs(home) {
 		return appFiles{}, errors.New("CODEX_HOME 必须是绝对路径")
 	}
-	f := appFiles{path: filepath.Join(home, "config.toml"), backup: filepath.Join(home, "seikogw-backup.json")}
+	return appFiles{path: filepath.Join(home, "config.toml"), backup: filepath.Join(home, "seikogw-backup.json")}, nil
+}
+
+// 状态轮询只检查备份的文件类型。是否有效由接入页另行核对。
+func codexBackupPresent() bool {
+	if !canInspectCodex() {
+		return false
+	}
+	f, err := codexPaths()
+	if err != nil {
+		return false
+	}
+	info, err := os.Lstat(f.backup)
+	return err == nil && info.Mode().IsRegular()
+}
+
+func appLoad() (appFiles, error) {
+	f, err := codexPaths()
+	if err != nil {
+		return f, err
+	}
 	b, ok, e := appRead(f.backup)
 	if e != nil {
 		return f, e
