@@ -90,6 +90,7 @@ func (p Price) Estimate(u *Usage) *float64 {
 }
 
 var (
+	secret     = regexp.MustCompile(`(?i)\b(sk-|bearer |authorization:)|[0-9a-f]{64}`)
 	identifier = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9._-]{0,63}$`)
 	label      = regexp.MustCompile(`^[\p{L}\p{N}._:/ -]{1,96}$`)
 	traceID    = regexp.MustCompile(`^[0-9a-f]{32}$`)
@@ -98,10 +99,10 @@ var (
 	ErrInvalid = errors.New("invalid application trace")
 )
 
-func ValidID(s string) bool { return identifier.MatchString(s) && !strings.HasPrefix(s, "sk-") }
+func ValidID(s string) bool { return identifier.MatchString(s) && !secret.MatchString(s) }
 func (s Scope) Valid() bool { return ValidID(s.App) && ValidID(s.Environment) }
 func ValidName(s string) bool {
-	return label.MatchString(s) && s == strings.Trim(s, " /") && !strings.Contains(s, "..") && !strings.Contains(s, "//") && !strings.Contains(s, ":/") && !strings.HasPrefix(s, "sk-")
+	return label.MatchString(s) && s == strings.Trim(s, " /") && !strings.Contains(s, "..") && !strings.Contains(s, "//") && !strings.Contains(s, ":/") && !secret.MatchString(s)
 }
 func ValidStatus(s string) bool {
 	return s == "ok" || s == "error" || s == "canceled" || s == "unknown"

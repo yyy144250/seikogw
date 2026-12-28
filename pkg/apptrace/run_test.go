@@ -24,7 +24,7 @@ func TestWire(t *testing.T) {
 		{`"name":"run"`, `"name":"run","parentId":"0000000000000002"`},
 		{`"id":"0000000000000001"`, `"id":"0000000000000002"`},
 		{`"id":"0000000000000001"`, `"id":"0000000000000003"`},
-		{"org/model", "/Users/private"}, {"review-agent", "sk-secret"}, {"审查 MR", "../file"},
+		{"org/model", "/Users/private"}, {"review-agent", "sk-secret"}, {"审查 MR", "Authorization: Bearer value"}, {"审查 MR", strings.Repeat("c", 64)}, {"审查 MR", "../file"},
 		{"1700000000000", "1800000000000"}, {"org/model", "https://a"},
 	} {
 		if _, err := Decode([]byte(strings.Replace(valid, change[0], change[1], 1)), now); err == nil {
