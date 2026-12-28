@@ -11,9 +11,13 @@ import (
 )
 
 func main() {
+	if runApp(os.Args[1:]) {
+		return
+	}
 	asJSON := flag.Bool("json", false, "输出 JSON 分析结果")
 	flag.Usage = func() {
 		fmt.Fprintln(os.Stderr, "seiko-trace [-json] [路径摘要.json] · 默认从标准输入读取")
+		fmt.Fprintln(os.Stderr, "应用采集 · seiko-trace init | price | serve （子命令加 -h 查看用法）")
 	}
 	flag.Parse()
 	if flag.NArg() > 1 {
