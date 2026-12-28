@@ -52,6 +52,7 @@ func main() {
 		AssetServer: &assetserver.Options{Assets: assets},
 		Bind:        []interface{}{app},
 		OnStartup: func(ctx context.Context) {
+			app.traces.copyKey = func(token string) error { return runtime.ClipboardSetText(ctx, token) }
 			if err := app.restoreLinks(); err != nil {
 				log.Print("部分设备连接未恢复：", err)
 			}
@@ -86,6 +87,7 @@ func main() {
 		OnDomReady: func(ctx context.Context) { app.tray(ctx, menuCtx) }, HideWindowOnClose: true,
 		OnShutdown: func(context.Context) {
 			stopMenu()
+			app.traces.shutdown()
 			app.agent.shutdown()
 			app.ext.shutdown()
 			app.analysis.shutdown()

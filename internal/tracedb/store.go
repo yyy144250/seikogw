@@ -129,12 +129,26 @@ func (s *Store) Close() error { return s.db.Close() }
 // Register returns a random write-only secret once. Rotation preserves scope,
 // historical prices and traces. The journal stores only the token digest.
 func (s *Store) Register(ctx context.Context, scope apptrace.Scope, rotate bool) (string, error) {
+	var token string
+	err := s.Issue(ctx, scope, rotate, func(k string) error { token = k; return nil })
+	if err != nil {
+		return "", err
+	}
+	return token, nil
+}
+
+// Issue changes the active credential only if the caller can deliver it. The
+// callback must not use this store or wait on a user prompt while writing.
+func (s *Store) Issue(ctx context.Context, scope apptrace.Scope, rotate bool, deliver func(string) error) error {
+	if deliver == nil {
+		return ErrDenied
+	}
 	if !scope.Valid() {
-		return "", apptrace.ErrInvalid
+		return apptrace.ErrInvalid
 	}
 	var secret [32]byte
 	if _, err := rand.Read(secret[:]); err != nil {
-		return "", err
+		return err
 	}
 	key := hex.EncodeToString(secret[:])
 	digest := sha256.Sum256([]byte(key))
@@ -142,14 +156,22 @@ func (s *Store) Register(ctx context.Context, scope apptrace.Scope, rotate bool)
 	if rotate {
 		query = "INSERT INTO apps(app,env,digest) VALUES(?,?,?) ON CONFLICT(app,env) DO UPDATE SET digest=excluded.digest"
 	}
-	res, err := s.db.ExecContext(ctx, query, scope.App, scope.Environment, digest[:])
+	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
-		return "", err
+		return err
+	}
+	defer tx.Rollback()
+	res, err := tx.ExecContext(ctx, query, scope.App, scope.Environment, digest[:])
+	if err != nil {
+		return err
 	}
 	if n, _ := res.RowsAffected(); n == 0 {
-		return "", ErrExists
+		return ErrExists
 	}
-	return key, nil
+	if err = deliver(key); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 func (s *Store) Apps(ctx context.Context) ([]apptrace.Scope, error) {
@@ -183,4 +205,31 @@ func (s *Store) SetPrice(ctx context.Context, scope apptrace.Scope, provider, mo
 		return ErrScope
 	}
 	return nil
+}
+
+type Rate struct {
+	Provider string `json:"provider"`
+	Model    string `json:"model"`
+	apptrace.Price
+}
+
+func (s *Store) Prices(ctx context.Context, a apptrace.Scope) ([]Rate, error) {
+	if !a.Valid() {
+		return nil, apptrace.ErrInvalid
+	}
+	rows, err := s.db.QueryContext(ctx, `SELECT provider,model,pin,pcache,pout FROM prices p JOIN apps a ON a.id=p.scope
+ WHERE a.app=? AND a.env=? ORDER BY provider,model`, a.App, a.Environment)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []Rate{}
+	for rows.Next() {
+		var rate Rate
+		if err = rows.Scan(&rate.Provider, &rate.Model, &rate.Input, &rate.Cached, &rate.Output); err != nil {
+			return nil, err
+		}
+		out = append(out, rate)
+	}
+	return out, rows.Err()
 }
