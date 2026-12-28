@@ -53,6 +53,11 @@
   color: var(--blue);
   font-weight: 600;
 }
+.usageSources .traceJump {
+  padding: 4px 6px;
+  color: var(--blue);
+  font-size: 13px;
+}
 .usageSources .usageRefresh {
   flex: none;
   gap: 8px;

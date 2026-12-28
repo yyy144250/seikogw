@@ -157,6 +157,7 @@ test("report shortcuts open specific tabs without relying on the last visited pa
     ["项目周报", Page.projects, "projectTab", "项目周报"],
     ["项目健康", Page.projects, "projectTab", "健康分析"],
     ["配置对比", Page.projects, "projectTab", "配置对比"],
+    ["AI 应用", Page.usage, "usage.source", "AI 应用"],
     ["请求用途", Page.usage, "usage.source", "请求用途"],
     ["请求记录", Page.usage, "usage.tab", "请求"],
     ["上下文分析", Page.usage, "usage.tab", "上下文"],

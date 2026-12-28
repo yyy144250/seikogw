@@ -1,0 +1,95 @@
+.traceOutcome {
+  display: inline-block;
+  border-radius: 5px;
+  padding: 3px 7px;
+  color: #516178;
+  background: #eff2f6;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.traceOutcome[data-status="ok"] {
+  color: #146549;
+  background: #e5f7ef;
+}
+.traceOutcome[data-status="error"] {
+  color: #a13d28;
+  background: #fff0ea;
+}
+.traceTree {
+  font-variant-numeric: tabular-nums;
+  font-size: 13px;
+}
+.traceTree .row {
+  flex-wrap: wrap;
+}
+.traceLegend {
+  margin: 22px 0 10px;
+}
+.analysis .traceSpan {
+  border-top: 1px solid var(--line);
+  border-bottom: none;
+  padding: 0;
+}
+.traceTree .traceSpan > summary {
+  display: grid;
+  grid-template-columns: auto minmax(0, 2fr) auto minmax(0, 3fr) 92px;
+  gap: 8px;
+  align-items: center;
+  padding: 10px 4px;
+  border-radius: 6px;
+}
+.traceTree .traceSpan > summary:hover {
+  background: #f6f9ff;
+}
+.traceSpan small {
+  margin: 0;
+}
+.traceClock {
+  text-align: right;
+}
+.traceEvidence {
+  font-size: 12px;
+  padding: 10px 14px;
+  background: #f5f8fc;
+  color: #425572;
+  line-height: 1.9;
+  margin-bottom: 10px;
+  border-radius: 8px;
+}
+.traceTrack {
+  height: 18px;
+  border-right: 1px solid #cbd6e7;
+  background: repeating-linear-gradient(
+    to right,
+    #cbd6e7 0 1px,
+    #f4f7fc 1px 25%
+  );
+  position: relative;
+  overflow: hidden;
+}
+.traceTrack > span {
+  position: absolute;
+  top: 4px;
+  height: 10px;
+  border-radius: 3px;
+  background: #6a89be;
+  min-width: 3px;
+}
+.traceTrack [data-kind="tool"] {
+  background: #168779;
+}
+.traceTrack [data-kind="model"] {
+  background: #3565d7;
+}
+.traceTrack [data-status="error"] {
+  background: #be4e2f;
+}
+@media (max-width: 650px) {
+  .traceTree .traceSpan > summary {
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
+  }
+  .traceTrack {
+    grid-row: 2;
+    grid-column: 2 / -1;
+  }
+}

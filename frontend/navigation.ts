@@ -116,6 +116,7 @@ const reports = [
   ["health", "项目健康", "健康分析 变化", p.projects, { projectTab: "健康分析" }],
   ["compare", "配置对比", "配置比较 推理档位 配置变化", p.projects, { projectTab: "配置对比" }],
   ["cost", "费用变化", "开销 成本 费用对比", p.projects, { projectTab: "费用变化" }],
+  ["traces", "AI 应用", "AI应用 Agent Trace SDK 运行追踪 成本 步骤", p.usage, { "usage.source": "AI 应用" }],
   ["purpose", "请求用途", "后台请求 请求来源", p.usage, { "usage.source": "请求用途" }],
   ["requests", "请求记录", "日志 请求 ID HTTP", p.usage, requestView],
   ["context", "上下文分析", "缓存 输入 token", p.usage, { "usage.source": "桌面网关", "usage.tab": "上下文" }],

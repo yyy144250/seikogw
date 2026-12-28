@@ -1,0 +1,73 @@
+.traceSetup,
+.traceSetup section,
+.traceSetup form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 9px;
+  font-size: 13px;
+}
+.traceSetup section {
+  border-top: 1px solid var(--line);
+  padding-top: 13px;
+  margin-bottom: 4px;
+}
+.traceSetup h2 {
+  font-size: 14px;
+}
+.traceSetup h2 span {
+  font-size: 12px;
+  font-weight: 400;
+}
+.traceSetup h2 span:not(.ok) {
+  color: var(--muted);
+}
+.traceSetup p,
+.traceSetup pre {
+  margin: 0;
+  line-height: 1.6;
+}
+.traceSetup pre {
+  font-size: 12px;
+  color: #244269;
+  white-space: pre-wrap;
+  -webkit-user-select: text;
+  user-select: text;
+}
+.traceSetup form select {
+  justify-self: start;
+  max-width: 100%;
+}
+.traceSetupFields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px;
+}
+.traceSetup form .traceSetupFields {
+  grid-template-columns: 1.2fr 1.8fr repeat(3, 1fr);
+}
+.traceSetupFields label {
+  display: grid;
+  gap: 5px;
+  font-size: 12px;
+  color: var(--muted);
+  min-width: 0;
+}
+.traceSetupFields input {
+  width: 100%;
+  padding-inline: 9px;
+  font-size: 13px;
+}
+.traceSetupFields input[readonly] {
+  background: #f5f7fb;
+}
+.traceSetupFields input[aria-invalid="true"] {
+  border-color: #c27659;
+}
+@media (max-width: 690px) {
+  .traceSetup form .traceSetupFields {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .traceSetup form label:nth-child(2) {
+    grid-column: span 2;
+  }
+}

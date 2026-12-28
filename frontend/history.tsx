@@ -1,3 +1,4 @@
+import { lazy, Suspense } from "react";
 import { PurposeUsage } from "./PurposeUsage";
 import { useView } from "./Explore";
 import { resumeCursor, type Cursor } from "./viewState";
@@ -28,6 +29,7 @@ import {
   type ExactField,
   type UsageFocus,
 } from "./usageFilters";
+const TraceUsage = lazy(() => import("./TraceUsage").then((m) => ({ default: m.TraceUsage })));
 export type Page = {
   Density?: import("./anomaly").Density;
   Rows: Call[];
@@ -298,7 +300,7 @@ export function History({
           }}
         >
           <optgroup label="用量来源">
-            {["桌面网关", "本地 Codex", "跨设备"].map((name) => (
+            {["桌面网关", "本地 Codex", "跨设备", "AI 应用"].map((name) => (
               <option key={name}>{name}</option>
             ))}
           </optgroup>
@@ -332,6 +334,11 @@ export function History({
             )}
           </div>
         )}
+        {gateway && tab === "概览" && (
+          <button className="bare traceJump" onClick={() => source("AI 应用")}>
+            AI 应用 ↗
+          </button>
+        )}
         {gateway && (
           <button
             className="bare usageRefresh"
@@ -346,7 +353,19 @@ export function History({
       </div>
       {/* Preserve unsaved offline input across source switches. */}
       <div hidden={mode !== "跨设备"}>{offline}</div>
-      {mode==="请求用途" ? <PurposeUsage names={names}/> : mode==="跨设备" ? <DeviceUsage/> : mode==="费用变化" ? <CostComparison/> : mode==="供应商健康" ? <ProviderHealth names={names}/> : <>
+      {mode === "AI 应用" ? (
+        <Suspense fallback={<p role="status">正在打开应用分析…</p>}>
+          <TraceUsage />
+        </Suspense>
+      ) : mode === "请求用途" ? (
+        <PurposeUsage names={names} />
+      ) : mode === "跨设备" ? (
+        <DeviceUsage />
+      ) : mode === "费用变化" ? (
+        <CostComparison />
+      ) : mode === "供应商健康" ? (
+        <ProviderHealth names={names} />
+      ) : <>
       {local ? (
         <LocalUsage
           snap={snap}

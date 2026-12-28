@@ -1,3 +1,5 @@
+import type { TraceRun, TraceScope } from "./traceRun";
+import type { TraceQuery, TraceReport } from "./traceReport";
 export type AccountBundle = {
   Version: number;
   Providers: { Name: string; URL: string; Labels: string[] }[];
@@ -130,6 +132,7 @@ export type State = {
   Model: string; // 锁定的模型名
   Usage: Record<string, number>; // 本次启动以来的汇总数字
 };
+type TracePrice = { input:number;cached:number;output:number };
 type Action = Promise<void>;
 declare global {
   interface Window {
@@ -140,6 +143,14 @@ declare global {
     go: {
       main: {
         Desktop: {
+          TraceRegister(scope: TraceScope, rotate: boolean): Action;
+          TraceSetPrice(scope: TraceScope, provider: string, model: string, price: TracePrice): Action;
+          TracePrices(scope: TraceScope): Promise<(TracePrice & {provider:string;model:string})[]>;
+          TraceApps(): Promise<TraceScope[]>;
+          TraceReport(query: TraceQuery): Promise<TraceReport>;
+          TraceRun(scope: TraceScope, id: string): Promise<TraceRun>;
+          TraceListening(): Promise<boolean>;
+          TraceListen(start: boolean): Action;
           OpenExtension(id:string,page:string): Action;
           ExtensionTicket(id:string,action:string,requestID:string): Promise<string>;
           Extensions(): Promise<import("./useExtensions").Extension[]>;
