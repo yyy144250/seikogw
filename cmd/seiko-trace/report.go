@@ -10,12 +10,12 @@ import (
 	"github.com/yyy144250/seikogw/internal/tracedb"
 )
 
-func money(cost float64, priced, calls int64) string {
-	if priced == 0 {
+func money(t tracedb.Totals, dropped int64) string {
+	if t.Priced == 0 {
 		return "未知"
 	}
-	amount := fmt.Sprintf("$%.8g", cost)
-	if priced < calls {
+	amount := fmt.Sprintf("$%.8g", t.CostUSD)
+	if t.Priced < t.Calls || dropped > 0 {
 		amount += "（部分）"
 	}
 	return amount
@@ -39,7 +39,7 @@ func writeReport(out io.Writer, r tracedb.Report, asJSON bool) error {
 		}
 		fmt.Fprintln(&b)
 	}
-	fmt.Fprintf(&b, "已估费用 %s · ", money(s.CostUSD, s.Priced, s.Calls))
+	fmt.Fprintf(&b, "已估费用 %s · ", money(s.Totals, s.Dropped))
 	if s.PerSuccessUSD == nil {
 		fmt.Fprintln(&b, "每次成功费用未知，请核对业务结果、步骤与计价覆盖")
 	} else {
@@ -49,13 +49,13 @@ func writeReport(out io.Writer, r tracedb.Report, asJSON bool) error {
 		fmt.Fprintln(&b, "分类较多，仅显示部分分组。总计覆盖整个筛选范围。")
 	}
 	for _, m := range r.Models {
-		fmt.Fprintf(&b, "模型 %s / %s · %d 次 · %s\n", m.Provider, m.Name, m.Calls, money(m.CostUSD, m.Priced, m.Calls))
+		fmt.Fprintf(&b, "模型 %s / %s · %d 次 · %s\n", m.Provider, m.Name, m.Calls, money(m.Totals, 0))
 	}
 	for _, m := range r.Stages {
-		fmt.Fprintf(&b, "调用位置 %s · %d 次 · %s\n", m.Name, m.Calls, money(m.CostUSD, m.Priced, m.Calls))
+		fmt.Fprintf(&b, "调用位置 %s · %d 次 · %s\n", m.Name, m.Calls, money(m.Totals, 0))
 	}
 	for _, row := range r.Rows {
-		fmt.Fprintf(&b, "%s  %s  %s  %d ms  %s\n", row.TraceID, row.Name, row.Status, row.DurationMS, money(row.CostUSD, row.Priced, row.Calls))
+		fmt.Fprintf(&b, "%s  %s  %s  %d ms  %s\n", row.TraceID, row.Name, row.Status, row.DurationMS, money(row.Totals, row.Dropped))
 	}
 	if s.Runs > tracedb.PageSize {
 		fmt.Fprintf(&b, "固定翻页 · -snapshot %d -to %d，-offset 每页增加 %d\n", r.Snapshot, r.To, tracedb.PageSize)

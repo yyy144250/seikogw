@@ -7,7 +7,23 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/yyy144250/seikogw/internal/tracedb"
 )
+
+func TestReportMissingSteps(t *testing.T) {
+	totals := tracedb.Totals{Calls: 1, Priced: 1, CostUSD: .001}
+	var out bytes.Buffer
+	if err := writeReport(&out, tracedb.Report{
+		Stats: tracedb.Stats{Totals: totals, Dropped: 1, Runs: 1, OK: 1},
+		Rows:  []tracedb.Row{{Totals: totals, Dropped: 1}},
+	}, false); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Count(out.String(), "$0.001（部分）") != 2 {
+		t.Fatal(out.String())
+	}
+}
 
 func TestAppCLI(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())

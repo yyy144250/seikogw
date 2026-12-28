@@ -1,5 +1,26 @@
 # 架构
 
+## 应用运行与费用归属
+
+```mermaid
+flowchart LR
+  Agent[独立的 Agent 应用] -->|模型调用| Provider[客户端原有服务或网关]
+  Agent -->|业务结果和步骤| SDK[TypeScript SDK]
+  SDK -->|每次运行结束后 POST /v1/runs| Collector[本机采集器]
+  Collector -->|校验并原子写入| DB[(traces.db)]
+  DB --> Report[tracedb.Report / Run]
+  Report --> CLI[seiko-trace]
+  Report --> UI[用量分析 · AI 应用]
+```
+
+- [SDK](../packages/trace-sdk/src/index.ts) 用异步上下文维护父子关系。模型适配器在消费响应时读取用量，采集请求走单独的本机连接。应用显式报告业务结果。上报失败与业务异常分别处理。
+- [采集器](../internal/tracehttp/collector.go) 由命令行或桌面进程托管。默认关闭，HTTP 只提供写入。应用与环境共同限定凭证、运行编号和定价。注册、换令牌、改价与查询通过本机进程访问数据库。
+- [协议与计价](../pkg/apptrace/run.go) 仅依赖 Go 标准库。[存储](../internal/tracedb) 在同一事务核对凭证、去重、写入运行与步骤、固定接收时的单价。应用库和网关库独立。应用报告可以通过请求编号定位本机网关记录，两份费用不能相加。
+- [报告](../internal/tracedb/report.go) 固定时间范围和入库序号上界，逐次处理匹配运行。列表翻页保留快照，点击刷新重新取样。总计覆盖筛选范围，费用按每次模型调用的直接父步骤归属，避免嵌套重复累计。查询耗时随匹配的步骤数增长。
+- [桌面服务](../cmd/seikogw/app_trace.go) 与模型网关分别启停。退出应用时关闭监听，关闭窗口仍可后台运行。[工作区](../frontend/TraceUsage.tsx) 按需加载，查看历史不会打开采集端口。
+
+详见[接入方法、口径和限制](APP_TRACE.md)。
+
 ## 桌面导航与操作保护
 
 - [应用入口](../frontend/app.tsx) 保留概览，按需加载各工作区。页面分组与报告命令集中在 [navigation.ts](../frontend/navigation.ts)。普通导航沿用原筛选与滚动位置。报告命令先由 [startReport](../frontend/PageSection.tsx) 取消目标页的滚动还原，再由 [activateViews](../frontend/Explore.tsx) 同步视图选择。只在下次挂载时消费的状态仍走 selectView。

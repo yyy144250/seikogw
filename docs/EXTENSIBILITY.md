@@ -1,5 +1,11 @@
 # SeikoGW 接入与扩展设计
 
+## 接入独立 Agent
+
+[应用追踪](APP_TRACE.md) 的最小依赖是版本化 JSON 契约。Node.js 应用使用 [@seiko/trace](../packages/trace-sdk)，Go 调用方可以导入 [pkg/apptrace](../pkg/apptrace) 校验或估价。新语言只需按协议发送一次已结束的运行，先用 [review-agent](../examples/review-agent) 的四种情况对照结果。采集协议不接受透传的任意字段。扩展前先明确字段的可见范围、计价单位和缺失语义，改变既有字段含义需要新版本。
+
+同一模型调用选择一种记录方式。新客户端先试用 `tracer.model` 和 `setUsage`。需要自动适配时，将响应解析留在 SDK 内，测试重试、截断、取消、用量缺失和字节透传。模型请求可以直连，网关关联仅在拿到请求编号时提供。未来独立发布可把协议、采集、查询、CLI 和 SDK 一起迁移，桌面桥接与网关留在本仓库。
+
 ## 增加本地桌面扩展
 
 先看[本地扩展开发与重载](EXTENSIONS.md)。需要新图表时优先使用现有 SDK 的 usage.summary。只需给手选记录增加文案时可提供纯文本模板。两者都不要求修改桌面前端或网关。
@@ -32,7 +38,7 @@
 | 命令 | 核心入口 | 与 SeikoGW 共享的部分 |
 | --- | --- | --- |
 | seiko-doctor | [doctor.Run](../internal/doctor/doctor.go) | 命令注入内置网关工厂，检查逻辑只依赖标准库的 HTTP 接口 |
-| seiko-trace | [trace.Inspect](../internal/trace/report.go) | 网关记录路径，桌面端[按字段导出](../frontend/wireExport.ts)，命令只读导出文件或标准输入 |
+| seiko-trace | [trace.Inspect](../internal/trace/report.go) 和 [应用采集](../internal/tracehttp) | 原有网关摘要仍只读文件或标准输入。应用子命令独立管理采集与报告 |
 | seiko-bench | [bench.Compare](../internal/bench/compare.go) 与 [local.Record](../internal/bench/local/experiment.go) | 保留只读报告比较，独立执行层只为编译时收录的[工程题](../benchmarks/README.md)准备快照和运行验收 |
 | seiko-guard | [guard.Compare](../internal/guard/guard.go) | 与用量分析共用 [requestshape.Measure](../internal/requestshape/shape.go) 的字段分类 |
 | seiko-cost | [cost.Reconcile](../internal/cost/day.go) | 复用 [deviceusage](../internal/deviceusage) 的每日摘要格式，无需连接其他设备 |

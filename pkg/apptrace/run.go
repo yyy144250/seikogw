@@ -90,7 +90,7 @@ func (p Price) Estimate(u *Usage) *float64 {
 }
 
 var (
-	secret     = regexp.MustCompile(`(?i)\b(sk-|bearer |authorization:)|[0-9a-f]{64}`)
+	secret     = regexp.MustCompile(`(?i)(^|[^a-z0-9])(sk-|bearer |authorization:)|[0-9a-f]{64}`)
 	identifier = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9._-]{0,63}$`)
 	label      = regexp.MustCompile(`^[\p{L}\p{N}._:/ -]{1,96}$`)
 	traceID    = regexp.MustCompile(`^[0-9a-f]{32}$`)

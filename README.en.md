@@ -6,6 +6,12 @@ Run Codex CLI and Claude Code through a local model gateway. Choose models per t
 
 In the macOS development build, open **设置 → Agent 数据** to let Codex or Claude Code read [local MCP reports](docs/MCP.md) on usage, sessions and failures. Sharing is off by default. The grant covers local clients running as the same OS user. Amounts require a separate opt-in. Clients may send reports to a model.
 
+## Measure cost per successful Agent run
+
+In the development build, press **⌘K** and search for **AI 应用**. The local collector accepts completed runs from instrumented Node.js applications, even when model traffic bypasses the gateway. Inspect tool failures, retries and [step timelines](docs/screenshots/agent-trace-detail.png). Missing usage or pricing leaves cost per success unknown.
+
+Run `bash scripts/trace-agent.sh` from the repository root with Node.js 22+, npm and Go. It installs the packed [TypeScript SDK](packages/trace-sdk), runs a separate review Agent against a loopback model fixture and checks four business outcomes. Dependency installation requires npm access or a warm cache. No model account is needed. See the [integration guide](docs/APP_TRACE.md).
+
 ## Trace a request from the workspace
 
 In the development build, open **项目分析 → 项目周报** for a [weekly report](docs/screenshots/project-weekly.png). Compare two completed Monday–Sunday weeks, review older weeks, or switch to the last seven full days. Follow findings to the original calls. Preview a Markdown summary with project aliases and optional questions for an agent. Amounts are off by default. Nothing is sent automatically.

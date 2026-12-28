@@ -299,14 +299,41 @@ test("delivery bypasses the process-wide HTTP proxy agent", async t => {
 
 test("accidental bearer or write key labels never reach the collector", async t => {
   const {tracer, runs} = await setup(t);
+  assert.throws(() => createTracer({...config, app: "review_sk-private"}), /Invalid trace app/);
   await tracer.trace("Bearer sk-private", () => true);
   await tracer.trace("test", async () => {
     await tracer.span(config.token, () => true);
     await tracer.tool("Authorization: Bearer sk-private", () => true);
+    await tracer.tool("project_Bearer abc", () => true);
+    await tracer.span("review_sk-private", () => true);
   });
   assert.deepEqual(await tracer.flush(), {sent:1,failed:0,dropped:1});
-  assert.equal(runs[0].dropped,2);
+  assert.equal(runs[0].dropped,4);
   assert.deepEqual(runs[0].spans,[]);
+});
+
+test("cache and reasoning aliases follow gateway accounting without double counting", async t => {
+  const {tracer, runs} = await setup(t);
+  await tracer.trace("usage", async () => {
+    for (const detail of [
+      {prompt_tokens_details:{cached_tokens:0}, prompt_cache_hit_tokens:80,
+       output_tokens_details:{reasoning_tokens:0}, completion_tokens_details:{reasoning_tokens:3}},
+      {input_tokens_details:{cached_tokens:90}, prompt_cache_hit_tokens:80},
+      {prompt_cache_hit_tokens:-1},
+      {prompt_cache_hit_tokens:101, completion_tokens_details:{reasoning_tokens:12}}
+    ]) {
+      const usage = {prompt_tokens:100, completion_tokens:5, ...detail};
+      const send = tracer.openaiFetch(async () => Response.json({choices:[],usage}));
+      await (await send(chat,init)).json();
+    }
+  });
+  await tracer.flush();
+  assert.deepEqual(runs[0].spans.map(s => s.usage), [
+    {input:100,output:5,cached:80,reasoning:3},
+    {input:100,output:5,cached:90},
+    {input:100,output:5},
+    {input:100,output:5,cached:100,reasoning:5}
+  ]);
 });
 
 test("usage pairs cannot mix schemas and explicit cache hits survive", async t => {

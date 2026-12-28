@@ -8,6 +8,14 @@ interface Attempt {
 
 const limit = 1024 * 1024;
 
+// Providers sometimes include a placeholder zero and an actual counter under
+// another spelling. Match the gateway's maximum, bounded by its parent total.
+function split(total: number, ...values: unknown[]) {
+  const counts = values.filter((n): n is number =>
+    typeof n === "number" && Number.isSafeInteger(n) && n >= 0);
+  if (counts.length && Number.isSafeInteger(total)) return Math.min(total, Math.max(...counts));
+}
+
 // The OpenAI client sends JSON strings. Do not consume Request bodies or record arbitrary URLs.
 function operation(input: RequestInfo | URL, init?: RequestInit) {
   let path: string;
@@ -47,11 +55,14 @@ function observe(attempt: Attempt, streaming: boolean, chat: boolean) {
       if (usage) {
         // Never pair an input from one schema with an output from another.
         const responses = usage.input_tokens != null;
+        const input = responses ? usage.input_tokens : usage.prompt_tokens;
+        const output = responses ? usage.output_tokens : usage.completion_tokens;
         attempt.handle.setUsage({
-          input: responses ? usage.input_tokens : usage.prompt_tokens,
-          output: responses ? usage.output_tokens : usage.completion_tokens,
-          cached: usage.input_tokens_details?.cached_tokens ?? usage.prompt_tokens_details?.cached_tokens ?? usage.prompt_cache_hit_tokens,
-          reasoning: usage.output_tokens_details?.reasoning_tokens ?? usage.completion_tokens_details?.reasoning_tokens
+          input, output,
+          cached: split(input, usage.input_tokens_details?.cached_tokens,
+            usage.prompt_tokens_details?.cached_tokens, usage.prompt_cache_hit_tokens),
+          reasoning: split(output, usage.output_tokens_details?.reasoning_tokens,
+            usage.completion_tokens_details?.reasoning_tokens)
         });
       }
       if (data.error || event.type === "error" || event.type === "response.failed" || event.type === "response.incomplete"

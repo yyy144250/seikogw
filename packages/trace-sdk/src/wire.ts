@@ -37,14 +37,16 @@ export interface Run {
   dropped?: number;
 }
 
+const secret = /(?:^|[^a-z0-9])(?:sk-|bearer |authorization:)|[0-9a-f]{64}/i;
+
 export function validKey(value: string): boolean {
   return typeof value === "string" && /^[a-zA-Z0-9][a-zA-Z0-9._-]{0,63}$/.test(value)
-    && !/\bsk-|^[0-9a-f]{64}$/i.test(value);
+    && !secret.test(value);
 }
 
 export function validName(value: string): boolean {
   return typeof value === "string" && /^[\p{L}\p{N}._: /-]{1,96}$/u.test(value)
-    && !/^[ /]|[ /]$|\.\.|\/\/|\b(?:sk-|bearer |authorization:)|[0-9a-f]{64}|:\//i.test(value);
+    && !secret.test(value) && !/^[ /]|[ /]$|\.\.|\/\/|:\//.test(value);
 }
 
 export function validStatus(value: Status): boolean {
