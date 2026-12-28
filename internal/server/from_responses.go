@@ -182,7 +182,14 @@ func fromResponses(w http.ResponseWriter, body io.Reader, r *record, model strin
 			}
 			var usage obj
 			if r.known {
-				usage = obj{"prompt_tokens": r.input, "completion_tokens": r.output, "total_tokens": r.input + r.output, "prompt_tokens_details": obj{"cached_tokens": r.cached}, "completion_tokens_details": obj{"reasoning_tokens": r.reasoning}}
+				usage = obj{"prompt_tokens": r.input, "completion_tokens": r.output, "total_tokens": r.input + r.output}
+				// Preserve explicit zeroes without inventing a cache or reasoning breakdown.
+				if r.cacheReported {
+					usage["prompt_tokens_details"] = obj{"cached_tokens": r.cached}
+				}
+				if r.reasoningReported {
+					usage["completion_tokens_details"] = obj{"reasoning_tokens": r.reasoning}
+				}
 			}
 			if !stream {
 				out := obj{"id": id, "created": r.start.Unix(), "object": "chat.completion", "model": model, "choices": []obj{{"index": 0, "message": msg, "finish_reason": reason}}, "usage": usage}
