@@ -20,7 +20,7 @@ func runApp(args []string) bool {
 		return false
 	}
 	switch args[0] {
-	case "init", "price", "serve":
+	case "init", "price", "serve", "report", "show":
 	default:
 		return false
 	}
@@ -41,6 +41,9 @@ func application(ctx context.Context, args []string, out, diagnostic io.Writer) 
 	f := flag.NewFlagSet("seiko-trace "+cmd, flag.ContinueOnError)
 	f.SetOutput(diagnostic)
 	var scope apptrace.Scope
+	var q tracedb.Query
+	var asJSON bool
+	var trace string
 	var p apptrace.Price
 	var rotate bool
 	var addr, provider, model string
@@ -50,6 +53,18 @@ func application(ctx context.Context, args []string, out, diagnostic io.Writer) 
 		f.StringVar(&scope.Environment, "env", "", "环境标识")
 	}
 	switch cmd {
+	case "report", "show":
+		f.BoolVar(&asJSON, "json", false, "输出 JSON")
+		if cmd == "report" {
+			f.IntVar(&q.Days, "days", 7, "近 1、7 或 30 天")
+			f.StringVar(&q.Name, "name", "", "按操作名精确筛选")
+			f.StringVar(&q.Status, "status", "", "按业务结果筛选 ok/error/canceled/unknown")
+			f.IntVar(&q.Offset, "offset", 0, "翻页偏移，20 的倍数")
+			f.Int64Var(&q.Snapshot, "snapshot", 0, "翻页时沿用报告 snapshot")
+			f.Int64Var(&q.To, "to", 0, "翻页时沿用报告 to")
+		} else {
+			f.StringVar(&trace, "trace", "", "运行的 Trace ID")
+		}
 	case "init":
 		f.BoolVar(&rotate, "rotate", false, "更新应用写入凭证，旧凭证立即失效")
 	case "price":
@@ -83,6 +98,19 @@ func application(ctx context.Context, args []string, out, diagnostic io.Writer) 
 	}
 	defer db.Close()
 	switch cmd {
+	case "report":
+		q.Scope = scope
+		report, err := db.Report(ctx, q)
+		if err != nil {
+			return err
+		}
+		return writeReport(out, report, asJSON)
+	case "show":
+		detail, err := db.Run(ctx, scope, trace)
+		if err != nil {
+			return err
+		}
+		return writeDetail(out, detail, asJSON)
 	case "init":
 		key, err := db.Register(ctx, scope, rotate)
 		if err != nil {
